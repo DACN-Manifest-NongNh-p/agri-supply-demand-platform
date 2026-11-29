@@ -88,6 +88,7 @@ const EXTRA_PRODUCERS: { name: string; type: string; region: string; products: s
   { name: "Cai Lay Pomelo Farm", type: "Family farm", region: "Cai Lay, Tien Giang", products: ["Pomelo"], since: 2023, orders: 40 },
   { name: "Cao Lanh Mango Cooperative", type: "Cooperative", region: "Cao Lanh, Dong Thap", products: ["Mango"], since: 2022, orders: 88 },
   { name: "Cam Lam Mango Growers", type: "Growers' group", region: "Cam Lam, Khanh Hoa", products: ["Mango"], since: 2026, orders: 0 },
+  { name: "Dinh Quan Durian Cooperative", type: "Cooperative", region: "Dinh Quan, Dong Nai", products: ["Durian"], since: 2022, orders: 74 },
   { name: "Krong Pac Highland Farm", type: "Family farm", region: "Krong Pac, Dak Lak", products: ["Avocado", "Durian"], since: 2023, orders: 27 },
 ];
 

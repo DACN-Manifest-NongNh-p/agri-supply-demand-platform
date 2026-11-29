@@ -1,19 +1,15 @@
-// Market view: published supply lots (B2) and the clearing prices published after each session
-// (FR-B3.3-22). Browsing needs no verification. Nothing is bought from here directly: the buyer
-// picks a mechanism (buy order, demand, or a bid on an auction), as BR-B3-01 requires.
-import { useState } from "react";
+// Market: a price board where every row is a seller's offer at an asking price, with overview
+// charts on top. Browsing needs no verification. A buy order placed from a row joins the next
+// matching session (B3.3), where a bid at or above the ask can match.
+import { useMemo } from "react";
 import { OverviewDemo } from "../LandingPage/sections/Overview";
-import { ArrowRight, Gavel, ListPlus, Megaphone } from "lucide-react";
+import { ListPlus, Megaphone } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PartyLink } from "@/components/parties/PartyLink";
-import { GRADE_LABEL, zoneLabel } from "./model/catalog";
-import { tradable, useBuyerData } from "./model/store";
-import { formatDateRange, formatDateTime } from "./model/time";
+import { useBuyerData } from "./model/store";
 import type { SupplyLot } from "./model/types";
-import { priceZoneNote } from "./model/prices";
-import { PriceTable } from "./sections/PriceBoard";
+import { askRows, cropStats } from "./model/prices";
+import { MarketBoard } from "./sections/MarketBoard";
 import { PageHead, Pill } from "./ui/parts";
-import { kg } from "./ui/format";
 
 export function LotEvidence({ lot }: { lot: Pick<SupplyLot, "qualityEvidence" | "certifications" | "puc"> }) {
   return (
@@ -29,63 +25,27 @@ export function LotEvidence({ lot }: { lot: Pick<SupplyLot, "qualityEvidence" | 
   );
 }
 
-export function LotCard({ lot }: { lot: SupplyLot }) {
-  const data = useBuyerData();
-  const auction = data.auctions.find((item) => item.lotCode === lot.code && (item.status === "ACTIVE" || item.status === "SCHEDULED"));
-  return (
-    <li className="ph-card bf-lot">
-      <div className="bf-lot-top">
-        <Link to={`/buyer/market/${lot.code}`} className="bf-lot-title">
-          {lot.crop} · {lot.variety}
-        </Link>
-        <Pill tone="neutral">{GRADE_LABEL[lot.grade]}</Pill>
-      </div>
-      <p className="bf-lot-meta">
-        <PartyLink name={lot.supplier} role="producer" />
-      </p>
-      <p className="bf-lot-qty">
-        <strong>{kg(lot.available)}</strong> <span>available of {kg(lot.quantity)}</span>
-      </p>
-      <p className="bf-lot-line">
-        {formatDateRange(lot.availableFrom, lot.availableUntil)} · from {zoneLabel(lot.zone)}
-      </p>
-      <p className="bf-lot-marks">
-        {lot.qualityEvidence === "DOCUMENT_VERIFIED" && <span className="is-verified">✓ Quality verified</span>}
-        {lot.certifications.map((cert) => (
-          <span key={cert}>{cert}</span>
-        ))}
-      </p>
-      <div className="bf-lot-foot">
-        {auction ? (
-          <Link to={`/buyer/auctions/${auction.code}`} className="ph-link-btn">
-            <Gavel size={14} /> {auction.status === "ACTIVE" ? "Auction open" : `Auction from ${formatDateTime(auction.startTime)}`}
-          </Link>
-        ) : (
-          <span />
-        )}
-        <Link to={`/buyer/market/${lot.code}`} className="ph-link-btn">
-          Details <ArrowRight size={14} />
-        </Link>
-      </div>
-    </li>
-  );
-}
-
 export default function MarketPage() {
   const data = useBuyerData();
   const [params, setParams] = useSearchParams();
   const crop = params.get("crop") ?? "";
-  const [showAll, setShowAll] = useState(false);
-  const lots = data.lots.filter((lot) => (showAll || tradable(lot)) && (!crop || lot.crop === crop));
+
+  const rows = useMemo(() => askRows(data.book, data.lots, data.prices, data.auctions), [data.book, data.lots, data.prices, data.auctions]);
+  const stats = useMemo(() => cropStats(data.prices, data.book, data.buyOrders, rows), [data.prices, data.book, data.buyOrders, rows]);
+  // What the buyer already has waiting for the selected product, so they can see how much is left to cover.
+  const position = useMemo(() => {
+    const open = data.buyOrders.filter((order) => order.crop === crop && (order.status === "OPEN" || order.status === "PARTIALLY_FILLED"));
+    return { orders: open.length, kg: open.reduce((sum, order) => sum + order.remaining, 0) };
+  }, [data.buyOrders, crop]);
 
   return (
     <main className="ph-main bf-page">
       <PageHead
         eyebrow="Market"
         title="Supply on Farmora"
-        summary="What suppliers have, and today's prices."
+        summary="What sellers offer, at what price, and how the market is moving."
         demo={<OverviewDemo />}
-        help="These are supply lots suppliers have published, with how much is still available, and the prices the last matching sessions cleared at. You do not buy a lot directly: place a buy order, post a demand, or bid on an auction."
+        help="Each row is a seller's offer at an asking price. Pick a product, choose an offer, and place a buy order: it joins the next matching session, and it can match when your price is at or above the ask. Trades in a session happen at one clearing price."
         actions={
           <>
             <Link to={`/buyer/orders/new${crop ? `?crop=${encodeURIComponent(crop)}` : ""}`} className="ph-btn ph-btn--primary">
@@ -98,41 +58,7 @@ export default function MarketPage() {
         }
       />
 
-      <section className="ph-card bf-section" aria-labelledby="prices-title">
-        <div className="ph-section-head">
-          <div>
-            <h2 id="prices-title">Market prices</h2>
-            <p className="ph-section-sub">Set in each matching session · {priceZoneNote(data.prices)}</p>
-          </div>
-        </div>
-        <PriceTable prices={crop ? data.prices.filter((price) => price.crop === crop) : data.prices} limit={8} />
-      </section>
-
-      <div className="bf-toolbar">
-        <div className="bf-chips" role="group" aria-label="Product">
-          <button type="button" className={!crop ? "ph-chip ph-chip--active" : "ph-chip"} onClick={() => setParams({})}>
-            All products
-          </button>
-          {[...new Set(data.lots.map((lot) => lot.crop))].map((name) => (
-            <button key={name} type="button" className={crop === name ? "ph-chip ph-chip--active" : "ph-chip"} onClick={() => setParams({ crop: name })}>
-              {name}
-            </button>
-          ))}
-        </div>
-        <label className="bf-inline-check">
-          <input type="checkbox" checked={showAll} onChange={(event) => setShowAll(event.target.checked)} /> Include fully reserved lots
-        </label>
-      </div>
-
-      {lots.length === 0 ? (
-        <p className="ph-card ph-empty">No lot of this product is open right now. Place a buy order: it waits in the book and matches when supply arrives.</p>
-      ) : (
-        <ul className="bf-lots">
-          {lots.map((lot) => (
-            <LotCard key={lot.code} lot={lot} />
-          ))}
-        </ul>
-      )}
+      <MarketBoard rows={rows} stats={stats} crop={crop} onCrop={(name) => setParams(name ? { crop: name } : {})} position={position} />
     </main>
   );
 }

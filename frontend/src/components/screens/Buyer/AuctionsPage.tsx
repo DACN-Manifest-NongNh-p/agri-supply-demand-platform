@@ -1,25 +1,28 @@
 // B3.2 Supplier-led auctions from the buyer's side: find open and scheduled auctions (FR-B3.2-10),
 // follow your bids, and confirm results the supplier allocated to you.
-import { Trophy } from "lucide-react";
+import { Users } from "lucide-react";
 import { AuctionDemo } from "../LandingPage/sections/Demos";
 import { useNow } from "@/components/orders/useNow";
 import { Link, useSearchParams } from "react-router-dom";
-import { AUCTION_LABEL, GRADE_LABEL, zoneLabel } from "./model/catalog";
+import { bidFor, participantCount } from "./model/auctions";
+import { zoneLabel } from "./model/catalog";
 import { pendingActions, useBuyerData } from "./model/store";
-import { formatClock, formatLeft, formatTime } from "./model/time";
+import { formatClock } from "./model/time";
 import type { Auction } from "./model/types";
-import { PageHead, Pill, Tabs } from "./ui/parts";
+import { PageHead, Tabs } from "./ui/parts";
+import { AuctionCard } from "./sections/AuctionCard";
+import { BidCard, BidSummary } from "./sections/BidCard";
 import { Deal, useMarketPrice } from "./sections/Deal";
 import { kg, perKg } from "./ui/format";
-import { AUCTION_TONE } from "./ui/tones";
 
 type Tab = "open" | "mine";
-type Sort = "ending" | "price";
+type Sort = "ending" | "price" | "bidders";
 
 /** The auctions closing first, as a light strip of compact tiles with a live clock. */
 function EndingSoon({ auctions }: { auctions: Auction[] }) {
   const now = useNow(1000);
   const market = useMarketPrice();
+  const { bids } = useBuyerData();
   if (auctions.length === 0) return null;
   return (
     <section className="at-soon" aria-labelledby="ending-title">
@@ -41,6 +44,9 @@ function EndingSoon({ auctions }: { auctions: Auction[] }) {
                   <span>
                     {perKg(auction.startingPrice)} <Deal start={auction.startingPrice} market={market(auction)} />
                   </span>
+                  <small className="at-soon-people">
+                    <Users size={12} aria-hidden="true" /> {participantCount(auction, bids)} bidding
+                  </small>
                 </span>
                 <span className="at-soon-clock">{formatClock(left)}</span>
                 <span className="at-soon-bar" aria-hidden="true">
@@ -55,82 +61,13 @@ function EndingSoon({ auctions }: { auctions: Auction[] }) {
   );
 }
 
-/** One auction as a table row: product, size, price against the market, a draining clock, your bid, the action. */
-function AuctionRow({ auction }: { auction: Auction }) {
-  const data = useBuyerData();
-  const now = useNow(1000);
-  const market = useMarketPrice()(auction);
-  const bid = data.bids.find((item) => item.auctionCode === auction.code && item.status !== "WITHDRAWN");
-  const allocation = data.auctionAllocations.find((item) => item.auctionCode === auction.code && item.status === "PENDING_CONFIRMATION");
-  const active = auction.status === "ACTIVE";
-  const left = auction.endTime - now;
-  const soon = active && left < 3_600_000;
-  const share = Math.max(0, Math.min(1, left / (auction.endTime - auction.startTime)));
-  const to = `/buyer/auctions/${auction.code}`;
-  const cta = allocation ? "Confirm" : active ? (bid?.status === "SUBMITTED" ? "Change bid" : "Bid") : "View";
-
-  return (
-    <tr className={allocation ? "is-won" : undefined}>
-      <td>
-        <Link to={to} className="at-product">
-          <strong>{auction.crop}</strong>
-          <span>{auction.variety} · {GRADE_LABEL[auction.grade]}</span>
-          <small>{auction.supplier}</small>
-        </Link>
-      </td>
-      <td className="at-num">
-        <strong>{kg(auction.quantity)}</strong>
-        <small className="at-sub">min {kg(auction.minBidQuantity)}</small>
-      </td>
-      <td className="at-num">
-        <strong>{auction.startingPrice.toLocaleString("en-GB")}</strong> <small>₫/kg</small>
-        <span className="at-sub">
-          <Deal start={auction.startingPrice} market={market} />
-        </span>
-      </td>
-      <td>
-        {active ? (
-          <span className="at-clock">
-            <span className={soon ? "at-time is-soon" : "at-time"}>
-              {soon ? formatClock(left) : `${formatLeft(left)} left`}
-            </span>
-            <span className={soon ? "at-drain is-soon" : "at-drain"} aria-hidden="true">
-              <i style={{ width: `${share * 100}%` }} />
-            </span>
-          </span>
-        ) : auction.status === "SCHEDULED" ? (
-          <span className="at-time is-later">Opens {formatTime(auction.startTime)}</span>
-        ) : (
-          <Pill tone={AUCTION_TONE[auction.status]}>{AUCTION_LABEL[auction.status]}</Pill>
-        )}
-      </td>
-      <td>
-        {allocation ? (
-          <span className="at-bid is-won">
-            <Trophy size={13} aria-hidden="true" /> Won · {perKg(bid!.price)}
-          </span>
-        ) : bid ? (
-          <span className="at-bid">{perKg(bid.price)}</span>
-        ) : (
-          <span className="at-none">—</span>
-        )}
-      </td>
-      <td className="at-action">
-        <Link to={to} className={cta === "View" ? "ph-btn" : "ph-btn ph-btn--primary"}>
-          {cta}
-        </Link>
-      </td>
-    </tr>
-  );
-}
-
 export default function AuctionsPage() {
   const data = useBuyerData();
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") === "mine" ? "mine" : "open") as Tab;
   const crop = params.get("crop") ?? "";
   const zone = params.get("zone") ?? "";
-  const sort = (params.get("sort") === "price" ? "price" : "ending") as Sort;
+  const sort = (params.get("sort") === "price" ? "price" : params.get("sort") === "bidders" ? "bidders" : "ending") as Sort;
   const pending = pendingActions(data);
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -142,8 +79,25 @@ export default function AuctionsPage() {
   const bidOn = new Set(data.bids.filter((bid) => bid.status !== "WITHDRAWN" || data.auctions.find((item) => item.code === bid.auctionCode)?.status === "ACTIVE").map((bid) => bid.auctionCode));
   const open = data.auctions
     .filter((auction) => (auction.status === "ACTIVE" || auction.status === "SCHEDULED") && (!crop || auction.crop === crop) && (!zone || auction.zone === zone))
-    .sort((a, b) => (sort === "price" ? a.startingPrice - b.startingPrice : (a.status === "ACTIVE" ? a.endTime : a.startTime + 1e13) - (b.status === "ACTIVE" ? b.endTime : b.startTime + 1e13)));
-  const mine = data.auctions.filter((auction) => bidOn.has(auction.code)).sort((a, b) => (b.endedAt ?? b.endTime) - (a.endedAt ?? a.endTime));
+    .sort((a, b) =>
+      sort === "price"
+        ? a.startingPrice - b.startingPrice
+        : sort === "bidders"
+          ? participantCount(b, data.bids) - participantCount(a, data.bids)
+          : (a.status === "ACTIVE" ? a.endTime : a.startTime + 1e13) - (b.status === "ACTIVE" ? b.endTime : b.startTime + 1e13),
+    );
+  // Each auction the buyer bid on, with its bid. Waiting-for-you results first, then live bids, then the rest, newest first.
+  const mine = data.auctions
+    .filter((auction) => bidOn.has(auction.code))
+    .flatMap((auction) => {
+      const bid = bidFor(auction, data.bids);
+      return bid ? [{ auction, bid }] : [];
+    })
+    .sort((a, b) => {
+      const rank = ({ auction, bid }: { auction: Auction; bid: (typeof data.bids)[number] }) =>
+        data.auctionAllocations.some((item) => item.bidCode === bid.code && item.status === "PENDING_CONFIRMATION") ? 0 : auction.status === "ACTIVE" ? 1 : 2;
+      return rank(a) - rank(b) || (b.auction.endedAt ?? b.auction.endTime) - (a.auction.endedAt ?? a.auction.endTime);
+    });
   const zones = [...new Set(data.auctions.map((auction) => auction.zone))];
 
   return (
@@ -196,32 +150,32 @@ export default function AuctionsPage() {
               <select value={sort} onChange={(event) => update("sort", event.target.value === "ending" ? "" : event.target.value)} aria-label="Sort">
                 <option value="ending">Ending soonest</option>
                 <option value="price">Lowest starting price</option>
+                <option value="bidders">Most bidders</option>
               </select>
             </div>
           </div>
         )}
-        {(tab === "open" ? open : mine).length === 0 ? (
-          <p className="ph-empty">{tab === "open" ? "No auction is open or scheduled for this filter." : "You have not bid on any auction yet."}</p>
+        {tab === "open" ? (
+          open.length === 0 ? (
+            <p className="ph-empty">No auction is open or scheduled for this filter.</p>
+          ) : (
+            <ul className="ac-list">
+              {open.map((auction) => (
+                <AuctionCard key={auction.code} auction={auction} />
+              ))}
+            </ul>
+          )
+        ) : mine.length === 0 ? (
+          <p className="ph-empty">You have not bid on any auction yet.</p>
         ) : (
-          <div className="ph-table-scroll">
-            <table className="at-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th className="at-num">Quantity</th>
-                  <th className="at-num">Starting price</th>
-                  <th>Time</th>
-                  <th>Your bid</th>
-                  <th aria-label="Action" />
-                </tr>
-              </thead>
-              <tbody>
-                {(tab === "open" ? open : mine).map((auction) => (
-                  <AuctionRow key={auction.code} auction={auction} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <BidSummary items={mine} />
+            <ul className="ac-list">
+              {mine.map(({ auction, bid }) => (
+                <BidCard key={bid.code} auction={auction} bid={bid} />
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </main>

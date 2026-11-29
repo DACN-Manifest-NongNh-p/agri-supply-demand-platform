@@ -35,7 +35,7 @@ export function ProducerBadge({ name }: { name: string }) {
 }
 
 /** Who grows the batch and how they have delivered before. */
-export function ProducerCard({ name, region, distanceKm }: { name: string; region: string; distanceKm: number }) {
+export function ProducerCard({ name, region, distanceKm }: { name: string; region: string; distanceKm?: number }) {
   const profile = producerProfile(name);
 
   return (
@@ -50,7 +50,8 @@ export function ProducerCard({ name, region, distanceKm }: { name: string; regio
           )}
         </h2>
         <p className="bu-trust-where">
-          {region} · {distanceKm} km away
+          {region}
+          {distanceKm !== undefined && ` · ${distanceKm} km away`}
         </p>
       </div>
 
