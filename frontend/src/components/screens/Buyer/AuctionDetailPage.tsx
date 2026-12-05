@@ -9,12 +9,15 @@ import { AUCTION_ALLOCATION_LABEL, AUCTION_LABEL, BID_LABEL, GRADE_LABEL, zoneLa
 import { answerAuctionAllocation, submitBid, useBuyerData, withdrawBid } from "./model/store";
 import { formatClock, formatDateTime, formatLeft } from "./model/time";
 import { useNow } from "@/components/orders/useNow";
+import { participantCount } from "./model/auctions";
+import { DetailsTabs } from "./sections/AuctionInfo";
 import { Deal, useMarketPrice } from "./sections/Deal";
 import type { Errors } from "./model/validation";
 import { LotEvidence } from "./MarketPage";
-import { ConfirmFacts, Field, FormError, GateNote, History, PageHead, Pill, ReasonDialog, TimeLeft } from "./ui/parts";
+import { ConfirmFacts, Field, FormError, GateNote, PageHead, Pill, ReasonDialog, TimeLeft } from "./ui/parts";
 import { kg, perKg, useVerified, vnd } from "./ui/format";
 import { AUCTION_ALLOCATION_TONE, AUCTION_TONE, BID_TONE } from "./ui/tones";
+import "./styles/AuctionDetail.css";
 
 export default function AuctionDetailPage() {
   const { id } = useParams();
@@ -47,6 +50,8 @@ export default function AuctionDetailPage() {
   }
 
   const lot = data.lots.find((item) => item.code === auction.lotCode);
+  const transaction = allocation ? data.transactions.find((item) => item.sourceRef === allocation.id) : undefined;
+  const bidders = participantCount(auction, data.bids);
   const active = auction.status === "ACTIVE";
   const canBid = active && (!bid || bid.status === "SUBMITTED");
   const value = Number(price) * Number(quantity);
@@ -100,6 +105,11 @@ export default function AuctionDetailPage() {
                 <small>Starting price</small>
                 <strong>{perKg(auction.startingPrice)}</strong>
                 <Deal start={auction.startingPrice} market={market(auction)} />
+              </div>
+              <div>
+                <small>Taking part</small>
+                <strong>{bidders === 0 ? "No one yet" : `${bidders} buyer${bidders === 1 ? "" : "s"}`}</strong>
+                <span>{bidders === 0 ? "bids are sealed" : active ? "bidding, bids sealed" : "bid, bids were sealed"}</span>
               </div>
               <div className={active && auction.endTime - now < 3_600_000 ? "of-clock is-hot" : "of-clock"}>
                 <small>{active ? "Time left" : auction.status === "SCHEDULED" ? "Opens in" : "Ended"}</small>
@@ -159,6 +169,23 @@ export default function AuctionDetailPage() {
               <p className="bf-big">
                 {kg(allocation.quantity)} at {perKg(allocation.acceptedPrice)} · {vnd(allocation.quantity * allocation.acceptedPrice)}
               </p>
+              <dl className="ad-facts ad-result">
+                <div className="ad-fact">
+                  <dt>Against start</dt>
+                  <dd>
+                    {allocation.acceptedPrice >= auction.startingPrice ? "+" : "−"}
+                    {Math.abs(((allocation.acceptedPrice - auction.startingPrice) / auction.startingPrice) * 100).toFixed(1)}% <small>(start {perKg(auction.startingPrice)})</small>
+                  </dd>
+                </div>
+                <div className="ad-fact">
+                  <dt>Share of auction</dt>
+                  <dd>{Math.round((allocation.quantity / auction.quantity) * 100)}% <small>of {kg(auction.quantity)}</small></dd>
+                </div>
+                <div className="ad-fact">
+                  <dt>Delivery</dt>
+                  <dd>{auction.deliveryLocation}</dd>
+                </div>
+              </dl>
               <p className="ph-muted">The supplier chose your bid{allocation.quantity < (bid?.quantity ?? 0) ? ` and allocated part of it (${kg(allocation.quantity)} of ${kg(bid!.quantity)})` : ""}. Price and quantity are fixed at this step.</p>
               <Pill tone={AUCTION_ALLOCATION_TONE[allocation.status]}>{AUCTION_ALLOCATION_LABEL[allocation.status]}</Pill>
               {allocation.status === "PENDING_CONFIRMATION" && (
@@ -223,14 +250,14 @@ export default function AuctionDetailPage() {
             />
           )}
 
-          {bid && <History entries={bid.history} title="Your bid history" />}
+          <DetailsTabs auction={auction} lot={lot} bid={bid} allocation={allocation} transaction={transaction} />
         </div>
 
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky bf-bid-panel">
             <h2>{bid && bid.status !== "SUBMITTED" ? "Your bid" : bid ? "Change your bid" : "Place a bid"}</h2>
             <p className="bf-sealed">
-              Other buyers' bids are not shown. The supplier picks bids on price, quantity and terms, not only the highest price.
+              {bidders > 0 && `${bidders} buyer${bidders === 1 ? " is" : "s are"} ${active ? "bidding" : "in this auction"}. `}Other buyers' bids are not shown. The supplier picks bids on price, quantity and terms, not only the highest price.
             </p>
             {bid && (
               <p>

@@ -153,3 +153,22 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# IntelliJ project files
+*.iml
+
+# VS Code: personal settings stay local; shared extension recommendations may be committed
+.vscode/*
+!.vscode/extensions.json
+
+# macOS
+.DS_Store
+._*
+
+# Editor swap files
+*.swp
+*.swo
+*~

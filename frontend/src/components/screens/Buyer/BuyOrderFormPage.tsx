@@ -78,7 +78,7 @@ export default function BuyOrderFormPage() {
           crop: params.get("crop") ?? "",
           variety: params.get("variety") ?? undefined,
           grade: (params.get("grade") as QualityGrade) ?? "B",
-          requested: 0,
+          requested: Number(params.get("qty")) || 0,
           unit: "kg",
           maxPrice: Number(params.get("price")) || 0,
           certifications: [],

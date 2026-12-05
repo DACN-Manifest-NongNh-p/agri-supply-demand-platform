@@ -273,6 +273,11 @@ export type Auction = {
   quantity: number;
   minBidQuantity: number;
   startingPrice: number;
+  /**
+   * Other buyers with a live bid. Bids are sealed, so only this count is shown, never who or how much;
+   * the signed-in buyer's own bid is added on top (see model/auctions.ts).
+   */
+  otherBidders?: number;
   startTime: number;
   endTime: number;
   endedAt?: number;
