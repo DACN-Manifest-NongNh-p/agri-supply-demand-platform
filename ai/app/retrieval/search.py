@@ -6,6 +6,7 @@ from app.ingest.embedding import get_embedder
 
 # Standard RRF constant: a hit's score is the sum of 1 / (RRF_K + rank) over the lists it appears in.
 RRF_K = 60
+MODES = ("hybrid", "bm25", "knn")
 SOURCE_FIELDS = ["doc_id", "title", "section", "heading", "heading_path", "text", "audience", "source_path"]
 
 
@@ -16,13 +17,17 @@ def _role_filter(role: str | None) -> list[dict]:
     return [{"terms": {"audience": ["public", role] if role else ["public"]}}]
 
 
-def search(query: str, role: str | None = None, k: int = 5) -> list[dict]:
+def search(query: str, role: str | None = None, k: int = 5, mode: str = "hybrid") -> list[dict]:
+    """`mode` is "hybrid" (both lists fused with RRF, the default), or "bm25" / "knn" alone, which the
+    evaluation uses to compare the two retrievers with their combination."""
+    if mode not in MODES:
+        raise ValueError(f"unknown search mode {mode!r}")
     es = get_es()
     index = get_settings().es_index
     filters = _role_filter(role)
     pool = max(k * 4, 20)
 
-    bm25 = es.search(
+    bm25 = [] if mode == "knn" else es.search(
         index=index,
         size=pool,
         source=SOURCE_FIELDS,
@@ -34,7 +39,7 @@ def search(query: str, role: str | None = None, k: int = 5) -> list[dict]:
         },
     )["hits"]["hits"]
 
-    knn = es.search(
+    knn = [] if mode == "bm25" else es.search(
         index=index,
         size=pool,
         source=SOURCE_FIELDS,

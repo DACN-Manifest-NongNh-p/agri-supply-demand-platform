@@ -3,6 +3,10 @@
 User-facing policies the assistant answers from. Every `.md` file here (except this README and
 anything under `_original/` or other `_` folders) is read by the indexing pipeline in `ai/app/ingest/`.
 
+`business/` is generated from the `farmora_docs` repository (system overview and BRD B0 → B8) by
+`ai/scripts/sync_farmora_docs.py`, for coordinators and admins only. Do not edit it by hand; the writing
+rules below apply to the hand-written policies in this folder.
+
 ## File format
 
 ```markdown

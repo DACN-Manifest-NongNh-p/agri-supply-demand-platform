@@ -66,10 +66,11 @@ def search_policies(
     q: str = Query(min_length=2, description="The user's question"),
     role: Role | None = Query(default=None, description="Caller's role; limits which documents can match"),
     k: int = Query(default=5, ge=1, le=20),
+    mode: Literal["hybrid", "bm25", "knn"] = Query(default="hybrid", description="Retriever; bm25 and knn alone are for evaluation"),
 ):
     if not get_es().indices.exists_alias(name=get_settings().es_index):
         raise HTTPException(status_code=409, detail="Index not built yet; POST /ingest first.")
-    return {"query": q, "role": role, "results": search(q, role, k)}
+    return {"query": q, "role": role, "mode": mode, "results": search(q, role, k, mode)}
 
 
 class ChatMessage(BaseModel):
