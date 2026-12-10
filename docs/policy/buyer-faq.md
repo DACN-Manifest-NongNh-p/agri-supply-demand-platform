@@ -1,106 +1,55 @@
 ---
 id: buyer-faq
-title: Hỏi đáp dành cho người mua
-audience: [buyer, coordinator]
+title: Hỏi đáp dành cho Người mua
+audience: [public, buyer, coordinator]
 lang: vi
-version: 1.0
-effective_date: 2026-11-05
-rules: [lockMinutes, depositPercent, coldChainMin, coldChainMax, dueSoonDays]
+version: 2.0
+effective_date: 2026-12-05
+rules: [confirmationHours, sessionCutoffMinutes, acceptanceWindowHours, quantityTolerancePercent]
 ---
 
-# Hỏi đáp dành cho người mua
+# Hỏi đáp dành cho Người mua
 
-## Tổng quan và đăng nhu cầu
+## Bắt đầu
 
-### Farmora giúp doanh nghiệp mua nông sản tươi như thế nào?
-- **Minh bạch nguồn gốc:** doanh nghiệp xem trực tiếp từng lô hàng với giống, vùng trồng, ngày thu hoạch thực tế hoặc dự kiến và chứng nhận (VietGAP, GlobalGAP, hữu cơ, kiểm dịch thực vật).
-- **Biết trước độ tươi:** mỗi lô có đồng hồ đếm ngược thời hạn bảo quản, giúp lên kế hoạch phân phối trước khi hàng giảm phẩm cấp.
-- **Chủ động nguồn cung dài hạn:** qua đấu giá lô chưa thu hoạch và đặt hàng trước, doanh nghiệp chốt sản lượng sớm với giá cố định hoặc giá đấu cạnh tranh.
+### Farmora giúp doanh nghiệp mua nông sản như thế nào?
+Farmora giúp Buyer tìm nguồn cung từ các Supplier đã xác minh, chọn đối tác qua một trong ba cơ chế (đăng nhu cầu thu mua, tham gia đấu giá, đặt lệnh mua để khớp lệnh), rồi theo dõi điều khoản, hợp đồng, vận chuyển, nghiệm thu và đối soát của từng giao dịch tại một chỗ. Chi tiết từng cơ chế nằm trong Quy chế các cơ chế giao dịch.
 
-### Đăng nhu cầu thu mua như thế nào?
-1. **Nhập thông tin đơn:** loại nông sản, tổng khối lượng (kg hoặc tấn), tiêu chuẩn chất lượng tối thiểu, giá trần mong muốn và địa điểm nhận hàng.
-2. **Chọn hạn nhận hàng:** thời điểm muộn nhất hàng phải về kho.
-3. **Gửi nhu cầu:** hệ thống tự tìm và đề xuất các lô phù hợp nhất trong bán kính chở được. Nhu cầu cần hàng trong vòng {{rule:dueSoonDays}} ngày mà chưa đủ nguồn sẽ được đánh dấu để Điều phối viên ưu tiên xử lý.
+### Buyer cần làm gì trước khi mua?
+Buyer cần hoàn tất xác minh doanh nghiệp: khai báo thông tin công ty, tải lên giấy đăng ký doanh nghiệp và giấy ủy quyền nếu người khai báo không phải người đại diện theo pháp luật. Chưa xác minh thì Buyer chỉ xem được chợ, chưa đăng nhu cầu, đặt giá hay đặt lệnh mua được. Chi tiết nằm trong Quy định xác minh.
 
-## Ghép nối nguồn hàng
+## Chọn cơ chế giao dịch
 
-### Hệ thống dựa vào đâu để đề xuất nguồn hàng?
-Mỗi cặp nhu cầu – lô hàng được chấm **điểm phù hợp** theo bốn yếu tố:
-- **Độ tươi:** ưu tiên lô có thời hạn bảo quản còn lại ngắn nhất nhưng vẫn đủ thời gian chở và bán (hết hạn trước – xuất trước).
-- **Khoảng cách:** khoảng cách thực tế theo đường đi từ vườn hoặc điểm tập kết tới kho nhận, để giảm thời gian và cước vận chuyển.
-- **Chất lượng và chứng nhận:** chỉ khớp lô đạt đúng chứng nhận doanh nghiệp yêu cầu; lô có nhãn "Có chứng nhận" được ưu tiên.
-- **Rủi ro hư hỏng:** loại các lô có nguy cơ hư quá ngưỡng an toàn trong suốt hành trình dự kiến.
+### Khi nào nên đăng nhu cầu thu mua?
+Đăng nhu cầu thu mua phù hợp khi Buyer muốn nhiều Supplier gửi hồ sơ cạnh tranh rồi tự chọn một hoặc nhiều hồ sơ, có thể thương thảo. Sau khi Buyer xác nhận chọn, Supplier xác nhận lại trong {{rule:confirmationHours}} giờ thì giao dịch được tạo.
 
-### Đơn hàng lớn được gom từ nhiều nông hộ như thế nào?
-Với đơn lớn (ví dụ 20 tấn thanh long VietGAP), hệ thống:
-- tìm các nông hộ trong cùng vùng có ngày thu hoạch khớp với khung thời gian của doanh nghiệp;
-- kiểm tra chứng nhận và nhật ký canh tác để các lô có phẩm cấp đồng đều;
-- gom thành **một lô hợp nhất**: doanh nghiệp chỉ làm việc với một hợp đồng và một lịch lấy hàng tập trung tại điểm tập kết vùng.
+### Khi nào nên tham gia đấu giá?
+Đấu giá phù hợp khi Supplier đã có lô hàng cụ thể và Buyer muốn đặt giá cạnh tranh. Giá đặt phải từ giá khởi điểm trở lên và được sửa, rút trước khi phiên kết thúc. Supplier tự chọn người mua, không bắt buộc chọn giá cao nhất. Buyer được chọn xác nhận trong {{rule:confirmationHours}} giờ.
 
-## Đấu giá và đặt hàng trước
+### Khi nào nên đặt lệnh mua?
+Lệnh mua phù hợp khi Buyer mua hàng hóa phổ biến theo giá thị trường. Buyer đặt giá tối đa chấp nhận; hệ thống khớp với lệnh bán theo phiên, các kết quả cùng nhóm hàng dùng chung một giá khớp. Lệnh đặt trong vòng {{rule:sessionCutoffMinutes}} phút trước giờ chạy phiên chờ phiên sau. Lệnh chưa khớp hết được chuyển sang phiên sau nếu còn hiệu lực.
 
-### Tham gia đấu giá lô chưa thu hoạch như thế nào?
-1. Chọn phiên theo loại cây, ngày thu hoạch dự kiến, giá khởi điểm và ảnh, video thực địa của nông hộ.
-2. Khóa **cọc tham gia** qua cổng thanh toán; chỉ sau đó mới được ra giá.
-3. Ra giá trực tuyến; mỗi lần ra giá phải cao hơn giá hiện tại ít nhất một bước giá.
-4. Hết giờ, người trả giá cao nhất thắng và phải ký hợp đồng bao tiêu trong 24 giờ.
+### Farmora có thu tiền cọc hay giữ hàng cho Buyer không?
+Không. Farmora không thu đặt cọc, không giữ tiền và không thu phí giữ hàng. Số lượng chỉ được tạm giữ trên lô cung ứng khi có kết quả đang chờ hai bên xác nhận hoặc đã thành giao dịch.
 
-Toàn bộ quy định: xem *Quy chế đấu giá nông sản*.
+## Sau khi có giao dịch
 
-### Điểm tin cậy sản lượng giúp đánh giá rủi ro thế nào?
-Rủi ro lớn nhất khi mua lô chưa thu hoạch là sản lượng thực tế không đạt cam kết. Hệ thống tính **điểm tin cậy sản lượng** (0–100%) từ ảnh vệ tinh vùng trồng (sức khỏe tán cây, diện tích thực tế), dữ liệu thời tiết lịch sử và nhật ký canh tác. Điểm hiện trên thẻ đấu giá; chỉ lô đạt từ 80% mới được mở phiên. Điểm càng cao, sản lượng dự báo càng đáng tin.
+### Buyer làm gì với bảng điều khoản và hợp đồng?
+Supplier hoàn thiện bảng điều khoản; Buyer xem và xác nhận, hoặc yêu cầu chỉnh sửa kèm lý do. Buyer không sửa trực tiếp và không thể đổi đơn giá hay số lượng đã chốt. Sau đó hai bên cùng xác nhận đã ký hợp đồng. Chi tiết nằm trong Quy định điều khoản, hợp đồng và vận chuyển.
 
-### Đặt hàng trước hoạt động thế nào và cọc bao nhiêu?
-Đặt hàng trước là mua lô chưa thu hoạch với **giá cố định** do nông hộ niêm yết:
-- Chọn số lượng trên lô có bật đặt hàng trước, xác nhận giá, rồi đặt cọc qua cổng thanh toán.
-- Tỷ lệ cọc do nông hộ đặt, **mặc định 20%** giá trị đơn (40% nếu điểm uy tín của người mua dưới 70). Cọc được giữ ở cổng thanh toán đối tác đến khi bàn giao hàng.
-- Doanh nghiệp theo dõi các mốc thu hoạch (bọc trái, thử độ đường, hái mẫu) qua ảnh và video nông hộ cập nhật.
+### Ai lo vận chuyển?
+Bên tổ chức vận chuyển và bên chịu chi phí theo hợp đồng. Bên tổ chức có thể tự bố trí xe hoặc thuê đơn vị vận tải bên ngoài, có thể tham khảo danh bạ đơn vị vận tải của Farmora. Farmora không điều xe và không đặt xe.
 
-### Đơn mua hàng đã thu hoạch phải cọc bao nhiêu?
-Người mua đặt cọc {{rule:depositPercent}}% giá trị đơn để xác nhận đơn; phần còn lại thanh toán khi nhận hàng.
+### Nghiệm thu hàng thế nào?
+Khi chuyến hàng đã đến, Buyer có {{rule:acceptanceWindowHours}} giờ để ghi nhận số lượng thực nhận, số lượng chấp nhận và từ chối theo tiêu chí trong hợp đồng. Từ chối hàng thì phải nêu lý do và nên kèm bằng chứng. Thiếu hụt trong dung sai {{rule:quantityTolerancePercent}}% không cần ghi sai lệch, trừ khi hợp đồng quy định khác.
 
-## Giữ hàng và hủy đơn
+### Hàng không đạt thì được xử lý thế nào?
+Buyer ghi nhận sai lệch kèm bằng chứng; Supplier phản hồi đồng ý hoặc phản đối. Hai bên tự thống nhất phương án; Coordinator có thể hỗ trợ. Farmora không tự quyết định bồi thường hay khấu trừ tiền.
 
-### Giữ hàng khi chọn mua bảo vệ người mua khỏi bị bán trùng thế nào?
-Khi bấm "Đặt giữ hàng" hoặc thắng thầu, số lượng đã chọn được giữ riêng cho bạn và màn hình hiện đồng hồ **{{rule:lockMinutes}} phút**. Trong thời gian này không ai khác mua được số lượng đó.
-- Đặt cọc xong trong {{rule:lockMinutes}} phút: đơn được xác nhận.
-- Hết giờ mà chưa đặt cọc: việc giữ tự hủy và hàng trở lại thị trường.
+### Thanh toán cho Supplier thế nào?
+Sau khi hai bên xác nhận đối soát, Buyer chuyển tiền trực tiếp cho Supplier theo điều khoản hợp đồng, rồi khai báo khoản đã trả trên Farmora kèm chứng từ. Khoản tiền chỉ được tính là đã thanh toán khi Supplier xác nhận đã nhận.
 
-### Hủy đơn và tiền cọc được xử lý thế nào?
-| Trường hợp | Xử lý |
-| :--- | :--- |
-| **Người mua tự hủy** sau khi đã chốt đặt hàng trước hoặc thắng đấu giá | Mất **100% tiền cọc**, chuyển cho nông hộ để bù chi phí giữ hàng; người mua bị trừ điểm uy tín. |
-| **Nông hộ tự hủy** hoặc bán cho người khác | Người mua được hoàn 100% tiền cọc **và nhận thêm khoản đền bằng 100% tiền cọc** (tổng 200%); nông hộ bị trừ điểm uy tín. |
-| **Thiên tai, dịch bệnh** được cơ quan chức năng xác nhận | Người mua được **hoàn 100% tiền cọc**; không bên nào bị phạt hay trừ điểm. |
-| **Sản lượng thực tế dưới 80% cam kết** | Người mua chọn nhận sản lượng thực tế với giá điều chỉnh, hoặc hủy đơn và nhận lại 100% tiền cọc. |
-
-Mức trừ điểm cụ thể: xem *Quy chế giữ hàng, đặt cọc và hủy đơn*.
-
-## Nghiệm thu và khiếu nại
-
-### Nghiệm thu hàng và áp dụng dung sai khi nhận hàng thế nào?
-1. Khi xe tới, tài xế báo đã đến và cửa sổ nghiệm thu bắt đầu: **2 giờ làm việc** với rau ăn lá, hàng rất dễ hỏng; **6 giờ làm việc** với trái cây thông thường.
-2. Đại diện doanh nghiệp cùng tài xế kiểm số thùng, cân lại, kiểm niêm phong và mã QR lô hàng.
-3. Áp dụng dung sai, ba mức tính riêng: tổng khuyết tật tối đa 10%, khuyết tật nặng (dập nát, thâm đen) tối đa 5%, thối hỏng tối đa 1%.
-   - Nằm trong cả ba mức: nhận hàng và thanh toán đủ, không được từ chối.
-   - Vượt bất kỳ mức nào (ví dụ dập nát 7% vượt mức 5%): nhận hàng và được trừ tiền phần vượt, hoặc từ chối lô hàng và mở tranh chấp.
-4. Hết cửa sổ nghiệm thu mà không phản hồi, đơn tự động được coi là nghiệm thu đạt.
-
-### Hàng giao bị hư quá mức cho phép thì người mua được bảo vệ thế nào?
-1. **Lập biên bản trên ứng dụng** trong cửa sổ nghiệm thu: ảnh, video chỗ hàng lỗi, nhiệt độ thùng xe lúc mở cửa và khối lượng cân hụt.
-2. **Tạm giữ khoản thanh toán còn lại:** phần tiền chưa giải ngân được cổng thanh toán đối tác giữ lại cho đến khi hòa giải xong.
-3. **Xác định bên có lỗi** (Điều phối viên quyết định trong 24 giờ làm việc):
-   - nhiệt độ thùng xe vượt dải {{rule:coldChainMin}}–{{rule:coldChainMax}}°C trong khi chở: **đơn vị vận tải** bồi thường;
-   - nhiệt độ ổn định nhưng hàng hư từ bên trong do hái sai kỹ thuật hoặc ủ kín: **nông hộ** bồi thường.
-
-   Tiền bồi thường được trừ từ khoản ký quỹ của bên có lỗi để trả lại cho doanh nghiệp.
-
-## Vận chuyển và trợ lý
-
-### Theo dõi xe và nhiệt độ khi vận chuyển thế nào?
-- **Vị trí:** xem vị trí xe và giờ đến dự kiến trên bản đồ.
-- **Nhiệt độ:** xe lạnh gửi nhiệt độ về hệ thống ít nhất 15 phút một lần; dải an toàn là {{rule:coldChainMin}}–{{rule:coldChainMax}}°C (hoặc dải riêng ghi trong Term Sheet).
-- **Cảnh báo:** nhiệt độ ra ngoài dải an toàn quá 15 phút thì tài xế, người mua và Điều phối viên đều nhận cảnh báo.
+## Hỗ trợ
 
 ### Trợ lý AI trên Farmora giúp được gì?
-Trợ lý trong khung chat ở góc phải màn hình có thể trả lời câu hỏi về quy định của Farmora và thao tác giúp trên trang theo yêu cầu, ví dụ mở danh sách đơn hàng, tìm nguồn hàng theo loại nông sản hay điền sẵn biểu mẫu nhu cầu. Với các thao tác có ràng buộc như đặt giữ hàng, đặt cọc hay ra giá, trợ lý luôn hỏi bạn xác nhận trước khi bấm.
+Trợ lý AI trả lời câu hỏi về quy định của Farmora dựa trên tài liệu chính thức và có thể giúp mở đúng trang hoặc thao tác trên trang khi được nhờ. Câu hỏi về một giao dịch cụ thể nên liên hệ đối tác qua tin nhắn hoặc Coordinator.

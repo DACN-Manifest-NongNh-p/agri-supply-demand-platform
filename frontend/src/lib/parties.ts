@@ -1,9 +1,8 @@
-// Directory of every buyer and producer on the market, so any area can open "who is this?" for a
-// name it shows. The two demo accounts (Hoa Phat as the producer, GreenBasket as the buyer) take their
+// Directory of every buyer and supplier on the market, so any area can open "who is this?" for a
+// name it shows. The two demo accounts (Hoa Phat as the supplier, GreenBasket as the buyer) take their
 // details from the profile the user edits, so what they publish there is what the other side sees.
 // Ids are slugs of the business name: the demo data refers to parties by name everywhere.
 import { useSyncExternalStore } from "react";
-import { producer as demoProducer } from "@/components/screens/Producer/data/mockProducer";
 import { buyer as demoBuyer } from "@/components/screens/Buyer/data/mockBuyer";
 import { producerProfile } from "@/components/screens/Buyer/data/producers";
 import {
@@ -16,7 +15,10 @@ import {
   type Visibility,
 } from "@/components/profile/profileStore";
 
-export type PartyRole = "buyer" | "producer";
+export type PartyRole = "buyer" | "supplier";
+
+/** The demo supplier account (the supplier area's SELF). */
+const demoSupplier = { name: "Hoa Phat Dragon Fruit Cooperative", region: "Ham Thuan Nam, Binh Thuan", products: ["Dragon fruit", "Mango", "Pomelo"] };
 
 export type Party = {
   id: string;
@@ -54,7 +56,7 @@ export const partyId = (name: string) =>
     .replace(/(^-|-$)/g, "");
 
 /** The accounts the demo user plays in the producer and buyer areas. */
-export const SELF_PRODUCER_ID = partyId(demoProducer.name);
+export const SELF_SUPPLIER_ID = partyId(demoSupplier.name);
 export const SELF_BUYER_ID = partyId(demoBuyer.name);
 
 type Seed = Omit<Party, "id" | "visibility" | "verified" | "rating" | "ratingCount" | "completedOrders" | "memberSince" | "certifications"> &
@@ -76,7 +78,7 @@ const BUYERS: Seed[] = [
 
 // Producers only the coordinator demo knows; the rest come with a track record (producers.ts).
 const EXTRA_PRODUCERS: { name: string; type: string; region: string; products: string[]; since: number; orders: number }[] = [
-  { name: demoProducer.name, type: "Cooperative", region: demoProducer.region, products: demoProducer.products, since: 2021, orders: 214 },
+  { name: demoSupplier.name, type: "Cooperative", region: demoSupplier.region, products: demoSupplier.products, since: 2021, orders: 214 },
   { name: "Thuan Nam Mango Growers", type: "Growers' group", region: "Thuan Nam, Binh Thuan", products: ["Mango"], since: 2022, orders: 131 },
   { name: "Ham Kiem Green Farm", type: "Family farm", region: "Ham Kiem, Binh Thuan", products: ["Dragon fruit"], since: 2023, orders: 52 },
   { name: "Green Hills Farm", type: "Family farm", region: "Tanh Linh, Binh Thuan", products: ["Mango"], since: 2025, orders: 11 },
@@ -96,7 +98,7 @@ const PRODUCERS: Seed[] = EXTRA_PRODUCERS.map((item) => {
   const track = producerProfile(item.name);
   const slug = partyId(item.name).split("-")[0];
   return {
-    role: "producer",
+    role: "supplier",
     name: item.name,
     type: item.type,
     region: item.region,
@@ -157,16 +159,16 @@ function withProfile(party: Party, profile: Profile): Party {
   };
 }
 
-const SELF_AREA: Record<string, ProfileArea> = { [SELF_PRODUCER_ID]: "producer", [SELF_BUYER_ID]: "buyer" };
+const SELF_AREA: Record<string, ProfileArea> = { [SELF_SUPPLIER_ID]: "supplier", [SELF_BUYER_ID]: "buyer" };
 
 let cache: { profiles: [Profile, Profile]; parties: Party[] } | null = null;
 
 function all(): Party[] {
-  const profiles: [Profile, Profile] = [getProfile("producer"), getProfile("buyer")];
+  const profiles: [Profile, Profile] = [getProfile("supplier"), getProfile("buyer")];
   if (cache && cache.profiles[0] === profiles[0] && cache.profiles[1] === profiles[1]) return cache.parties;
   const parties = BASE.map((party) => {
     const area = SELF_AREA[party.id];
-    return area ? withProfile(party, area === "producer" ? profiles[0] : profiles[1]) : party;
+    return area ? withProfile(party, area === "supplier" ? profiles[0] : profiles[1]) : party;
   });
   cache = { profiles, parties };
   return parties;
@@ -195,7 +197,7 @@ export function useParty(idOrName: string | undefined) {
 export function partyOrStub(name: string, role: PartyRole, parties = all()): Party {
   return (
     findParty(name, parties) ??
-    fromSeed({ role, name, type: role === "buyer" ? "Buyer" : "Producer", region: "", products: [], contactName: "", title: "", email: "", phone: "", address: "", taxId: "", website: "", volume: "", hectares: null, about: "", verified: false })
+    fromSeed({ role, name, type: role === "buyer" ? "Buyer" : "Supplier", region: "", products: [], contactName: "", title: "", email: "", phone: "", address: "", taxId: "", website: "", volume: "", hectares: null, about: "", verified: false })
   );
 }
 

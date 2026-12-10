@@ -78,7 +78,7 @@ export function MatchingSection() {
       title="Buy or sell at the market price, three times a day."
       intro="Buyers place buy orders with a maximum price, suppliers place sell orders from their lots with a minimum price. Three times a day Farmora matches them at one fair price per product group."
       points={[
-        "Sessions at 08:00, 11:00 and 14:00; the book closes 10 minutes before",
+        "Sessions at 08:00, 11:00 and 14:00; the book closes shortly before each run",
         "One clearing price per product, grade and zone, set by supply and demand",
         "Price first, then time: partial fills and several suppliers per order",
         "Your limit price stays private; only clearing prices are published",

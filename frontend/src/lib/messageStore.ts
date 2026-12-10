@@ -3,9 +3,9 @@
 // Drivers are never in a conversation: deliveries go through the coordinator (see docs/system).
 import { useEffect } from "react";
 import { createStore } from "./store";
-import { partyId, SELF_BUYER_ID, SELF_PRODUCER_ID } from "./parties";
+import { partyId, SELF_BUYER_ID, SELF_SUPPLIER_ID } from "./parties";
 
-export type ConversationContext = { kind: "offer" | "demand" | "order" | "batch"; id: string; label: string };
+export type ConversationContext = { kind: "demand" | "order" | "lot" | "transaction"; id: string; label: string };
 
 export type Message = {
   id: string;
@@ -33,7 +33,7 @@ const nextId = (prefix: string) => `${prefix}-${Date.now().toString(36).slice(-4
 function seed(): Conversation[] {
   const now = Date.now();
   const msg = (id: string, from: string, text: string, minutesAgo: number, read: string[]): Message => ({ id, from, text, at: now - minutesAgo * MINUTE, readBy: [from, ...read] });
-  const hoaPhat = SELF_PRODUCER_ID;
+  const hoaPhat = SELF_SUPPLIER_ID;
   const greenBasket = SELF_BUYER_ID;
   const saigonFresh = partyId("Saigon Fresh Kitchen");
   const lamHa = partyId("Lam Ha Avocado Cooperative");
@@ -65,9 +65,9 @@ function seed(): Conversation[] {
       id: "C-3",
       producer: "Lam Ha Avocado Cooperative",
       buyer: "GreenBasket Supermarkets",
-      context: { kind: "offer", id: "A-7", label: "Offer A-7 · 800 kg avocado" },
+      context: { kind: "demand", id: "DM-0572", label: "Demand DM-0572 · 800 kg avocado" },
       updatedAt: now - 110 * MINUTE,
-      messages: [msg("m6", lamHa, "We sent you an offer for D-572. Happy to adjust the carton size if your stores prefer 5 kg.", 110, [])],
+      messages: [msg("m6", lamHa, "We sent you a proposal for DM-0572. Happy to adjust the carton size if your stores prefer 5 kg.", 110, [])],
     },
   ];
 }
@@ -157,11 +157,11 @@ function simulate(now: number) {
     const last = conversation.messages.at(-1);
     if (!last || now - last.at < REPLY_MS) continue;
     // Only the demo accounts write by hand; the simulated party answers the last message once.
-    const fromSelf = last.from === SELF_PRODUCER_ID || last.from === SELF_BUYER_ID;
+    const fromSelf = last.from === SELF_SUPPLIER_ID || last.from === SELF_BUYER_ID;
     if (!fromSelf) continue;
     const other = last.from === partyId(conversation.producer) ? conversation.buyer : conversation.producer;
     const otherId = partyId(other);
-    if (otherId === SELF_PRODUCER_ID || otherId === SELF_BUYER_ID) continue;
+    if (otherId === SELF_SUPPLIER_ID || otherId === SELF_BUYER_ID) continue;
     sendMessage(conversation.id, other, REPLIES[conversation.messages.length % REPLIES.length]);
   }
 }

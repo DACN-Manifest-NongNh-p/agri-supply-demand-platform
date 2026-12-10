@@ -61,6 +61,19 @@ The API uses `KEYCLOAK_SYNC_CLIENT_ID` / `KEYCLOAK_SYNC_CLIENT_SECRET`, defaulti
 
 The login theme and realm/client are imported from files. Because the Keycloak database persists, editing the realm import JSON does not overwrite an existing realm. Use the Admin Console or `kcadm.sh` for live realm changes. The theme directory is mounted with caching disabled for local development, so CSS/JS edits can be checked by refreshing the browser.
 
+### Upgrading a realm created before the BRD alignment
+
+Older realms have the `PRODUCER` and `LOGISTICS` roles instead of `SUPPLIER`. On an existing Keycloak database, rebuild the role-assigner extension (`docker compose build keycloak`), then run:
+
+```powershell
+docker compose up -d keycloak
+docker compose exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password admin
+docker compose exec keycloak /opt/keycloak/bin/kcadm.sh create roles -r agri-platform -s name=SUPPLIER -s "description=Farm household, cooperative or business that supplies produce"
+docker compose exec keycloak /opt/keycloak/bin/kcadm.sh update users/profile -r agri-platform -f /opt/keycloak/user-profile.json
+```
+
+Then, for each former producer account, add `SUPPLIER` (`kcadm.sh add-roles -r agri-platform --uusername <user> --rolename SUPPLIER`) and set its `account_type` attribute to `SUPPLIER`. Former logistics accounts have no area any more and can be disabled. The API's Flyway migration `V4` converts the copies stored in `app_user` and the announcement audiences on its next start. The simplest alternative for a local machine is `docker compose down -v` followed by a fresh import (this deletes local users).
+
 ## 3. Start the Spring Boot API
 
 Open a terminal at `backend/` and run:
@@ -107,7 +120,7 @@ Vite uses strict port `5173`; open `http://localhost:5173`. Keycloak's client on
 
 A Farmora admin account is pre-provisioned for local development: username `farmora.admin`, temporary password `Admin@123` (you must change it on first login). See [Pre-provisioned admin account](../auth/README.md#pre-provisioned-admin-account), including the commands to create it on an existing database.
 
-From the landing page, **Log in** and **Sign Up** go directly to Keycloak. Registration includes the required Buyer / Producer / Logistics choice. Forgot Password uses Keycloak's reset flow; actual email delivery needs SMTP configuration.
+From the landing page, **Log in** and **Sign Up** go directly to Keycloak. Registration includes the required Buyer / Supplier choice. Forgot Password uses Keycloak's reset flow; actual email delivery needs SMTP configuration.
 
 ## Ports
 

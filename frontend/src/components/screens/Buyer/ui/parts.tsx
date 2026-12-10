@@ -218,7 +218,8 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 /** Audit trail, newest first (FR-B3-06: never edited after the fact). */
-export function History({ entries, title = "History" }: { entries: HistoryEntry[]; title?: string }) {
+export function History({ entries, title = "History", self = "BUYER" }: { entries: HistoryEntry[]; title?: string; /** Whose page it is: their entries read "You". */ self?: "BUYER" | "SUPPLIER" }) {
+  const actor = self === "BUYER" ? ACTOR : { ...ACTOR, BUYER: "Buyer", SUPPLIER: "You" };
   return (
     <section className="ph-card bf-history" aria-label={title}>
       <h2>{title}</h2>
@@ -227,7 +228,7 @@ export function History({ entries, title = "History" }: { entries: HistoryEntry[
           <li key={`${entry.at}-${index}`}>
             <time>{formatDateTime(entry.at)}</time>
             <span>
-              <strong>{ACTOR[entry.by]}</strong> · {ACTION_LABEL[entry.action] ?? entry.action}
+              <strong>{actor[entry.by]}</strong> · {ACTION_LABEL[entry.action] ?? entry.action}
               {entry.note && <small>{entry.note}</small>}
             </span>
           </li>

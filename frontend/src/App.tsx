@@ -1,15 +1,8 @@
-import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import LandingPage from './components/screens/LandingPage/LandingPage'
 import { LoginPage, SignUpPage } from './components/screens/Auth/AuthPages'
 import { AuthCallback, RequireRole } from './components/auth/routing'
 import { AUTH_CALLBACK_PATH } from './lib/keycloak'
-import ProducerLayout from './components/screens/Producer/ProducerLayout'
-import ProducerHome from './components/screens/Producer/ProducerHome'
-import BatchesPage from './components/screens/Producer/BatchesPage'
-import MarketDemandPage from './components/screens/Producer/MarketDemandPage'
-import ProducerOrdersPage from './components/screens/Producer/OrdersPage'
-import ProducerMessagesPage from './components/screens/Producer/MessagesPage'
 import BuyerMessagesPage from './components/screens/Buyer/MessagesPage'
 import BuyerLayout from './components/screens/Buyer/BuyerLayout'
 import BuyerHome from './components/screens/Buyer/BuyerHome'
@@ -24,25 +17,21 @@ import BuyOrderDetailPage from './components/screens/Buyer/BuyOrderDetailPage'
 import { TransactionsPage, TransactionDetailPage } from './components/screens/Buyer/TransactionsPage'
 import CompanyPage from './components/screens/Buyer/CompanyPage'
 import BuyerProfilePage from './components/screens/Buyer/ProfilePage'
-import ProducerProfilePage from './components/screens/Producer/ProfilePage'
-import NewBatchPage from './components/screens/Producer/NewBatchPage'
-import NewAuctionPage from './components/screens/Producer/NewAuctionPage'
 import BuyOrdersPage from './components/screens/Buyer/BuyOrdersPage'
 import BuyerAuctionsPage from './components/screens/Buyer/AuctionsPage'
 import BuyerAuctionDetailPage from './components/screens/Buyer/AuctionDetailPage'
-import ProducerAuctionsPage from './components/screens/Producer/AuctionsPage'
+import SupplierLayout from './components/screens/Supplier/SupplierLayout'
+import SupplierHome, { SupplierMessagesPage } from './components/screens/Supplier/HomePage'
+import SupplierProfilePage from './components/screens/Supplier/ProfilePage'
+import SupplierVerificationPage from './components/screens/Supplier/VerificationPage'
+import SupplierPlansPage from './components/screens/Supplier/PlansPage'
+import { LotsPage as SupplierLotsPage, LotFormPage as SupplierLotFormPage, LotDetailPage as SupplierLotDetailPage } from './components/screens/Supplier/LotsPages'
+import SupplierSellOrdersPage from './components/screens/Supplier/SellOrdersPage'
+import { DemandsPage as SupplierDemandsPage, DemandDetailPage as SupplierDemandDetailPage } from './components/screens/Supplier/DemandsPages'
+import { AuctionsPage as SupplierAuctionsPage, AuctionFormPage as SupplierAuctionFormPage, AuctionDetailPage as SupplierAuctionDetailPage } from './components/screens/Supplier/AuctionsPages'
+import { TransactionsPage as SupplierTransactionsPage, TransactionDetailPage as SupplierTransactionDetailPage } from './components/screens/Supplier/TransactionsPages'
 import CoordinatorLayout from './components/screens/Coordinator/CoordinatorLayout'
-import CoordinatorHome from './components/screens/Coordinator/CoordinatorHome'
-import MatchingPage from './components/screens/Coordinator/MatchingPage'
-import RequestsPage from './components/screens/Coordinator/RequestsPage'
-import RescuePage from './components/screens/Coordinator/RescuePage'
-import CoordinatorDeliveriesPage from './components/screens/Coordinator/DeliveriesPage'
-import LogisticsLayout from './components/screens/Logistics/LogisticsLayout'
-import LogisticsHome from './components/screens/Logistics/LogisticsHome'
-import OrdersPage from './components/screens/Logistics/OrdersPage'
-import TripsPage from './components/screens/Logistics/TripsPage'
-import FleetPage from './components/screens/Logistics/FleetPage'
-import AccountPage from './components/screens/Logistics/AccountPage'
+import { CasesPage, CoordinatorHome, LogisticsDirectoryPage, SessionsPage, TransactionsMonitorPage, VerificationQueuePage } from './components/screens/Coordinator/CoordinatorPages'
 import AdminLayout from './components/screens/Admin/AdminLayout'
 import AdminHome from './components/screens/Admin/AdminHome'
 import ContentPage from './components/screens/Admin/ContentPage'
@@ -52,18 +41,11 @@ import ProductsPage from './components/screens/Admin/ProductsPage'
 import UsersPage from './components/screens/Admin/UsersPage'
 import { ChatWidget } from './components/chatbot/ChatWidget'
 
-// Pulls in MapLibre (~1 MB), so it loads only when a delivery is opened.
-const DeliveryDetailPage = lazy(() => import('./components/screens/Producer/DeliveryDetailPage'))
-const BuyerDeliveryDetailPage = lazy(() => import('./components/screens/Buyer/DeliveryDetailPage'))
-const CoordinatorDeliveryDetailPage = lazy(() => import('./components/screens/Coordinator/DeliveryDetailPage'))
-const TripDetailPage = lazy(() => import('./components/screens/Logistics/TripDetailPage'))
-
-const deliveryFallback = <main className="ph-main"><p className="ph-empty">Loading delivery…</p></main>
-
-// /producer/calendar became /producer/batches; keep old links (and their ?batch=) working.
-function LegacyCalendarRedirect() {
+// The producer and logistics areas became the supplier area (BRD: Supplier role; carriers have no account).
+function LegacyProducerRedirect() {
   const location = useLocation()
-  return <Navigate to={`/producer/batches${location.search}`} replace />
+  const rest = location.pathname.replace(/^\/producer/, '').replace(/^\/(batches|calendar).*/, '/lots').replace(/^\/(orders|deliveries).*/, '/transactions').replace(/^\/demand.*/, '/demands')
+  return <Navigate to={`/supplier${rest}`} replace />
 }
 
 function App() {
@@ -74,34 +56,34 @@ function App() {
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path={AUTH_CALLBACK_PATH} element={<AuthCallback />} />
+        <Route path="/producer/*" element={<LegacyProducerRedirect />} />
+        <Route path="/logistics/*" element={<Navigate to="/" replace />} />
         <Route
-          path="/producer"
+          path="/supplier"
           element={
-            <RequireRole role="PRODUCER">
-              <ProducerLayout />
+            <RequireRole role="SUPPLIER">
+              <SupplierLayout />
             </RequireRole>
           }
         >
-          <Route index element={<ProducerHome />} />
-          <Route path="batches" element={<BatchesPage />} />
-          <Route path="batches/new" element={<NewBatchPage />} />
-          <Route path="auctions" element={<ProducerAuctionsPage />} />
-          <Route path="auctions/new" element={<NewAuctionPage />} />
-          <Route path="calendar" element={<LegacyCalendarRedirect />} />
-          <Route path="demand" element={<MarketDemandPage />} />
-          <Route path="orders" element={<ProducerOrdersPage />} />
-          <Route path="messages" element={<ProducerMessagesPage />} />
-          <Route path="profile" element={<ProducerProfilePage />} />
-          {/* Shipments are followed from Orders now; the old list link lands there. */}
-          <Route path="deliveries" element={<Navigate to="/producer/orders?tab=deliveries" replace />} />
-          <Route
-            path="deliveries/:id"
-            element={
-              <Suspense fallback={deliveryFallback}>
-                <DeliveryDetailPage />
-              </Suspense>
-            }
-          />
+          <Route index element={<SupplierHome />} />
+          <Route path="verification" element={<SupplierVerificationPage />} />
+          <Route path="plans" element={<SupplierPlansPage />} />
+          <Route path="lots" element={<SupplierLotsPage />} />
+          <Route path="lots/new" element={<SupplierLotFormPage />} />
+          <Route path="lots/:code" element={<SupplierLotDetailPage />} />
+          <Route path="lots/:code/edit" element={<SupplierLotFormPage />} />
+          <Route path="sell-orders" element={<SupplierSellOrdersPage />} />
+          <Route path="demands" element={<SupplierDemandsPage />} />
+          <Route path="demands/:code" element={<SupplierDemandDetailPage />} />
+          <Route path="auctions" element={<SupplierAuctionsPage />} />
+          <Route path="auctions/new" element={<SupplierAuctionFormPage />} />
+          <Route path="auctions/:code" element={<SupplierAuctionDetailPage />} />
+          <Route path="auctions/:code/edit" element={<SupplierAuctionFormPage />} />
+          <Route path="transactions" element={<SupplierTransactionsPage />} />
+          <Route path="transactions/:code" element={<SupplierTransactionDetailPage />} />
+          <Route path="messages" element={<SupplierMessagesPage />} />
+          <Route path="profile" element={<SupplierProfilePage />} />
         </Route>
         <Route
           path="/buyer"
@@ -132,15 +114,7 @@ function App() {
           <Route path="messages" element={<BuyerMessagesPage />} />
           {/* Old links from the reserve/deposit prototype. */}
           <Route path="supply/*" element={<Navigate to="/buyer/market" replace />} />
-          <Route path="deliveries" element={<Navigate to="/buyer/transactions" replace />} />
-          <Route
-            path="deliveries/:id"
-            element={
-              <Suspense fallback={deliveryFallback}>
-                <BuyerDeliveryDetailPage />
-              </Suspense>
-            }
-          />
+          <Route path="deliveries/*" element={<Navigate to="/buyer/transactions" replace />} />
         </Route>
         <Route
           path="/coordinator"
@@ -151,40 +125,12 @@ function App() {
           }
         >
           <Route index element={<CoordinatorHome />} />
-          <Route path="matching" element={<MatchingPage />} />
-          <Route path="requests" element={<RequestsPage />} />
-          <Route path="rescue" element={<RescuePage />} />
-          <Route path="deliveries" element={<CoordinatorDeliveriesPage />} />
-          <Route
-            path="deliveries/:id"
-            element={
-              <Suspense fallback={deliveryFallback}>
-                <CoordinatorDeliveryDetailPage />
-              </Suspense>
-            }
-          />
-        </Route>
-        <Route
-          path="/logistics"
-          element={
-            <RequireRole role="LOGISTICS">
-              <LogisticsLayout />
-            </RequireRole>
-          }
-        >
-          <Route index element={<LogisticsHome />} />
-          <Route path="orders" element={<OrdersPage />} />
-          <Route path="trips" element={<TripsPage />} />
-          <Route
-            path="trips/:id"
-            element={
-              <Suspense fallback={deliveryFallback}>
-                <TripDetailPage />
-              </Suspense>
-            }
-          />
-          <Route path="fleet" element={<FleetPage />} />
-          <Route path="account" element={<AccountPage />} />
+          <Route path="verification" element={<VerificationQueuePage />} />
+          <Route path="sessions" element={<SessionsPage />} />
+          <Route path="transactions" element={<TransactionsMonitorPage />} />
+          <Route path="cases" element={<CasesPage />} />
+          <Route path="logistics" element={<LogisticsDirectoryPage />} />
+          <Route path="*" element={<Navigate to="/coordinator" replace />} />
         </Route>
         <Route
           path="/admin"

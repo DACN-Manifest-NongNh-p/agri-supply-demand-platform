@@ -3,30 +3,32 @@ package com.agrisupply.platform.domain;
 import java.math.BigDecimal;
 
 /**
- * Operating rules an admin can change without a release. Each has a default, an allowed range,
+ * Operating rules (deadlines and limits of the B0–B8 flows) an admin can change without a release. Each has a default, an allowed range,
  * and the text the admin page shows. The frontend reads the current values from /api/public/site.
  */
 public enum PlatformRule {
-    AUTO_MATCH_MIN_SCORE("autoMatchMinScore", "Auto-match score", "%",
-            "Matches scoring at least this are held automatically; lower ones wait for a coordinator.", 75, 50, 100),
-    LOCK_MINUTES("lockMinutes", "Checkout lock", "min",
-            "Minutes a buyer has to pay the deposit after picking a batch; then the kilograms go back on the market.", 15, 1, 120),
-    DEPOSIT_PERCENT("depositPercent", "Deposit", "%",
-            "Share of the order value a buyer pays up front to confirm an order; the rest is paid on delivery.", 50, 10, 100),
-    SIGN_OFF_KG("signOffKg", "Sign-off quantity", "kg",
-            "Holds of this many kilograms or more need a coordinator's approval.", 3000, 100, 100000),
-    HOLD_HOURS("holdHours", "Hold length", "h",
-            "Hours a producer has to confirm a hold before it lapses.", 24, 1, 168),
-    HOLD_WARNING_HOURS("holdWarningHours", "Hold warning", "h",
-            "Warn the producer, buyer and coordinator when a hold has this many hours or less left.", 6, 1, 48),
-    DUE_SOON_DAYS("dueSoonDays", "Demand due soon", "days",
-            "A demand needed within this many days and not fully sourced is flagged.", 3, 1, 30),
-    SELL_SOON_DAYS("sellSoonDays", "Selling soon", "days",
-            "Unsold kilograms within this many days of their sell-by date are listed first.", 3, 1, 30),
-    COLD_CHAIN_MIN("coldChainMin", "Cold chain minimum", "°C",
-            "Lowest safe temperature for refrigerated shipments.", 2, -10, 15),
-    COLD_CHAIN_MAX("coldChainMax", "Cold chain maximum", "°C",
-            "Highest safe temperature for refrigerated shipments.", 8, 0, 25);
+    CONFIRMATION_HOURS("confirmationHours", "Match confirmation window", "h",
+            "CONFIRMATION_SLA_HOURS: hours both sides have to confirm a match result, an award or an allocation before it lapses (B3).", 24, 1, 168),
+    SESSION_CUTOFF_MINUTES("sessionCutoffMinutes", "Matching session cut-off", "min",
+            "MATCHING_SESSION_CUTOFF: orders placed less than this many minutes before a session run wait for the next session (B3.3).", 30, 5, 240),
+    TERM_SHEET_REVIEW_HOURS("termSheetReviewHours", "Term sheet review", "h",
+            "Hours a side has to complete or review the term sheet before the coordinator is reminded (B4).", 48, 1, 336),
+    CONTRACT_SIGNING_DAYS("contractSigningDays", "Contract confirmation", "days",
+            "Days both sides have to confirm the contract once the term sheet is agreed (B4).", 3, 1, 30),
+    TRANSPORT_PLAN_CONFIRM_HOURS("transportPlanConfirmHours", "Transport plan confirmation", "h",
+            "Hours the other side has to confirm or answer a proposed transportation plan (B5).", 24, 1, 168),
+    ACCEPTANCE_WINDOW_HOURS("acceptanceWindowHours", "Acceptance window", "h",
+            "Hours after arrival the buyer has to record delivery and acceptance (B7).", 24, 1, 168),
+    QUANTITY_TOLERANCE_PERCENT("quantityTolerancePercent", "Quantity tolerance", "%",
+            "Default shortfall allowed without a recorded discrepancy; the term sheet can change it (B4, B7).", 3, 0, 20),
+    DISCREPANCY_RESPONSE_HOURS("discrepancyResponseHours", "Discrepancy response", "h",
+            "Hours the supplier has to agree with or dispute an acceptance result (B7).", 48, 1, 336),
+    SETTLEMENT_CONFIRM_HOURS("settlementConfirmHours", "Settlement confirmation", "h",
+            "Hours both sides have to confirm the settlement amount (B8).", 72, 1, 720),
+    PAYMENT_REMINDER_DAYS("paymentReminderDays", "Payment reminder", "days",
+            "Days before a payment obligation is due that both sides are reminded (B8).", 2, 0, 30),
+    MAX_EVIDENCE_FILE_SIZE_MB("maxEvidenceFileSizeMb", "Evidence file size", "MB",
+            "MAX_EVIDENCE_FILE_SIZE_MB: largest file accepted as a document or evidence.", 10, 1, 100);
 
     private final String key;
     private final String label;

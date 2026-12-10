@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Farmora AI service", lifespan=lifespan)
 
-Role = Literal["public", "producer", "buyer", "coordinator", "logistics", "admin"]
+Role = Literal["public", "supplier", "buyer", "coordinator", "admin"]
 
 
 @app.get("/health")

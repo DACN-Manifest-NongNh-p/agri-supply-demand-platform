@@ -25,7 +25,7 @@ flowchart LR
         subgraph KC["Keycloak · realm agri-platform"]
             Forms["Farmora login / register theme"]
             Listener["farmora-role-assigner<br/>(REGISTER event)"]
-            Roles["Realm roles<br/>BUYER · PRODUCER · LOGISTICS<br/>COORDINATOR · ADMIN"]
+            Roles["Realm roles<br/>BUYER · SUPPLIER<br/>COORDINATOR · ADMIN"]
         end
         DB[(PostgreSQL)]
     end
@@ -60,22 +60,22 @@ sequenceDiagram
     User->>FE: Select Sign Up
     FE->>KC: Registration request (Authorization Code + PKCE)
     KC-->>User: Register form incl. "How will you use Farmora?"
-    User->>KC: Submit profile, password, account_type = PRODUCER
+    User->>KC: Submit profile, password, account_type = SUPPLIER
     KC->>DB: Create user with attribute account_type
     KC->>L: REGISTER event
-    L->>L: account_type in {BUYER, PRODUCER, LOGISTICS}?
-    L->>DB: Grant realm role PRODUCER
+    L->>L: account_type in {BUYER, SUPPLIER}?
+    L->>DB: Grant realm role SUPPLIER
     KC-->>FE: Redirect with authorization code
     FE->>KC: Exchange code using PKCE verifier
-    KC-->>FE: Tokens (realm_access.roles contains PRODUCER)
+    KC-->>FE: Tokens (realm_access.roles contains SUPPLIER)
 ```
 
 Step by step:
 
 1. **Sign Up** in the SPA calls `keycloak.register()`, which redirects the browser to Keycloak's registration page with a PKCE challenge.
-2. Keycloak renders the Farmora-themed form. Besides the standard fields, it shows the required `account_type` radio group (Buyer / Producer / Logistics) defined in `docker/keycloak/user-profile.json`.
+2. Keycloak renders the Farmora-themed form. Besides the standard fields, it shows the required `account_type` radio group (Buyer / Supplier) defined in `docker/keycloak/user-profile.json`.
 3. On submit, Keycloak validates the input (the value must be one of the three options), creates the user, and stores `account_type` as a user attribute.
-4. Keycloak fires a `REGISTER` event. The `farmora-role-assigner` listener reads `account_type` and, if it is `BUYER`, `PRODUCER`, or `LOGISTICS`, grants the realm role with the same name. Any other value is logged and ignored, so `ADMIN` and `COORDINATOR` can never be self-assigned.
+4. Keycloak fires a `REGISTER` event. The `farmora-role-assigner` listener reads `account_type` and, if it is `BUYER` or `SUPPLIER`, grants the realm role with the same name. Any other value is logged and ignored, so `ADMIN` and `COORDINATOR` can never be self-assigned.
 5. Keycloak redirects back to `http://localhost:5173/` with an authorization code. `keycloak-js` exchanges it for tokens using the PKCE verifier.
 6. Because the role was granted before the tokens were issued, the very first access token already contains the role. The user is signed in immediately and can call role-protected APIs.
 
@@ -101,7 +101,7 @@ sequenceDiagram
     FE->>API: Request with Authorization: Bearer <access_token>
     API->>KC: Discover issuer keys (JWKS, cached by Spring)
     API->>API: Validate signature, issuer, expiry
-    API->>API: KeycloakRoleConverter: roles to ROLE_BUYER, ROLE_PRODUCER, ...
+    API->>API: KeycloakRoleConverter: roles to ROLE_BUYER, ROLE_SUPPLIER, ...
     alt Role allowed by @PreAuthorize / hasRole
         API-->>FE: 200 JSON response
     else Missing role
@@ -130,8 +130,9 @@ The frontend initializes Keycloak once in `frontend/src/main.tsx` using `check-s
 Keycloak registration collects username, password, email, first name, last name, and the required `account_type` choice:
 
 - `BUYER`
-- `PRODUCER`
-- `LOGISTICS`
+- `SUPPLIER`
+
+There is no logistics account: transport partners are entries in the coordinator's directory, not users (BR-B5-06).
 
 The choices are a Keycloak User Profile attribute, configured in `docker/keycloak/user-profile.json`. They are user-category metadata, not Keycloak permissions. The profile file is separate from the realm-import directory and must be applied once to each realm; see [local setup](../setup/README.md).
 
@@ -144,9 +145,8 @@ Permissions come from realm roles in the `agri-platform` realm (not `master`). T
 | Role | Who | Responsibilities | How the account gets the role |
 | --- | --- | --- | --- |
 | `BUYER` | External user | Buys agricultural products | Self-registration (automatic) |
-| `PRODUCER` | External user: producer or cooperative | Supplies products | Self-registration (automatic) |
-| `LOGISTICS` | External user: logistics provider | Delivers orders | Self-registration (automatic) |
-| `COORDINATOR` | Farmora operations staff (business side) | Coordinates supply, demand, and delivery; handles operational incidents | Granted by an `ADMIN`; cannot be self-registered |
+| `SUPPLIER` | External user: farm household, cooperative or business | Supplies products | Self-registration (automatic) |
+| `COORDINATOR` | Farmora operations staff (business side) | Verifies suppliers, production areas and buyers; monitors matching sessions and transactions; keeps the logistics directory; handles cases | Granted by an `ADMIN`; cannot be self-registered |
 | `ADMIN` | Farmora system administrator | Manages the platform: site content and configuration without code changes, staff accounts and roles | Pre-provisioned account; cannot be self-registered |
 
 The application `ADMIN` role is **not** the Keycloak administrator. The `admin` user in the `master` realm manages Keycloak itself (realms, clients, themes); an `agri-platform` user with the `ADMIN` role manages Farmora business data. Keep them as separate accounts.
@@ -154,14 +154,14 @@ The application `ADMIN` role is **not** the Keycloak administrator. The `admin` 
 Keycloak puts a user's realm roles in the access token claim `realm_access.roles`. `KeycloakRoleConverter` maps each one to a Spring authority `ROLE_<name>`, so controllers use:
 
 ```java
-@PreAuthorize("hasRole('PRODUCER')")
+@PreAuthorize("hasRole('SUPPLIER')")
 ```
 
-or URL rules in `SecurityConfig` such as `.requestMatchers("/api/producer/**").hasRole("PRODUCER")`. The frontend can call `hasRole("BUYER")` from `frontend/src/lib/keycloak.ts` to show or hide UI, but only the backend check is a security boundary.
+or URL rules in `SecurityConfig` such as `.requestMatchers("/api/supplier/**").hasRole("SUPPLIER")`. The frontend can call `hasRole("BUYER")` from `frontend/src/lib/keycloak.ts` to show or hide UI, but only the backend check is a security boundary.
 
 ### Automatic role at registration
 
-The custom event listener `farmora-role-assigner` (`docker/keycloak/extensions/role-assigner`) runs on Keycloak `REGISTER` events. It reads the `account_type` chosen on the form and grants the realm role with the same name. Only `BUYER`, `PRODUCER`, and `LOGISTICS` can be self-assigned; `COORDINATOR` and `ADMIN` are granted by an admin. The role is granted once, so editing `account_type` later does not change permissions.
+The custom event listener `farmora-role-assigner` (`docker/keycloak/extensions/role-assigner`) runs on Keycloak `REGISTER` events. It reads the `account_type` chosen on the form and grants the realm role with the same name. Only `BUYER` and `SUPPLIER` can be self-assigned; `COORDINATOR` and `ADMIN` are granted by an admin. The role is granted once, so editing `account_type` later does not change permissions.
 
 The listener is packaged into the Keycloak image by `docker/keycloak/Dockerfile` (`docker compose build keycloak`) and enabled by `eventsListeners` in the realm import. On an existing realm, enable it once:
 
@@ -195,7 +195,7 @@ The realm import creates one application admin for local development:
 
 On first login Keycloak requires a new password (`UPDATE_PASSWORD`), so `Admin@123` only works once per environment. This is **not** the Keycloak console login (`admin` / `admin` in the `master` realm).
 
-The account is defined under `users` in `docker/keycloak/realms/agri-platform-realm.json`, so it only exists on a fresh import. On a database that already has the realm, create it once:
+The admin account is not in the realm import (`docker/keycloak/realms/agri-platform-realm.json` only seeds `farmora.supplier`, `farmora.buyer` and `farmora.coordinator`). Create it once per Keycloak database:
 
 ```powershell
 docker compose exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password admin
@@ -208,7 +208,7 @@ To reset a forgotten admin password, run the `set-password` command again.
 
 The temporary password is committed on purpose for local development only. For any shared or production environment, create admins with the same commands but pass the password from an environment variable, and never commit it.
 
-**Why staff accounts are not asked for `account_type`:** `account_type` is required on the registration form, and Keycloak's *Verify Profile* required action would otherwise force every user missing it (including staff created by an admin) to pick Buyer / Producer / Logistics on login. The realm therefore disables `VERIFY_PROFILE` in `requiredActions`; registration still enforces `account_type`. On an existing realm, disable it once under **Authentication → Required actions → Verify Profile**, or:
+**Why staff accounts are not asked for `account_type`:** `account_type` is required on the registration form, and Keycloak's *Verify Profile* required action would otherwise force every user missing it (including staff created by an admin) to pick Buyer / Supplier on login. The realm therefore disables `VERIFY_PROFILE` in `requiredActions`; registration still enforces `account_type`. On an existing realm, disable it once under **Authentication → Required actions → Verify Profile**, or:
 
 ```powershell
 docker compose exec keycloak /opt/keycloak/bin/kcadm.sh update authentication/required-actions/VERIFY_PROFILE -r agri-platform -s enabled=false
@@ -230,33 +230,31 @@ After login or registration Keycloak redirects to `/auth/callback` (allowed by t
 
 | Role | Home after login |
 | --- | --- |
-| `PRODUCER` | `/producer` |
+| `SUPPLIER` | `/supplier` |
 | `BUYER` | `/buyer` |
 | `COORDINATOR` | `/coordinator` |
-| `LOGISTICS` | `/logistics` |
 | `ADMIN` | `/admin` (see [admin docs](../admin/README.md)) |
 
 Protected routes are wrapped in `<RequireRole role="...">`:
 
 - not signed in: redirect to Keycloak login, then back to the same page;
-- signed in without the role: a "This area is for producers" (or "buyers", "coordinators", "logistics providers") page that shows who is signed in and with which account type, a button to that account's own dashboard (for example "Go to Buyer dashboard"), and **Switch account** (signs out so another account can sign in).
+- signed in without the role: a "This area is for suppliers" (or "buyers", "coordinators") page that shows who is signed in and with which account type, a button to that account's own dashboard (for example "Go to Buyer dashboard"), and **Switch account** (signs out so another account can sign in).
 
 ```mermaid
 flowchart LR
-    Visit["Open /producer/…"] --> Auth{"Signed in?"}
+    Visit["Open /supplier/…"] --> Auth{"Signed in?"}
     Auth -- "no" --> KC["Keycloak login"] --> CB["/auth/callback?returnTo=…"] --> Visit
-    Auth -- "yes" --> Role{"Has PRODUCER?"}
-    Role -- "yes" --> Page["Producer page"]
+    Auth -- "yes" --> Role{"Has SUPPLIER?"}
+    Role -- "yes" --> Page["Supplier page"]
     Role -- "no" --> Denied["No-access page"]
     Landing["Log in on landing page"] --> KC2["Keycloak login"] --> CB2["/auth/callback"] --> Home{"Role home?"}
-    Home -- "PRODUCER" --> PH["/producer"]
+    Home -- "SUPPLIER" --> SH["/supplier"]
     Home -- "BUYER" --> BH["/buyer"]
     Home -- "COORDINATOR" --> CH["/coordinator"]
-    Home -- "LOGISTICS" --> LH["/logistics"]
     Home -- "other" --> L["/"]
 ```
 
-When signed in, the landing page nav shows a **Dashboard** link to the user's role home. These checks only shape the UI; the API enforces roles separately (see above). Add a role's area by adding it to `ROLE_HOMES` in `keycloak.ts` and wrapping its routes in `RequireRole`.
+When signed in, the landing page nav shows a **Dashboard** link to the user's role home. Old `/producer/*` links redirect to `/supplier`, and `/logistics/*` redirects to the landing page. These checks only shape the UI; the API enforces roles separately (see above). Add a role's area by adding it to `ROLE_HOMES` in `keycloak.ts` and wrapping its routes in `RequireRole`.
 
 ## Current API security
 

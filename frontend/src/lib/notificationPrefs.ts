@@ -4,9 +4,9 @@
 import { createStore } from "./store";
 import { getKeycloakUsername } from "./keycloak";
 
-export type NotifyArea = "producer" | "buyer" | "coordinator" | "logistics";
+export type NotifyArea = "supplier" | "buyer" | "coordinator";
 export type NotifyChannel = "in_app" | "email" | "sms" | "zalo";
-export type NotifyEvent = "offer" | "offer_reply" | "message" | "order" | "hold" | "spoilage" | "coordinator";
+export type NotifyEvent = "match" | "procurement" | "message" | "transaction" | "deadline" | "verification" | "coordinator";
 
 export const CHANNEL_LABEL: Record<NotifyChannel, string> = {
   in_app: "In the app",
@@ -16,21 +16,20 @@ export const CHANNEL_LABEL: Record<NotifyChannel, string> = {
 };
 
 export const EVENT_LABEL: Record<NotifyEvent, { label: string; hint: string }> = {
-  offer: { label: "New offers", hint: "A producer offers a batch, or a buyer reserves yours." },
-  offer_reply: { label: "Answers to offers", hint: "Accepted, declined, or new terms proposed." },
+  match: { label: "Results to confirm", hint: "A matching session, auction allocation or award needs your confirmation." },
+  procurement: { label: "Demands, proposals and bids", hint: "A new demand fits you, a proposal or bid arrives, or a negotiation round is answered." },
   message: { label: "Messages", hint: "Someone writes to you in Messages." },
-  order: { label: "Order updates", hint: "Confirmed, picked up, delivered, problems on the way." },
-  hold: { label: "Deadlines", hint: "A hold or offer is about to run out." },
-  spoilage: { label: "Freshness alerts", hint: "A batch is close to its sell-by date or a sensor reads out of range." },
-  coordinator: { label: "From Farmora", hint: "Coordinator requests and platform announcements." },
+  transaction: { label: "Transaction steps", hint: "Term sheet, contract, transportation plan, shipment, acceptance, settlement and payment." },
+  deadline: { label: "Deadlines", hint: "A confirmation, review or payment deadline is close." },
+  verification: { label: "Verification", hint: "Your identity, production area or business verification is decided." },
+  coordinator: { label: "From Farmora", hint: "Coordinator cases and platform announcements." },
 };
 
-/** Events each area can get; buyers never get freshness alerts on batches they do not own, and so on. */
+/** Events each area can get. */
 export const AREA_EVENTS: Record<NotifyArea, NotifyEvent[]> = {
-  producer: ["offer", "offer_reply", "message", "order", "hold", "spoilage", "coordinator"],
-  buyer: ["offer", "offer_reply", "message", "order", "hold", "coordinator"],
-  coordinator: ["offer", "order", "hold", "spoilage", "coordinator"],
-  logistics: ["order", "coordinator"],
+  supplier: ["match", "procurement", "message", "transaction", "deadline", "verification", "coordinator"],
+  buyer: ["match", "procurement", "message", "transaction", "deadline", "verification", "coordinator"],
+  coordinator: ["verification", "transaction", "coordinator"],
 };
 
 export type NotifyPrefs = {
@@ -44,12 +43,12 @@ export type NotifyPrefs = {
 };
 
 const DEFAULT_CHANNELS: Record<NotifyEvent, NotifyChannel[]> = {
-  offer: ["in_app", "email"],
-  offer_reply: ["in_app", "email"],
+  match: ["in_app", "email"],
+  procurement: ["in_app", "email"],
   message: ["in_app"],
-  order: ["in_app", "email"],
-  hold: ["in_app", "sms"],
-  spoilage: ["in_app", "sms"],
+  transaction: ["in_app", "email"],
+  deadline: ["in_app", "sms"],
+  verification: ["in_app", "email"],
   coordinator: ["in_app"],
 };
 

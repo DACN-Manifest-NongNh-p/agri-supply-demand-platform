@@ -39,42 +39,42 @@
     },
     {
       "id": "f0a7a000-0000-4000-8000-000000000301",
-      "username": "producer.hoaphat",
+      "username": "supplier.hoaphat",
       "email": "hoaphat@farmora.test",
       "emailVerified": true,
       "firstName": "Phat",
       "lastName": "Nguyen Van",
       "enabled": true,
       "createdTimestamp": 1768521600000,
-      "attributes": { "account_type": ["PRODUCER"] },
+      "attributes": { "account_type": ["SUPPLIER"] },
       "credentials": [{ "type": "password", "value": "Test@1234", "temporary": false }],
-      "realmRoles": ["default-roles-agri-platform", "PRODUCER"]
+      "realmRoles": ["default-roles-agri-platform", "SUPPLIER"]
     },
     {
       "id": "f0a7a000-0000-4000-8000-000000000302",
-      "username": "producer.thuannam",
+      "username": "supplier.thuannam",
       "email": "thuannam@farmora.test",
       "emailVerified": true,
       "firstName": "Lan",
       "lastName": "Huynh Thi",
       "enabled": true,
       "createdTimestamp": 1772323200000,
-      "attributes": { "account_type": ["PRODUCER"] },
+      "attributes": { "account_type": ["SUPPLIER"] },
       "credentials": [{ "type": "password", "value": "Test@1234", "temporary": false }],
-      "realmRoles": ["default-roles-agri-platform", "PRODUCER"]
+      "realmRoles": ["default-roles-agri-platform", "SUPPLIER"]
     },
     {
       "id": "f0a7a000-0000-4000-8000-000000000303",
-      "username": "producer.lamha",
+      "username": "supplier.lamha",
       "email": "lamha@farmora.test",
       "emailVerified": false,
       "firstName": "Bao",
       "lastName": "K'Ho",
       "enabled": true,
       "createdTimestamp": 1792800000000,
-      "attributes": { "account_type": ["PRODUCER"] },
+      "attributes": { "account_type": ["SUPPLIER"] },
       "credentials": [{ "type": "password", "value": "Test@1234", "temporary": false }],
-      "realmRoles": ["default-roles-agri-platform", "PRODUCER"]
+      "realmRoles": ["default-roles-agri-platform", "SUPPLIER"]
     },
     {
       "id": "f0a7a000-0000-4000-8000-000000000401",
@@ -116,32 +116,6 @@
       "realmRoles": ["default-roles-agri-platform", "BUYER"]
     },
     {
-      "id": "f0a7a000-0000-4000-8000-000000000501",
-      "username": "logistics.delta",
-      "email": "delta.dispatch@farmora.test",
-      "emailVerified": true,
-      "firstName": "Tuan",
-      "lastName": "Vo Quoc",
-      "enabled": true,
-      "createdTimestamp": 1768867200000,
-      "attributes": { "account_type": ["LOGISTICS"] },
-      "credentials": [{ "type": "password", "value": "Test@1234", "temporary": false }],
-      "realmRoles": ["default-roles-agri-platform", "LOGISTICS"]
-    },
-    {
-      "id": "f0a7a000-0000-4000-8000-000000000502",
-      "username": "logistics.southline",
-      "email": "southline.dispatch@farmora.test",
-      "emailVerified": true,
-      "firstName": "Hung",
-      "lastName": "Le Van",
-      "enabled": true,
-      "createdTimestamp": 1774915200000,
-      "attributes": { "account_type": ["LOGISTICS"] },
-      "credentials": [{ "type": "password", "value": "Test@1234", "temporary": false }],
-      "realmRoles": ["default-roles-agri-platform", "LOGISTICS"]
-    },
-    {
       "id": "f0a7a000-0000-4000-8000-000000000601",
       "username": "coop.mientay",
       "email": "mientay.coop@farmora.test",
@@ -150,9 +124,9 @@
       "lastName": "Tran Van",
       "enabled": true,
       "createdTimestamp": 1775520000000,
-      "attributes": { "account_type": ["PRODUCER"] },
+      "attributes": { "account_type": ["SUPPLIER"] },
       "credentials": [{ "type": "password", "value": "Test@1234", "temporary": false }],
-      "realmRoles": ["default-roles-agri-platform", "PRODUCER", "BUYER"]
+      "realmRoles": ["default-roles-agri-platform", "SUPPLIER", "BUYER"]
     },
     {
       "id": "f0a7a000-0000-4000-8000-000000000701",

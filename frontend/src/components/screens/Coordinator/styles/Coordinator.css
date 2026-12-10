@@ -2685,3 +2685,32 @@
     bottom: 12px;
   }
 }
+
+/* ===== Coordinator overview tiles (BRD rework) ===== */
+.co-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.co-tile {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.co-tile strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.co-tile span {
+  color: var(--ph-muted, #6b7280);
+  font-size: 0.86rem;
+}
+.co-tile:hover {
+  border-color: var(--ph-accent, #2f7d4f);
+}
+.coordinator-area .at-table tr.is-selected td {
+  background: color-mix(in srgb, var(--ph-accent, #2f7d4f) 9%, transparent);
+}

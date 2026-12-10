@@ -27,7 +27,7 @@ import com.agrisupply.platform.repository.AppUserRepository;
 public class UserService {
 
     /** Keycloak realm roles that mean something in Farmora; default-roles-*, offline_access etc. are left out. */
-    private static final Set<String> APP_ROLES = Set.of("BUYER", "PRODUCER", "LOGISTICS", "COORDINATOR", "ADMIN");
+    private static final Set<String> APP_ROLES = Set.of("BUYER", "SUPPLIER", "COORDINATOR", "ADMIN");
 
     private final AppUserRepository repository;
     private final KeycloakUserDirectory directory;

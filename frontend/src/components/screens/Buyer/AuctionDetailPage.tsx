@@ -77,7 +77,7 @@ export default function AuctionDetailPage() {
         title={auction.name}
         summary={
           <>
-            <PartyLink name={auction.supplier} role="producer" /> · {auction.crop}, {auction.variety}, {GRADE_LABEL[auction.grade]}
+            <PartyLink name={auction.supplier} role="supplier" /> · {auction.crop}, {auction.variety}, {GRADE_LABEL[auction.grade]}
           </>
         }
         actions={<Pill tone={AUCTION_TONE[auction.status]}>{AUCTION_LABEL[auction.status]}</Pill>}

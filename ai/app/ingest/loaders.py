@@ -16,16 +16,17 @@ RULE_PATTERN = re.compile(r"\{\{rule:(\w+)\}\}")
 
 # Same defaults as PlatformRule in the Spring API; used when the API cannot be reached.
 DEFAULT_RULES: dict[str, Decimal] = {
-    "autoMatchMinScore": Decimal(75),
-    "lockMinutes": Decimal(15),
-    "depositPercent": Decimal(50),
-    "signOffKg": Decimal(3000),
-    "holdHours": Decimal(24),
-    "holdWarningHours": Decimal(6),
-    "dueSoonDays": Decimal(3),
-    "sellSoonDays": Decimal(3),
-    "coldChainMin": Decimal(2),
-    "coldChainMax": Decimal(8),
+    "confirmationHours": Decimal(24),
+    "sessionCutoffMinutes": Decimal(30),
+    "termSheetReviewHours": Decimal(48),
+    "contractSigningDays": Decimal(3),
+    "transportPlanConfirmHours": Decimal(24),
+    "acceptanceWindowHours": Decimal(24),
+    "quantityTolerancePercent": Decimal(3),
+    "discrepancyResponseHours": Decimal(48),
+    "settlementConfirmHours": Decimal(72),
+    "paymentReminderDays": Decimal(2),
+    "maxEvidenceFileSizeMb": Decimal(10),
 }
 
 

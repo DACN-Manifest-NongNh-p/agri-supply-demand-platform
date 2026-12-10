@@ -66,7 +66,7 @@ export function isKeycloakAuthenticated() {
   return Boolean(keycloak.authenticated);
 }
 
-export type AppRole = "BUYER" | "PRODUCER" | "LOGISTICS" | "COORDINATOR" | "ADMIN";
+export type AppRole = "BUYER" | "SUPPLIER" | "COORDINATOR" | "ADMIN";
 
 // UI-only check; the backend enforces the same roles from the access token.
 export function hasRole(role: AppRole) {
@@ -85,10 +85,9 @@ export function getKeycloakIdentity() {
 
 /** Roles that have their own area in the app, in priority order, with the area's home path. */
 const ROLE_HOMES: { role: AppRole; path: string }[] = [
-  { role: "PRODUCER", path: "/producer" },
+  { role: "SUPPLIER", path: "/supplier" },
   { role: "BUYER", path: "/buyer" },
   { role: "COORDINATOR", path: "/coordinator" },
-  { role: "LOGISTICS", path: "/logistics" },
   { role: "ADMIN", path: "/admin" },
 ];
 

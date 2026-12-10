@@ -27,7 +27,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.agrisupply.platform.config.KeycloakRoleConverter;
 import com.agrisupply.platform.config.SecurityConfig;
+import com.agrisupply.platform.dto.CatalogDtos.Catalog;
 import com.agrisupply.platform.service.AnnouncementService;
+import com.agrisupply.platform.service.CatalogService;
 import com.agrisupply.platform.service.PlatformRuleService;
 import com.agrisupply.platform.service.ProductService;
 import com.agrisupply.platform.service.SiteContentService;
@@ -55,7 +57,10 @@ class SiteControllerSecurityTest {
     @MockitoBean
     private AnnouncementService announcements;
 
-    private static final String RULES_BODY = "{\"values\":{\"holdHours\":12}}";
+    @MockitoBean
+    private CatalogService catalog;
+
+    private static final String RULES_BODY = "{\"values\":{\"confirmationHours\":12}}";
 
     @Test
     void anyoneCanReadTheSite() throws Exception {
@@ -66,6 +71,13 @@ class SiteControllerSecurityTest {
         when(announcements.live()).thenReturn(List.of());
 
         mvc.perform(get("/api/public/site")).andExpect(status().isOk());
+    }
+
+    @Test
+    void anyoneCanReadTheCatalog() throws Exception {
+        when(catalog.catalog()).thenReturn(new Catalog(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        mvc.perform(get("/api/public/catalog")).andExpect(status().isOk());
     }
 
     @Test

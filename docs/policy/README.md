@@ -9,11 +9,11 @@ anything under `_original/` or other `_` folders) is read by the indexing pipeli
 ---
 id: auction-rules                 # stable, unique; used as the source id in citations
 title: Quy chế đấu giá            # shown when the assistant cites the document
-audience: [producer, buyer]       # roles allowed to retrieve it: public, producer, buyer, coordinator, logistics, admin
+audience: [supplier, buyer]       # roles allowed to retrieve it: public, supplier, buyer, coordinator, admin
 lang: vi
 version: 1.0
 effective_date: 2026-11-05
-rules: [lockMinutes]              # live operating rules used in the text (see below)
+rules: [confirmationHours]        # live operating rules used in the text (see below)
 ---
 
 # Title (one H1 per file)
@@ -29,11 +29,11 @@ rules: [lockMinutes]              # live operating rules used in the text (see b
 
   | Topic | Owner |
   |---|---|
-  | Roles, platform scope, transfer of risk, location privacy | `terms-of-use.md` |
-  | Auctions (pre-harvest and price decay) | `auction-rules.md` |
-  | Holds, deposits, cancellation, credit score | `hold-and-cancellation.md` |
-  | Grades, shelf life, spoilage risk, cold chain, defect tolerance | `freshness-standards.md` |
-  | Handover milestones, acceptance window, liability, rescue rerouting | `delivery-responsibility.md` |
+  | Roles, platform scope, what Farmora does not do, data access | `terms-of-use.md` |
+  | Supplier, production area and buyer verification (B0, B0-Buyer) | `verification.md` |
+  | Procurement, auction and order matching (B3, B3.1–B3.3) | `trading-mechanisms.md` |
+  | Term sheet, contract, transportation planning and tracking (B4–B6) | `contract-and-transport.md` |
+  | Delivery, acceptance, discrepancies, settlement and payment (B7–B8) | `acceptance-and-settlement.md` |
 
 - **Self-contained sections.** Each H3 is retrieved on its own, so name the subject again instead of
   writing "như trên" or "mục này".
@@ -44,12 +44,14 @@ rules: [lockMinutes]              # live operating rules used in the text (see b
 
   | Key | Meaning | Default |
   |---|---|---|
-  | `lockMinutes` | Minutes a buyer has to pay the deposit after picking a batch | 15 |
-  | `depositPercent` | Deposit on a normal (harvested) order, % of order value | 50 |
-  | `holdHours` | Hours a producer has to confirm a hold | 24 |
-  | `holdWarningHours` | Hours left on a hold when everyone is warned | 6 |
-  | `signOffKg` | Holds of this many kg or more need a coordinator | 3000 |
-  | `autoMatchMinScore` | Matches scoring at least this % are held automatically | 75 |
-  | `dueSoonDays` | A demand needed within this many days is flagged | 3 |
-  | `sellSoonDays` | Unsold kg within this many days of sell-by are listed first | 3 |
-  | `coldChainMin` / `coldChainMax` | Safe temperature range for refrigerated trucks, °C | 2 / 8 |
+  | `confirmationHours` | Hours both sides have to confirm a match result, award or allocation | 24 |
+  | `sessionCutoffMinutes` | Orders placed this close to a session run wait for the next one | 30 |
+  | `termSheetReviewHours` | Hours to complete or review the term sheet | 48 |
+  | `contractSigningDays` | Days both sides have to confirm the contract | 3 |
+  | `transportPlanConfirmHours` | Hours to confirm or answer a transportation plan | 24 |
+  | `acceptanceWindowHours` | Hours after arrival the buyer has to record acceptance | 24 |
+  | `quantityTolerancePercent` | Shortfall allowed without a recorded discrepancy, % | 3 |
+  | `discrepancyResponseHours` | Hours the supplier has to answer an acceptance result | 48 |
+  | `settlementConfirmHours` | Hours both sides have to confirm the settlement | 72 |
+  | `paymentReminderDays` | Days before a payment is due that both sides are reminded | 2 |
+  | `maxEvidenceFileSizeMb` | Largest document or evidence file, MB | 10 |

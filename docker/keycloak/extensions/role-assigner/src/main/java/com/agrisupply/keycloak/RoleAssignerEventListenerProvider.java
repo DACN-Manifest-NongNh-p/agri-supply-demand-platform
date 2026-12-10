@@ -21,7 +21,7 @@ import org.keycloak.models.UserModel;
 public class RoleAssignerEventListenerProvider implements EventListenerProvider {
 
     static final String ACCOUNT_TYPE_ATTRIBUTE = "account_type";
-    static final Set<String> SELF_SERVICE_ROLES = Set.of("BUYER", "PRODUCER", "LOGISTICS");
+    static final Set<String> SELF_SERVICE_ROLES = Set.of("BUYER", "SUPPLIER");
 
     private static final Logger LOG = Logger.getLogger(RoleAssignerEventListenerProvider.class);
 

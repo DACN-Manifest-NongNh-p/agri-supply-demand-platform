@@ -300,5 +300,4 @@ export type SupplierTransaction = {
   deliveryTerms: string;
   status: TransactionStatus;
   createdAt: number;
-  deliveryId?: string;
 };

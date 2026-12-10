@@ -9,15 +9,13 @@ Every password is `Test@1234` (not temporary). Ids are fixed so they match the r
 | `admin.quan` | ADMIN | Admin area: content, rules, products, announcements, Users page and Keycloak sync |
 | `coord.ha` | COORDINATOR | Coordinator area (Le Thu Ha in the demo data) |
 | `coord.khoa` | COORDINATOR | Coordinator who has never signed in (empty sign-in times on the Users page) |
-| `producer.hoaphat` | PRODUCER | Producer area (Hoa Phat Dragon Fruit Cooperative) |
-| `producer.thuannam` | PRODUCER | Second producer (Thuan Nam Mango Growers) |
-| `producer.lamha` | PRODUCER | New sign-up, email not verified, never signed in |
+| `supplier.hoaphat` | SUPPLIER | Supplier area (Hoa Phat Dragon Fruit Cooperative) |
+| `supplier.thuannam` | SUPPLIER | Second supplier (Thuan Nam Mango Growers) |
+| `supplier.lamha` | SUPPLIER | New sign-up, email not verified, never signed in |
 | `buyer.greenbasket` | BUYER | Buyer area (GreenBasket Supermarkets) |
 | `buyer.bepviet` | BUYER | Second buyer (Bep Viet restaurants) |
 | `buyer.locked` | BUYER | Disabled account: Keycloak refuses the login |
-| `logistics.delta` | LOGISTICS | Logistics area (Delta Cold Chain) |
-| `logistics.southline` | LOGISTICS | Second carrier (SouthLine Logistics) |
-| `coop.mientay` | PRODUCER, BUYER | Two roles: lands on `/producer`, can also open `/buyer` |
+| `coop.mientay` | SUPPLIER, BUYER | Two roles: lands on `/supplier`, can also open `/buyer` |
 | `pending.norole` | none | Signed up but holds no Farmora role: every area shows "no access" |
 
 ## Import

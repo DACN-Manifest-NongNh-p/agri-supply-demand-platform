@@ -1,5 +1,5 @@
 // Typed commands for trying the page actions before the model is connected, e.g.
-// `go /producer/batches; click New batch; type 3 Mango`. The model replaces this parser later;
+// `go /supplier/lots; click New supply lot; type 3 Mango`. The model replaces this parser later;
 // the actions underneath stay the same.
 import { runAction, type ActionContext, type AgentAction } from "./actions";
 import { elementForRef, findByLabel, formatSnapshot, takeSnapshot } from "./snapshot";

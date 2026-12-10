@@ -3,10 +3,12 @@ import { Outlet, useLocation } from "react-router-dom";
 import { BuyerTopBar } from "./sections/BuyerTopBar";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
-import { SELF, startBuyerClock } from "./model/store";
+import { applyVerificationDecisions, SELF, startBuyerClock } from "./model/store";
+import { useVerificationRequests } from "@/lib/verificationStore";
+import { startFulfilmentClock } from "@/lib/fulfilmentStore";
 import { VerificationBanner } from "./ui/parts";
 // The buyer area reuses the producer styles (same layout, cards and palette) and adds its own.
-import "../Producer/styles/ProducerHome.css";
+import "@/styles/workspace.css";
 import "./styles/Buyer.css";
 import "./styles/BuyerFlow.css";
 import "./styles/BuyOrders.css";
@@ -16,8 +18,15 @@ export default function BuyerLayout() {
   const location = useLocation();
   useMessageSimulation();
 
+  const requests = useVerificationRequests();
+  // The coordinator decides in the shared queue (possibly in another tab); apply what was decided.
+  useEffect(() => {
+    applyVerificationDecisions(requests);
+  }, [requests]);
+
   useEffect(() => {
     startBuyerClock();
+    startFulfilmentClock();
   }, []);
 
   // Router navigation does not scroll on its own: jump to #section links, otherwise to the top.

@@ -53,8 +53,7 @@ export function RequireRole({ role, children }: { role: AppRole; children: React
 
 const AUDIENCE: Record<AppRole, string> = {
   BUYER: "buyers",
-  PRODUCER: "producers",
-  LOGISTICS: "logistics providers",
+  SUPPLIER: "suppliers",
   COORDINATOR: "coordinators",
   ADMIN: "administrators",
 };
@@ -62,8 +61,7 @@ const AUDIENCE: Record<AppRole, string> = {
 /** How a role is named in a sentence ("a buyer account"). */
 const ACCOUNT: Record<AppRole, string> = {
   BUYER: "Buyer",
-  PRODUCER: "Producer",
-  LOGISTICS: "Logistics provider",
+  SUPPLIER: "Supplier",
   COORDINATOR: "Coordinator",
   ADMIN: "Administrator",
 };

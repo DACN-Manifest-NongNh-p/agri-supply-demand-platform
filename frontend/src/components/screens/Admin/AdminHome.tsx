@@ -4,8 +4,9 @@ import { Link } from "react-router-dom";
 import { getPublic } from "@/lib/api";
 import { useSite } from "@/lib/site";
 import { CONTENT_FIELDS } from "@/lib/siteContent";
-import { deliveries, demands, market, requests } from "../Coordinator/data/mockCoordinator";
-import { openOf } from "../Buyer/data/demands";
+import { isOpenRequest, useVerificationRequests } from "@/lib/verificationStore";
+import { stageOf, useFulfilmentState } from "@/lib/fulfilmentStore";
+import { useBuyerData } from "../Buyer/model/store";
 import { KEYCLOAK_CONSOLE } from "./data/adminApi";
 
 type Tile = { icon: LucideIcon; label: string; value: string; note: string; to: string };
@@ -13,6 +14,9 @@ type Tile = { icon: LucideIcon; label: string; value: string; note: string; to: 
 /** What the admin manages, how far it is from the defaults, and the platform at a glance. */
 export default function AdminHome() {
   const site = useSite();
+  const requests = useVerificationRequests();
+  const { records, cases } = useFulfilmentState();
+  const buyer = useBuyerData();
   const [health, setHealth] = useState<"checking" | "up" | "down">("checking");
 
   useEffect(() => {
@@ -36,10 +40,10 @@ export default function AdminHome() {
 
   // The platform at a glance, from the demo data the role areas run on.
   const platform = [
-    { label: "Open demands", value: demands.filter((demand) => demand.neededByDay >= 0).length },
-    { label: "Batches with open kilograms", value: market.filter((batch) => openOf(batch) > 0).length },
-    { label: "Shipments on the road", value: deliveries.filter((delivery) => delivery.step < 3).length },
-    { label: "Requests for coordinators", value: requests.length },
+    { label: "Open procurement demands", value: buyer.demands.filter((demand) => ["PUBLISHED", "CLOSED", "UNDER_EVALUATION"].includes(demand.status)).length },
+    { label: "Transactions in progress", value: Object.values(records).filter((record) => stageOf(record) !== "COMPLETED").length },
+    { label: "Verifications waiting", value: requests.filter(isOpenRequest).length },
+    { label: "Open coordinator cases", value: cases.filter((item) => item.status === "OPEN").length },
   ];
 
   return (
@@ -96,7 +100,7 @@ export default function AdminHome() {
         <section className="ph-card ad-panel" aria-labelledby="users-title">
           <h2 id="users-title">Users and roles</h2>
           <p className="ad-muted">
-            Accounts, passwords and roles (producer, buyer, coordinator, logistics, admin) are managed in Keycloak. Coordinator and admin roles can only be
+            Accounts, passwords and roles (supplier, buyer, coordinator, admin) are managed in Keycloak. Coordinator and admin roles can only be
             granted there.
           </p>
           <a href={KEYCLOAK_CONSOLE} target="_blank" rel="noreferrer" className="ph-btn">

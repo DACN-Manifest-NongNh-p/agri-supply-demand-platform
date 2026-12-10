@@ -2,10 +2,9 @@
 // Kept in this browser until the backend stores profiles; every component reading it updates together.
 import { useSyncExternalStore } from "react";
 import { getKeycloakIdentity, getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
-import { producer } from "@/components/screens/Producer/data/mockProducer";
 import { buyer } from "@/components/screens/Buyer/data/mockBuyer";
 
-export type ProfileArea = "buyer" | "producer";
+export type ProfileArea = "buyer" | "supplier";
 
 /** Details the owner can show to the other side of the market or keep for Farmora and the coordinator. */
 export type ProfileField =
@@ -35,7 +34,7 @@ export const PROFILE_FIELD_LABEL: Record<ProfileField, string> = {
   about: "About",
 };
 
-/** True = buyers and producers can see it; false = only you, the coordinator and Farmora see it. */
+/** True = buyers and suppliers can see it; false = only you, the coordinator and Farmora see it. */
 export type Visibility = Record<ProfileField, boolean>;
 
 export const DEFAULT_VISIBILITY: Visibility = {
@@ -63,7 +62,7 @@ export type Profile = {
     name: string;
     type: string;
     region: string;
-    /** Growing area in hectares (producers); null until filled in. */
+    /** Growing area in hectares (suppliers); null until filled in. */
     hectares: number | null;
     products: string[];
     about: string;
@@ -73,7 +72,7 @@ export type Profile = {
     website: string;
     /** How much the farm sells or the company buys, in the owner's words ("about 20 t a month"). */
     volume: string;
-    /** VietGAP, GlobalGAP, organic… (producers). */
+    /** VietGAP, GlobalGAP, organic… (suppliers). */
     certifications: string[];
   };
   /** Which details the other side of the market sees. */
@@ -97,19 +96,19 @@ function blank(): Profile {
 
 function defaults(area: ProfileArea): Profile {
   if (isKeycloakAuthenticated()) return blank();
-  if (area === "producer") {
+  if (area === "supplier") {
     return {
-      name: producer.contact,
+      name: "Nguyen Thi Hoa",
       title: "Cooperative manager",
       email: "hoa@hoaphat.coop",
       phone: "0912 345 678",
       photo: null,
       org: {
-        name: producer.name,
+        name: "Hoa Phat Dragon Fruit Cooperative",
         type: "Cooperative",
-        region: producer.region,
-        hectares: producer.hectares,
-        products: producer.products,
+        region: "Ham Thuan Nam, Binh Thuan",
+        hectares: 42,
+        products: ["Dragon fruit", "Mango", "Pomelo"],
         about: "Family cooperative growing VietGAP dragon fruit, mango and pomelo for supermarkets and exporters.",
         address: "Hamlet 3, Ham Thuan Nam, Binh Thuan",
         taxId: "3400 112 857",
@@ -205,15 +204,15 @@ export function isIncomplete(profile: Profile) {
 
 /** Details still empty, in the words the reminder banner uses ("company name", "phone"…). */
 export function missingFields(area: ProfileArea, profile: Profile) {
-  const org = area === "producer" ? "farm" : "company";
+  const org = area === "supplier" ? "farm" : "company";
   const checks: [boolean, string][] = [
     [!profile.org.name.trim(), `${org} name`],
     [!profile.title.trim(), "job title"],
     [!profile.phone.trim(), "phone"],
-    [!profile.org.region.trim(), area === "producer" ? "growing region" : "office address"],
-    [profile.org.products.length === 0, area === "producer" ? "crops" : "products you buy"],
+    [!profile.org.region.trim(), area === "supplier" ? "growing region" : "office address"],
+    [profile.org.products.length === 0, area === "supplier" ? "crops" : "products you buy"],
     [!profile.org.address.trim(), "business address"],
-    [!profile.org.volume.trim(), area === "producer" ? "typical harvest volume" : "typical order volume"],
+    [!profile.org.volume.trim(), area === "supplier" ? "typical harvest volume" : "typical order volume"],
   ];
   return checks.filter(([empty]) => empty).map(([, label]) => label);
 }

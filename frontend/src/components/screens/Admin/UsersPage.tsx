@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, ExternalLink, RefreshCw, Search } from "lucide-react";
 import { KEYCLOAK_CONSOLE, keycloakUserUrl, listUsers, syncUsers, type AppUser } from "./data/adminApi";
 
-const ACCOUNT_LABEL: Record<string, string> = { BUYER: "Buyer", PRODUCER: "Producer", LOGISTICS: "Logistics provider" };
+const ACCOUNT_LABEL: Record<string, string> = { BUYER: "Buyer", SUPPLIER: "Supplier" };
 
 const when = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : null;

@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { conversationsOf, markRead, openConversation, otherSide, sendMessage, unreadIn, useConversations } from "@/lib/messageStore";
 import { partyId, useParties } from "@/lib/parties";
 import { PartyLink } from "@/components/parties/PartyLink";
-import "@/components/offers/offers.css";
+import "@/components/parties/parties.css";
 
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const dayAndTime = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -12,11 +12,11 @@ const dayAndTime = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-
 const when = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clock.format(at) : dayAndTime.format(at));
 
 /**
- * Messages between producers and buyers: one conversation per pair (and per offer or demand when it
+ * Messages between suppliers and buyers: one conversation per pair (and per offer or demand when it
  * was started from one). Both sides see the same thread. Deliveries are not discussed with drivers
  * here: problems on the road go to the coordinator.
  */
-export function MessagesPage({ area, self }: { area: "producer" | "buyer"; self: string }) {
+export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self: string }) {
   const all = useConversations();
   const parties = useParties();
   const [params, setParams] = useSearchParams();
@@ -33,7 +33,7 @@ export function MessagesPage({ area, self }: { area: "producer" | "buyer"; self:
   });
   const selectedId = params.get("c");
   const selected = mine.find((item) => item.id === selectedId);
-  const otherRole = area === "producer" ? "buyer" : "producer";
+  const otherRole = area === "supplier" ? "buyer" : "supplier";
   const others = parties.filter((party) => party.role === otherRole);
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export function MessagesPage({ area, self }: { area: "producer" | "buyer"; self:
 
   const start = (name: string) => {
     if (!name) return;
-    const id = area === "producer" ? openConversation(self, name) : openConversation(name, self);
+    const id = area === "supplier" ? openConversation(self, name) : openConversation(name, self);
     setStarting("");
     select(id);
   };
@@ -61,7 +61,7 @@ export function MessagesPage({ area, self }: { area: "producer" | "buyer"; self:
       <section className="ph-page-head">
         <div>
           <p className="ph-eyebrow">Messages</p>
-          <h1>Talk to {area === "producer" ? "buyers" : "producers"}</h1>
+          <h1>Talk to {area === "supplier" ? "buyers" : "suppliers"}</h1>
           <p className="ph-hello-summary">
             Agree on packing, timing and quality before you confirm. Price and quantity changes belong in the offer itself, so both sides have a record.
           </p>

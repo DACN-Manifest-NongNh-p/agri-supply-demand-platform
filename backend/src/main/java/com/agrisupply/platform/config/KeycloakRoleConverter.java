@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Keycloak puts the user's realm roles in the {@code realm_access.roles} claim.
  * Each role becomes a {@code ROLE_<name>} authority so that
- * {@code @PreAuthorize("hasRole('BUYER')")} and {@code hasRole("PRODUCER")} rules work.
+ * {@code @PreAuthorize("hasRole('BUYER')")} and {@code hasRole("SUPPLIER")} rules work.
  * Roles are assigned by admins (or trusted backend code) in Keycloak, never by the user.
  */
 @Component

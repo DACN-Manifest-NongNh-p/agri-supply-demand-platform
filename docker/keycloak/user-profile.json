@@ -76,15 +76,14 @@
       "displayName": "How will you use Farmora?",
       "validations": {
         "options": {
-          "options": ["BUYER", "PRODUCER", "LOGISTICS"]
+          "options": ["BUYER", "SUPPLIER"]
         }
       },
       "annotations": {
         "inputType": "select-radiobuttons",
         "inputOptionLabels": {
           "BUYER": "Buyer",
-          "PRODUCER": "Producer / Cooperative",
-          "LOGISTICS": "Logistics provider"
+          "SUPPLIER": "Supplier (farm / cooperative)"
         }
       },
       "required": {

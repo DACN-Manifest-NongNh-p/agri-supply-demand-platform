@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { KeyRound, LogOut, UserRound, type LucideIcon } from "lucide-react";
+import { KeyRound, LogOut, RotateCcw, UserRound, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { isKeycloakAuthenticated, logoutFromKeycloak, openAccountConsole } from "@/lib/keycloak";
+import { resetDemoData } from "@/lib/persist";
 import { Avatar } from "./Avatar";
 import { useProfile, type ProfileArea } from "./profileStore";
 import "./profile.css";
@@ -87,13 +88,24 @@ export function ProfileMenu({ area, roleLabel, links = [] }: Props) {
             )}
           </div>
 
-          {authenticated && (
-            <div className="pf-panel-list pf-panel-foot">
+          <div className="pf-panel-list pf-panel-foot">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                if (!window.confirm("Reset the demo? Every supplier, buyer, verification and transaction change made in this browser is cleared.")) return;
+                resetDemoData();
+                window.location.reload();
+              }}
+            >
+              <RotateCcw size={16} /> Reset demo data
+            </button>
+            {authenticated && (
               <button type="button" role="menuitem" onClick={() => void logoutFromKeycloak()}>
                 <LogOut size={16} /> Log out
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>

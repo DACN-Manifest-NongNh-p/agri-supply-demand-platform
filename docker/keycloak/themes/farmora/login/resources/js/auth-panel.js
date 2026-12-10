@@ -8,7 +8,7 @@
     signup: {
       label: "Join Farmora",
       heading: "Good things grow together.",
-      description: "Join the network connecting agricultural supply, demand, and logistics.",
+      description: "Join the network connecting verified suppliers and buyers of agricultural produce.",
     },
     reset: {
       label: "Reset your Farmora password",

@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Camera, Check, Eye, EyeOff, KeyRound, Mail, Phone, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePartyParam } from "@/components/parties/usePartyParam";
-import { SELF_BUYER_ID, SELF_PRODUCER_ID } from "@/lib/parties";
+import { SELF_BUYER_ID, SELF_SUPPLIER_ID } from "@/lib/parties";
 import { NotificationSettings } from "@/components/notifications/NotificationSettings";
 import { getKeycloakUsername, isKeycloakAuthenticated, openAccountConsole } from "@/lib/keycloak";
 import { Avatar } from "./Avatar";
@@ -71,7 +71,7 @@ function Shown({ field, profile, onChange }: { field: ProfileField; profile: Pro
       type="button"
       className={on ? "pf-vis is-public" : "pf-vis"}
       aria-pressed={on}
-      title={on ? "Buyers and producers can see this. Click to keep it private." : "Only you and Farmora coordinators see this. Click to publish it."}
+      title={on ? "Buyers and suppliers can see this. Click to keep it private." : "Only you and Farmora coordinators see this. Click to publish it."}
       onClick={() => onChange(field, !on)}
     >
       {on ? <Eye size={12} /> : <EyeOff size={12} />} {on ? "Public" : "Private"}
@@ -205,7 +205,7 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
           <section className="ph-card pf-section" aria-labelledby="pf-personal">
             <h2 id="pf-personal">Personal details</h2>
             <p className="ph-muted pf-hint">
-              Use <strong>Public</strong> / <strong>Private</strong> to choose what buyers and producers see on your card. Private details are shared
+              Use <strong>Public</strong> / <strong>Private</strong> to choose what buyers and suppliers see on your card. Private details are shared
               with the other side only once you have a confirmed order together; coordinators always see them.
             </p>
             <div className="ph-field-row">
@@ -215,7 +215,7 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
               </label>
               <label className="ph-field">
                 <span>Job title</span>
-                <input value={draft.title} placeholder={area === "producer" ? "e.g. Farm owner" : "e.g. Purchasing manager"} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
+                <input value={draft.title} placeholder={area === "supplier" ? "e.g. Farm owner" : "e.g. Purchasing manager"} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
               </label>
             </div>
             <div className="ph-field-row">
@@ -235,19 +235,19 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
             <div className="ph-field-row">
               <label className="ph-field">
                 <span>{orgLabel} name</span>
-                <input value={draft.org.name} placeholder={area === "producer" ? "e.g. Hoa Phat Cooperative" : "e.g. GreenBasket Supermarkets"} onChange={(event) => editOrg({ name: event.target.value })} autoComplete="organization" />
+                <input value={draft.org.name} placeholder={area === "supplier" ? "e.g. Hoa Phat Cooperative" : "e.g. GreenBasket Supermarkets"} onChange={(event) => editOrg({ name: event.target.value })} autoComplete="organization" />
               </label>
               <label className="ph-field">
                 <span>Type</span>
-                <input value={draft.org.type} placeholder={area === "producer" ? "Cooperative, family farm…" : "Retail chain, wholesaler, factory…"} onChange={(event) => editOrg({ type: event.target.value })} />
+                <input value={draft.org.type} placeholder={area === "supplier" ? "Cooperative, family farm…" : "Retail chain, wholesaler, factory…"} onChange={(event) => editOrg({ type: event.target.value })} />
               </label>
             </div>
-            <div className={area === "producer" ? "ph-field-row" : "ph-field-row pf-row-single"}>
+            <div className={area === "supplier" ? "ph-field-row" : "ph-field-row pf-row-single"}>
               <label className="ph-field">
-                <span>{area === "producer" ? "Growing region" : "Head office"}</span>
-                <input value={draft.org.region} placeholder={area === "producer" ? "District, province" : "Address of the main office"} onChange={(event) => editOrg({ region: event.target.value })} />
+                <span>{area === "supplier" ? "Growing region" : "Head office"}</span>
+                <input value={draft.org.region} placeholder={area === "supplier" ? "District, province" : "Address of the main office"} onChange={(event) => editOrg({ region: event.target.value })} />
               </label>
-              {area === "producer" && (
+              {area === "supplier" && (
                 <label className="ph-field">
                   <Label text="Growing area (ha)" field="hectares" profile={draft} onChange={setShown} />
                   <input
@@ -261,7 +261,7 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
               )}
             </div>
             <div className="ph-field">
-              <Label text={area === "producer" ? "What you grow" : "What you usually buy"} field="products" profile={draft} onChange={setShown} />
+              <Label text={area === "supplier" ? "What you grow" : "What you usually buy"} field="products" profile={draft} onChange={setShown} />
               <ProductTags products={draft.org.products} onChange={(products) => editOrg({ products })} />
             </div>
             <label className="ph-field">
@@ -288,11 +288,11 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
                 <input value={draft.org.website} placeholder="e.g. hoaphat.coop" onChange={(event) => editOrg({ website: event.target.value })} autoComplete="url" />
               </label>
               <label className="ph-field">
-                <Label text={area === "producer" ? "Typical harvest volume" : "Typical order volume"} field="volume" profile={draft} onChange={setShown} />
-                <input value={draft.org.volume} placeholder={area === "producer" ? "e.g. about 25 t a month in season" : "e.g. 40–60 t a month"} onChange={(event) => editOrg({ volume: event.target.value })} />
+                <Label text={area === "supplier" ? "Typical harvest volume" : "Typical order volume"} field="volume" profile={draft} onChange={setShown} />
+                <input value={draft.org.volume} placeholder={area === "supplier" ? "e.g. about 25 t a month in season" : "e.g. 40–60 t a month"} onChange={(event) => editOrg({ volume: event.target.value })} />
               </label>
             </div>
-            {area === "producer" && (
+            {area === "supplier" && (
               <div className="ph-field">
                 <Label text="Certifications" field="certifications" profile={draft} onChange={setShown} />
                 <ProductTags products={draft.org.certifications} onChange={(certifications) => editOrg({ certifications })} />
@@ -359,14 +359,14 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
             </p>
             <ul className="pf-vis-list">
               {(Object.keys(draft.visibility) as ProfileField[])
-                .filter((field) => area === "producer" || (field !== "hectares" && field !== "certifications"))
+                .filter((field) => area === "supplier" || (field !== "hectares" && field !== "certifications"))
                 .map((field) => (
                   <li key={field}>
                     {PROFILE_FIELD_LABEL[field]} <Shown field={field} profile={draft} onChange={setShown} />
                   </li>
                 ))}
             </ul>
-            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => openParty(area === "producer" ? SELF_PRODUCER_ID : SELF_BUYER_ID, area)}>
+            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => openParty(area === "supplier" ? SELF_SUPPLIER_ID : SELF_BUYER_ID, area)}>
               <Eye size={15} /> Preview my card
             </button>
           </section>

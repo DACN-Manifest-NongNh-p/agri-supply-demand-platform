@@ -47,24 +47,26 @@ There are two different "admin" logins. They are easy to mix up.
 | --- | --- | --- | --- |
 | Overview | `/admin` | Nothing (it reports: API status, what differs from the defaults, platform figures, link to Keycloak) | — |
 | Site content | `/admin/content` | Titles, texts and button labels of the landing page, grouped as on the page | Landing page |
-| Announcements | `/admin/announcements` | Banners with a message, tone (information, warning, urgent), audiences and an optional start and end | Top of the producer, buyer, coordinator and logistics areas; floating at the bottom of the public site |
-| Operating rules | `/admin/rules` | Thresholds used by matching, holds, alerts and the cold chain | Coordinator matching, holds, alerts and Needs action; delivery temperature |
-| Products | `/admin/products` | The catalog: English and Vietnamese name, category, cold chain, sort order, available or off | Product dropdowns for buyers and producers; sheet imports |
+| Announcements | `/admin/announcements` | Banners with a message, tone (information, warning, urgent), audiences and an optional start and end | Top of the supplier, buyer and coordinator areas; floating at the bottom of the public site |
+| Operating rules | `/admin/rules` | Deadlines and limits of the B3–B8 flows | Confirmation deadlines, session cut-off, term sheet, contract, transport plan, acceptance, settlement and payment reminders; evidence upload size |
+| Products | `/admin/products` | The crop catalog: English and Vietnamese name, category, sort order, available or off | Product dropdowns for buyers and suppliers; sheet imports |
 | Users | `/admin/users` | Nothing (read-only list of every account: name, email, account type, roles, registered, last visit, disabled; search; **Sync from Keycloak**; link to each user in Keycloak) | — |
 
 ### Operating rules
 
 | Key | Rule | Default | Allowed | Used by |
 | --- | --- | --- | --- | --- |
-| `autoMatchMinScore` | Auto-match score | 75 % | 50–100 | Matches below it wait for a coordinator |
-| `lockMinutes` | Checkout lock | 15 min | 1–120 | How long a batch a buyer picked stays locked for them while they pay the deposit |
-| `depositPercent` | Deposit | 50 % | 10–100 | Share of the order value paid up front to confirm an order; the rest is due on delivery |
-| `signOffKg` | Sign-off quantity | 3,000 kg | 100–100,000 | Holds this large wait for a coordinator |
-| `holdHours` | Hold length | 24 h | 1–168 | Time a producer has to confirm a hold |
-| `holdWarningHours` | Hold warning | 6 h | 1–48 | "Hold expiring" alerts and Needs action. Must be shorter than the hold length. |
-| `dueSoonDays` | Demand due soon | 3 days | 1–30 | "Still short" alerts, Needs action, unmet demand in red |
-| `sellSoonDays` | Selling soon | 3 days | 1–30 | Coordinator's unsold supply |
-| `coldChainMin` / `coldChainMax` | Cold chain min / max | 2 / 8 °C | −10–15 / 0–25 | Delivery temperature. The minimum must be below the maximum. |
+| `confirmationHours` | Match confirmation window | 24 h | 1–168 | Both sides confirm a match result, award or allocation (B3) |
+| `sessionCutoffMinutes` | Matching session cut-off | 30 min | 5–240 | Orders placed this close to a session run wait for the next (B3.3) |
+| `termSheetReviewHours` | Term sheet review | 48 h | 1–336 | Before the coordinator is reminded (B4) |
+| `contractSigningDays` | Contract confirmation | 3 days | 1–30 | Both sides confirm the contract (B4) |
+| `transportPlanConfirmHours` | Transport plan confirmation | 24 h | 1–168 | The other side confirms or answers a plan (B5) |
+| `acceptanceWindowHours` | Acceptance window | 24 h | 1–168 | Buyer records delivery and acceptance after arrival (B7) |
+| `quantityTolerancePercent` | Quantity tolerance | 3 % | 0–20 | Shortfall allowed without a discrepancy; the term sheet can change it (B4, B7) |
+| `discrepancyResponseHours` | Discrepancy response | 48 h | 1–336 | Supplier agrees with or disputes an acceptance result (B7) |
+| `settlementConfirmHours` | Settlement confirmation | 72 h | 1–720 | Both sides confirm the settlement amount (B8) |
+| `paymentReminderDays` | Payment reminder | 2 days | 0–30 | Reminder before a payment is due (B8) |
+| `maxEvidenceFileSizeMb` | Evidence file size | 10 MB | 1–100 | Largest document or evidence file |
 
 ## Flow
 
@@ -91,15 +93,15 @@ sequenceDiagram
     participant DB as app-db (PostgreSQL :5433)
     participant U as Any user (browser)
 
-    A->>API: PUT /api/admin/rules {holdHours: 12} + Bearer JWT
-    API->>API: Check ROLE_ADMIN, check range and cross-checks
+    A->>API: PUT /api/admin/rules {confirmationHours: 12} + Bearer JWT
+    API->>API: Check ROLE_ADMIN, check key and range
     API->>DB: Upsert platform_setting (or delete when equal to default)
     API-->>A: 200 all rules (value, default, range)
     A->>A: updateSite({rules}), so the admin's own tab re-renders now
     U->>API: GET /api/public/site (on next page load)
     API->>DB: Read overrides, rules, products, announcements
     API-->>U: SiteBundle
-    U->>U: loadSite() → store → RULES.holdHours = 12
+    U->>U: loadSite() → store → RULES.confirmationHours = 12
 ```
 
 Other users get a change the next time they load the app. Nothing is pushed live to open tabs. The admin's own tab updates straight away, because each save also writes the server's answer into the frontend store.
@@ -130,7 +132,7 @@ sequenceDiagram
 ```
 
 - The copy is refreshed at every visit, so a name, email or role changed in Keycloak shows up after that user's next visit.
-- Only Farmora roles are stored (`BUYER`, `PRODUCER`, `LOGISTICS`, `COORDINATOR`, `ADMIN`). Keycloak's own roles, such as `default-roles-*` and `offline_access`, are left out.
+- Only Farmora roles are stored (`BUYER`, `SUPPLIER`, `COORDINATOR`, `ADMIN`). Keycloak's own roles, such as `default-roles-*` and `offline_access`, are left out.
 - **Limits:**
   - A user deleted in Keycloak keeps their row.
   - The Neon database is shared, but each teammate runs their own local Keycloak. `app_user` can therefore hold accounts from several Keycloaks until the team shares one.
@@ -162,8 +164,7 @@ Loading the site never blocks the app for long and never breaks it. Without the 
 | `src/lib/siteContent.ts` | `CONTENT_FIELDS` (key, group, label, default text, length limit) and `useContent()` |
 | `src/components/screens/LandingPage/sections/ContentText.tsx` | `Lines` / `TwoLine`: render a text whose line breaks start a new line |
 | `src/components/notifications/AnnouncementBanner.tsx` | The banner (`audience`, `placement="inline" \| "floating"`); dismissed ids are kept in `localStorage` |
-| `src/components/screens/Producer/sections/ProductOptions.tsx` | Product `<option>`s from the catalog (Usual / All products), used by NewDemandPage and Producer NewBatchPage |
-| `src/lib/spreadsheet.ts` | Sheet import; `productName` matches catalog names in English or Vietnamese first |
+| `| `src/lib/spreadsheet.ts` | Sheet import; `productName` matches catalog names in English or Vietnamese first |
 | `src/components/screens/Admin/` | The admin area (below) |
 
 ### Admin screens
@@ -191,8 +192,8 @@ let state: SiteState = { content: {}, rules: DEFAULT_RULES, products: DEFAULT_PR
 
 updateSite(change)   // merge + notify listeners
 useSite()            // useSyncExternalStore → re-renders on change (components)
-rule("holdHours")    // current value, falls back to the default (plain logic)
-RULES.holdHours      // same, as a getter, read at the moment it is used
+rule("confirmationHours")    // current value, falls back to the default (plain logic)
+RULES.confirmationHours      // same, as a getter, read at the moment it is used
 ```
 
 Which reader to use:
@@ -200,9 +201,8 @@ Which reader to use:
 | Need | Use |
 | --- | --- |
 | Page text in a component | `const c = useContent(); c["landing.hero.title"]` (override, or the default from `CONTENT_FIELDS`) |
-| A threshold in logic (matching, alerts, holds, deliveries) | `RULES.signOffKg` etc. Because they are getters, a module constant must not copy the value at import time. |
+| A deadline or limit in logic (confirmations, session cut-off, B4–B8 deadlines) | `RULES.confirmationHours` etc. Because they are getters, a module constant must not copy the value at import time. |
 | Products, announcements, `source` | `useSite()` |
-| Temperature band | `TEMPERATURE_RANGE` (getters over `RULES.coldChainMin/Max`) |
 
 `rules` in the response are `NUMERIC` and may arrive as strings; `normalizeRules` turns them into numbers.
 
@@ -227,9 +227,10 @@ dto/         SiteDtos: SiteBundle, RuleView, ProductView, AnnouncementView, *Upd
 
 | Method | Path | Who | Body / result |
 | --- | --- | --- | --- |
+| GET | `/api/public/catalog` | Anyone | `Catalog`: categories, units, varieties, grades, quality attributes, standards and delivery zones (M02) |
 | GET | `/api/public/site` | Anyone | `SiteBundle`: `content` overrides, all `rules` (value, default, min, max, label, unit), **active** `products`, **live** `announcements`, `contentUpdatedAt` |
 | PUT | `/api/admin/content` | ADMIN | `{ "values": { "landing.hero.title": "…", "landing.cta.title": null } }` → all overrides |
-| PUT | `/api/admin/rules` | ADMIN | `{ "values": { "holdHours": 12, "signOffKg": null } }` → all rules |
+| PUT | `/api/admin/rules` | ADMIN | `{ "values": { "confirmationHours": 12, "sessionCutoffMinutes": null } }` → all rules |
 | GET / POST | `/api/admin/announcements` | ADMIN | All announcements (newest change first) / create → `201` |
 | PUT / DELETE | `/api/admin/announcements/{id}` | ADMIN | Update / delete → `204` |
 | GET / POST | `/api/admin/products` | ADMIN | All products, including switched-off / create → `201` |
@@ -242,7 +243,7 @@ Example announcement body:
 
 ```json
 { "message": "Maintenance tonight 22:00–23:00", "tone": "WARNING",
-  "audiences": ["PRODUCER", "BUYER"], "startsAt": "2026-10-16T15:00:00Z", "endsAt": null, "active": true }
+  "audiences": ["SUPPLIER", "BUYER"], "startsAt": "2026-10-16T15:00:00Z", "endsAt": null, "active": true }
 ```
 
 ### Security
@@ -261,7 +262,7 @@ Example announcement body:
 | Service | Checks | Notes |
 | --- | --- | --- |
 | `SiteContentService` | Key matches `^[a-z][a-zA-Z0-9.]{1,99}$`; value ≤ 2,000 characters | `null` or blank deletes the override (back to the default); values are trimmed |
-| `PlatformRuleService` | Known key; value inside `[min, max]`; `coldChainMin < coldChainMax`; `holdWarningHours < holdHours` | Cross-checks run on the *resulting* set (stored values + this request). A value equal to the default deletes the row. |
+| `PlatformRuleService` | Known key; value inside `[min, max]` | A value equal to the default deletes the row. |
 | `AnnouncementService` | Message 1–280 characters; at least one audience; end after start | `live` = active and now in `[startsAt, endsAt)`, with an empty bound meaning open |
 | `ProductService` | Name 1–80 characters, unique ignoring case → `409`; sort order 0–100,000 | No delete endpoint, only `active: false`; blank Vietnamese name is stored as `null` |
 | `UserService` | Token has `sub` and `preferred_username`, otherwise `400`; long values are cut to the column size | Single-statement upserts: sign-in sets visit times; sync sets `enabled`, `registered_at`, `synced_at` |
@@ -269,7 +270,7 @@ Example announcement body:
 Field checks use Bean Validation on the DTO records (`@NotBlank`, `@Size`, `@NotEmpty`, …). Business checks throw `ResponseStatusException`. With `spring.mvc.problemdetails.enabled: true`, every error comes back as RFC 7807 problem details:
 
 ```json
-{ "status": 400, "title": "Bad Request", "detail": "Hold length must be between 1 and 168 h" }
+{ "status": 400, "title": "Bad Request", "detail": "Match confirmation window must be between 1 and 168 h" }
 ```
 
 The frontend's `ApiError` shows `detail` on the admin page.
@@ -300,6 +301,7 @@ Flyway applies on first start:
 - `V1__site_configuration.sql`: the four configuration tables, plus 11 seeded products.
 - `V2__app_user.sql`: the user table.
 - `V3__app_user_keycloak_sync.sql`: visit times become optional; adds `enabled`, `registered_at`, `synced_at`.
+- `V4__brd_alignment_and_catalogs.sql`: `PRODUCER` becomes `SUPPLIER` and `LOGISTICS` is removed (in `app_user` and announcement audiences); stored overrides of the old hold, deposit and cold-chain rules are deleted; `product.cold_chain` is dropped; adds the M02 catalogs `crop_category`, `measurement_unit`, `variety`, `quality_standard` + `product_standard`, `quality_grade`, `quality_attribute`, `delivery_zone` + `product_zone`, with seed data. They are read through `GET /api/public/catalog`.
 
 ```mermaid
 erDiagram
@@ -310,7 +312,7 @@ erDiagram
         varchar updated_by
     }
     platform_setting {
-        varchar setting_key PK "e.g. holdHours"
+        varchar setting_key PK "e.g. confirmationHours"
         numeric setting_value "NUMERIC(12,2)"
         timestamptz updated_at
         varchar updated_by
@@ -319,7 +321,7 @@ erDiagram
         bigserial id PK
         varchar message "≤ 280"
         varchar tone "INFO | WARNING | URGENT"
-        varchar audiences "CSV: BUYER,PRODUCER"
+        varchar audiences "CSV: PUBLIC, SUPPLIER, BUYER, COORDINATOR"
         timestamptz starts_at "nullable"
         timestamptz ends_at "nullable"
         boolean active
@@ -331,8 +333,11 @@ erDiagram
         bigserial id PK
         varchar name UK "≤ 80"
         varchar name_vi "nullable"
-        varchar category "FRUIT | VEGETABLE | OTHER"
-        boolean cold_chain
+        varchar category FK "crop_category code"
+        bigint default_unit_id FK "nullable"
+        varchar scientific_name "nullable"
+        varchar default_season "nullable"
+        smallint shelf_life_days "nullable"
         boolean active
         integer sort_order
         timestamptz updated_at
@@ -345,7 +350,7 @@ erDiagram
         varchar first_name
         varchar last_name
         boolean email_verified
-        varchar account_type "BUYER | PRODUCER | LOGISTICS"
+        varchar account_type "BUYER | SUPPLIER"
         varchar roles "CSV of Farmora roles"
         boolean enabled
         timestamptz registered_at "created in Keycloak"
@@ -355,7 +360,7 @@ erDiagram
     }
 ```
 
-The tables are independent and have no foreign keys.
+The configuration tables are independent. `product` links to `crop_category` and `measurement_unit`; the other catalog tables link to `product` (see V4).
 
 ### Design choices
 

@@ -12,8 +12,7 @@
   "roles": {
     "realm": [
       { "name": "BUYER", "description": "Buys agricultural products" },
-      { "name": "PRODUCER", "description": "Producer or cooperative supplying products" },
-      { "name": "LOGISTICS", "description": "Logistics provider delivering orders" },
+      { "name": "SUPPLIER", "description": "Supplier (farm, cooperative or growers' group) selling produce" },
       { "name": "COORDINATOR", "description": "Coordinates supply, demand, and delivery" },
       { "name": "ADMIN", "description": "Platform administrator" }
     ]
@@ -52,36 +51,20 @@
       "realmRoles": ["BUYER"]
     },
     {
-      "username": "farmora.producer",
-      "email": "producer@farmora.local",
+      "username": "farmora.supplier",
+      "email": "supplier@farmora.local",
       "emailVerified": true,
       "firstName": "Farmora",
-      "lastName": "Producer",
+      "lastName": "Supplier",
       "enabled": true,
       "credentials": [
         {
           "type": "password",
-          "value": "Producer@123",
+          "value": "Supplier@123",
           "temporary": false
         }
       ],
-      "realmRoles": ["PRODUCER"]
-    },
-    {
-      "username": "farmora.logistics",
-      "email": "logistics@farmora.local",
-      "emailVerified": true,
-      "firstName": "Farmora",
-      "lastName": "Logistics",
-      "enabled": true,
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Logistics@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["LOGISTICS"]
+      "realmRoles": ["SUPPLIER"]
     },
     {
       "username": "farmora.coordinator",

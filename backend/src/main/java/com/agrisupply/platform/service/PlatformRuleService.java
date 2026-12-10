@@ -41,9 +41,6 @@ public class PlatformRuleService {
 
     @Transactional
     public List<RuleView> update(Map<String, BigDecimal> values, String user) {
-        Map<String, BigDecimal> next = new HashMap<>();
-        rules().forEach(rule -> next.put(rule.key(), rule.value()));
-
         values.forEach((key, value) -> {
             PlatformRule rule = PlatformRule.fromKey(key);
             if (rule == null) {
@@ -53,16 +50,7 @@ public class PlatformRuleService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         rule.getLabel() + " must be between " + rule.getMin().toPlainString() + " and " + rule.getMax().toPlainString() + " " + rule.getUnit());
             }
-            next.put(key, value == null ? rule.getDefaultValue() : value);
         });
-
-        // Rules that only make sense together.
-        if (next.get(PlatformRule.COLD_CHAIN_MIN.getKey()).compareTo(next.get(PlatformRule.COLD_CHAIN_MAX.getKey())) >= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The cold chain minimum must be below the maximum");
-        }
-        if (next.get(PlatformRule.HOLD_WARNING_HOURS.getKey()).compareTo(next.get(PlatformRule.HOLD_HOURS.getKey())) >= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The hold warning must be shorter than the hold itself");
-        }
 
         values.forEach((key, value) -> {
             PlatformRule rule = PlatformRule.fromKey(key);
