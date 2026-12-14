@@ -18,11 +18,13 @@ export type TurnCallbacks = {
 /**
  * Buttons whose effect matters (money, commitments, deletions) need the user's yes before the pointer
  * clicks them. Marked explicitly with data-agent-confirm, or recognised by the verb they start with.
+ * The verb must end the word: a Unicode-aware check, because `\b` without the u flag only knows ASCII letters and
+ * missed verbs that end in an accented letter ("Giữ", "Xoá", "Huỷ").
  */
-const CONSEQUENTIAL =
-  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|delete|remove|cancel|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|đăng|xóa|xoá|hủy|huỷ|đăng xuất)\b/i;
+export const CONSEQUENTIAL =
+  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|delete|remove|cancel|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|đăng|xóa|xoá|hủy|huỷ|đăng xuất)(?![\p{L}\p{N}])/iu;
 
-function needsConfirmation(element: HTMLElement) {
+export function needsConfirmation(element: HTMLElement) {
   if (element.dataset.agentConfirm !== undefined) return element.dataset.agentConfirm || element.innerText.trim();
   if (!element.matches("button, [role=button], input[type=submit], input[type=button]")) return null;
   const label = (element.getAttribute("aria-label") || element.innerText || (element as HTMLInputElement).value || "").trim();
