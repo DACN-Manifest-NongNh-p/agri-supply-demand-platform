@@ -28,6 +28,17 @@ MODES = ("bm25", "knn", "hybrid")
 
 
 def group_of(question_id: str) -> str:
+    for prefix, name in (("odd-", "odd wording"), ("out-", "out of scope"), ("leak-", "leak checks"), ("chat-", "chit-chat")):
+        if question_id.startswith(prefix):
+            return name
+    if question_id.startswith("sem-"):
+        return "paraphrased"
+    if question_id.startswith("bac-"):
+        return "dialect: north"
+    if question_id.startswith("trung-"):
+        return "dialect: centre"
+    if question_id.startswith("nam-"):
+        return "dialect: south"
     if question_id.startswith("nod-"):
         return "no diacritics"
     if question_id.startswith("brd-"):

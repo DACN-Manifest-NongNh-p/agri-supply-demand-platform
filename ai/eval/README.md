@@ -1,6 +1,6 @@
 # Evaluation
 
-Question set with expected answers and sources, taken from the site's policies (`questions.jsonl`, 42 items).
+Question set with expected answers and sources, taken from the site's policies (`questions.jsonl`, 82 items).
 Run it after every change to chunking, retrieval or prompts and compare:
 
 - **Retrieval:** is the right chunk in the top 5?
@@ -10,7 +10,9 @@ Run it after every change to chunking, retrieval or prompts and compare:
 
 | File | Purpose |
 |---|---|
-| `questions.jsonl` | One question per line; 42 items across the 7 user-facing policy files + edge cases (greeting, out-of-scope, role-restricted access). |
+| `questions.jsonl` | One question per line; 82 items: the 7 user-facing policy files, edge cases (greeting, out-of-scope, role-restricted access), no-diacritics (`nod-`), business documents (`brd-`), paraphrased (`sem-`) and regional dialects (`bac-`, `trung-`, `nam-`, the same 5 intents each). |
+| `compare_retrieval.py` | Compares BM25, kNN and hybrid retrieval (`/search?mode=`): Hit@1, Recall@k, MRR, role leaks, latency. |
+| `agent_tasks.py` | First-step check of the page-acting agent (`/agent/step`). |
 | `run.py` | Runner: hits `/search` (always) and `/chat` (optional) on the AI service, prints per-question status and aggregate metrics. |
 
 ## Question schema
