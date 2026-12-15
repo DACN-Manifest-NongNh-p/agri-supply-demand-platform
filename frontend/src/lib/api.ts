@@ -68,3 +68,8 @@ export async function apiJson<T>(
   });
   return readJson<T>(response);
 }
+
+/** Signed-in multipart upload (e.g. a voice recording); the browser sets the multipart boundary itself. */
+export async function apiForm<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  return readJson<T>(await apiFetch(path, { method: "POST", body: form, signal }));
+}

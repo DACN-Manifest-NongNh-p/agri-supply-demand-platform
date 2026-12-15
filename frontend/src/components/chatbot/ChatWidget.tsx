@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bot, Check, Circle, LoaderCircle, MessageCircle, MousePointer2, Send, Square, Trash2, X } from "lucide-react";
+import { Bot, Check, Circle, LoaderCircle, MessageCircle, Mic, MousePointer2, Send, Square, Trash2, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "@/lib/api";
 import { AUTH_CALLBACK_PATH, isKeycloakAuthenticated } from "@/lib/keycloak";
@@ -8,10 +8,21 @@ import { looksLikeCommand, runCommands } from "./agent/commands";
 import { hideBadges, hideCursor } from "./agent/cursor";
 import { runAgentTurn } from "./agent/runner";
 import { RichText } from "./RichText";
+import { useVoiceInput, type VoicePhase } from "./voice/useVoiceInput";
 import "./chatbot.css";
 
 /** Sign-in screens have nothing for the assistant to do. */
 const HIDDEN_ON = ["/login", "/signup", AUTH_CALLBACK_PATH];
+
+/** What the input box says while the microphone is in use. */
+const VOICE_PLACEHOLDER: Record<VoicePhase, string> = {
+  idle: "Hỏi về quy định của Farmora…",
+  starting: "Đang mở micro…",
+  listening: "Đang nghe… hãy nói câu hỏi",
+  hearing: "Đang nghe… dừng nói để kết thúc",
+  recording: "Đang ghi âm… bấm ■ khi nói xong",
+  transcribing: "Đang chuyển giọng nói thành chữ…",
+};
 
 /**
  * Assistant bubble in the bottom-right corner. Opened, it becomes a panel along the right edge
@@ -30,6 +41,15 @@ export function ChatWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hidden = HIDDEN_ON.includes(pathname);
   const shown = open && !hidden;
+  const voice = useVoiceInput(
+    // The transcript is put in the box for the user to check; it is not sent.
+    (text) => {
+      setDraft((current) => (current.trim() ? `${current.trimEnd()} ${text}` : text));
+      inputRef.current?.focus();
+    },
+    (text) => setMessages((current) => [...current, newMessage("action", text)]),
+  );
+  const { cancel: cancelVoice } = voice;
 
   useEffect(() => saveMessages(messages), [messages]);
 
@@ -41,7 +61,9 @@ export function ChatWidget() {
 
   useEffect(() => {
     if (shown) inputRef.current?.focus();
-  }, [shown]);
+    // Closing the panel releases the microphone.
+    else cancelVoice();
+  }, [shown, cancelVoice]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -104,6 +126,16 @@ export function ChatWidget() {
       hideCursor();
     }
   };
+
+  const onMic = () => {
+    if (voice.phase === "idle") {
+      if (!isKeycloakAuthenticated()) log("action", "Đăng nhập để hỏi trợ lý bằng giọng nói.");
+      else void voice.start();
+    } else if (voice.phase === "listening" || voice.phase === "hearing" || voice.phase === "recording") voice.stop();
+    else voice.cancel();
+  };
+  const micLabel =
+    voice.phase === "idle" ? "Nói câu hỏi" : voice.phase === "starting" || voice.phase === "transcribing" ? "Huỷ" : "Dừng ghi âm";
 
   const stop = () => {
     runRef.current?.abort();
@@ -229,11 +261,27 @@ export function ChatWidget() {
           ref={inputRef}
           className="cw-input"
           rows={1}
-          placeholder="Hỏi về quy định của Farmora…"
+          placeholder={VOICE_PLACEHOLDER[voice.phase]}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        <button
+          type="button"
+          className={`cw-mic is-${voice.phase}`}
+          aria-label={micLabel}
+          title={micLabel}
+          disabled={busy && voice.phase === "idle"}
+          onClick={onMic}
+        >
+          {voice.phase === "idle" ? (
+            <Mic size={16} />
+          ) : voice.phase === "starting" || voice.phase === "transcribing" ? (
+            <LoaderCircle size={16} className="cw-spin" />
+          ) : (
+            <Square size={14} />
+          )}
+        </button>
         <button type="submit" className="cw-send" aria-label="Send" disabled={busy || !draft.trim()}>
           <Send size={16} />
         </button>

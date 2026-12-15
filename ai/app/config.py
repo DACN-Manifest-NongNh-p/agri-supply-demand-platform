@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # Index the policies when the service starts: "always" (unchanged chunks are reused, so it is
     # quick after the first time), "missing" (only if there is no index yet) or "off".
     auto_ingest: Literal["always", "missing", "off"] = "off"
+    # Speech to text (app/speech/): a faster-whisper model name or path; runs on the CPU, audio stays here.
+    stt_model: str = "small"
+    stt_compute_type: str = "int8"
+    stt_max_seconds: float = 30.0
 
 
 @lru_cache

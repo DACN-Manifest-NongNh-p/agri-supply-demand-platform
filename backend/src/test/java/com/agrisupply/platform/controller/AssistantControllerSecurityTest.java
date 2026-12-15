@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +32,7 @@ import com.agrisupply.platform.dto.AssistantDtos.ChatReply;
 import com.agrisupply.platform.dto.AssistantDtos.ChatSource;
 import com.agrisupply.platform.dto.AssistantDtos.PageAction;
 import com.agrisupply.platform.dto.AssistantDtos.StepReply;
+import com.agrisupply.platform.dto.AssistantDtos.TranscriptReply;
 import com.agrisupply.platform.service.AssistantService;
 
 /** Only signed-in users can chat; the request is validated before any model call. */
@@ -92,5 +95,20 @@ class AssistantControllerSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("actions"))
                 .andExpect(jsonPath("$.actions[0].args.path").value("/buyer/orders"));
+    }
+
+    @Test
+    void onlySignedInUsersCanTranscribe() throws Exception {
+        var audio = new MockMultipartFile("audio", "utterance.wav", "audio/wav", new byte[] { 1, 2, 3 });
+        mvc.perform(multipart("/api/assistant/transcribe").file(audio))
+                .andExpect(status().isUnauthorized());
+        verify(assistant, never()).transcribe(any(), any());
+
+        when(assistant.transcribe(eq("u-1"), any())).thenReturn(new TranscriptReply("Giá lúa hôm nay bao nhiêu?", 2.4));
+        mvc.perform(multipart("/api/assistant/transcribe").file(audio)
+                        .with(jwt().jwt(token -> token.subject("u-1")).authorities(new SimpleGrantedAuthority("ROLE_BUYER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("Giá lúa hôm nay bao nhiêu?"))
+                .andExpect(jsonPath("$.durationSeconds").value(2.4));
     }
 }

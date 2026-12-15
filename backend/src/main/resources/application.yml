@@ -20,6 +20,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # Voice input: one recorded utterance per request (a 30 s 16 kHz mono WAV is about 1 MB).
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
   security:
     oauth2:
       resourceserver:
@@ -41,3 +46,4 @@ app:
   assistant:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     messages-per-minute: ${ASSISTANT_MESSAGES_PER_MINUTE:10}
+    transcriptions-per-minute: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:20}
