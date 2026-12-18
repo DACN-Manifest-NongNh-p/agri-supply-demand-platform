@@ -17,9 +17,13 @@ def _role_filter(role: str | None) -> list[dict]:
     return [{"terms": {"audience": ["public", role] if role else ["public"]}}]
 
 
-def search(query: str, role: str | None = None, k: int = 5, mode: str = "hybrid") -> list[dict]:
+def search(query: str, role: str | None = None, 
+           k: int = 5, 
+           mode: str = "hybrid"
+           ) -> list[dict]:
     """`mode` is "hybrid" (both lists fused with RRF, the default), or "bm25" / "knn" alone, which the
     evaluation uses to compare the two retrievers with their combination."""
+    
     if mode not in MODES:
         raise ValueError(f"unknown search mode {mode!r}")
     es = get_es()
@@ -27,6 +31,7 @@ def search(query: str, role: str | None = None, k: int = 5, mode: str = "hybrid"
     filters = _role_filter(role)
     pool = max(k * 4, 20)
 
+    # bm25  
     bm25 = [] if mode == "knn" else es.search(
         index=index,
         size=pool,
@@ -39,6 +44,7 @@ def search(query: str, role: str | None = None, k: int = 5, mode: str = "hybrid"
         },
     )["hits"]["hits"]
 
+    # knn
     knn = [] if mode == "bm25" else es.search(
         index=index,
         size=pool,
@@ -52,10 +58,14 @@ def search(query: str, role: str | None = None, k: int = 5, mode: str = "hybrid"
         },
     )["hits"]["hits"]
 
+    # rrf
     fused: dict[str, dict] = {}
     for name, hits in (("bm25", bm25), ("knn", knn)):
         for rank, hit in enumerate(hits, start=1):
-            entry = fused.setdefault(hit["_id"], {"id": hit["_id"], **hit["_source"], "score": 0.0})
+            entry = fused.setdefault(hit["_id"], 
+                                     {"id": hit["_id"], **hit["_source"], 
+                                      "score": 0.0}
+                                    )
             entry["score"] += 1 / (RRF_K + rank)
             entry[f"{name}_rank"] = rank
 

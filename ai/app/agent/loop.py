@@ -3,8 +3,8 @@ import logging
 import re
 from functools import lru_cache
 
-from google import genai
-from google.genai import types
+from google import genai # type: ignore
+from google.genai import types # type: ignore
 
 from app.agent.prompts import system_prompt
 from app.agent.tools import TOOLS, SourceBook, run_tool

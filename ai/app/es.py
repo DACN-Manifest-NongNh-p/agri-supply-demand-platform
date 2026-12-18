@@ -1,7 +1,7 @@
 """Shared Elasticsearch client."""
 from functools import lru_cache
 
-from elasticsearch import Elasticsearch
+from elasticsearch import Elasticsearch  # type: ignore
 
 from app.config import get_settings
 

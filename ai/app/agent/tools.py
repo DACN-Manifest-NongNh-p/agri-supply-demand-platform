@@ -1,5 +1,5 @@
 """Tools the model may call. Page actions (click, type, navigate) join these in the next phase."""
-from google.genai import types
+from google.genai import types # type: ignore
 
 from app.retrieval.search import search
 

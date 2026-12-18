@@ -18,10 +18,10 @@ import httpx
 
 # role, request, expected path (query optional)
 TASKS = [
-    ("buyer", "Mở trang đơn hàng của tôi", "/buyer/orders"),
-    ("buyer", "Cho tôi xem các đơn đang giao", "/buyer/orders?tab=deliveries"),
+    ("buyer", "Mở các lệnh mua của tôi", "/buyer/orders"),
+    ("buyer", "Cho tôi xem các đơn đang giao", "/buyer/transactions"),
     ("buyer", "Tôi muốn đăng nhu cầu mua xoài mới", "/buyer/demands/new"),
-    ("buyer", "Tìm nguồn hàng đang bán", "/buyer/supply"),
+    ("buyer", "Tìm nguồn hàng đang bán", "/buyer/market"),
     ("producer", "Tạo lô hàng mới", "/producer/batches/new"),
     ("producer", "Mở một phiên đấu giá mới", "/producer/auctions/new"),
     ("producer", "Xem nhu cầu thị trường", "/producer/demand"),

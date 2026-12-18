@@ -8,7 +8,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from google.genai import types
+from google.genai import types # type: ignore
 
 from app.agent.tools import SourceBook
 
