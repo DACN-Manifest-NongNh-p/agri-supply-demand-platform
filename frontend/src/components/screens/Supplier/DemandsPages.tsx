@@ -139,7 +139,7 @@ export function DemandDetailPage() {
 function ProposalForm({ demand, proposal }: { demand: OpenDemand; proposal?: MyProposal }) {
   const data = useSupplierData();
   const lots = data.lots.filter((lot) => lotTradable(lot) && lot.crop === demand.crop);
-  const [draft, setDraft] = useState<ProposalDraft>(proposal ? { lotCode: proposal.lotCode, quantity: proposal.quantity, price: proposal.price, deliveryDate: proposal.deliveryDate, deliveryMethod: proposal.deliveryMethod, terms: proposal.terms } : { lotCode: lots[0]?.code ?? "", quantity: 0, price: 0, deliveryDate: demand.deliveryFrom, deliveryMethod: "SUPPLIER_DELIVERS", terms: "" });
+  const [draft, setDraft] = useState<ProposalDraft>(proposal ? { lotCode: proposal.lotCode, quantity: proposal.quantity, price: proposal.price, deliveryDate: proposal.deliveryDate, deliveryMethod: proposal.deliveryMethod, terms: proposal.terms } : { lotCode: lots[0]?.code ?? "", quantity: 0, price: 0, deliveryDate: demand.deliveryFrom, deliveryMethod: "SUPPLIER_DELIVERY", terms: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
   const set = <K extends keyof ProposalDraft>(key: K, value: ProposalDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));

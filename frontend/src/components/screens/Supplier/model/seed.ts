@@ -100,7 +100,7 @@ const lotBase = {
   storage: "Cool, shaded packhouse",
   storageTemp: "8–10 °C",
   deliveryLocation: "Hoa Phat packhouse, Ham Thuan Nam",
-  deliveryMethod: "AGREED_CARRIER" as const,
+  deliveryMethod: "THIRD_PARTY_LOGISTICS" as const,
 };
 
 export const seedLots: SupplyLot[] = [
@@ -198,7 +198,7 @@ export const seedDemands: OpenDemand[] = [
 ];
 
 export const seedProposals: MyProposal[] = [
-  { code: "SP-5121", demandCode: "DM-0598", lotCode: "SL-DF-104", quantity: 1500, price: 23_800, deliveryDate: d(5), deliveryMethod: "SUPPLIER_DELIVERS", terms: "Delivered in crates, refrigerated", status: "SUBMITTED", submittedAt: ago(8 * HOUR), rounds: [], history: [{ at: ago(8 * HOUR), by: "SUPPLIER", action: "Submitted" }] },
+  { code: "SP-5121", demandCode: "DM-0598", lotCode: "SL-DF-104", quantity: 1500, price: 23_800, deliveryDate: d(5), deliveryMethod: "SUPPLIER_DELIVERY", terms: "Delivered in crates, refrigerated", status: "SUBMITTED", submittedAt: ago(8 * HOUR), rounds: [], history: [{ at: ago(8 * HOUR), by: "SUPPLIER", action: "Submitted" }] },
   {
     code: "SP-5098",
     demandCode: "DM-0571",
@@ -206,7 +206,7 @@ export const seedProposals: MyProposal[] = [
     quantity: 800,
     price: 25_000,
     deliveryDate: d(2),
-    deliveryMethod: "SUPPLIER_DELIVERS",
+    deliveryMethod: "SUPPLIER_DELIVERY",
     status: "SELECTED",
     submittedAt: ago(4 * DAY),
     rounds: [{ round: 1, by: "BUYER", price: 24_000, note: "Can you meet 24,000 for 800 kg?", status: "PENDING", at: ago(3 * HOUR) }],

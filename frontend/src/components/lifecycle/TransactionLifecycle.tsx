@@ -128,9 +128,9 @@ function Problem({ text }: { text: string | null }) {
 }
 
 const tone = (value: string): Tone =>
-  ["AGREED", "ACTIVE", "CONFIRMED", "ARRIVED", "PAID", "RESOLVED", "ACCEPTED"].includes(value)
+  ["ACTIVE", "CONFIRMED", "CONFIRMED_WITH_DISPUTE", "ARRIVED", "PAID", "RESOLVED", "ACCEPTED", "FULLY_ACCEPTED"].includes(value)
     ? "good"
-    : ["REVISION_REQUESTED", "DISPUTED", "ESCALATED", "OVERDUE", "REJECTED"].includes(value)
+    : ["REVISION_REQUESTED", "DISPUTED", "DISCREPANCY_PROCESSING", "IN_PROGRESS", "OVERDUE", "REJECTED"].includes(value)
       ? "bad"
       : value === "DRAFT" || value === "PLANNED"
         ? "muted"
@@ -144,7 +144,7 @@ function PlanForm({ record, side, onDone }: { record: Fulfilment; side: Side; on
     const start = Date.now() + 24 * 3_600_000;
     return record.plan
       ? { carrierSource: record.plan.carrierSource, carrierName: record.plan.carrierName, vehicle: record.plan.vehicle, driverContact: record.plan.driverContact, pickupLocation: record.plan.pickupLocation, pickupAt: record.plan.pickupAt, deliveryLocation: record.plan.deliveryLocation, etaAt: record.plan.etaAt, note: record.plan.note }
-      : { carrierSource: side === "BUYER" ? "BUYER_PICKUP" : "DIRECTORY", carrierName: "", vehicle: "", driverContact: "", pickupLocation: side === "SUPPLIER" ? `${record.tx.supplier} packhouse` : "", pickupAt: start, deliveryLocation: record.termSheet.additionalTerms.transportation.deliveryLocation, etaAt: start + 8 * 3_600_000 };
+      : { carrierSource: side === "BUYER" ? "BUYER" : "THIRD_PARTY", carrierName: "", vehicle: "", driverContact: "", pickupLocation: side === "SUPPLIER" ? `${record.tx.supplier} packhouse` : "", pickupAt: start, deliveryLocation: record.termSheet.additionalTerms.transportation.deliveryLocation, etaAt: start + 8 * 3_600_000 };
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof PlanDraft>(key: K, value: PlanDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
@@ -161,11 +161,11 @@ function PlanForm({ record, side, onDone }: { record: Fulfilment; side: Side; on
     >
       <div className="bf-grid">
         <Field label="Who carries the goods" wide>
-          <select value={draft.carrierSource} onChange={(e) => setDraft({ ...draft, carrierSource: e.target.value as CarrierSource, carrierName: e.target.value === "DIRECTORY" ? "" : e.target.value === "OWN_VEHICLE" ? record.tx.supplier : record.tx.buyer })}>
+          <select value={draft.carrierSource} onChange={(e) => setDraft({ ...draft, carrierSource: e.target.value as CarrierSource, carrierName: e.target.value === "THIRD_PARTY" ? "" : e.target.value === "SUPPLIER" ? record.tx.supplier : record.tx.buyer })}>
             {Object.entries(CARRIER_SOURCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
-        {draft.carrierSource === "DIRECTORY" ? (
+        {draft.carrierSource === "THIRD_PARTY" ? (
           <Field label="Carrier" error={errors.carrierName} wide hint={chosen ? `${chosen.contactName} · ${chosen.phone} · ${chosen.vehicleTypes.join(", ")} · up to ${chosen.capacityTonnes} t. Book it directly; Farmora does not dispatch carriers.` : "Listed by Farmora coordinators. You contact and book the carrier yourselves."}>
             <select value={draft.carrierName} onChange={(e) => set("carrierName", e.target.value)}>
               <option value="">Choose a carrier…</option>
@@ -236,7 +236,7 @@ function PlanPanel({ record, side, setAsk }: PanelProps) {
           <PlanForm key={plan?.version ?? 0} record={record} side={side} />
         </>
       )}
-      {plan?.status === "PROPOSED" && plan.proposedBy !== side && (
+      {plan?.status === "PENDING_CONFIRMATION" && plan.proposedBy !== side && (
         <div className="bf-actions">
           <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Ask for changes", text: "Say what should change in the plan.", label: "Send", run: (note) => answerPlan(record.tx.code, side, false, note) })}>
             Ask for changes
@@ -246,7 +246,7 @@ function PlanPanel({ record, side, setAsk }: PanelProps) {
           </button>
         </div>
       )}
-      {plan?.status === "PROPOSED" && plan.proposedBy === side && <p className="ph-muted">Waiting for the other side to confirm.</p>}
+      {plan?.status === "PENDING_CONFIRMATION" && plan.proposedBy === side && <p className="ph-muted">Waiting for the other side to confirm.</p>}
       <Problem text={problem} />
     </Panel>
   );
@@ -258,7 +258,7 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
   const s = record.shipment;
   const [problem, setProblem] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
-  const [incident, setIncident] = useState<{ type: IncidentType; severity: "LOW" | "MEDIUM" | "HIGH"; description: string; evidence: string }>({ type: "DELAY", severity: "MEDIUM", description: "", evidence: "" });
+  const [incident, setIncident] = useState<{ type: IncidentType; severity: "LOW" | "MEDIUM" | "HIGH"; description: string; evidence: string }>({ type: "DELIVERY_DELAY", severity: "MEDIUM", description: "", evidence: "" });
   const now = useNow(30_000);
   const late = s.status === "DEPARTED" && record.plan && now > record.plan.etaAt;
   return (
@@ -284,7 +284,7 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
         )}
         {s.status === "DEPARTED" && (
           <>
-            <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Progress update", text: "Where is the shipment? Both sides see it.", label: "Add update", run: (note) => recordEvent(record.tx.code, side, "CHECKPOINT", note) })}>
+            <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Progress update", text: "Where is the shipment? Both sides see it.", label: "Add update", run: (note) => recordEvent(record.tx.code, side, "IN_TRANSIT", note) })}>
               Add update
             </button>
             {side === "BUYER" && (
@@ -309,7 +309,7 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
             setProblem(error);
             if (!error) {
               setReporting(false);
-              setIncident({ type: "DELAY", severity: "MEDIUM", description: "", evidence: "" });
+              setIncident({ type: "DELIVERY_DELAY", severity: "MEDIUM", description: "", evidence: "" });
             }
           }}
         >
@@ -347,7 +347,7 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
         <ul className="lc-items">
           {s.incidents.map((item) => (
             <li key={item.id}>
-              <Pill tone={tone(item.status)}>{item.status.toLowerCase()}</Pill> <strong>{INCIDENT_LABEL[item.type]}</strong> ({item.severity.toLowerCase()}) · {actorName(item.by, side)}, {formatDateTime(item.at)}
+              <Pill tone={tone(item.status)}>{item.status.toLowerCase().replace("_", " ")}</Pill> <strong>{INCIDENT_LABEL[item.type]}</strong> ({item.severity.toLowerCase()}) · {actorName(item.by, side)}, {formatDateTime(item.at)}
               <p>{item.description}</p>
               {item.evidence.length > 0 && <small>Evidence: {item.evidence.join(", ")}</small>}
               {item.resolution && <small> · Outcome: {item.resolution}</small>}
@@ -374,7 +374,7 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
 
 function AcceptanceForm({ record }: { record: Fulfilment }) {
   const criteria = record.termSheet.additionalTerms.acceptance.criteria.filter((item) => item.trim());
-  const [draft, setDraft] = useState<AcceptanceDraft>({ deliveredQty: record.tx.quantity, checks: criteria.map((criterion) => ({ criterion, passed: true })), result: "ACCEPTED", acceptedQty: record.tx.quantity, discrepancies: [], evidence: [], note: "" });
+  const [draft, setDraft] = useState<AcceptanceDraft>({ deliveredQty: record.tx.quantity, checks: criteria.map((criterion) => ({ criterion, passed: true })), result: "FULLY_ACCEPTED", acceptedQty: record.tx.quantity, discrepancies: [], evidence: [], note: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof AcceptanceDraft>(key: K, value: AcceptanceDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   return (
@@ -395,7 +395,7 @@ function AcceptanceForm({ record }: { record: Fulfilment }) {
             value={draft.result}
             onChange={(e) => {
               const result = e.target.value as AcceptanceResult;
-              setDraft({ ...draft, result, acceptedQty: result === "ACCEPTED" ? draft.deliveredQty : result === "REJECTED" ? 0 : draft.acceptedQty });
+              setDraft({ ...draft, result, acceptedQty: result === "FULLY_ACCEPTED" ? draft.deliveredQty : result === "REJECTED" ? 0 : draft.acceptedQty });
             }}
           >
             {Object.entries(ACCEPTANCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -428,7 +428,7 @@ function AcceptanceForm({ record }: { record: Fulfilment }) {
                 </button>
               </div>
             ))}
-            <button type="button" className="ph-link-btn" onClick={() => set("discrepancies", [...draft.discrepancies, { type: "SHORTAGE", quantity: 0, description: "" }])}>
+            <button type="button" className="ph-link-btn" onClick={() => set("discrepancies", [...draft.discrepancies, { type: "QUANTITY_DISCREPANCY", quantity: 0, description: "" }])}>
               <Plus size={14} /> Add discrepancy
             </button>
           </div>
@@ -454,7 +454,7 @@ function AcceptancePanel({ record, side, setAsk }: PanelProps) {
   const a = record.acceptance;
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <Panel icon={<PackageCheck size={18} />} title="Delivery and acceptance" brd="B7" status={a && <Pill tone={tone(a.status === "RECORDED" ? "SUBMITTED" : a.status)}>{a.status === "RECORDED" ? "Waiting for the supplier" : a.status === "AGREED" ? "Agreed" : a.status === "DISPUTED" ? "Disputed" : "Resolved by coordinator"}</Pill>}>
+    <Panel icon={<PackageCheck size={18} />} title="Delivery and acceptance" brd="B7" status={a && <Pill tone={tone(a.status === "INSPECTED" ? "SUBMITTED" : a.status)}>{a.status === "INSPECTED" ? "Waiting for the supplier" : a.status === "CONFIRMED" ? "Agreed" : a.status === "DISCREPANCY_PROCESSING" ? "Disputed" : "Resolved by coordinator"}</Pill>}>
       {!a && side === "BUYER" && <AcceptanceForm record={record} />}
       {!a && side === "SUPPLIER" && <p className="ph-muted">The goods have arrived. The buyer checks them and records the result.</p>}
       {a && (
@@ -472,7 +472,7 @@ function AcceptancePanel({ record, side, setAsk }: PanelProps) {
               ["Coordinator's decision", a.resolution],
             ]}
           />
-          {side === "SUPPLIER" && a.status === "RECORDED" && (
+          {side === "SUPPLIER" && a.status === "INSPECTED" && (
             <div className="bf-actions">
               <span className="ph-muted">Answer within {RULES.discrepancyResponseHours} h.</span>
               <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Dispute the result", text: "A coordinator reviews both sides' evidence and sets the accepted quantity.", label: "Dispute", danger: true, run: (note) => answerAcceptance(record.tx.code, false, note) })}>
@@ -640,7 +640,7 @@ function PaymentPanel({ record, side, setAsk }: PanelProps) {
                 <td>{formatDateTime(item.dueAt)}</td>
                 <td className="at-num">{vnd(item.amount)}</td>
                 <td>
-                  <Pill tone={overdue ? "bad" : tone(item.status)}>{overdue ? "Overdue" : item.status === "PENDING" ? "To pay" : item.status === "DECLARED" ? "Declared" : "Paid"}</Pill>
+                  <Pill tone={overdue ? "bad" : tone(item.status)}>{overdue ? "Overdue" : item.status === "PAID" ? "Paid" : item.declaration ? "Declared" : "To pay"}</Pill>
                 </td>
                 <td className="at-action">
                   {side === "BUYER" && item.status === "PENDING" && (
@@ -648,7 +648,7 @@ function PaymentPanel({ record, side, setAsk }: PanelProps) {
                       Declare payment
                     </button>
                   )}
-                  {side === "SUPPLIER" && item.status === "DECLARED" && (
+                  {side === "SUPPLIER" && item.status === "PENDING" && item.declaration && (
                     <span className="lc-inline-actions">
                       <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(confirmPayment(record.tx.code, item.id, true))}>
                         Confirm received

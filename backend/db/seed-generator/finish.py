@@ -77,6 +77,12 @@ def replay_lots():
     DATA["supply_lot_quantity_event"] = events
 
 
+# Rows an earlier version of this seed inserted and the demo no longer has: Admin announcements, landing page text
+# that replaced the built-in introduction, and personal notifications. The DELETEs match those rows exactly, so a
+# database seeded before keeps nothing of them and anything written in the app stays.
+CLEANUP = collections.defaultdict(list)
+
+
 def system_data():
     F = "10_system"
     admin = "farmora.admin"
@@ -102,19 +108,14 @@ def system_data():
         ("Chương trình kết nối tiêu thụ bưởi da xanh vụ Tết cho hợp tác xã miền Tây.", "INFO", "PUBLIC,SUPPLIER",
          at(dt.date(2026, 12, 1), 8), at(dt.date(2027, 1, 25), 23), True),
     ]
-    for i, (msg, tone, aud, start, end, active) in enumerate(items, 1):
-        add("announcement", {"id": i, "message": msg, "tone": tone, "audiences": aud, "starts_at": start, "ends_at": end,
-                             "active": active, "created_at": start - days(1), "updated_at": start - days(1),
-                             "updated_by": admin}, F)
+    CLEANUP[F].append("DELETE FROM announcement WHERE updated_by = 'farmora.admin' AND message IN (\n%s);"
+                      % ",\n".join("\t%s" % literal(msg) for msg, *_ in items))
     for key, value in (("sessionCutoffMinutes", "10"), ("acceptanceWindowHours", "24"),
                        ("maxEvidenceFileSizeMb", "15")):
         add("platform_setting", {"setting_key": key, "setting_value": Dec(value), "updated_at": at(dt.date(2026, 11, 2), 9),
                                  "updated_by": admin}, F)
-    for key, value in (("landing.hero.title", "Nông sản đã xác minh, giao dịch minh bạch từ vùng trồng đến kho"),
-                       ("landing.hero.subtitle", "Kết nối hợp tác xã, nông hộ với doanh nghiệp thu mua qua thu mua theo "
-                                                 "nhu cầu, đấu giá và khớp lệnh theo phiên.")):
-        add("site_content", {"content_key": key, "content_value": value, "updated_at": at(dt.date(2026, 11, 2), 9),
-                             "updated_by": admin}, F)
+    CLEANUP[F].append("DELETE FROM site_content WHERE content_key IN ('landing.hero.title', 'landing.hero.subtitle') "
+                      "AND updated_by = 'farmora.admin' AND updated_at = %s;" % literal(at(dt.date(2026, 11, 2), 9)))
     # notifications of what happened in the last weeks
     notes = []
     for a in AREAS:
@@ -139,11 +140,10 @@ def system_data():
                           "Số lượng chưa bán không còn hiển thị trên chợ.", "/supplier/lots/%s" % L["id"],
                           at(L["available_to"] + days(1), 0, 5)))
     notes.sort(key=lambda n: n[4])
-    for i, (who, title, body, link, when) in enumerate(notes, 1):
-        when = min(when, NOW - hours(1))
-        add("notification", {"id": i, "recipient_id": who, "title": title[:200], "body": body, "link": link,
-                             "created_at": when, "read_at": when + hours(R.randint(1, 48)) if when < NOW - days(3) and chance(0.7)
-                             else None}, F)
+    old = ["\t(%d, %s, %s)" % (i, literal(who), literal(title[:200])) for i, (who, title, *_) in enumerate(notes, 1)]
+    if old:
+        CLEANUP[F].append("DELETE FROM notification n USING (VALUES\n%s) AS old (id, recipient_id, title)\n"
+                          "WHERE n.id = old.id AND n.recipient_id = old.recipient_id AND n.title = old.title;" % ",\n".join(old))
 
 
 # ------------------------------------------------------------------------------------------------ SQL writer
@@ -157,7 +157,7 @@ FILES = {
     "07_transport": "Danh bạ đơn vị vận tải, kế hoạch vận chuyển, chuyến hàng, sự kiện và sự cố.",
     "08_acceptance": "Tiêu chí nghiệm thu, giao nhận, nghiệm thu, sai lệch và bằng chứng.",
     "09_settlement": "Đối soát, khoản điều chỉnh, nghĩa vụ thanh toán, thanh toán và chứng từ.",
-    "10_system": "Thông báo của Admin, quy tắc vận hành và nội dung trang khác mặc định, thông báo cá nhân.",
+    "10_system": "Quy tắc vận hành khác mặc định; dọn thông báo và nội dung trang của bản seed cũ.",
 }
 
 
@@ -206,6 +206,9 @@ def write(tables):
                  "-- Sinh bởi backend/db/seed-generator/gen_seed.py; không sửa tay. Mỗi dòng có khóa cố định và chèn với",
                  "-- ON CONFLICT DO NOTHING, nên chạy lại không tạo dòng trùng và không ghi đè dữ liệu đã sửa trong ứng dụng.",
                  "-- Thời điểm ghi theo giờ Việt Nam (+07); ngày hiện tại của bộ dữ liệu: %s." % TODAY.isoformat(), ""]
+        if CLEANUP[file]:
+            lines.append("-- Dòng của bản seed cũ không còn dùng")
+            lines.extend(CLEANUP[file] + [""])
         for name in names:
             rows = DATA[name]
             t = tables[name]

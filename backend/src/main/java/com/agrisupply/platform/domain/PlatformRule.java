@@ -10,7 +10,7 @@ public enum PlatformRule {
     CONFIRMATION_HOURS("confirmationHours", "Match confirmation window", "h",
             "CONFIRMATION_SLA_HOURS: hours both sides have to confirm a match result, an award or an allocation before it lapses (B3).", 24, 1, 168),
     SESSION_CUTOFF_MINUTES("sessionCutoffMinutes", "Matching session cut-off", "min",
-            "MATCHING_SESSION_CUTOFF: orders placed less than this many minutes before a session run wait for the next session (B3.3).", 30, 5, 240),
+            "MATCHING_SESSION_CUTOFF: orders placed less than this many minutes before a session run wait for the next session (B3.3).", 10, 5, 240),
     TERM_SHEET_REVIEW_HOURS("termSheetReviewHours", "Term sheet review", "h",
             "Hours a side has to complete or review the term sheet before the coordinator is reminded (B4).", 48, 1, 336),
     CONTRACT_SIGNING_DAYS("contractSigningDays", "Contract confirmation", "days",

@@ -21,10 +21,10 @@ export function saveState(key: string, value: unknown) {
 
 /** Every demo key, so "Reset demo data" can clear them in one go. */
 export const DEMO_KEYS = [
-  "farmora.supplier.v1",
-  "farmora.buyer.v1",
+  "farmora.supplier.v2",
+  "farmora.buyer.v2",
   "farmora.verification.v1",
-  "farmora.fulfilment.v1",
+  "farmora.fulfilment.v3",
   "farmora.logisticsDirectory.v1",
 ];
 

@@ -3,7 +3,7 @@
 export type PartySide = "BUYER" | "SUPPLIER";
 export type ContractActor = PartySide | "COORDINATOR" | "SYSTEM";
 export type TradeMechanism = "BUYER_LED_PROCUREMENT" | "SUPPLIER_LED_AUCTION" | "ORDER_MATCHING";
-export type DeliveryMethod = "SUPPLIER_DELIVERS" | "BUYER_PICKS_UP" | "AGREED_CARRIER";
+export type DeliveryMethod = "SUPPLIER_DELIVERY" | "BUYER_PICKUP" | "THIRD_PARTY_LOGISTICS";
 export type TransportCostBearer = "SUPPLIER" | "BUYER" | "SHARED";
 
 // E-B4-01

@@ -83,9 +83,9 @@ export const AMENDMENT_STATUS_TONE: Record<AmendmentStatus, Tone> = {
 };
 
 export const DELIVERY_METHOD_LABEL: Record<DeliveryMethod, string> = {
-  SUPPLIER_DELIVERS: "Supplier delivers",
-  BUYER_PICKS_UP: "Buyer picks up",
-  AGREED_CARRIER: "Agreed third-party carrier",
+  SUPPLIER_DELIVERY: "Supplier delivers",
+  BUYER_PICKUP: "Buyer picks up",
+  THIRD_PARTY_LOGISTICS: "Agreed third-party carrier",
 };
 
 export const COST_BEARER_LABEL: Record<TransportCostBearer, string> = {

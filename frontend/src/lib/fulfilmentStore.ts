@@ -67,8 +67,9 @@ export type TxInfo = {
   qualityTerms?: string;
 };
 
-export type CarrierSource = "DIRECTORY" | "OWN_VEHICLE" | "BUYER_PICKUP";
-export type PlanStatus = "PROPOSED" | "REVISION_REQUESTED" | "CONFIRMED";
+/** Who moves the goods (transportation_plan.responsible_party): a third-party carrier, the supplier's own vehicle, or the buyer. */
+export type CarrierSource = "THIRD_PARTY" | "SUPPLIER" | "BUYER";
+export type PlanStatus = "PENDING_CONFIRMATION" | "REVISION_REQUESTED" | "CONFIRMED";
 export type TransportPlan = {
   status: PlanStatus;
   proposedBy: Side;
@@ -86,8 +87,9 @@ export type TransportPlan = {
 };
 
 export type ShipmentStatus = "PLANNED" | "DEPARTED" | "ARRIVED";
-export type TrackingEvent = { id: string; at: number; by: Actor; kind: "DEPARTED" | "CHECKPOINT" | "DELAY" | "ARRIVED"; note: string };
-export type IncidentType = "DELAY" | "DAMAGE" | "VEHICLE_BREAKDOWN" | "WEATHER" | "ROUTE_CHANGE" | "OTHER";
+export type TrackingEventType = "DEPARTED" | "IN_TRANSIT" | "DELAYED" | "ARRIVED";
+export type TrackingEvent = { id: string; at: number; by: Actor; kind: TrackingEventType; note: string };
+export type IncidentType = "DELIVERY_DELAY" | "VEHICLE_BREAKDOWN" | "CARGO_DAMAGE" | "TEMPERATURE_ISSUE" | "ROUTE_DISRUPTION" | "OTHER";
 export type Incident = {
   id: string;
   at: number;
@@ -96,13 +98,19 @@ export type Incident = {
   severity: "LOW" | "MEDIUM" | "HIGH";
   description: string;
   evidence: string[];
-  status: "OPEN" | "ESCALATED" | "RESOLVED";
+  /** IN_PROGRESS: raised to the coordinator. */
+  status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
   resolution?: string;
 };
 
-export type DiscrepancyType = "SHORTAGE" | "QUALITY" | "DAMAGE" | "PACKAGING" | "OTHER";
+export type DiscrepancyType = "QUANTITY_DISCREPANCY" | "PRODUCT_DISCREPANCY" | "QUALITY_DEFECT" | "PACKAGING_DEFECT" | "DELIVERY_CONDITION_ISSUE" | "OTHER";
 export type Discrepancy = { type: DiscrepancyType; quantity: number; description: string };
-export type AcceptanceResult = "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED";
+export type AcceptanceResult = "FULLY_ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED";
+/**
+ * delivery_record.status: INSPECTED waits for the supplier's answer, DISCREPANCY_PROCESSING is disputed,
+ * CONFIRMED is agreed, CONFIRMED_WITH_DISPUTE was settled by the coordinator after a dispute.
+ */
+export type DeliveryStatus = "INSPECTED" | "DISCREPANCY_PROCESSING" | "CONFIRMED" | "CONFIRMED_WITH_DISPUTE";
 export type Acceptance = {
   receivedAt: number;
   deliveredQty: number;
@@ -112,7 +120,7 @@ export type Acceptance = {
   discrepancies: Discrepancy[];
   evidence: string[];
   note?: string;
-  status: "RECORDED" | "AGREED" | "DISPUTED" | "RESOLVED";
+  status: DeliveryStatus;
   supplierNote?: string;
   resolution?: string;
 };
@@ -132,7 +140,8 @@ export type Obligation = {
   label: string;
   amount: number;
   dueAt: number;
-  status: "PENDING" | "DECLARED" | "PAID";
+  /** payment_obligation.status; a declared payment waits for the supplier while the obligation stays PENDING. */
+  status: "PENDING" | "PAID";
   declaration?: { amount: number; paidAt: number; reference: string; evidence: string };
   confirmedAt?: number;
 };
@@ -186,7 +195,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const REPLY_MS = 4000;
 
-const store = createStore<State>("farmora.fulfilment.v2", () => ({ records: {}, cases: [], tasks: [], seq: 100 }));
+const store = createStore<State>("farmora.fulfilment.v3", () => ({ records: {}, cases: [], tasks: [], seq: 100 }));
 
 export const useFulfilmentState = store.use;
 export const getFulfilmentState = store.get;
@@ -237,7 +246,7 @@ export function stageOf(record: Fulfilment): Stage {
   if (record.contract?.status !== "ACTIVE") return "CONTRACT";
   if (record.plan?.status !== "CONFIRMED") return "TRANSPORT_PLAN";
   if (record.shipment.status !== "ARRIVED" || !record.acceptance) return record.shipment.status === "ARRIVED" ? "ACCEPTANCE" : "IN_TRANSIT";
-  if (record.acceptance.status === "RECORDED" || record.acceptance.status === "DISPUTED") return "ACCEPTANCE";
+  if (record.acceptance.status === "INSPECTED" || record.acceptance.status === "DISCREPANCY_PROCESSING") return "ACCEPTANCE";
   if (record.settlement?.status !== "CONFIRMED") return "SETTLEMENT";
   if (record.obligations.some((item) => item.status !== "PAID")) return "PAYMENT";
   return "COMPLETED";
@@ -285,8 +294,8 @@ export function nextStep(record: Fulfilment): { who: Side | "COORDINATOR" | null
   if (!plan) return { who: null, text: "Agree the transportation plan" };
   if (plan.status !== "CONFIRMED") {
     return {
-      who: plan.status === "PROPOSED" ? other(plan.proposedBy) : plan.proposedBy,
-      text: plan.status === "PROPOSED" ? "Confirm the transportation plan" : "Revise the transportation plan",
+      who: plan.status === "PENDING_CONFIRMATION" ? other(plan.proposedBy) : plan.proposedBy,
+      text: plan.status === "PENDING_CONFIRMATION" ? "Confirm the transportation plan" : "Revise the transportation plan",
     };
   }
   if (record.shipment.status === "PLANNED") return { who: "SUPPLIER", text: "Record the departure" };
@@ -294,8 +303,8 @@ export function nextStep(record: Fulfilment): { who: Side | "COORDINATOR" | null
 
   const a = record.acceptance;
   if (!a) return { who: "BUYER", text: "Buyer records delivery and acceptance" };
-  if (a.status === "RECORDED") return { who: "SUPPLIER", text: "Supplier answers the acceptance result" };
-  if (a.status === "DISPUTED") return { who: "COORDINATOR", text: "Coordinator resolves the acceptance dispute" };
+  if (a.status === "INSPECTED") return { who: "SUPPLIER", text: "Supplier answers the acceptance result" };
+  if (a.status === "DISCREPANCY_PROCESSING") return { who: "COORDINATOR", text: "Coordinator resolves the acceptance dispute" };
 
   const s = record.settlement;
   if (s && s.status === "DISPUTED") return { who: "COORDINATOR", text: "Coordinator resolves the settlement dispute" };
@@ -363,7 +372,7 @@ function draftAdditionalTerms(tx: TxInfo): AdditionalTerms {
       deliveryLocation: tx.deliveryTerms,
       deliveryFrom: days(2),
       deliveryTo: days(4),
-      deliveryMethod: "AGREED_CARRIER",
+      deliveryMethod: "THIRD_PARTY_LOGISTICS",
       transportCostBy: "SUPPLIER",
       vehicleAndLoading: "Insulated/refrigerated truck; supplier loads at packhouse, buyer unloads at receiving dock",
     },
@@ -579,7 +588,7 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
     plan: {
       status: "CONFIRMED",
       proposedBy: "SUPPLIER",
-      carrierSource: "DIRECTORY",
+      carrierSource: "THIRD_PARTY",
       carrierName: "Delta Cold Chain",
       vehicle: "Refrigerated truck 51C-482.19",
       driverContact: "Tran Van Hung · 0908 551 220",
@@ -593,7 +602,7 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
       status: "DEPARTED",
       events: [
         { id: "EV-1", at: t + 20 * HOUR, by: "SUPPLIER", kind: "DEPARTED", note: "Loaded and left the packhouse" },
-        { id: "EV-2", at: t + 24 * HOUR, by: "SUPPLIER", kind: "CHECKPOINT", note: "Passed Dau Giay toll station" },
+        { id: "EV-2", at: t + 24 * HOUR, by: "SUPPLIER", kind: "IN_TRANSIT", note: "Passed Dau Giay toll station" },
       ],
       incidents: [],
     },
@@ -619,11 +628,11 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
       receivedAt: t + 31 * HOUR,
       deliveredQty: record.tx.quantity,
       checks: terms.acceptance.criteria.map((criterion) => ({ criterion, passed: true })),
-      result: "ACCEPTED",
+      result: "FULLY_ACCEPTED",
       acceptedQty: record.tx.quantity,
       discrepancies: [],
       evidence: ["delivery-note.pdf"],
-      status: "AGREED",
+      status: "CONFIRMED",
     },
     settlement: {
       acceptedQty: record.tx.quantity,
@@ -1004,7 +1013,7 @@ export type PlanDraft = Omit<TransportPlan, "status" | "proposedBy" | "requestNo
 
 export function validatePlan(draft: PlanDraft): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!draft.carrierName.trim()) errors.carrierName = draft.carrierSource === "DIRECTORY" ? "Choose a carrier from the directory." : "Name who carries the goods.";
+  if (!draft.carrierName.trim()) errors.carrierName = draft.carrierSource === "THIRD_PARTY" ? "Choose a carrier from the directory." : "Name who carries the goods.";
   if (!draft.vehicle.trim()) errors.vehicle = "Describe the vehicle (type and plate if known).";
   if (!draft.driverContact.trim()) errors.driverContact = "Give a contact for the day.";
   if (!draft.pickupLocation.trim()) errors.pickupLocation = "Enter the pickup location.";
@@ -1020,7 +1029,7 @@ export function proposePlan(code: string, by: Side, draft: PlanDraft): Record<st
   const errors = validatePlan(draft);
   if (Object.keys(errors).length) return errors;
   const version = (record.plan?.version ?? 0) + 1;
-  patch(code, () => ({ plan: { ...draft, status: "PROPOSED", proposedBy: by, version } }), by, `Proposed transportation plan v${version}`, `${draft.carrierName} · ${draft.vehicle}`);
+  patch(code, () => ({ plan: { ...draft, status: "PENDING_CONFIRMATION", proposedBy: by, version } }), by, `Proposed transportation plan v${version}`, `${draft.carrierName} · ${draft.vehicle}`);
   if (simulated(record, other(by))) schedule(code, "CONFIRM_PLAN", REPLY_MS, other(by));
   return null;
 }
@@ -1028,7 +1037,7 @@ export function proposePlan(code: string, by: Side, draft: PlanDraft): Record<st
 export function answerPlan(code: string, by: Side, confirm: boolean, note?: string) {
   const record = store.get().records[code];
   const plan = record?.plan;
-  if (!plan || plan.status !== "PROPOSED" || plan.proposedBy === by) return "The plan is not waiting for you.";
+  if (!plan || plan.status !== "PENDING_CONFIRMATION" || plan.proposedBy === by) return "The plan is not waiting for you.";
   if (!confirm && !note?.trim()) return "Say what should change.";
   patch(code, (r) => ({ plan: { ...r.plan!, status: confirm ? "CONFIRMED" : "REVISION_REQUESTED", requestNote: confirm ? undefined : note!.trim() } }), by, confirm ? "Confirmed the transportation plan" : "Asked for changes to the plan", note);
   if (confirm && simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_DEPARTS", 6000);
@@ -1048,7 +1057,7 @@ export function recordEvent(code: string, by: Side, kind: TrackingEvent["kind"],
   if (kind !== "DEPARTED" && kind !== "ARRIVED" && !note.trim()) return "Add a short note.";
   const id = nextId("EV");
   const next: ShipmentStatus = kind === "DEPARTED" ? "DEPARTED" : kind === "ARRIVED" ? "ARRIVED" : status;
-  const label = { DEPARTED: "Departed", CHECKPOINT: "Progress update", DELAY: "Delay reported", ARRIVED: "Arrived" }[kind];
+  const label = { DEPARTED: "Departed", IN_TRANSIT: "Progress update", DELAYED: "Delay reported", ARRIVED: "Arrived" }[kind];
   patch(code, (r) => ({ shipment: { ...r.shipment, status: next, events: [...r.shipment.events, { id, at: Date.now(), by, kind, note: note.trim() || label }] } }), by, label, note.trim() || undefined);
   if (kind === "DEPARTED" && simulated(record, "SUPPLIER")) schedule(code, "ARRIVE", 15000);
   if (kind === "DEPARTED" && simulated(record, "BUYER")) schedule(code, "ARRIVE", 15000);
@@ -1075,7 +1084,7 @@ export function escalateIncident(code: string, id: string, by: Side) {
   const record = store.get().records[code];
   const incident = record?.shipment.incidents.find((item) => item.id === id);
   if (!incident || incident.status !== "OPEN") return "Only an open incident can be escalated.";
-  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((item) => (item.id === id ? { ...item, status: "ESCALATED" } : item)) } }), by, "Escalated an incident to the coordinator");
+  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((item) => (item.id === id ? { ...item, status: "IN_PROGRESS" } : item)) } }), by, "Escalated an incident to the coordinator");
   openCase(code, "INCIDENT", id, `Incident: ${INCIDENT_LABEL[incident.type]}`, incident.description, by);
   return null;
 }
@@ -1089,10 +1098,10 @@ export function validateAcceptance(record: Fulfilment, draft: AcceptanceDraft): 
   const tolerancePercent = record.termSheet.additionalTerms.acceptance.tolerancePercent;
   if (!(draft.deliveredQty >= 0) || draft.deliveredQty > record.tx.quantity * 1.2) errors.deliveredQty = "Enter the quantity that arrived.";
   if (!(draft.acceptedQty >= 0) || draft.acceptedQty > draft.deliveredQty) errors.acceptedQty = "The accepted quantity is at most what arrived.";
-  if (draft.result === "ACCEPTED" && draft.acceptedQty !== draft.deliveredQty) errors.result = "Accepting everything means accepted = delivered.";
+  if (draft.result === "FULLY_ACCEPTED" && draft.acceptedQty !== draft.deliveredQty) errors.result = "Accepting everything means accepted = delivered.";
   if (draft.result === "REJECTED" && draft.acceptedQty !== 0) errors.result = "Rejecting means accepting 0 kg.";
   if (draft.result === "PARTIALLY_ACCEPTED" && !(draft.acceptedQty > 0 && draft.acceptedQty < draft.deliveredQty)) errors.result = "A partial acceptance is between 0 and what arrived.";
-  if (draft.checks.some((item) => !item.passed) && draft.result === "ACCEPTED") errors.result = "A criterion failed; accept part, reject, or tick it as met.";
+  if (draft.checks.some((item) => !item.passed) && draft.result === "FULLY_ACCEPTED") errors.result = "A criterion failed; accept part, reject, or tick it as met.";
   const tolerance = (tolerancePercent / 100) * record.tx.quantity;
   const shortfall = record.tx.quantity - draft.acceptedQty;
   if (shortfall > tolerance && draft.discrepancies.length === 0) errors.discrepancies = `The accepted quantity is ${fmt(shortfall)} kg short, more than the ${tolerancePercent} % tolerance: record the discrepancy.`;
@@ -1107,16 +1116,16 @@ export function recordAcceptance(code: string, draft: AcceptanceDraft): Record<s
   if (record.acceptance) return { form: "Acceptance is already recorded." };
   const errors = validateAcceptance(record, draft);
   if (Object.keys(errors).length) return errors;
-  patch(code, () => ({ acceptance: { ...draft, receivedAt: Date.now(), status: "RECORDED" } }), "BUYER", `Recorded acceptance: ${ACCEPTANCE_LABEL[draft.result].toLowerCase()}`, `${fmt(draft.acceptedQty)} of ${fmt(draft.deliveredQty)} kg accepted`);
+  patch(code, () => ({ acceptance: { ...draft, receivedAt: Date.now(), status: "INSPECTED" } }), "BUYER", `Recorded acceptance: ${ACCEPTANCE_LABEL[draft.result].toLowerCase()}`, `${fmt(draft.acceptedQty)} of ${fmt(draft.deliveredQty)} kg accepted`);
   if (simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_AGREES_ACCEPTANCE");
   return null;
 }
 
 export function answerAcceptance(code: string, agree: boolean, note?: string) {
   const record = store.get().records[code];
-  if (record?.acceptance?.status !== "RECORDED") return "The acceptance result is not waiting for you.";
+  if (record?.acceptance?.status !== "INSPECTED") return "The acceptance result is not waiting for you.";
   if (!agree && !note?.trim()) return "Explain why you dispute it.";
-  patch(code, (r) => ({ acceptance: { ...r.acceptance!, status: agree ? "AGREED" : "DISPUTED", supplierNote: note?.trim() || undefined } }), "SUPPLIER", agree ? "Agreed with the acceptance result" : "Disputed the acceptance result", note);
+  patch(code, (r) => ({ acceptance: { ...r.acceptance!, status: agree ? "CONFIRMED" : "DISCREPANCY_PROCESSING", supplierNote: note?.trim() || undefined } }), "SUPPLIER", agree ? "Agreed with the acceptance result" : "Disputed the acceptance result", note);
   if (agree) startSettlement(code);
   else openCase(code, "ACCEPTANCE", undefined, "Acceptance disputed", note!.trim(), "SUPPLIER");
   return null;
@@ -1193,7 +1202,7 @@ export function declarePayment(code: string, id: string, input: { amount: number
   if (input.amount !== item.amount) return `Declare the full instalment, ${fmt(item.amount)} ₫.`;
   if (!input.reference.trim()) return "Enter the bank reference.";
   if (!input.evidence.trim()) return "Attach the transfer slip.";
-  patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? { ...entry, status: "DECLARED", declaration: { ...input, reference: input.reference.trim() } } : entry)) }), "BUYER", `Declared payment of ${fmt(input.amount)} ₫`, input.reference.trim());
+  patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? { ...entry, declaration: { ...input, reference: input.reference.trim() } } : entry)) }), "BUYER", `Declared payment of ${fmt(input.amount)} ₫`, input.reference.trim());
   if (simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_CONFIRMS_PAYMENT", REPLY_MS, id);
   return null;
 }
@@ -1201,7 +1210,7 @@ export function declarePayment(code: string, id: string, input: { amount: number
 export function confirmPayment(code: string, id: string, received: boolean, note?: string) {
   const record = store.get().records[code];
   const item = record?.obligations.find((entry) => entry.id === id);
-  if (!item || item.status !== "DECLARED") return "No declared payment waits for confirmation.";
+  if (!item || item.status !== "PENDING" || !item.declaration) return "No declared payment waits for confirmation.";
   if (!received && !note?.trim()) return "Say what does not match.";
   patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? (received ? { ...entry, status: "PAID", confirmedAt: Date.now() } : { ...entry, status: "PENDING", declaration: undefined }) : entry)) }), "SUPPLIER", received ? `Confirmed receipt of ${fmt(item.amount)} ₫` : "Did not find the payment", note);
   const after = store.get().records[code];
@@ -1232,7 +1241,7 @@ export function resolveCase(id: string, resolution: string, input: { acceptedQty
   if (item.kind === "ACCEPTANCE" && record?.acceptance) {
     const qty = input.acceptedQty ?? record.acceptance.acceptedQty;
     if (!(qty >= 0 && qty <= record.acceptance.deliveredQty)) return `The accepted quantity is between 0 and ${fmt(record.acceptance.deliveredQty)} kg.`;
-    patch(item.txCode, (r) => ({ acceptance: { ...r.acceptance!, acceptedQty: qty, status: "RESOLVED", resolution: resolution.trim() } }), "COORDINATOR", "Resolved the acceptance dispute", `${fmt(qty)} kg accepted · ${resolution.trim()}`);
+    patch(item.txCode, (r) => ({ acceptance: { ...r.acceptance!, acceptedQty: qty, status: "CONFIRMED_WITH_DISPUTE", resolution: resolution.trim() } }), "COORDINATOR", "Resolved the acceptance dispute", `${fmt(qty)} kg accepted · ${resolution.trim()}`);
     startSettlement(item.txCode);
   }
   if (item.kind === "SETTLEMENT" && record?.settlement) patch(item.txCode, (r) => ({ settlement: { ...r.settlement!, status: "PENDING_CONFIRMATION", buyerConfirmedAt: undefined, supplierConfirmedAt: undefined } }), "COORDINATOR", "Resolved the settlement dispute", resolution.trim());
@@ -1298,10 +1307,10 @@ function run(task: Task) {
     case "SUPPLIER_PROPOSES_PLAN":
     case "REVISE_PLAN": {
       const side = (task.arg as Side) ?? "SUPPLIER";
-      if (record.plan?.status === "CONFIRMED" || (record.plan?.status === "PROPOSED" && task.kind === "SUPPLIER_PROPOSES_PLAN")) break;
+      if (record.plan?.status === "CONFIRMED" || (record.plan?.status === "PENDING_CONFIRMATION" && task.kind === "SUPPLIER_PROPOSES_PLAN")) break;
       const pickupAt = Date.now() + DAY;
       proposePlan(task.code, side, {
-        carrierSource: "DIRECTORY",
+        carrierSource: "THIRD_PARTY",
         carrierName: "Delta Cold Chain",
         vehicle: "Refrigerated truck 51C-482.19",
         driverContact: "Tran Van Hung · 0908 551 220",
@@ -1330,7 +1339,7 @@ function run(task: Task) {
         checks,
         result: "PARTIALLY_ACCEPTED",
         acceptedQty: tx.quantity - short,
-        discrepancies: [{ type: "QUALITY", quantity: short, description: `${fmt(short)} kg crushed or soft on arrival` }],
+        discrepancies: [{ type: "QUALITY_DEFECT", quantity: short, description: `${fmt(short)} kg crushed or soft on arrival` }],
         evidence: ["dock-photos.zip", "delivery-note-signed.pdf"],
         note: "Rest of the load in good condition.",
       });
@@ -1376,10 +1385,10 @@ export function startFulfilmentClock() {
 export const TERM_SHEET_LABEL = TERM_SHEET_STATUS_LABEL;
 export { DELIVERY_METHOD_LABEL };
 export const COST_BY_LABEL = COST_BEARER_LABEL;
-export const CARRIER_SOURCE_LABEL: Record<CarrierSource, string> = { DIRECTORY: "Carrier from the Farmora directory", OWN_VEHICLE: "Supplier's own vehicle", BUYER_PICKUP: "Buyer collects" };
-export const PLAN_LABEL: Record<PlanStatus, string> = { PROPOSED: "Waiting for confirmation", REVISION_REQUESTED: "Changes requested", CONFIRMED: "Confirmed" };
+export const CARRIER_SOURCE_LABEL: Record<CarrierSource, string> = { THIRD_PARTY: "Carrier from the Farmora directory", SUPPLIER: "Supplier's own vehicle", BUYER: "Buyer collects" };
+export const PLAN_LABEL: Record<PlanStatus, string> = { PENDING_CONFIRMATION: "Waiting for confirmation", REVISION_REQUESTED: "Changes requested", CONFIRMED: "Confirmed" };
 export const SHIPMENT_LABEL: Record<ShipmentStatus, string> = { PLANNED: "Not departed", DEPARTED: "On the way", ARRIVED: "Arrived" };
-export const INCIDENT_LABEL: Record<IncidentType, string> = { DELAY: "Delay", DAMAGE: "Damage to goods", VEHICLE_BREAKDOWN: "Vehicle breakdown", WEATHER: "Weather", ROUTE_CHANGE: "Route change", OTHER: "Other" };
-export const ACCEPTANCE_LABEL: Record<AcceptanceResult, string> = { ACCEPTED: "Accepted in full", PARTIALLY_ACCEPTED: "Accepted in part", REJECTED: "Rejected" };
-export const DISCREPANCY_LABEL: Record<DiscrepancyType, string> = { SHORTAGE: "Short quantity", QUALITY: "Quality below the contract", DAMAGE: "Damaged in transit", PACKAGING: "Packaging", OTHER: "Other" };
+export const INCIDENT_LABEL: Record<IncidentType, string> = { DELIVERY_DELAY: "Delay", VEHICLE_BREAKDOWN: "Vehicle breakdown", CARGO_DAMAGE: "Damage to goods", TEMPERATURE_ISSUE: "Temperature out of range", ROUTE_DISRUPTION: "Route disrupted (weather, roadworks)", OTHER: "Other" };
+export const ACCEPTANCE_LABEL: Record<AcceptanceResult, string> = { FULLY_ACCEPTED: "Accepted in full", PARTIALLY_ACCEPTED: "Accepted in part", REJECTED: "Rejected" };
+export const DISCREPANCY_LABEL: Record<DiscrepancyType, string> = { QUANTITY_DISCREPANCY: "Short quantity", PRODUCT_DISCREPANCY: "Not the product agreed", QUALITY_DEFECT: "Quality below the contract", PACKAGING_DEFECT: "Packaging", DELIVERY_CONDITION_ISSUE: "Damaged in transit", OTHER: "Other" };
 export const CASE_KIND_LABEL: Record<CaseKind, string> = { CONTRACT: "Contract / Term sheet (B4)", INCIDENT: "Transport incident (B6)", ACCEPTANCE: "Acceptance dispute (B7)", SETTLEMENT: "Settlement dispute (B8)" };

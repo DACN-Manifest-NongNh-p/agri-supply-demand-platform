@@ -73,7 +73,7 @@ export type BuyerData = {
   seq: number;
 };
 
-const KEY = "farmora.buyer.v1";
+const KEY = "farmora.buyer.v2";
 
 // Persisted so a cross-role demo (sign out, decide as the coordinator, sign back in) keeps its state.
 let state: BuyerData = loadSaved<BuyerData>(KEY, () => ({

@@ -47,7 +47,7 @@ export type VerificationDocument = {
   fileName: string;
   uploadedAt: number;
   /** Coordinator's result for this one document (FR-B0B-15). */
-  review?: { status: "ACCEPTED" | "NEEDS_FIX" | "REJECTED"; note?: string };
+  review?: { status: "ACCEPTED" | "NEEDS_REPLACEMENT" | "REJECTED"; note?: string };
 };
 
 export type BuyerProfile = {

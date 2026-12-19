@@ -15,7 +15,7 @@ export type { HistoryEntry, QualityGrade, Mechanism, TransactionStatus, SessionT
 /** Identity and each production area are verified separately (BR-B0-10). */
 export type VerifyStatus = "NOT_SUBMITTED" | "PENDING_VERIFICATION" | "UNDER_REVIEW" | "NEEDS_ADDITIONAL_INFORMATION" | "VERIFIED" | "REJECTED";
 
-export type SupplierType = "INDIVIDUAL" | "HOUSEHOLD_BUSINESS" | "COOPERATIVE" | "ENTERPRISE";
+export type SupplierType = "INDIVIDUAL_FARMER" | "HOUSEHOLD_BUSINESS" | "COOPERATIVE" | "ENTERPRISE";
 
 export type SupplierDoc = { id: string; type: string; name: string; uploadedAt: number };
 
@@ -101,7 +101,7 @@ export type ProductionPlan = {
 
 export type LotStatus = "DRAFT" | "PUBLISHED" | "PARTIALLY_RESERVED" | "FULLY_RESERVED" | "IN_TRANSACTION" | "COMPLETED" | "CANCELLED" | "EXPIRED";
 
-export type DeliveryMethod = "SUPPLIER_DELIVERS" | "BUYER_PICKS_UP" | "AGREED_CARRIER";
+export type DeliveryMethod = "SUPPLIER_DELIVERY" | "BUYER_PICKUP" | "THIRD_PARTY_LOGISTICS";
 
 export type Evidence = { id: string; type: "PRODUCE_PHOTO" | "HARVEST_VIDEO" | "LAB_RESULT" | "CERTIFICATE" | "OTHER"; name: string; uploadedAt: number };
 

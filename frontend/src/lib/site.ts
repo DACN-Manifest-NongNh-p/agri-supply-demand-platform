@@ -72,7 +72,7 @@ export type SiteState = {
 
 const DEFAULT_RULES: Rule[] = [
   { key: "confirmationHours", label: "Match confirmation window", unit: "h", value: 24, defaultValue: 24, min: 1, max: 168, description: "CONFIRMATION_SLA_HOURS: hours both sides have to confirm a match result, an award or an allocation before it lapses (B3)." },
-  { key: "sessionCutoffMinutes", label: "Matching session cut-off", unit: "min", value: 30, defaultValue: 30, min: 5, max: 240, description: "MATCHING_SESSION_CUTOFF: orders placed less than this many minutes before a session run wait for the next session (B3.3)." },
+  { key: "sessionCutoffMinutes", label: "Matching session cut-off", unit: "min", value: 10, defaultValue: 10, min: 5, max: 240, description: "MATCHING_SESSION_CUTOFF: orders placed less than this many minutes before a session run wait for the next session (B3.3)." },
   { key: "termSheetReviewHours", label: "Term sheet review", unit: "h", value: 48, defaultValue: 48, min: 1, max: 336, description: "Hours a side has to complete or review the term sheet before the coordinator is reminded (B4)." },
   { key: "contractSigningDays", label: "Contract confirmation", unit: "days", value: 3, defaultValue: 3, min: 1, max: 30, description: "Days both sides have to confirm the contract once the term sheet is agreed (B4)." },
   { key: "transportPlanConfirmHours", label: "Transport plan confirmation", unit: "h", value: 24, defaultValue: 24, min: 1, max: 168, description: "Hours the other side has to confirm or answer a proposed transportation plan (B5)." },

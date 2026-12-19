@@ -37,7 +37,7 @@ import type {
 
 export const SELF = seed.SELF;
 export const confirmHours = () => RULES.confirmationHours;
-const KEY = "farmora.supplier.v1";
+const KEY = "farmora.supplier.v2";
 
 export type SupplierData = {
   profile: SupplierProfile;
@@ -176,7 +176,7 @@ function createTransaction(input: Omit<SupplierTransaction, "code" | "status" | 
 // ── B0: identity and areas come from the backend ────────────────────────────
 
 const TYPE_FROM_SERVER: Record<string, SupplierProfile["type"]> = {
-  INDIVIDUAL_FARMER: "INDIVIDUAL",
+  INDIVIDUAL_FARMER: "INDIVIDUAL_FARMER",
   HOUSEHOLD_BUSINESS: "HOUSEHOLD_BUSINESS",
   COOPERATIVE: "COOPERATIVE",
   ENTERPRISE: "ENTERPRISE",
@@ -311,9 +311,9 @@ export const QUALITY_ATTRIBUTES: { name: string; required: boolean; hint: string
 ];
 export const STANDARDS = ["VietGAP", "GlobalG.A.P.", "Organic"];
 export const DELIVERY_METHODS: { value: DeliveryMethod; label: string }[] = [
-  { value: "SUPPLIER_DELIVERS", label: "I deliver" },
-  { value: "BUYER_PICKS_UP", label: "Buyer picks up" },
-  { value: "AGREED_CARRIER", label: "Carrier agreed by both" },
+  { value: "SUPPLIER_DELIVERY", label: "I deliver" },
+  { value: "BUYER_PICKUP", label: "Buyer picks up" },
+  { value: "THIRD_PARTY_LOGISTICS", label: "Carrier agreed by both" },
 ];
 
 export type LotDraft = Omit<SupplyLot, "code" | "areaCode" | "crop" | "variety" | "reserved" | "inTransaction" | "status" | "createdAt" | "publishedAt" | "versions">;

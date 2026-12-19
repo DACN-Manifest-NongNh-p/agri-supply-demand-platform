@@ -57,7 +57,7 @@ There are two different "admin" logins. They are easy to mix up.
 | Key | Rule | Default | Allowed | Used by |
 | --- | --- | --- | --- | --- |
 | `confirmationHours` | Match confirmation window | 24 h | 1–168 | Both sides confirm a match result, award or allocation (B3) |
-| `sessionCutoffMinutes` | Matching session cut-off | 30 min | 5–240 | Orders placed this close to a session run wait for the next (B3.3) |
+| `sessionCutoffMinutes` | Matching session cut-off | 10 min | 5–240 | Orders placed this close to a session run wait for the next (B3.3) |
 | `termSheetReviewHours` | Term sheet review | 48 h | 1–336 | Before the coordinator is reminded (B4) |
 | `contractSigningDays` | Contract confirmation | 3 days | 1–30 | Both sides confirm the contract (B4) |
 | `transportPlanConfirmHours` | Transport plan confirmation | 24 h | 1–168 | The other side confirms or answers a plan (B5) |
