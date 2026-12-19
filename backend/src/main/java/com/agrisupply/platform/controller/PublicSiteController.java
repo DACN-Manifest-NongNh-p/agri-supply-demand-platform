@@ -45,6 +45,7 @@ public class PublicSiteController {
                 content.overrides(),
                 rules.rules(),
                 products.all().stream().filter(product -> product.active()).toList(),
+                catalog.categories(),
                 announcements.live(),
                 content.lastUpdated().orElse(null));
     }

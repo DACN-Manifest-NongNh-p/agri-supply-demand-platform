@@ -28,7 +28,7 @@ public class BuyerRepository {
     }
 
     private static final String SELECT = "SELECT b.*, " + ReviewSql.name("c") + " AS assignee_name FROM buyer b "
-            + "LEFT JOIN app_user c ON c.keycloak_id = b.assigned_coordinator_id WHERE b.user_id = :id";
+            + "LEFT JOIN app_user c ON c.id = b.assigned_coordinator_id WHERE b.id = :id";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -46,12 +46,12 @@ public class BuyerRepository {
     }
 
     public boolean exists(String userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM buyer WHERE user_id = :id)",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM buyer WHERE id = :id)",
                 new MapSqlParameterSource("id", userId), Boolean.class));
     }
 
     public void insertIfMissing(String userId) {
-        jdbc.update("INSERT INTO buyer (user_id) VALUES (:id) ON CONFLICT (user_id) DO NOTHING", new MapSqlParameterSource("id", userId));
+        jdbc.update("INSERT INTO buyer (id, created_by, updated_by) VALUES (:id, :id, :id) ON CONFLICT (id) DO NOTHING", new MapSqlParameterSource("id", userId));
     }
 
     public void updateDetails(String userId, BuyerProfileRequest r) {
@@ -61,8 +61,9 @@ public class BuyerRepository {
                     business_email = :email, business_phone = :phone, country = :country, province = :province,
                     ward = :ward, street_address = :street, address_place_ref = :placeRef, rep_name = :repName,
                     rep_position = :repPosition, rep_email = :repEmail, rep_phone = :repPhone, rep_type = :repType,
-                    expected_purchase_volume = :volume, procurement_frequency = :frequency, updated_at = now()
-                WHERE user_id = :id
+                    expected_purchase_volume = :volume, procurement_frequency = :frequency,
+                    updated_at = now(), updated_by = :id
+                WHERE id = :id
                 """, new MapSqlParameterSource("id", userId)
                 .addValue("name", r.businessName(), Types.VARCHAR)
                 .addValue("type", r.businessType(), Types.VARCHAR)
@@ -89,13 +90,13 @@ public class BuyerRepository {
         MapSqlParameterSource id = new MapSqlParameterSource("id", userId);
         jdbc.update("DELETE FROM buyer_procurement_category WHERE buyer_id = :id", id);
         for (Long productId : r.procurementProductIds() == null ? List.<Long>of() : r.procurementProductIds().stream().distinct().toList()) {
-            jdbc.update("INSERT INTO buyer_procurement_category (buyer_id, product_id) VALUES (:id, :product)",
+            jdbc.update("INSERT INTO buyer_procurement_category (buyer_id, product_id, created_by, updated_by) VALUES (:id, :product, :id, :id)",
                     new MapSqlParameterSource("id", userId).addValue("product", productId));
         }
         jdbc.update("DELETE FROM buyer_preferred_region WHERE buyer_id = :id", id);
         for (String province : r.preferredProvinces() == null ? List.<String>of()
                 : r.preferredProvinces().stream().map(String::trim).filter(p -> !p.isEmpty()).distinct().toList()) {
-            jdbc.update("INSERT INTO buyer_preferred_region (buyer_id, province) VALUES (:id, :province)",
+            jdbc.update("INSERT INTO buyer_preferred_region (buyer_id, province, created_by, updated_by) VALUES (:id, :province, :id, :id)",
                     new MapSqlParameterSource("id", userId).addValue("province", province));
         }
     }
@@ -115,28 +116,28 @@ public class BuyerRepository {
         if (productIds.isEmpty()) {
             return List.of();
         }
-        return jdbc.queryForList("SELECT id FROM product WHERE id IN (:ids) AND active",
+        return jdbc.queryForList("SELECT id FROM product WHERE id IN (:ids) AND is_active",
                 new MapSqlParameterSource("ids", productIds), Long.class);
     }
 
     public void setAuthorizationExpiry(String userId, LocalDate date) {
-        jdbc.update("UPDATE buyer SET authorization_expiry_date = :date, updated_at = now() WHERE user_id = :id",
+        jdbc.update("UPDATE buyer SET authorization_expiry_date = :date, updated_at = now(), updated_by = :id WHERE id = :id",
                 new MapSqlParameterSource("id", userId).addValue("date", date == null ? null : Date.valueOf(date), Types.DATE));
     }
 
     public void saveReview(String userId, Review review) {
-        ReviewSql.save(jdbc, "buyer", "verification_status", "user_id", userId, review);
+        ReviewSql.save(jdbc, "buyer", "status", "id", userId, review);
     }
 
     private static BuyerRow row(ResultSet rs, int i) throws SQLException {
         Date expiry = rs.getDate("authorization_expiry_date");
-        return new BuyerRow(rs.getString("user_id"), rs.getString("business_name"), rs.getString("business_type"),
+        return new BuyerRow(rs.getString("id"), rs.getString("business_name"), rs.getString("business_type"),
                 rs.getString("business_reg_no"), rs.getString("tax_code"), rs.getString("industry"),
                 rs.getString("business_description"), rs.getString("website"), rs.getString("business_email"),
                 rs.getString("business_phone"), rs.getString("country"), rs.getString("province"), rs.getString("ward"),
                 rs.getString("street_address"), rs.getString("address_place_ref"), rs.getString("rep_name"),
                 rs.getString("rep_position"), rs.getString("rep_email"), rs.getString("rep_phone"), rs.getString("rep_type"),
                 expiry == null ? null : expiry.toLocalDate(), rs.getString("expected_purchase_volume"),
-                rs.getString("procurement_frequency"), ReviewSql.review(rs, "verification_status"));
+                rs.getString("procurement_frequency"), ReviewSql.review(rs, "status"));
     }
 }

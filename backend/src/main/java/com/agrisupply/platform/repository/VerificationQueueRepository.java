@@ -17,27 +17,27 @@ public class VerificationQueueRepository {
     }
 
     private static final String QUEUE = """
-            SELECT 'SUPPLIER_IDENTITY' AS subject_type, s.user_id AS subject_id, COALESCE(s.legal_name, %1$s) AS title,
-                   s.supplier_type AS kind, s.user_id AS owner_id, %1$s AS owner_name, s.identity_status AS status,
+            SELECT 'SUPPLIER_IDENTITY' AS subject_type, s.id AS subject_id, COALESCE(s.legal_name, %1$s) AS title,
+                   s.type AS kind, s.id AS owner_id, %1$s AS owner_name, s.status AS status,
                    s.review_round, s.submitted_at, s.assigned_coordinator_id, %2$s AS assignee_name,
-                   s.identity_status AS identity_status
-            FROM supplier s JOIN app_user u ON u.keycloak_id = s.user_id
-                 LEFT JOIN app_user c ON c.keycloak_id = s.assigned_coordinator_id
-            WHERE s.identity_status <> 'NOT_SUBMITTED'
+                   s.status AS identity_status
+            FROM supplier s JOIN app_user u ON u.id = s.id
+                 LEFT JOIN app_user c ON c.id = s.assigned_coordinator_id
+            WHERE s.status <> 'NOT_SUBMITTED'
             UNION ALL
-            SELECT 'PRODUCTION_AREA', a.id::text, COALESCE(a.area_name, a.area_code), a.area_code, a.supplier_id,
-                   COALESCE(s.legal_name, %1$s), a.area_status, a.review_round, a.submitted_at,
-                   a.assigned_coordinator_id, %2$s, s.identity_status
-            FROM production_area a JOIN supplier s ON s.user_id = a.supplier_id JOIN app_user u ON u.keycloak_id = a.supplier_id
-                 LEFT JOIN app_user c ON c.keycloak_id = a.assigned_coordinator_id
-            WHERE a.area_status <> 'NOT_SUBMITTED'
+            SELECT 'PRODUCTION_AREA', a.id::text, COALESCE(a.name, a.code), a.code, a.supplier_id,
+                   COALESCE(s.legal_name, %1$s), a.status, a.review_round, a.submitted_at,
+                   a.assigned_coordinator_id, %2$s, s.status
+            FROM production_area a JOIN supplier s ON s.id = a.supplier_id JOIN app_user u ON u.id = a.supplier_id
+                 LEFT JOIN app_user c ON c.id = a.assigned_coordinator_id
+            WHERE a.status <> 'NOT_SUBMITTED'
             UNION ALL
-            SELECT 'BUYER', b.user_id, COALESCE(b.business_name, %1$s), b.business_type, b.user_id, %1$s,
-                   b.verification_status, b.review_round, b.submitted_at, b.assigned_coordinator_id, %2$s,
-                   b.verification_status
-            FROM buyer b JOIN app_user u ON u.keycloak_id = b.user_id
-                 LEFT JOIN app_user c ON c.keycloak_id = b.assigned_coordinator_id
-            WHERE b.verification_status <> 'NOT_SUBMITTED'
+            SELECT 'BUYER', b.id, COALESCE(b.business_name, %1$s), b.business_type, b.id, %1$s,
+                   b.status, b.review_round, b.submitted_at, b.assigned_coordinator_id, %2$s,
+                   b.status
+            FROM buyer b JOIN app_user u ON u.id = b.id
+                 LEFT JOIN app_user c ON c.id = b.assigned_coordinator_id
+            WHERE b.status <> 'NOT_SUBMITTED'
             """.formatted(ReviewSql.name("u"), ReviewSql.name("c"));
 
     private final NamedParameterJdbcTemplate jdbc;

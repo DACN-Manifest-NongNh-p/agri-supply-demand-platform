@@ -68,7 +68,7 @@ public class VerificationDocumentRepository {
     /** owner is a String user id, or the area's UUID. */
     public UUID insert(Scope scope, Object owner, String documentType, String fileName, String fileUrl, String contentType,
                        long sizeBytes, String description) {
-        String columns = scope.ownerColumn + ", document_type, file_name, file_url, content_type, size_bytes"
+        String columns = scope.ownerColumn + ", type, file_name, file_url, content_type, size_bytes"
                 + (scope.hasDescription() ? ", description" : "");
         String values = ":owner, :type, :name, :url, :contentType, :size" + (scope.hasDescription() ? ", :description" : "");
         return jdbc.queryForObject("INSERT INTO " + scope.table + " (" + columns + ") VALUES (" + values + ") RETURNING id",
@@ -85,7 +85,7 @@ public class VerificationDocumentRepository {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
-        return jdbc.queryForObject("INSERT INTO " + scope.table + " (" + scope.ownerColumn + ", document_type, details) "
+        return jdbc.queryForObject("INSERT INTO " + scope.table + " (" + scope.ownerColumn + ", type, details) "
                         + "VALUES (:owner, :type, CAST(:details AS jsonb)) RETURNING id",
                 new MapSqlParameterSource("owner", owner).addValue("type", documentType).addValue("details", json), UUID.class);
     }
@@ -103,13 +103,13 @@ public class VerificationDocumentRepository {
 
     /** Documents stay in the database once uploaded; removing one only takes it out of use (DR-G06). */
     public void markRemoved(Scope scope, UUID id) {
-        jdbc.update("UPDATE " + scope.table + " SET removed_at = now() WHERE id = :id AND removed_at IS NULL",
+        jdbc.update("UPDATE " + scope.table + " SET removed_at = now(), updated_at = now() WHERE id = :id AND removed_at IS NULL",
                 new MapSqlParameterSource("id", id));
     }
 
     public void review(Scope scope, UUID id, String status, String coordinatorId, String note) {
-        jdbc.update("UPDATE " + scope.table + " SET doc_status = :status, reviewed_by = :coordinator, reviewed_at = now(), "
-                        + "review_note = :note WHERE id = :id",
+        jdbc.update("UPDATE " + scope.table + " SET status = :status, reviewed_by = :coordinator, reviewed_at = now(), "
+                        + "review_note = :note, updated_at = now(), updated_by = :coordinator WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("status", status).addValue("coordinator", coordinatorId)
                         .addValue("note", note, Types.VARCHAR));
     }
@@ -120,10 +120,10 @@ public class VerificationDocumentRepository {
     }
 
     private static DocumentRow row(ResultSet rs, Scope scope) throws SQLException {
-        return new DocumentRow(rs.getObject("id", UUID.class), rs.getString("owner_key"), rs.getString("document_type"),
+        return new DocumentRow(rs.getObject("id", UUID.class), rs.getString("owner_key"), rs.getString("type"),
                 rs.getString("file_name"), rs.getString("file_url"), rs.getString("content_type"), rs.getLong("size_bytes"),
                 rs.getString("description"), ReviewSql.instant(rs, "uploaded_at"), ReviewSql.instant(rs, "removed_at"),
-                rs.getString("doc_status"), rs.getString("reviewed_by"), ReviewSql.instant(rs, "reviewed_at"),
+                rs.getString("status"), rs.getString("reviewed_by"), ReviewSql.instant(rs, "reviewed_at"),
                 rs.getString("review_note"), details(rs.getString("details")));
     }
 

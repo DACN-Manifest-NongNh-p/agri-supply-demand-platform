@@ -31,48 +31,53 @@ public class CatalogService {
         this.jdbc = jdbc;
     }
 
+    /** The active crop categories, in catalog order; products belong to one of them. */
+    @Transactional(readOnly = true)
+    public List<Category> categories() {
+        return jdbc.query("SELECT id, code, name, default_storage_type FROM crop_category WHERE is_active ORDER BY id",
+                (rs, i) -> new Category(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+    }
+
     @Transactional(readOnly = true)
     public Catalog catalog() {
-        List<Category> categories = jdbc.query(
-                "SELECT category_code, category_name, default_storage_type FROM crop_category WHERE is_active ORDER BY id",
-                (rs, i) -> new Category(rs.getString(1), rs.getString(2), rs.getString(3)));
+        List<Category> categories = categories();
 
         List<Unit> units = jdbc.query(
-                "SELECT unit_code, unit_name, symbol, unit_category, conversion_factor, decimal_precision, is_base_unit "
-                        + "FROM measurement_unit WHERE is_active ORDER BY unit_category, conversion_factor",
+                "SELECT code, name, symbol, category, conversion_factor, decimal_precision, is_base_unit "
+                        + "FROM measurement_unit WHERE is_active ORDER BY category, conversion_factor",
                 (rs, i) -> new Unit(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBigDecimal(5),
                         rs.getInt(6), rs.getBoolean(7)));
 
         List<Variety> varieties = jdbc.query(
-                "SELECT v.id, p.name, v.variety_name, v.origin_region, v.typical_growth_days FROM variety v "
-                        + "JOIN product p ON p.id = v.product_id WHERE v.is_active AND p.active ORDER BY p.sort_order, v.variety_name",
+                "SELECT v.id, p.name, v.name, v.origin_region, v.typical_growth_days FROM variety v "
+                        + "JOIN product p ON p.id = v.product_id WHERE v.is_active AND p.is_active ORDER BY p.sort_order, v.name",
                 (rs, i) -> new Variety(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         (Integer) rs.getObject(5)));
 
         List<Grade> grades = jdbc.query(
-                "SELECT p.name, g.grade_code, g.grade_name, g.grade_rank, g.defect_tolerance_percent FROM quality_grade g "
-                        + "JOIN product p ON p.id = g.product_id WHERE g.is_active AND p.active ORDER BY p.sort_order, g.grade_rank",
+                "SELECT p.name, g.code, g.name, g.rank, g.defect_tolerance_percent FROM quality_grade g "
+                        + "JOIN product p ON p.id = g.product_id WHERE g.is_active AND p.is_active ORDER BY p.sort_order, g.rank",
                 (rs, i) -> new Grade(rs.getString(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getBigDecimal(5)));
 
         List<QualityAttribute> attributes = jdbc.query(
-                "SELECT p.name, a.attribute_name, a.value_type, u.symbol, a.min_allowed_value, a.max_allowed_value, a.is_required, "
+                "SELECT p.name, a.name, a.value_type, u.symbol, a.min_allowed_value, a.max_allowed_value, a.is_required, "
                         + "a.evaluation_method FROM quality_attribute a JOIN product p ON p.id = a.product_id "
-                        + "LEFT JOIN measurement_unit u ON u.id = a.unit_id WHERE p.active ORDER BY p.sort_order, a.id",
+                        + "LEFT JOIN measurement_unit u ON u.id = a.unit_id WHERE p.is_active ORDER BY p.sort_order, a.id",
                 (rs, i) -> new QualityAttribute(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getBoolean(7), rs.getString(8)));
 
         Map<Long, List<String>> standardCrops = pairs(
-                "SELECT ps.standard_id, p.name FROM product_standard ps JOIN product p ON p.id = ps.product_id WHERE p.active");
+                "SELECT ps.quality_standard_id, p.name FROM product_standard ps JOIN product p ON p.id = ps.product_id WHERE p.is_active");
         List<Standard> standards = jdbc.query(
-                "SELECT id, standard_code, standard_name, issuing_authority, standard_scope, requires_certificate_doc, validity_months "
+                "SELECT id, code, name, issuing_authority, scope, is_certificate_required, validity_months "
                         + "FROM quality_standard WHERE is_active ORDER BY id",
                 (rs, i) -> new Standard(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6),
                         (Integer) rs.getObject(7), standardCrops.getOrDefault(rs.getLong(1), List.of())));
 
         Map<Long, List<String>> zoneCrops = pairs(
-                "SELECT pz.zone_id, p.name FROM product_zone pz JOIN product p ON p.id = pz.product_id WHERE p.active");
+                "SELECT pz.delivery_zone_id, p.name FROM product_zone pz JOIN product p ON p.id = pz.product_id WHERE p.is_active");
         List<Zone> zones = jdbc.query(
-                "SELECT id, zone_code, zone_name, region_group, provinces, allowed_destination_zones, transit_lead_time_hours "
+                "SELECT id, code, name, region_group, provinces, allowed_destination_zones, transit_lead_time_hours "
                         + "FROM delivery_zone WHERE is_active ORDER BY id",
                 (rs, i) -> new Zone(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), split(rs.getString(6)),
                         (Integer) rs.getObject(7), zoneCrops.getOrDefault(rs.getLong(1), List.of())));

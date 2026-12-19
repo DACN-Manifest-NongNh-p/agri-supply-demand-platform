@@ -28,18 +28,18 @@ public class MarketRepository {
      * hides or shows the lot at once (SRD02-D08).
      */
     static final String ON_OFFER = """
-            l.lot_status IN ('PUBLISHED', 'PARTIALLY_RESERVED') AND l.available_until >= :today
-              AND l.available_quantity > 0 AND a.area_status = 'VERIFIED' AND s.identity_status = 'VERIFIED'
+            l.status IN ('PUBLISHED', 'PARTIALLY_RESERVED') AND l.available_to >= :today
+              AND l.available_quantity > 0 AND a.status = 'VERIFIED' AND s.status = 'VERIFIED'
             """;
 
     private static final String FROM = """
             FROM supply_lot l
             JOIN measurement_unit u ON u.id = l.quantity_unit_id
-            LEFT JOIN quality_grade g ON g.id = l.grade_id
+            LEFT JOIN quality_grade g ON g.id = l.quality_grade_id
             JOIN product p ON p.id = l.product_id
             JOIN variety v ON v.id = l.variety_id
             JOIN production_area a ON a.id = l.production_area_id
-            JOIN supplier s ON s.user_id = l.supplier_id
+            JOIN supplier s ON s.id = l.supplier_id
             LEFT JOIN supply_lot_terms t ON t.supply_lot_id = l.id
             LEFT JOIN measurement_unit cu ON cu.id = t.currency_unit_id
             LEFT JOIN measurement_unit pu ON pu.id = t.price_unit_id
@@ -47,14 +47,15 @@ public class MarketRepository {
             """;
 
     private static final String CARD = """
-            SELECT l.lot_code, l.product_id, p.name AS product_name, p.name_vi AS product_name_vi, v.variety_name,
-                   g.grade_code, g.grade_name, g.grade_rank, a.province, z.zone_code, z.zone_name, l.available_quantity,
-                   u.unit_code, l.available_from, l.available_until, t.asking_price, cu.unit_code AS currency_code,
-                   pu.unit_code AS price_unit_code, t.delivery_method, a.puc_verified, s.legal_name, l.published_at,
-                   ARRAY(SELECT COALESCE(qs.standard_name, ls.other_name) FROM supply_lot_standard ls
-                         LEFT JOIN quality_standard qs ON qs.id = ls.standard_id WHERE ls.supply_lot_id = l.id
+            SELECT l.code AS lot_code, l.product_id, p.name AS product_name, p.name_vi AS product_name_vi,
+                   v.name AS variety_name, g.code AS grade_code, g.name AS grade_name, g.rank AS grade_rank, a.province,
+                   z.code AS zone_code, z.name AS zone_name, l.available_quantity,
+                   u.code AS unit_code, l.available_from, l.available_to, t.asking_price, cu.code AS currency_code,
+                   pu.code AS price_unit_code, t.delivery_method, a.is_puc_verified, s.legal_name, l.published_at,
+                   ARRAY(SELECT COALESCE(qs.name, ls.other_name) FROM supply_lot_standard ls
+                         LEFT JOIN quality_standard qs ON qs.id = ls.quality_standard_id WHERE ls.supply_lot_id = l.id
                          ORDER BY qs.id NULLS LAST, ls.other_name) AS standards,
-                   (SELECT e.id FROM supply_lot_evidence e WHERE e.supply_lot_id = l.id AND e.evidence_type = 'PRODUCT_IMAGE'
+                   (SELECT e.id FROM supply_lot_evidence e WHERE e.supply_lot_id = l.id AND e.type = 'PRODUCT_IMAGE'
                       AND e.first_version IS NOT NULL ORDER BY e.uploaded_at, e.id LIMIT 1) AS image_id
             """;
 
@@ -84,7 +85,7 @@ public class MarketRepository {
             params.addValue("province", filter.province());
         }
         if (filter.zone() != null) {
-            where.append("AND z.zone_code = :zone ");
+            where.append("AND z.code = :zone ");
             params.addValue("zone", filter.zone());
         }
         if (filter.minQuantityKg() != null) {
@@ -92,24 +93,24 @@ public class MarketRepository {
             params.addValue("minKg", filter.minQuantityKg());
         }
         if (filter.maxGradeRank() != null) {
-            where.append("AND g.grade_rank <= :rank ");
+            where.append("AND g.rank <= :rank ");
             params.addValue("rank", filter.maxGradeRank());
         }
         if (filter.standard() != null) {
-            where.append("AND EXISTS (SELECT 1 FROM supply_lot_standard ls JOIN quality_standard qs ON qs.id = ls.standard_id "
-                    + "WHERE ls.supply_lot_id = l.id AND qs.standard_code = :standard) ");
+            where.append("AND EXISTS (SELECT 1 FROM supply_lot_standard ls JOIN quality_standard qs ON qs.id = ls.quality_standard_id "
+                    + "WHERE ls.supply_lot_id = l.id AND qs.code = :standard) ");
             params.addValue("standard", filter.standard());
         }
         if (Boolean.TRUE.equals(filter.pucVerified())) {
-            where.append("AND a.puc_verified ");
+            where.append("AND a.is_puc_verified ");
         }
-        // The lot's window [available_from, available_until] overlaps the asked window.
+        // The lot's window [available_from, available_to] overlaps the asked window.
         if (filter.availableTo() != null) {
             where.append("AND l.available_from <= :to ");
             params.addValue("to", Date.valueOf(filter.availableTo()));
         }
         if (filter.availableFrom() != null) {
-            where.append("AND l.available_until >= :from ");
+            where.append("AND l.available_to >= :from ");
             params.addValue("from", Date.valueOf(filter.availableFrom()));
         }
         if (filter.priceMin() != null) {
@@ -140,7 +141,7 @@ public class MarketRepository {
 
     /** One lot on offer, by code; empty when the lot is not on offer. */
     public Optional<MarketLotCard> card(String lotCode, LocalDate today) {
-        return jdbc.query(CARD + FROM + "WHERE l.lot_code = :code AND " + ON_OFFER,
+        return jdbc.query(CARD + FROM + "WHERE l.code = :code AND " + ON_OFFER,
                 new MapSqlParameterSource("code", lotCode).addValue("today", Date.valueOf(today)), MarketRepository::card)
                 .stream().findFirst();
     }
@@ -155,8 +156,8 @@ public class MarketRepository {
                 rs.getString("grade_name"), (Integer) rs.getObject("grade_rank"), rs.getString("province"),
                 rs.getString("zone_code"), rs.getString("zone_name"), rs.getBigDecimal("available_quantity"),
                 rs.getString("unit_code"), ProductionPlanRepository.date(rs, "available_from"),
-                ProductionPlanRepository.date(rs, "available_until"), price, rs.getString("currency_code"),
-                rs.getString("price_unit_code"), rs.getString("delivery_method"), rs.getBoolean("puc_verified"), names,
+                ProductionPlanRepository.date(rs, "available_to"), price, rs.getString("currency_code"),
+                rs.getString("price_unit_code"), rs.getString("delivery_method"), rs.getBoolean("is_puc_verified"), names,
                 rs.getString("legal_name"), rs.getObject("image_id", UUID.class), ReviewSql.instant(rs, "published_at"));
     }
 }

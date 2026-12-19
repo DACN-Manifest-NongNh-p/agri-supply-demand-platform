@@ -43,14 +43,14 @@ public class SupplyCatalogRepository {
         if (code == null) {
             return Optional.empty();
         }
-        return jdbc.query("SELECT id, unit_code, symbol, unit_category, conversion_factor FROM measurement_unit "
-                        + "WHERE unit_code = :code AND is_active", new MapSqlParameterSource("code", code), SupplyCatalogRepository::unit)
+        return jdbc.query("SELECT id, code, symbol, category, conversion_factor FROM measurement_unit "
+                        + "WHERE code = :code AND is_active", new MapSqlParameterSource("code", code), SupplyCatalogRepository::unit)
                 .stream().findFirst();
     }
 
     /** Active unit codes of one group: QUANTITY_WEIGHT, PRICE_UNIT, CURRENCY. */
     public Set<String> unitCodes(String category) {
-        return new HashSet<>(jdbc.queryForList("SELECT unit_code FROM measurement_unit WHERE unit_category = :category AND is_active",
+        return new HashSet<>(jdbc.queryForList("SELECT code FROM measurement_unit WHERE category = :category AND is_active",
                 new MapSqlParameterSource("category", category), String.class));
     }
 
@@ -60,8 +60,8 @@ public class SupplyCatalogRepository {
             return Optional.empty();
         }
         return jdbc.query("""
-                SELECT v.id, v.product_id, v.variety_name, p.name, p.name_vi FROM variety v JOIN product p ON p.id = v.product_id
-                WHERE v.id = :id AND v.is_active AND p.active
+                SELECT v.id, v.product_id, v.name, p.name, p.name_vi FROM variety v JOIN product p ON p.id = v.product_id
+                WHERE v.id = :id AND v.is_active AND p.is_active
                 """, new MapSqlParameterSource("id", id),
                 (rs, i) -> new VarietyRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5)))
                 .stream().findFirst();
@@ -76,14 +76,14 @@ public class SupplyCatalogRepository {
     }
 
     public List<GradeRow> grades(long productId) {
-        return jdbc.query("SELECT id, grade_code, grade_name, grade_rank FROM quality_grade WHERE product_id = :product AND is_active "
-                        + "ORDER BY grade_rank", new MapSqlParameterSource("product", productId),
+        return jdbc.query("SELECT id, code, name, rank FROM quality_grade WHERE product_id = :product AND is_active "
+                        + "ORDER BY rank", new MapSqlParameterSource("product", productId),
                 (rs, i) -> new GradeRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4)));
     }
 
     public List<AttributeRow> attributes(long productId) {
         return jdbc.query("""
-                SELECT a.id, a.attribute_name, a.value_type, u.symbol, a.min_allowed_value, a.max_allowed_value, a.is_required
+                SELECT a.id, a.name, a.value_type, u.symbol, a.min_allowed_value, a.max_allowed_value, a.is_required
                 FROM quality_attribute a LEFT JOIN measurement_unit u ON u.id = a.unit_id
                 WHERE a.product_id = :product ORDER BY a.id
                 """, new MapSqlParameterSource("product", productId),
@@ -92,11 +92,11 @@ public class SupplyCatalogRepository {
     }
 
     public Set<String> standardCodes() {
-        return new HashSet<>(jdbc.getJdbcTemplate().queryForList("SELECT standard_code FROM quality_standard WHERE is_active", String.class));
+        return new HashSet<>(jdbc.getJdbcTemplate().queryForList("SELECT code FROM quality_standard WHERE is_active", String.class));
     }
 
     public Optional<Long> standardId(String code) {
-        return jdbc.queryForList("SELECT id FROM quality_standard WHERE standard_code = :code AND is_active",
+        return jdbc.queryForList("SELECT id FROM quality_standard WHERE code = :code AND is_active",
                 new MapSqlParameterSource("code", code), Long.class).stream().findFirst();
     }
 
@@ -110,7 +110,7 @@ public class SupplyCatalogRepository {
         }
         String wanted = fold(province);
         List<ZoneRow> zones = jdbc.getJdbcTemplate().query(
-                "SELECT id, zone_code, zone_name, provinces FROM delivery_zone WHERE is_active ORDER BY id",
+                "SELECT id, code, name, provinces FROM delivery_zone WHERE is_active ORDER BY id",
                 (rs, i) -> new ZoneRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)));
         for (ZoneRow zone : zones) {
             for (String name : zone.provinces().split(",")) {

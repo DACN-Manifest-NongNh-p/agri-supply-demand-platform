@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 public class AppUser {
 
     @Id
-    @Column(name = "keycloak_id", length = 36)
+    @Column(name = "id", length = 36)
     private String keycloakId;
 
     @Column(nullable = false, length = 100)
@@ -34,17 +34,17 @@ public class AppUser {
     @Column(name = "last_name", length = 100)
     private String lastName;
 
-    @Column(name = "email_verified", nullable = false)
+    @Column(name = "is_email_verified", nullable = false)
     private boolean emailVerified;
 
-    @Column(name = "account_type", length = 20)
+    @Column(name = "account_type", length = 40)
     private String accountType;
 
     /** Comma-separated Farmora roles. */
     @Column(nullable = false, length = 200)
     private String roles;
 
-    @Column(nullable = false)
+    @Column(name = "is_enabled", nullable = false)
     private boolean enabled;
 
     @Column(name = "registered_at")

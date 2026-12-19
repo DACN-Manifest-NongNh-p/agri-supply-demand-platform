@@ -443,6 +443,7 @@ def accounts():
 # ================================================================================================= 3. verification
 CAT_OF = dict((p[0], p[3]) for p in V.PRODUCT)
 VI_OF = dict((p[0], p[2]) for p in V.PRODUCT)
+EN_OF = dict((p[0], p[1]) for p in V.PRODUCT)
 SUP = {}          # supplier id -> profile dict (type, product, hub, status, name, areas...)
 BUY = {}          # buyer id -> profile dict
 AREAS = []        # dicts: id, code, supplier, product, hub, status, ha, crops[(variety id, ha, method)]
@@ -1412,18 +1413,40 @@ def lot_details(L, F):
                              "created_at": when, "created_by": sid, "updated_at": when, "updated_by": sid}, F)
     L["delivery_method"] = method_delivery
     if row["status"] != "DRAFT":
-        snapshot = {"code": row["code"], "name": row["name"], "product": VI_OF[product],
-                    "variety": next(nm for v, nm in VARIETIES[product] if v == row["variety_id"]),
-                    "totalQuantity": str(L["total"]), "unit": "KG", "availableFrom": row["available_from"].isoformat(),
-                    "availableUntil": row["available_to"].isoformat(), "askingPrice": str(L["price"]),
-                    "currency": "VND", "priceUnit": "PER_KG", "packaging": row["packaging_spec"],
-                    "deliveryProvince": hub[0], "productionArea": a["code"]}
+        # Same shape as the backend's LotView, as the lot stood when the version was published.
+        grade = next((g for g in DATA["quality_grade"] if g["id"] == row["quality_grade_id"]), None)
+        terms = DATA["supply_lot_terms"][-1]
+        iso = lambda d: d.isoformat() if d else None
+        snapshot = {
+            "id": lid, "lotCode": row["code"], "status": "PUBLISHED",
+            "origin": {"planId": row["production_plan_id"], "planCode": L["plan"]["code"],
+                       "areaId": row["production_area_id"], "areaCode": a["code"]},
+            "productId": PRODUCT_ID[product], "productName": EN_OF[product], "productNameVi": VI_OF[product],
+            "varietyId": row["variety_id"],
+            "varietyName": next(nm for v, nm in VARIETIES[product] if v == row["variety_id"]),
+            "lotName": row["name"], "description": row.get("description"),
+            "harvestDate": iso(row.get("harvest_date")), "expectedHarvestDate": iso(row.get("expected_harvest_date")),
+            "availableFrom": iso(row["available_from"]), "availableUntil": iso(row["available_to"]),
+            "totalQuantity": str(L["total"]), "availableQuantity": str(L["total"]),
+            "reservedQuantity": "0", "inTransactionQuantity": "0", "quantityUnit": "KG",
+            "minimumOrderQuantity": str(row["minimum_order_quantity"]) if row.get("minimum_order_quantity") else None,
+            "grade": {"code": grade["code"], "name": grade["name"], "rank": grade["rank"]} if grade else None,
+            "packagingType": row.get("packaging_type"), "packagingSpec": row.get("packaging_spec"),
+            "storageCondition": row.get("storage_condition"), "storageTemperature": row.get("storage_temperature"),
+            "terms": {"askingPrice": str(L["price"]), "currency": "VND", "priceUnit": "PER_KG",
+                      "priceNote": terms["price_note"], "deliveryProvince": hub[0], "deliveryWard": hub[1],
+                      "deliveryAddress": hub[2], "deliveryZoneCode": L["zone"], "deliveryMethod": method_delivery,
+                      "transportConditions": terms["transport_conditions"],
+                      "partialSupplyAllowed": terms["is_partial_supply_allowed"],
+                      "offerValidUntil": iso(L["available_to"])},
+            "currentVersion": 1, "publishedAt": L["publish"].isoformat(),
+        }
         add("supply_lot_version", {"id": uid("supply_lot_version", "%s:1" % lid), "supply_lot_id": lid, "version_no": 1,
                                    "snapshot": snapshot, "change_reason": None, "created_at": L["publish"],
                                    "created_by": sid}, F)
         if chance(0.2) and L["publish"] + days(3) < NOW and row["status"] != "CANCELLED":
-            snapshot2 = dict(snapshot, packaging="Thùng carton 8 kg in logo hợp tác xã" if row["packaging_type"] == "CARTON"
-                             else snapshot["packaging"], availableUntil=row["available_to"].isoformat())
+            snapshot2 = dict(snapshot, currentVersion=2, packagingSpec="Thùng carton 8 kg in logo hợp tác xã"
+                             if row["packaging_type"] == "CARTON" else snapshot["packagingSpec"])
             add("supply_lot_version", {"id": uid("supply_lot_version", "%s:2" % lid), "supply_lot_id": lid,
                                        "version_no": 2, "snapshot": snapshot2,
                                        "change_reason": "Cập nhật quy cách đóng gói theo yêu cầu của người mua",

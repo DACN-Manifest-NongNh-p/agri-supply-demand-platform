@@ -10,7 +10,7 @@ import com.agrisupply.platform.domain.Announcement;
 import com.agrisupply.platform.domain.AnnouncementTone;
 import com.agrisupply.platform.domain.Audience;
 import com.agrisupply.platform.domain.Product;
-import com.agrisupply.platform.domain.ProductCategory;
+
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,6 +30,7 @@ public final class SiteDtos {
             Map<String, String> content,
             List<RuleView> rules,
             List<ProductView> products,
+            List<CatalogDtos.Category> cropCategories,
             List<AnnouncementView> announcements,
             Instant contentUpdatedAt) {
     }
@@ -39,11 +40,12 @@ public final class SiteDtos {
                            Instant updatedAt, String updatedBy) {
     }
 
-    public record ProductView(Long id, String name, String nameVi, ProductCategory category,
+    /** {@code cropCategoryId} is the id of a {@code crop_category} row (GET /api/catalog lists them). */
+    public record ProductView(Long id, String name, String nameVi, Long cropCategoryId,
                               boolean active, int sortOrder) {
 
         public static ProductView of(Product product) {
-            return new ProductView(product.getId(), product.getName(), product.getNameVi(), product.getCategory(),
+            return new ProductView(product.getId(), product.getName(), product.getNameVi(), product.getCropCategoryId(),
                     product.isActive(), product.getSortOrder());
         }
     }
@@ -79,7 +81,7 @@ public final class SiteDtos {
     public record ProductRequest(
             @NotBlank @Size(max = 80) String name,
             @Size(max = 80) String nameVi,
-            @NotNull ProductCategory category,
+            @NotNull Long cropCategoryId,
             boolean active,
             @Min(0) @Max(100000) int sortOrder) {
     }

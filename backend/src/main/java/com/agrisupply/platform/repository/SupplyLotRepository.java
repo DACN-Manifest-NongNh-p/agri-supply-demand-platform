@@ -74,23 +74,23 @@ public class SupplyLotRepository {
     }
 
     static final String SELECT = """
-            SELECT l.*, u.unit_code, u.conversion_factor, g.grade_code, g.grade_name, g.grade_rank,
-                   p.name AS product_name, p.name_vi AS product_name_vi, v.variety_name,
-                   pp.plan_code, pp.plan_status, pp.season, pp.production_year, pp.production_start, pp.production_end,
-                   pp.cultivation_method, pp.expected_quantity AS plan_expected, pu.unit_code AS plan_unit_code,
+            SELECT l.*, u.code AS unit_code, u.conversion_factor, g.code AS grade_code, g.name AS grade_name,
+                   g.rank AS grade_rank, p.name AS product_name, p.name_vi AS product_name_vi, v.name AS variety_name,
+                   pp.code AS plan_code, pp.status AS plan_status, pp.season, pp.year, pp.period_from, pp.period_to,
+                   pp.cultivation_method, pp.expected_quantity AS plan_expected, pu.code AS plan_unit_code,
                    pu.conversion_factor AS plan_unit_factor,
-                   a.area_code, a.area_name, a.province, a.ward, a.detail_address, a.latitude AS area_latitude,
-                   a.longitude AS area_longitude, a.area_status, a.puc, a.puc_verified,
-                   s.identity_status, s.legal_name AS supplier_name
+                   a.code AS area_code, a.name AS area_name, a.province, a.ward, a.detail_address,
+                   a.latitude AS area_latitude, a.longitude AS area_longitude, a.status AS area_status, a.puc,
+                   a.is_puc_verified, s.status AS supplier_status, s.legal_name AS supplier_name
             FROM supply_lot l
             JOIN measurement_unit u ON u.id = l.quantity_unit_id
-            LEFT JOIN quality_grade g ON g.id = l.grade_id
+            LEFT JOIN quality_grade g ON g.id = l.quality_grade_id
             JOIN product p ON p.id = l.product_id
             JOIN variety v ON v.id = l.variety_id
             JOIN production_plan pp ON pp.id = l.production_plan_id
             JOIN measurement_unit pu ON pu.id = pp.quantity_unit_id
             JOIN production_area a ON a.id = l.production_area_id
-            JOIN supplier s ON s.user_id = l.supplier_id
+            JOIN supplier s ON s.id = l.supplier_id
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -112,7 +112,7 @@ public class SupplyLotRepository {
     }
 
     public Optional<LotRow> findByCode(String code) {
-        return jdbc.query(SELECT + "WHERE l.lot_code = :code", new MapSqlParameterSource("code", code), SupplyLotRepository::row)
+        return jdbc.query(SELECT + "WHERE l.code = :code", new MapSqlParameterSource("code", code), SupplyLotRepository::row)
                 .stream().findFirst();
     }
 
@@ -120,7 +120,7 @@ public class SupplyLotRepository {
         StringBuilder sql = new StringBuilder(SELECT).append("WHERE l.supplier_id = :supplier ");
         MapSqlParameterSource params = new MapSqlParameterSource("supplier", supplierId);
         if (status != null) {
-            sql.append("AND l.lot_status = :status ");
+            sql.append("AND l.status = :status ");
             params.addValue("status", status);
         }
         if (planId != null) {
@@ -135,31 +135,32 @@ public class SupplyLotRepository {
     public List<UUID> liveAndPastDeadline(LocalDate today) {
         return jdbc.queryForList("""
                 SELECT id FROM supply_lot
-                WHERE lot_status IN ('PUBLISHED', 'PARTIALLY_RESERVED', 'FULLY_RESERVED', 'IN_TRANSACTION')
-                  AND available_until < :today
+                WHERE status IN ('PUBLISHED', 'PARTIALLY_RESERVED', 'FULLY_RESERVED', 'IN_TRANSACTION')
+                  AND available_to < :today
                 """, new MapSqlParameterSource("today", Date.valueOf(today)), UUID.class);
     }
 
     /** Ids of a supplier's lots on an area that are on offer, for the "hidden for now" notice (SRD02-D08). */
     public List<String> offeringCodesOnArea(UUID areaId) {
-        return jdbc.queryForList("SELECT lot_code FROM supply_lot WHERE production_area_id = :area "
-                        + "AND lot_status IN ('PUBLISHED', 'PARTIALLY_RESERVED')",
+        return jdbc.queryForList("SELECT code FROM supply_lot WHERE production_area_id = :area "
+                        + "AND status IN ('PUBLISHED', 'PARTIALLY_RESERVED')",
                 new MapSqlParameterSource("area", areaId), String.class);
     }
 
     public List<String> offeringCodesOfSupplier(String supplierId) {
-        return jdbc.queryForList("SELECT lot_code FROM supply_lot WHERE supplier_id = :supplier "
-                        + "AND lot_status IN ('PUBLISHED', 'PARTIALLY_RESERVED')",
+        return jdbc.queryForList("SELECT code FROM supply_lot WHERE supplier_id = :supplier "
+                        + "AND status IN ('PUBLISHED', 'PARTIALLY_RESERVED')",
                 new MapSqlParameterSource("supplier", supplierId), String.class);
     }
 
     public UUID insert(UUID planId, String supplierId, UUID areaId, long productId, long varietyId, LotBasics basics, long unitId) {
         return jdbc.queryForObject("""
                 INSERT INTO supply_lot (production_plan_id, supplier_id, production_area_id, product_id, variety_id,
-                    lot_name, description, additional_info, additional_supply, harvest_date, expected_harvest_date,
-                    available_from, available_until, total_quantity, available_quantity, quantity_unit_id)
+                    name, description, additional_info, additional_supply, harvest_date, expected_harvest_date,
+                    available_from, available_to, total_quantity, available_quantity, quantity_unit_id,
+                    created_by, updated_by)
                 VALUES (:plan, :supplier, :area, :product, :variety, :name, :description, :info, :supply, :harvest,
-                    :expected, :from, :until, :total, :total, :unit)
+                    :expected, :from, :until, :total, :total, :unit, :supplier, :supplier)
                 RETURNING id
                 """, basics(basics, unitId).addValue("plan", planId).addValue("supplier", supplierId)
                 .addValue("area", areaId).addValue("product", productId).addValue("variety", varietyId), UUID.class);
@@ -168,10 +169,11 @@ public class SupplyLotRepository {
     /** The basics; the counters move with the total (available absorbs the difference, SRD02-FR-41). */
     public void updateBasics(UUID id, LotBasics basics, long unitId, BigDecimal available) {
         jdbc.update("""
-                UPDATE supply_lot SET lot_name = :name, description = :description, additional_info = :info,
+                UPDATE supply_lot SET name = :name, description = :description, additional_info = :info,
                     additional_supply = :supply, harvest_date = :harvest, expected_harvest_date = :expected,
-                    available_from = :from, available_until = :until, total_quantity = :total,
-                    available_quantity = :available, quantity_unit_id = :unit, updated_at = now()
+                    available_from = :from, available_to = :until, total_quantity = :total,
+                    available_quantity = :available, quantity_unit_id = :unit, updated_at = now(),
+                    updated_by = supplier_id
                 WHERE id = :id
                 """, basics(basics, unitId).addValue("id", id).addValue("available", available));
     }
@@ -179,8 +181,9 @@ public class SupplyLotRepository {
     public void updateQualityColumns(UUID id, Long gradeId, String packagingType, String packagingSpec, String storageCondition,
                                      String storageTemperature) {
         jdbc.update("""
-                UPDATE supply_lot SET grade_id = :grade, packaging_type = :type, packaging_spec = :spec,
-                    storage_condition = :storage, storage_temperature = :temperature, updated_at = now()
+                UPDATE supply_lot SET quality_grade_id = :grade, packaging_type = :type, packaging_spec = :spec,
+                    storage_condition = :storage, storage_temperature = :temperature, updated_at = now(),
+                    updated_by = supplier_id
                 WHERE id = :id
                 """, new MapSqlParameterSource("id", id).addValue("grade", gradeId, Types.BIGINT)
                 .addValue("type", packagingType, Types.VARCHAR).addValue("spec", packagingSpec, Types.VARCHAR)
@@ -188,7 +191,7 @@ public class SupplyLotRepository {
     }
 
     public void setMinimumOrder(UUID id, BigDecimal moq) {
-        jdbc.update("UPDATE supply_lot SET minimum_order_quantity = :moq, updated_at = now() WHERE id = :id",
+        jdbc.update("UPDATE supply_lot SET minimum_order_quantity = :moq, updated_at = now(), updated_by = supplier_id WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("moq", moq, Types.NUMERIC));
     }
 
@@ -199,7 +202,7 @@ public class SupplyLotRepository {
     }
 
     public void setOverPlanReason(UUID id, String reason) {
-        jdbc.update("UPDATE supply_lot SET over_plan_reason = :reason WHERE id = :id",
+        jdbc.update("UPDATE supply_lot SET over_plan_reason = :reason, updated_at = now(), updated_by = supplier_id WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("reason", reason, Types.VARCHAR));
     }
 
@@ -209,20 +212,20 @@ public class SupplyLotRepository {
         jdbc.update("""
                 UPDATE supply_lot SET total_quantity = :available + :reserved + :inTransaction,
                     available_quantity = :available, reserved_quantity = :reserved,
-                    in_transaction_quantity = :inTransaction, lot_status = :status,
-                    transactions_completed = :completed, updated_at = now()
+                    in_transaction_quantity = :inTransaction, status = :status,
+                    is_transactions_completed = :completed, updated_at = now()
                 WHERE id = :id
                 """, new MapSqlParameterSource("id", id).addValue("available", available).addValue("reserved", reserved)
                 .addValue("inTransaction", inTransaction).addValue("status", status).addValue("completed", transactionsCompleted));
     }
 
     public void setStatus(UUID id, String status) {
-        jdbc.update("UPDATE supply_lot SET lot_status = :status, updated_at = now() WHERE id = :id",
+        jdbc.update("UPDATE supply_lot SET status = :status, updated_at = now() WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("status", status));
     }
 
     public void markPublished(UUID id, String status, int version) {
-        jdbc.update("UPDATE supply_lot SET lot_status = :status, published_at = now(), current_version = :version, "
+        jdbc.update("UPDATE supply_lot SET status = :status, published_at = now(), current_version = :version, "
                         + "updated_at = now() WHERE id = :id",
                 new MapSqlParameterSource("id", id).addValue("status", status).addValue("version", version));
     }
@@ -233,14 +236,14 @@ public class SupplyLotRepository {
     }
 
     public void cancel(UUID id, String reason) {
-        jdbc.update("UPDATE supply_lot SET lot_status = 'CANCELLED', cancelled_at = now(), cancel_reason = :reason, "
+        jdbc.update("UPDATE supply_lot SET status = 'CANCELLED', cancelled_at = now(), cancel_reason = :reason, "
                 + "updated_at = now() WHERE id = :id", new MapSqlParameterSource("id", id).addValue("reason", reason, Types.VARCHAR));
     }
 
     /** Cancels the plan's draft lots with it (SRD02-FR-13). */
     public int cancelDrafts(UUID planId, String reason) {
-        return jdbc.update("UPDATE supply_lot SET lot_status = 'CANCELLED', cancelled_at = now(), cancel_reason = :reason, "
-                        + "updated_at = now() WHERE production_plan_id = :plan AND lot_status = 'DRAFT'",
+        return jdbc.update("UPDATE supply_lot SET status = 'CANCELLED', cancelled_at = now(), cancel_reason = :reason, "
+                        + "updated_at = now() WHERE production_plan_id = :plan AND status = 'DRAFT'",
                 new MapSqlParameterSource("plan", planId).addValue("reason", reason));
     }
 
@@ -249,7 +252,7 @@ public class SupplyLotRepository {
         BigDecimal value = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(l.total_quantity * u.conversion_factor), 0)
                 FROM supply_lot l JOIN measurement_unit u ON u.id = l.quantity_unit_id
-                WHERE l.production_plan_id = :plan AND l.lot_status NOT IN ('CANCELLED', 'EXPIRED')
+                WHERE l.production_plan_id = :plan AND l.status NOT IN ('CANCELLED', 'EXPIRED')
                   AND (CAST(:exclude AS uuid) IS NULL OR l.id <> CAST(:exclude AS uuid))
                 """, new MapSqlParameterSource("plan", planId)
                 .addValue("exclude", excludeLotId == null ? null : excludeLotId.toString(), Types.VARCHAR), BigDecimal.class);
@@ -261,7 +264,7 @@ public class SupplyLotRepository {
     /** Every attribute of the lot's crop with the declared value, if any. */
     public List<QualityRow> quality(UUID lotId, long productId) {
         return jdbc.query("""
-                SELECT a.id, a.attribute_name, a.value_type, mu.symbol, a.is_required, q.attribute_value, q.declaration_type
+                SELECT a.id, a.name, a.value_type, mu.symbol, a.is_required, q.value, q.declaration_type
                 FROM quality_attribute a
                 LEFT JOIN measurement_unit mu ON mu.id = a.unit_id
                 LEFT JOIN supply_lot_quality q ON q.quality_attribute_id = a.id AND q.supply_lot_id = :lot
@@ -275,14 +278,15 @@ public class SupplyLotRepository {
         MapSqlParameterSource lot = new MapSqlParameterSource("lot", lotId);
         jdbc.update("DELETE FROM supply_lot_quality WHERE supply_lot_id = :lot", lot);
         values.forEach((attributeId, value) -> jdbc.update(
-                "INSERT INTO supply_lot_quality (supply_lot_id, quality_attribute_id, attribute_value) VALUES (:lot, :attribute, :value)",
+                "INSERT INTO supply_lot_quality (supply_lot_id, quality_attribute_id, value, created_by, updated_by) "
+                        + "SELECT :lot, :attribute, :value, l.supplier_id, l.supplier_id FROM supply_lot l WHERE l.id = :lot",
                 new MapSqlParameterSource("lot", lotId).addValue("attribute", attributeId).addValue("value", value)));
     }
 
     public List<StandardRow> standards(UUID lotId) {
         return jdbc.query("""
-                SELECT ls.id, ls.standard_id, qs.standard_code, qs.standard_name, ls.other_name, ls.certificate_evidence_id
-                FROM supply_lot_standard ls LEFT JOIN quality_standard qs ON qs.id = ls.standard_id
+                SELECT ls.id, ls.quality_standard_id, qs.code, qs.name, ls.other_name, ls.certificate_evidence_id
+                FROM supply_lot_standard ls LEFT JOIN quality_standard qs ON qs.id = ls.quality_standard_id
                 WHERE ls.supply_lot_id = :lot ORDER BY qs.id NULLS LAST, ls.other_name
                 """, new MapSqlParameterSource("lot", lotId), (rs, i) -> new StandardRow(rs.getObject(1, UUID.class),
                 (Long) rs.getObject(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getObject(6, UUID.class)));
@@ -294,8 +298,9 @@ public class SupplyLotRepository {
     public void replaceStandards(UUID lotId, List<StandardInsert> standards) {
         jdbc.update("DELETE FROM supply_lot_standard WHERE supply_lot_id = :lot", new MapSqlParameterSource("lot", lotId));
         for (StandardInsert s : standards) {
-            jdbc.update("INSERT INTO supply_lot_standard (supply_lot_id, standard_id, other_name, certificate_evidence_id) "
-                            + "VALUES (:lot, :standard, :other, :certificate)",
+            jdbc.update("INSERT INTO supply_lot_standard (supply_lot_id, quality_standard_id, other_name, certificate_evidence_id, "
+                            + "created_by, updated_by) SELECT :lot, :standard, :other, :certificate, l.supplier_id, l.supplier_id "
+                            + "FROM supply_lot l WHERE l.id = :lot",
                     new MapSqlParameterSource("lot", lotId).addValue("standard", s.standardId(), Types.BIGINT)
                             .addValue("other", s.otherName(), Types.VARCHAR).addValue("certificate", s.certificateEvidenceId()));
         }
@@ -316,9 +321,9 @@ public class SupplyLotRepository {
     public UUID insertEvidence(UUID lotId, String type, String fileName, String fileKey, String contentType, long size,
                                String description, String userId) {
         return jdbc.queryForObject("""
-                INSERT INTO supply_lot_evidence (supply_lot_id, evidence_type, file_name, file_url, content_type, size_bytes,
-                    description, uploaded_by)
-                VALUES (:lot, :type, :name, :url, :contentType, :size, :description, :by) RETURNING id
+                INSERT INTO supply_lot_evidence (supply_lot_id, type, file_name, file_url, content_type, size_bytes,
+                    description, uploaded_by, created_by, updated_by)
+                VALUES (:lot, :type, :name, :url, :contentType, :size, :description, :by, :by, :by) RETURNING id
                 """, new MapSqlParameterSource("lot", lotId).addValue("type", type).addValue("name", fileName)
                 .addValue("url", fileKey).addValue("contentType", contentType).addValue("size", size)
                 .addValue("description", description, Types.VARCHAR).addValue("by", userId), UUID.class);
@@ -326,13 +331,13 @@ public class SupplyLotRepository {
 
     public void deleteEvidence(UUID lotId, UUID evidenceId) {
         MapSqlParameterSource params = new MapSqlParameterSource("lot", lotId).addValue("id", evidenceId);
-        jdbc.update("UPDATE supply_lot_standard SET certificate_evidence_id = NULL WHERE supply_lot_id = :lot AND certificate_evidence_id = :id", params);
+        jdbc.update("UPDATE supply_lot_standard SET certificate_evidence_id = NULL, updated_at = now() WHERE supply_lot_id = :lot AND certificate_evidence_id = :id", params);
         jdbc.update("DELETE FROM supply_lot_evidence WHERE supply_lot_id = :lot AND id = :id AND first_version IS NULL", params);
     }
 
     /** Files from now on belong to a published version and stay (SRD02-NFR-05). */
     public void sealEvidence(UUID lotId, int version) {
-        jdbc.update("UPDATE supply_lot_evidence SET first_version = :version WHERE supply_lot_id = :lot AND first_version IS NULL",
+        jdbc.update("UPDATE supply_lot_evidence SET first_version = :version, updated_at = now() WHERE supply_lot_id = :lot AND first_version IS NULL",
                 new MapSqlParameterSource("lot", lotId).addValue("version", version));
     }
 
@@ -340,7 +345,7 @@ public class SupplyLotRepository {
 
     public Optional<TermsRow> terms(UUID lotId) {
         return jdbc.query("""
-                SELECT t.*, c.unit_code AS currency_code, pu.unit_code AS price_unit_code, z.zone_code, z.zone_name
+                SELECT t.*, c.code AS currency_code, pu.code AS price_unit_code, z.code AS zone_code, z.name AS zone_name
                 FROM supply_lot_terms t
                 LEFT JOIN measurement_unit c ON c.id = t.currency_unit_id
                 LEFT JOIN measurement_unit pu ON pu.id = t.price_unit_id
@@ -352,8 +357,8 @@ public class SupplyLotRepository {
                 rs.getString("delivery_location_source"), rs.getString("delivery_place_ref"), rs.getBigDecimal("delivery_latitude"),
                 rs.getBigDecimal("delivery_longitude"), (Long) rs.getObject("delivery_zone_id"), rs.getString("zone_code"),
                 rs.getString("zone_name"), rs.getString("delivery_method"), rs.getString("transport_conditions"),
-                rs.getString("transit_storage_conditions"), rs.getBoolean("partial_supply_allowed"), date(rs, "offer_valid_until"),
-                rs.getString("terms_description"))).stream().findFirst();
+                rs.getString("transit_storage_conditions"), rs.getBoolean("is_partial_supply_allowed"), date(rs, "offer_expiry_date"),
+                rs.getString("description"))).stream().findFirst();
     }
 
     public void saveTerms(UUID lotId, LotTerms t, Long currencyId, Long priceUnitId, Long zoneId) {
@@ -361,9 +366,12 @@ public class SupplyLotRepository {
                 INSERT INTO supply_lot_terms (supply_lot_id, asking_price, currency_unit_id, price_unit_id, price_note,
                     delivery_province, delivery_ward, delivery_address, delivery_location_source, delivery_place_ref,
                     delivery_latitude, delivery_longitude, delivery_zone_id, delivery_method, transport_conditions,
-                    transit_storage_conditions, partial_supply_allowed, offer_valid_until, terms_description)
-                VALUES (:lot, :price, :currency, :priceUnit, :priceNote, :province, :ward, :address, :source, :placeRef,
-                    :lat, :lng, :zone, :method, :transport, :transit, :partial, :validUntil, :description)
+                    transit_storage_conditions, is_partial_supply_allowed, offer_expiry_date, description,
+                    created_by, updated_by)
+                SELECT :lot, :price, :currency, :priceUnit, :priceNote, :province, :ward, :address, :source, :placeRef,
+                    :lat, :lng, :zone, :method, :transport, :transit, :partial, :validUntil, :description,
+                    l.supplier_id, l.supplier_id
+                FROM supply_lot l WHERE l.id = :lot
                 ON CONFLICT (supply_lot_id) DO UPDATE SET asking_price = EXCLUDED.asking_price,
                     currency_unit_id = EXCLUDED.currency_unit_id, price_unit_id = EXCLUDED.price_unit_id,
                     price_note = EXCLUDED.price_note, delivery_province = EXCLUDED.delivery_province,
@@ -373,8 +381,9 @@ public class SupplyLotRepository {
                     delivery_longitude = EXCLUDED.delivery_longitude, delivery_zone_id = EXCLUDED.delivery_zone_id,
                     delivery_method = EXCLUDED.delivery_method, transport_conditions = EXCLUDED.transport_conditions,
                     transit_storage_conditions = EXCLUDED.transit_storage_conditions,
-                    partial_supply_allowed = EXCLUDED.partial_supply_allowed,
-                    offer_valid_until = EXCLUDED.offer_valid_until, terms_description = EXCLUDED.terms_description
+                    is_partial_supply_allowed = EXCLUDED.is_partial_supply_allowed,
+                    offer_expiry_date = EXCLUDED.offer_expiry_date, description = EXCLUDED.description,
+                    updated_at = now(), updated_by = EXCLUDED.updated_by
                 """, new MapSqlParameterSource("lot", lotId)
                 .addValue("price", t.askingPrice(), Types.NUMERIC)
                 .addValue("currency", currencyId, Types.BIGINT)
@@ -399,16 +408,16 @@ public class SupplyLotRepository {
     // ── Versions and quantity events ──────────────────────────────────────
 
     public void insertVersion(UUID lotId, int number, String snapshotJson, String reason, String userId) {
-        jdbc.update("INSERT INTO supply_lot_version (supply_lot_id, version_number, snapshot, change_reason, created_by) "
+        jdbc.update("INSERT INTO supply_lot_version (supply_lot_id, version_no, snapshot, change_reason, created_by) "
                         + "VALUES (:lot, :number, CAST(:snapshot AS jsonb), :reason, :by)",
                 new MapSqlParameterSource("lot", lotId).addValue("number", number).addValue("snapshot", snapshotJson)
                         .addValue("reason", reason, Types.VARCHAR).addValue("by", userId));
     }
 
     public List<VersionRow> versions(UUID lotId) {
-        return jdbc.query("SELECT v.version_number, v.snapshot::text, v.change_reason, v.created_by, " + ReviewSql.name("u")
-                        + " AS name, v.created_at FROM supply_lot_version v LEFT JOIN app_user u ON u.keycloak_id = v.created_by "
-                        + "WHERE v.supply_lot_id = :lot ORDER BY v.version_number DESC",
+        return jdbc.query("SELECT v.version_no, v.snapshot::text, v.change_reason, v.created_by, " + ReviewSql.name("u")
+                        + " AS name, v.created_at FROM supply_lot_version v LEFT JOIN app_user u ON u.id = v.created_by "
+                        + "WHERE v.supply_lot_id = :lot ORDER BY v.version_no DESC",
                 new MapSqlParameterSource("lot", lotId), (rs, i) -> new VersionRow(rs.getInt(1), rs.getString(2), rs.getString(3),
                         rs.getString(4), rs.getString(5), ReviewSql.instant(rs, "created_at")));
     }
@@ -418,8 +427,9 @@ public class SupplyLotRepository {
                                     String actor) {
         jdbc.update("""
                 INSERT INTO supply_lot_quantity_event (supply_lot_id, operation, quantity, source_type, source_ref,
-                    available_after, reserved_after, in_transaction_after, status_after, actor)
-                VALUES (:lot, :operation, :quantity, :sourceType, :sourceRef, :available, :reserved, :inTransaction, :status, :actor)
+                    available_after, reserved_after, in_transaction_after, status_after, performed_by, created_by)
+                VALUES (:lot, :operation, :quantity, :sourceType, :sourceRef, :available, :reserved, :inTransaction, :status,
+                    :actor, :actor)
                 """, new MapSqlParameterSource("lot", lotId).addValue("operation", operation).addValue("quantity", quantity)
                 .addValue("sourceType", sourceType, Types.VARCHAR).addValue("sourceRef", sourceRef, Types.VARCHAR)
                 .addValue("available", available).addValue("reserved", reserved).addValue("inTransaction", inTransaction)
@@ -456,31 +466,31 @@ public class SupplyLotRepository {
 
     static LotRow row(ResultSet rs, int i) throws SQLException {
         Timestamp confirmed = rs.getTimestamp("accuracy_confirmed_at");
-        return new LotRow(rs.getObject("id", UUID.class), rs.getString("lot_code"), rs.getObject("production_plan_id", UUID.class),
+        return new LotRow(rs.getObject("id", UUID.class), rs.getString("code"), rs.getObject("production_plan_id", UUID.class),
                 rs.getString("supplier_id"), rs.getObject("production_area_id", UUID.class), rs.getLong("product_id"),
-                rs.getLong("variety_id"), rs.getString("lot_name"), rs.getString("description"), rs.getString("additional_info"),
+                rs.getLong("variety_id"), rs.getString("name"), rs.getString("description"), rs.getString("additional_info"),
                 rs.getString("additional_supply"), date(rs, "harvest_date"), date(rs, "expected_harvest_date"),
-                date(rs, "available_from"), date(rs, "available_until"), rs.getBigDecimal("total_quantity"),
+                date(rs, "available_from"), date(rs, "available_to"), rs.getBigDecimal("total_quantity"),
                 rs.getBigDecimal("available_quantity"), rs.getBigDecimal("reserved_quantity"),
                 rs.getBigDecimal("in_transaction_quantity"), rs.getString("unit_code"), rs.getBigDecimal("conversion_factor"),
-                rs.getBigDecimal("minimum_order_quantity"), (Long) rs.getObject("grade_id"), rs.getString("grade_code"),
+                rs.getBigDecimal("minimum_order_quantity"), (Long) rs.getObject("quality_grade_id"), rs.getString("grade_code"),
                 rs.getString("grade_name"), (Integer) rs.getObject("grade_rank"), rs.getString("packaging_type"),
                 rs.getString("packaging_spec"), rs.getString("storage_condition"), rs.getString("storage_temperature"),
-                confirmed == null ? null : confirmed.toInstant(), rs.getString("over_plan_reason"), rs.getString("lot_status"),
-                rs.getBoolean("transactions_completed"), rs.getInt("current_version"), ReviewSql.instant(rs, "published_at"),
+                confirmed == null ? null : confirmed.toInstant(), rs.getString("over_plan_reason"), rs.getString("status"),
+                rs.getBoolean("is_transactions_completed"), rs.getInt("current_version"), ReviewSql.instant(rs, "published_at"),
                 ReviewSql.instant(rs, "cancelled_at"), rs.getString("cancel_reason"), ReviewSql.instant(rs, "created_at"),
                 ReviewSql.instant(rs, "updated_at"), rs.getString("product_name"), rs.getString("product_name_vi"),
                 rs.getString("variety_name"), rs.getString("plan_code"), rs.getString("plan_status"), rs.getString("season"),
-                rs.getInt("production_year"), date(rs, "production_start"), date(rs, "production_end"),
+                rs.getInt("year"), date(rs, "period_from"), date(rs, "period_to"),
                 rs.getString("cultivation_method"), rs.getBigDecimal("plan_expected"), rs.getString("plan_unit_code"),
                 rs.getBigDecimal("plan_unit_factor"), rs.getString("area_code"), rs.getString("area_name"),
                 rs.getString("province"), rs.getString("ward"), rs.getString("detail_address"),
                 rs.getBigDecimal("area_latitude"), rs.getBigDecimal("area_longitude"), rs.getString("area_status"),
-                rs.getString("puc"), rs.getBoolean("puc_verified"), rs.getString("identity_status"), rs.getString("supplier_name"));
+                rs.getString("puc"), rs.getBoolean("is_puc_verified"), rs.getString("supplier_status"), rs.getString("supplier_name"));
     }
 
     private static EvidenceRow evidenceRow(ResultSet rs, int i) throws SQLException {
-        return new EvidenceRow(rs.getObject("id", UUID.class), rs.getObject("supply_lot_id", UUID.class), rs.getString("evidence_type"),
+        return new EvidenceRow(rs.getObject("id", UUID.class), rs.getObject("supply_lot_id", UUID.class), rs.getString("type"),
                 rs.getString("file_name"), rs.getString("file_url"), rs.getString("content_type"), rs.getLong("size_bytes"),
                 rs.getString("description"), ReviewSql.instant(rs, "uploaded_at"), (Integer) rs.getObject("first_version"));
     }

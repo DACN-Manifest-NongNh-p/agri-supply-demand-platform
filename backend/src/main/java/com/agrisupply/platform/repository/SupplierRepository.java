@@ -22,7 +22,7 @@ public class SupplierRepository {
     }
 
     private static final String SELECT = "SELECT s.*, " + ReviewSql.name("c") + " AS assignee_name FROM supplier s "
-            + "LEFT JOIN app_user c ON c.keycloak_id = s.assigned_coordinator_id WHERE s.user_id = :id";
+            + "LEFT JOIN app_user c ON c.id = s.assigned_coordinator_id WHERE s.id = :id";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -41,21 +41,21 @@ public class SupplierRepository {
     }
 
     public boolean exists(String userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM supplier WHERE user_id = :id)",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM supplier WHERE id = :id)",
                 new MapSqlParameterSource("id", userId), Boolean.class));
     }
 
     public void insertIfMissing(String userId) {
-        jdbc.update("INSERT INTO supplier (user_id) VALUES (:id) ON CONFLICT (user_id) DO NOTHING", new MapSqlParameterSource("id", userId));
+        jdbc.update("INSERT INTO supplier (id, created_by, updated_by) VALUES (:id, :id, :id) ON CONFLICT (id) DO NOTHING", new MapSqlParameterSource("id", userId));
     }
 
     public void updateDetails(String userId, SupplierProfileRequest request) {
         jdbc.update("""
-                UPDATE supplier SET supplier_type = :type, legal_name = :legalName, address = :address,
+                UPDATE supplier SET type = :type, legal_name = :legalName, address = :address,
                     contact_name = :contactName, contact_phone = :contactPhone, contact_email = :contactEmail,
                     representative = :representative, tax_code = :taxCode, business_reg_no = :regNo,
-                    identity_doc_no = :identityNo, updated_at = now()
-                WHERE user_id = :id
+                    identity_doc_no = :identityNo, updated_at = now(), updated_by = :id
+                WHERE id = :id
                 """, new MapSqlParameterSource("id", userId)
                 .addValue("type", request.supplierType(), Types.VARCHAR)
                 .addValue("legalName", request.legalName(), Types.VARCHAR)
@@ -70,13 +70,13 @@ public class SupplierRepository {
     }
 
     public void saveReview(String userId, Review review) {
-        ReviewSql.save(jdbc, "supplier", "identity_status", "user_id", userId, review);
+        ReviewSql.save(jdbc, "supplier", "status", "id", userId, review);
     }
 
     private static SupplierRow row(ResultSet rs, int i) throws SQLException {
-        return new SupplierRow(rs.getString("user_id"), rs.getString("supplier_type"), rs.getString("legal_name"),
+        return new SupplierRow(rs.getString("id"), rs.getString("type"), rs.getString("legal_name"),
                 rs.getString("address"), rs.getString("contact_name"), rs.getString("contact_phone"),
                 rs.getString("contact_email"), rs.getString("representative"), rs.getString("tax_code"),
-                rs.getString("business_reg_no"), rs.getString("identity_doc_no"), ReviewSql.review(rs, "identity_status"));
+                rs.getString("business_reg_no"), rs.getString("identity_doc_no"), ReviewSql.review(rs, "status"));
     }
 }

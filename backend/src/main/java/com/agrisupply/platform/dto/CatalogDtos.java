@@ -9,7 +9,7 @@ public final class CatalogDtos {
     private CatalogDtos() {
     }
 
-    public record Category(String code, String name, String storageType) {
+    public record Category(long id, String code, String name, String storageType) {
     }
 
     public record Unit(String code, String name, String symbol, String category, BigDecimal conversionFactor,

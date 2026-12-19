@@ -46,8 +46,11 @@ public class ProductService {
                 .ifPresent(other -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, name + " is already in the catalog");
                 });
+        if (!repository.cropCategoryIsActive(request.cropCategoryId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown crop category " + request.cropCategoryId());
+        }
         String nameVi = request.nameVi() == null || request.nameVi().isBlank() ? null : request.nameVi().strip();
-        product.update(name, nameVi, request.category(), request.active(), request.sortOrder(), user);
+        product.update(name, nameVi, request.cropCategoryId(), request.active(), request.sortOrder(), user);
         return ProductView.of(repository.save(product));
     }
 }

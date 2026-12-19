@@ -42,15 +42,15 @@ public class ProductionPlanRepository {
     }
 
     private static final String SELECT = """
-            SELECT pp.*, u.unit_code, u.conversion_factor, p.name AS product_name, p.name_vi AS product_name_vi,
-                   v.variety_name, a.area_code, a.area_name, a.province, a.ward, a.detail_address, a.total_area_ha,
-                   a.area_status, s.identity_status
+            SELECT pp.*, u.code AS unit_code, u.conversion_factor, p.name AS product_name, p.name_vi AS product_name_vi,
+                   v.name AS variety_name, a.code AS area_code, a.name AS area_name, a.province, a.ward, a.detail_address,
+                   a.total_area_ha, a.status AS area_status, s.status AS supplier_status
             FROM production_plan pp
             JOIN measurement_unit u ON u.id = pp.quantity_unit_id
             JOIN product p ON p.id = pp.product_id
             JOIN variety v ON v.id = pp.variety_id
             JOIN production_area a ON a.id = pp.production_area_id
-            JOIN supplier s ON s.user_id = pp.supplier_id
+            JOIN supplier s ON s.id = pp.supplier_id
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -82,11 +82,11 @@ public class ProductionPlanRepository {
             params.addValue("season", season);
         }
         if (year != null) {
-            sql.append("AND pp.production_year = :year ");
+            sql.append("AND pp.year = :year ");
             params.addValue("year", year);
         }
         if (status != null) {
-            sql.append("AND pp.plan_status = :status ");
+            sql.append("AND pp.status = :status ");
             params.addValue("status", status);
         }
         sql.append("ORDER BY pp.created_at DESC");
@@ -95,11 +95,12 @@ public class ProductionPlanRepository {
 
     public UUID insert(String supplierId, long productId, long unitId, PlanRequest plan) {
         return jdbc.queryForObject("""
-                INSERT INTO production_plan (supplier_id, production_area_id, product_id, variety_id, production_year, season,
-                    production_start, production_end, sowing_date, growth_days, harvest_start, harvest_end, cultivation_area_ha,
-                    cultivation_method, production_type, expected_quantity, quantity_unit_id, technical_info, notes, yield_factors)
+                INSERT INTO production_plan (supplier_id, production_area_id, product_id, variety_id, year, season,
+                    period_from, period_to, sowing_date, growth_days, harvest_from, harvest_to, cultivation_area_ha,
+                    cultivation_method, type, expected_quantity, quantity_unit_id, technical_info, note, yield_factors,
+                    created_by, updated_by)
                 VALUES (:supplier, :area, :product, :variety, :year, :season, :start, :end, :sowing, :growth, :harvestStart,
-                    :harvestEnd, :ha, :method, :type, :quantity, :unit, :technical, :notes, :factors)
+                    :harvestEnd, :ha, :method, :type, :quantity, :unit, :technical, :notes, :factors, :supplier, :supplier)
                 RETURNING id
                 """, params(plan, productId, unitId).addValue("supplier", supplierId), UUID.class);
     }
@@ -107,22 +108,22 @@ public class ProductionPlanRepository {
     public void update(UUID id, long productId, long unitId, PlanRequest plan) {
         jdbc.update("""
                 UPDATE production_plan SET production_area_id = :area, product_id = :product, variety_id = :variety,
-                    production_year = :year, season = :season, production_start = :start, production_end = :end,
-                    sowing_date = :sowing, growth_days = :growth, harvest_start = :harvestStart, harvest_end = :harvestEnd,
-                    cultivation_area_ha = :ha, cultivation_method = :method, production_type = :type,
-                    expected_quantity = :quantity, quantity_unit_id = :unit, technical_info = :technical, notes = :notes,
-                    yield_factors = :factors, updated_at = now()
+                    year = :year, season = :season, period_from = :start, period_to = :end,
+                    sowing_date = :sowing, growth_days = :growth, harvest_from = :harvestStart, harvest_to = :harvestEnd,
+                    cultivation_area_ha = :ha, cultivation_method = :method, type = :type,
+                    expected_quantity = :quantity, quantity_unit_id = :unit, technical_info = :technical, note = :notes,
+                    yield_factors = :factors, updated_at = now(), updated_by = supplier_id
                 WHERE id = :id
                 """, params(plan, productId, unitId).addValue("id", id));
     }
 
     public void close(UUID id) {
-        jdbc.update("UPDATE production_plan SET plan_status = 'CLOSED', closed_at = now(), updated_at = now() WHERE id = :id",
+        jdbc.update("UPDATE production_plan SET status = 'CLOSED', closed_at = now(), updated_at = now(), updated_by = supplier_id WHERE id = :id",
                 new MapSqlParameterSource("id", id));
     }
 
     public void cancel(UUID id) {
-        jdbc.update("UPDATE production_plan SET plan_status = 'CANCELLED', cancelled_at = now(), updated_at = now() WHERE id = :id",
+        jdbc.update("UPDATE production_plan SET status = 'CANCELLED', cancelled_at = now(), updated_at = now(), updated_by = supplier_id WHERE id = :id",
                 new MapSqlParameterSource("id", id));
     }
 
@@ -136,8 +137,8 @@ public class ProductionPlanRepository {
     public BigDecimal plannedHa(UUID areaId, LocalDate start, LocalDate end, UUID excludePlanId) {
         BigDecimal value = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(cultivation_area_ha), 0) FROM production_plan
-                WHERE production_area_id = :area AND plan_status <> 'CANCELLED'
-                  AND production_start <= :end AND :start <= production_end
+                WHERE production_area_id = :area AND status <> 'CANCELLED'
+                  AND period_from <= :end AND :start <= period_to
                   AND (CAST(:exclude AS uuid) IS NULL OR id <> CAST(:exclude AS uuid))
                 """, new MapSqlParameterSource("area", areaId).addValue("start", Date.valueOf(start))
                 .addValue("end", Date.valueOf(end)).addValue("exclude", excludePlanId == null ? null : excludePlanId.toString(), Types.VARCHAR),
@@ -147,10 +148,10 @@ public class ProductionPlanRepository {
 
     public LotStats lotStats(UUID planId) {
         return jdbc.queryForObject("""
-                SELECT COUNT(*) FILTER (WHERE l.lot_status <> 'CANCELLED') AS lots,
-                       MIN(COALESCE(l.harvest_date, l.expected_harvest_date)) FILTER (WHERE l.lot_status <> 'CANCELLED') AS harvest_from,
-                       MAX(COALESCE(l.harvest_date, l.expected_harvest_date)) FILTER (WHERE l.lot_status <> 'CANCELLED') AS harvest_to,
-                       COALESCE(SUM(l.total_quantity * u.conversion_factor) FILTER (WHERE l.lot_status NOT IN ('CANCELLED', 'EXPIRED')), 0) AS declared_kg
+                SELECT COUNT(*) FILTER (WHERE l.status <> 'CANCELLED') AS lots,
+                       MIN(COALESCE(l.harvest_date, l.expected_harvest_date)) FILTER (WHERE l.status <> 'CANCELLED') AS harvest_from,
+                       MAX(COALESCE(l.harvest_date, l.expected_harvest_date)) FILTER (WHERE l.status <> 'CANCELLED') AS harvest_to,
+                       COALESCE(SUM(l.total_quantity * u.conversion_factor) FILTER (WHERE l.status NOT IN ('CANCELLED', 'EXPIRED')), 0) AS declared_kg
                 FROM supply_lot l JOIN measurement_unit u ON u.id = l.quantity_unit_id
                 WHERE l.production_plan_id = :plan
                 """, new MapSqlParameterSource("plan", planId), (rs, i) -> new LotStats(rs.getInt("lots"), date(rs, "harvest_from"),
@@ -159,28 +160,28 @@ public class ProductionPlanRepository {
 
     /** Lot statuses of a plan, to decide whether it may be cancelled (SRD02-FR-13). */
     public List<String> lotStatuses(UUID planId) {
-        return jdbc.queryForList("SELECT lot_status FROM supply_lot WHERE production_plan_id = :plan",
+        return jdbc.queryForList("SELECT status FROM supply_lot WHERE production_plan_id = :plan",
                 new MapSqlParameterSource("plan", planId), String.class);
     }
 
     public List<PlanLotSummary> lots(UUID planId) {
         return jdbc.query("""
-                SELECT l.id, l.lot_code, l.lot_name, l.lot_status, l.total_quantity, u.unit_code, l.harvest_date, l.expected_harvest_date
+                SELECT l.id, l.code, l.name, l.status, l.total_quantity, u.code AS unit_code, l.harvest_date, l.expected_harvest_date
                 FROM supply_lot l JOIN measurement_unit u ON u.id = l.quantity_unit_id
                 WHERE l.production_plan_id = :plan ORDER BY l.created_at
                 """, new MapSqlParameterSource("plan", planId), (rs, i) -> new PlanLotSummary(rs.getObject("id", UUID.class),
-                rs.getString("lot_code"), rs.getString("lot_name"), rs.getString("lot_status"), rs.getBigDecimal("total_quantity"),
+                rs.getString("code"), rs.getString("name"), rs.getString("status"), rs.getBigDecimal("total_quantity"),
                 rs.getString("unit_code"), date(rs, "harvest_date"), date(rs, "expected_harvest_date")));
     }
 
     public void addChange(UUID planId, String changesJson, String userId) {
-        jdbc.update("INSERT INTO production_plan_change (production_plan_id, changes, changed_by) VALUES (:plan, CAST(:changes AS jsonb), :by)",
+        jdbc.update("INSERT INTO production_plan_change (production_plan_id, changes, changed_by, created_by) VALUES (:plan, CAST(:changes AS jsonb), :by, :by)",
                 new MapSqlParameterSource("plan", planId).addValue("changes", changesJson).addValue("by", userId));
     }
 
     public List<ChangeRow> changes(UUID planId) {
         return jdbc.query("SELECT c.id, c.changes::text, c.changed_by, " + ReviewSql.name("u") + " AS name, c.changed_at "
-                        + "FROM production_plan_change c LEFT JOIN app_user u ON u.keycloak_id = c.changed_by "
+                        + "FROM production_plan_change c LEFT JOIN app_user u ON u.id = c.changed_by "
                         + "WHERE c.production_plan_id = :plan ORDER BY c.changed_at DESC, c.id DESC",
                 new MapSqlParameterSource("plan", planId), (rs, i) -> new ChangeRow(rs.getLong(1), rs.getString(2),
                         rs.getString(3), rs.getString(4), ReviewSql.instant(rs, "changed_at")));
@@ -215,17 +216,17 @@ public class ProductionPlanRepository {
     }
 
     private static PlanRow row(ResultSet rs, int i) throws SQLException {
-        return new PlanRow(rs.getObject("id", UUID.class), rs.getString("plan_code"), rs.getString("supplier_id"),
+        return new PlanRow(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("supplier_id"),
                 rs.getObject("production_area_id", UUID.class), rs.getLong("product_id"), rs.getLong("variety_id"),
-                rs.getInt("production_year"), rs.getString("season"), date(rs, "production_start"), date(rs, "production_end"),
-                date(rs, "sowing_date"), (Integer) rs.getObject("growth_days"), date(rs, "harvest_start"), date(rs, "harvest_end"),
-                rs.getBigDecimal("cultivation_area_ha"), rs.getString("cultivation_method"), rs.getString("production_type"),
+                rs.getInt("year"), rs.getString("season"), date(rs, "period_from"), date(rs, "period_to"),
+                date(rs, "sowing_date"), (Integer) rs.getObject("growth_days"), date(rs, "harvest_from"), date(rs, "harvest_to"),
+                rs.getBigDecimal("cultivation_area_ha"), rs.getString("cultivation_method"), rs.getString("type"),
                 rs.getBigDecimal("expected_quantity"), rs.getString("unit_code"), rs.getBigDecimal("conversion_factor"),
-                rs.getString("technical_info"), rs.getString("notes"), rs.getString("yield_factors"), rs.getString("plan_status"),
+                rs.getString("technical_info"), rs.getString("note"), rs.getString("yield_factors"), rs.getString("status"),
                 ReviewSql.instant(rs, "closed_at"), ReviewSql.instant(rs, "cancelled_at"), ReviewSql.instant(rs, "created_at"),
                 ReviewSql.instant(rs, "updated_at"), rs.getString("product_name"), rs.getString("product_name_vi"),
                 rs.getString("variety_name"), rs.getString("area_code"), rs.getString("area_name"), rs.getString("province"),
                 rs.getString("ward"), rs.getString("detail_address"), rs.getBigDecimal("total_area_ha"),
-                rs.getString("area_status"), rs.getString("identity_status"));
+                rs.getString("area_status"), rs.getString("supplier_status"));
     }
 }

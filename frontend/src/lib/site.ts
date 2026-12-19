@@ -31,13 +31,14 @@ export type Rule = {
   updatedBy?: string | null;
 };
 
-export type ProductCategory = "FRUIT" | "VEGETABLE" | "OTHER";
+/** A row of crop_category; every product belongs to one. */
+export type CropCategory = { id: number; code: string; name: string; storageType?: string | null };
 
 export type CatalogProduct = {
   id?: number;
   name: string;
   nameVi?: string | null;
-  category: ProductCategory;
+  cropCategoryId: number;
   active: boolean;
   sortOrder: number;
 };
@@ -63,6 +64,7 @@ export type SiteState = {
   content: Record<string, string>;
   rules: Rule[];
   products: CatalogProduct[];
+  cropCategories: CropCategory[];
   announcements: Announcement[];
   /** "api" once loaded from the server; "defaults" when it could not be reached. */
   source: "api" | "defaults";
@@ -94,9 +96,9 @@ const DEFAULT_PRODUCTS: CatalogProduct[] = [
   ["Mangosteen", "Măng cụt"],
   ["Banana", "Chuối"],
   ["Pineapple", "Dứa"],
-].map(([name, nameVi], index) => ({ name, nameVi, category: "FRUIT" as const, active: true, sortOrder: (index + 1) * 10 }));
+].map(([name, nameVi], index) => ({ name, nameVi, cropCategoryId: 1, active: true, sortOrder: (index + 1) * 10 }));
 
-let state: SiteState = { content: {}, rules: DEFAULT_RULES, products: DEFAULT_PRODUCTS, announcements: [], source: "defaults" };
+let state: SiteState = { content: {}, rules: DEFAULT_RULES, products: DEFAULT_PRODUCTS, cropCategories: [], announcements: [], source: "defaults" };
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -133,6 +135,7 @@ type SiteResponse = {
   content: Record<string, string>;
   rules: (Omit<Rule, "value" | "defaultValue" | "min" | "max"> & { value: number | string; defaultValue: number | string; min: number | string; max: number | string })[];
   products: CatalogProduct[];
+  cropCategories: CropCategory[];
   announcements: Announcement[];
 };
 
@@ -146,7 +149,7 @@ export async function loadSite(timeoutMs = 2500) {
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const site = await getPublic<SiteResponse>("api/public/site", controller.signal);
-    updateSite({ content: site.content, rules: normalizeRules(site.rules), products: site.products, announcements: site.announcements, source: "api" });
+    updateSite({ content: site.content, rules: normalizeRules(site.rules), products: site.products, cropCategories: site.cropCategories ?? [], announcements: site.announcements, source: "api" });
   } catch (error) {
     console.warn("Site configuration not loaded; using the built-in defaults.", error);
   } finally {
