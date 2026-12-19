@@ -206,5 +206,4 @@ Change the schema only with a **new** `V6__….sql`. Never edit an applied file:
 5. Smaller items:
    - a new evaluation set for the assistant (`ai/eval/questions.jsonl` was written for the earlier policies);
    - dark mode for the verification pages;
-   - the remaining lint errors in the verification pages;
    - a scheduled user sync.
