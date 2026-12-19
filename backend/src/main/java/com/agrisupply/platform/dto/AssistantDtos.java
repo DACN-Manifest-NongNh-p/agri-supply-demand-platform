@@ -71,6 +71,13 @@ public final class AssistantDtos {
                                 @JsonProperty("turn_id") String turnId, List<ActionResult> results, String page) {
     }
 
+    /** Text of one spoken question, for the browser to put in the chat input. */
+    public record TranscriptReply(String text, double durationSeconds) {
+    }
+
+    public record AiTranscript(String text, @JsonProperty("duration_s") double durationSeconds, long ms, String model) {
+    }
+
     public record AiStepReply(String type, @JsonProperty("turn_id") String turnId, List<PageAction> actions, List<String> plan,
                               String narration, String answer, List<AiSource> sources) {
     }

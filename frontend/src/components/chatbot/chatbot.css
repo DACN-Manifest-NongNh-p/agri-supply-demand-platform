@@ -307,6 +307,60 @@
   cursor: default;
 }
 
+/* Microphone: outlined at rest, red and pulsing while the mic is open. */
+.cw-mic {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--cw-line);
+  border-radius: 12px;
+  color: var(--cw-green);
+  background: var(--cw-card);
+  cursor: pointer;
+}
+
+.cw-mic:hover:not(:disabled) {
+  border-color: var(--cw-green);
+  background: var(--cw-green-soft);
+}
+
+.cw-mic:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cw-mic.is-listening,
+.cw-mic.is-hearing,
+.cw-mic.is-recording {
+  border-color: #c0392b;
+  color: #fff;
+  background: #c0392b;
+}
+
+.cw-mic.is-hearing,
+.cw-mic.is-recording {
+  animation: cw-mic-pulse 1.2s ease-out infinite;
+}
+
+@keyframes cw-mic-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgba(192, 57, 43, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-mic.is-hearing,
+  .cw-mic.is-recording {
+    animation: none;
+  }
+}
+
 /* ---------- Phones: the panel covers the screen instead of squeezing the page ---------- */
 @media (max-width: 767px) {
   .cw-panel {

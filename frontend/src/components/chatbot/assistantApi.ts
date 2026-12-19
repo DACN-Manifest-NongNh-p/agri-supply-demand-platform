@@ -1,6 +1,6 @@
 // The assistant lives behind the Spring API (/api/assistant/*), which adds the caller's role from
 // their token and forwards to the AI service. The browser never talks to the AI service itself.
-import { apiJson } from "@/lib/api";
+import { apiForm, apiJson } from "@/lib/api";
 import type { ChatSource } from "./chatStore";
 
 type Turn = { role: "user" | "assistant"; text: string };
@@ -32,4 +32,17 @@ type StepRequest =
 /** One round trip of a turn that acts on the page (see agent/runner.ts). */
 export function stepAssistant(body: StepRequest, signal?: AbortSignal) {
   return apiJson<StepReply>("api/assistant/step", "POST", body, signal);
+}
+
+export type Transcript = { text: string; durationSeconds: number };
+
+/**
+ * One spoken question to text. Spring checks the recording and passes it to the AI service, which transcribes it with
+ * a local Whisper model; neither keeps the audio.
+ */
+export function transcribeSpeech(audio: Blob, signal?: AbortSignal) {
+  const form = new FormData();
+  const extension = audio.type.includes("wav") ? "wav" : audio.type.includes("ogg") ? "ogg" : audio.type.includes("mp4") ? "m4a" : "webm";
+  form.append("audio", audio, `utterance.${extension}`);
+  return apiForm<Transcript>("api/assistant/transcribe", form, signal);
 }

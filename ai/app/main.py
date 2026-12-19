@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from elasticsearch import ConnectionError as ESConnectionError
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,7 @@ from app.es import get_es
 from app.ingest import startup
 from app.ingest.pipeline import run_ingest
 from app.retrieval.search import search
+from app.speech.transcribe import TranscribeError, get_transcriber
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -47,6 +48,7 @@ def health():
         "embedding_model": settings.embedding_model,
         "gemini_model": settings.gemini_model,
         "gemini_configured": bool(settings.gemini_api_key),
+        "stt_model": settings.stt_model,
         "auto_ingest": {"mode": settings.auto_ingest, **startup.status},
     }
 
@@ -66,10 +68,11 @@ def search_policies(
     q: str = Query(min_length=2, description="The user's question"),
     role: Role | None = Query(default=None, description="Caller's role; limits which documents can match"),
     k: int = Query(default=5, ge=1, le=20),
+    mode: Literal["hybrid", "bm25", "knn"] = Query(default="hybrid", description="Retriever; bm25 and knn alone are for evaluation"),
 ):
     if not get_es().indices.exists_alias(name=get_settings().es_index):
         raise HTTPException(status_code=409, detail="Index not built yet; POST /ingest first.")
-    return {"query": q, "role": role, "results": search(q, role, k)}
+    return {"query": q, "role": role, "mode": mode, "results": search(q, role, k, mode)}
 
 
 class ChatMessage(BaseModel):
@@ -124,3 +127,20 @@ def agent_step(request: AgentStepRequest):
         return start_turn(request.user, request.role, request.message, history, request.page)
     except AgentError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+# Upload limit for one utterance; a 30 s 16 kHz mono WAV is about 1 MB.
+MAX_AUDIO_BYTES = 2 * 1024 * 1024
+
+
+@app.post("/transcribe")
+def transcribe(audio: UploadFile = File(...)):
+    """One recorded utterance (WAV, WebM or Ogg) to text, with a local Whisper model. Nothing is stored."""
+    data = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="The recording is too large.")
+    try:
+        transcript = get_transcriber().transcribe(data)
+    except TranscribeError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"text": transcript.text, "duration_s": transcript.duration_s, "ms": transcript.ms, "model": transcript.model}

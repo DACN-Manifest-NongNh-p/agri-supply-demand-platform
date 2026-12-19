@@ -6,7 +6,7 @@ round trips: each /agent/step call returns either actions for the browser or the
 """
 import logging
 
-from google.genai import types
+from google.genai import types # type: ignore
 
 from app.agent import sessions
 from app.agent.loop import AgentError, _cited, _history, get_client
@@ -34,13 +34,35 @@ def _response_part(call_id: str | None, name: str, response: dict) -> types.Part
     return types.Part(function_response=types.FunctionResponse(id=call_id, name=name, response=response))
 
 
-def start_turn(user: str, role: str | None, message: str, history: list[dict], page: str) -> dict:
-    prompt = types.Content(role="user", parts=[types.Part.from_text(text=f"{message}\n\n{_page(page)}")])
-    turn = sessions.start(user, role, [*_history(history), prompt])
+def start_turn(user: str,
+                role: str | None, # buyer, producer, ...
+                message: str, 
+                history: list[dict], 
+                page: str # snapshot page
+                ) -> dict:
+
+    # build prompt: combine user information (role) + hisotry + page snapshot
+    prompt = types.Content(role="user",
+                            parts=[types.Part.from_text(text=f"{message}\n\n{_page(page)}")]
+                        )
+    # agent turn state mng (func call, ....)
+    # session: qly trạng thái phiên bản (gồm nhiều turn)
+    # turn: 1 lượt thực thi (call hàm, gọi lấy doc_index,...) 
+
+    # hàm start turn tiếp theo
+    turn = sessions.start(user,
+                        role,
+                        [*_history(history),
+                        prompt]
+                        )
     return _advance(turn)
 
 
-def continue_turn(user: str, turn_id: str, results: list[dict], page: str) -> dict:
+def continue_turn(user: str, 
+                  turn_id: str, 
+                  results: list[dict], 
+                  page: str
+                  ) -> dict:
     turn = sessions.resume(turn_id, user)
     if turn is None:
         raise AgentError("This assistant turn has expired; ask again.")
@@ -62,12 +84,17 @@ def continue_turn(user: str, turn_id: str, results: list[dict], page: str) -> di
     turn.pending = []
     return _advance(turn)
 
-
+# Mỗi lần call llm sẽ rơi vào 3 bước:
+#   1) message, ko gọi tool -> done session -> trả answer
+#   2) call tool 
+#   3) Thao tác trang -> done session -> trả action cho browser
 def _advance(turn: sessions.Turn) -> dict:
     settings = get_settings()
     client = get_client()
 
+    # Max là 6 là 6 turn 1 session
     for _ in range(MAX_SERVER_CALLS):
+
         out_of_steps = turn.browser_steps >= MAX_BROWSER_STEPS
         config = types.GenerateContentConfig(
             system_instruction=agent_prompt(turn.role),
@@ -76,13 +103,20 @@ def _advance(turn: sessions.Turn) -> dict:
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             temperature=0.2,
         )
+
         try:
-            response = client.models.generate_content(model=settings.gemini_model, contents=turn.contents, config=config)
+            response = client.models.generate_content(model=settings.gemini_model,
+                                                    contents=turn.contents, 
+                                                    config=config
+                                                    )
         except Exception as error:  # the SDK raises several error types for API failures
+            # end session
             sessions.finish(turn.id)
             raise AgentError(f"Gemini request failed: {error}") from error
 
         calls = response.function_calls or []
+
+        # 1) message -> trả lời lun 
         if not calls:
             sessions.finish(turn.id)
             answer = (response.text or "").strip()
@@ -92,13 +126,16 @@ def _advance(turn: sessions.Turn) -> dict:
         turn.contents.append(content)
         slots: list[types.Part | tuple[str | None, str]] = []
         browser_calls = []
+
         for call in calls:
             args = dict(call.args or {})
             log.info("Tool %s %s", call.name, args)
+            # action trang
             if call.name in BROWSER_TOOLS:
                 slots.append((call.id, call.name))
                 browser_calls.append({"name": call.name, "args": args})
                 continue
+            # call tool 
             if call.name == "plan":
                 turn.plan = [str(step) for step in args.get("steps") or []][:6]
                 result = {"ok": True}
