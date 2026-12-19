@@ -1,0 +1,130 @@
+/* Coordinator area: a faded landing-page photo behind each part (data-scene on .ws-scene, set by
+   CoordinatorLayout). Kept cheap on purpose: one fixed layer, no blur filters, no backdrop-filter, no
+   gradients on controls; the photo shows through slightly translucent surfaces. */
+
+.ws-scene {
+  --scene: url("../assets/blur/hero-harvest.jpg");
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-edge: rgba(63, 107, 76, 0.12);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background: #f4f5ee;
+}
+
+.ws-scene[data-scene="people"] { --scene: url("../assets/blur/fresh.jpg"); }
+.ws-scene[data-scene="fields"] { --scene: url("../assets/blur/analyze.jpg"); }
+.ws-scene[data-scene="market"] { --scene: url("../assets/blur/market.jpg"); }
+.ws-scene[data-scene="port"] { --scene: url("../assets/blur/distribution.jpg"); }
+.ws-scene[data-scene="greens"] { --scene: url("../assets/blur/card-farmer.jpg"); }
+.ws-scene[data-scene="transport"] { --scene: url("../assets/blur/card-transport.jpg"); }
+.ws-scene[data-scene="produce"] { --scene: url("../assets/blur/rescue-produce.jpg"); }
+
+/* The photo: one fixed layer, faded by opacity only. */
+.ws-scene::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--scene) center / cover no-repeat;
+  opacity: 0.22;
+  pointer-events: none;
+  content: "";
+}
+
+/* ---- Surfaces: slightly translucent so the photo shows through ---- */
+.ws-scene :is(.ph-card, .dg, .db-card, .co-strip-item, .vf-tile, .bf-section, .sh-card, .sh-shortcut, .ls-card, .sm-lot-card, .sm-stat, .bu-supply-card) {
+  border-color: var(--surface-edge);
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(31, 52, 36, 0.06);
+}
+
+.ws-scene .dg-table th {
+  color: #3b5141;
+  background: #eef4e9;
+}
+
+.ws-scene .dg-table td {
+  border-bottom-color: rgba(31, 52, 36, 0.07);
+}
+
+.ws-scene .dg-foot {
+  background: rgba(247, 249, 243, 0.9);
+}
+
+.ws-scene .co-strip-item.is-done {
+  background: rgba(228, 241, 221, 0.9);
+}
+
+.ws-scene .co-strip-item--book {
+  background: rgba(226, 237, 250, 0.9);
+}
+
+/* ---- Buttons: the colours of the "Good afternoon" banner ----
+   Forest green with cream text for actions, the banner's lime for the main one. */
+.ws-scene :is(.ph-btn, .sh-btn:not(.sh-btn--ghost), .ls-btn) {
+  border-color: #3f6b4c;
+  color: #f5f5eb;
+  background: #3f6b4c;
+}
+
+.ws-scene :is(.ph-btn, .sh-btn:not(.sh-btn--ghost), .ls-btn):hover {
+  border-color: #2f5539;
+  color: #fff;
+  background: #2f5539;
+}
+
+.ws-scene :is(.ph-btn, .ls-btn):disabled {
+  border-color: #c9d3c5;
+  color: #7d8a80;
+  background: #e4e9e0;
+}
+
+.ws-scene.ws-scene :is(.ph-btn--primary, .sh-btn--primary, .ls-btn--primary) {
+  border-color: #b5e05a;
+  color: #30452f;
+  background: #c7f36b;
+  font-weight: 600;
+}
+
+.ws-scene.ws-scene :is(.ph-btn--primary, .sh-btn--primary, .ls-btn--primary):hover {
+  border-color: #a6d34c;
+  color: #263826;
+  background: #d6f88c;
+}
+
+.ws-scene :is(.dg-filter-btn, .ls-filter-btn).is-on {
+  border-color: #b5e05a;
+  color: #30452f;
+  background: #c7f36b;
+}
+
+.ws-scene .dg-filter-btn .dg-filter-count {
+  color: #30452f;
+  background: #c7f36b;
+}
+
+.ws-scene .dg-filter-btn.is-on .dg-filter-count {
+  color: #c7f36b;
+  background: #30452f;
+}
+
+.ws-scene .dg-pager button.is-current {
+  border-color: #3f6b4c;
+  background: #3f6b4c;
+}
+
+.ws-scene .dg-chip {
+  border-color: rgba(63, 107, 76, 0.25);
+  background: #e6f0de;
+}
+
+.ws-scene .ph-title-icon {
+  color: #30452f;
+  background: #c7f36b;
+  box-shadow: none;
+}
+
+.ws-scene .ph-page-head h1 {
+  color: #1f3526;
+}

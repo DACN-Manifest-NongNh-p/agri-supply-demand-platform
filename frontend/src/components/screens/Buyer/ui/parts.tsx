@@ -2,7 +2,7 @@
 // dialog every cancel/close/decline needs, the audit trail, the verification gate and session clock.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, Info, Lock, PlayCircle, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { CalendarClock, Info, Lock, PlayCircle, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import { useNow } from "@/components/orders/useNow";
 import { SESSION_TYPE_LABEL, VERIFICATION_LABEL } from "../model/catalog";
 import { formatDateTime, formatLeft, formatTime, slotsOn, todayIso } from "../model/time";
@@ -336,14 +336,21 @@ export function Steps({ steps, current, stopped }: { steps: string[]; current: n
  */
 export function PageHead({
   eyebrow,
+  icon: Icon,
   title,
   summary,
   actions,
   help,
   demo,
+  below,
 }: {
-  eyebrow: string;
+  /** Small line above the title; left out when the title has an icon. */
+  eyebrow?: string;
+  /** An icon beside the title: the title is then the page's only heading level. */
+  icon?: LucideIcon;
   title: ReactNode;
+  /** Shown under the head across the whole width (active filters). */
+  below?: ReactNode;
   summary?: ReactNode;
   actions?: ReactNode;
   help?: ReactNode;
@@ -358,10 +365,15 @@ export function PageHead({
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
-    <section className="ph-page-head bf-page-head">
+    <section className={Icon ? "ph-page-head bf-page-head ph-page-head--icon" : "ph-page-head bf-page-head"}>
       <div>
-        <p className="ph-eyebrow">{eyebrow}</p>
+        {!Icon && eyebrow && <p className="ph-eyebrow">{eyebrow}</p>}
         <h1>
+          {Icon && (
+            <span className="ph-title-icon" aria-hidden="true">
+              <Icon size={22} />
+            </span>
+          )}
           {title}
           {(help || demo) && (
             <button type="button" className={open ? "bf-help is-on" : "bf-help"} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -373,18 +385,19 @@ export function PageHead({
         {help && !demo && open && <div className="bf-help-panel">{help}</div>}
       </div>
       {actions && <div className="bf-head-actions">{actions}</div>}
+      {below && <div className="ph-page-head-below">{below}</div>}
       {demo && (
         <dialog
           ref={ref}
           className="bf-howto"
-          aria-label={`How it works: ${eyebrow}`}
+          aria-label={`How it works: ${eyebrow ?? (typeof title === "string" ? title : "")}`}
           onClose={() => setOpen(false)}
           onClick={(event) => {
             if (event.target === ref.current) setOpen(false);
           }}
         >
           <div className="bf-howto-head">
-            <strong>How it works · {eyebrow}</strong>
+            <strong>How it works · {eyebrow ?? title}</strong>
             <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={() => setOpen(false)}>
               <X size={16} />
             </button>

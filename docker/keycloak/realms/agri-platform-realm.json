@@ -6,7 +6,7 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
-  "rememberMe": true,
+  "rememberMe": false,
   "verifyEmail": false,
   "loginTheme": "farmora",
   "eventsListeners": [

@@ -87,7 +87,7 @@ function blank(): Profile {
     name: identity.name || getKeycloakUsername(),
     title: "",
     email: identity.email,
-    phone: "",
+    phone: identity.phone,
     photo: null,
     org: { name: "", type: "", region: "", hectares: null, products: [], about: "", address: "", taxId: "", website: "", volume: "", certifications: [] },
     visibility: { ...DEFAULT_VISIBILITY },
@@ -151,7 +151,10 @@ function load(area: ProfileArea): Profile {
     const saved = localStorage.getItem(storageKey(area));
     if (!saved) return base;
     const parsed = JSON.parse(saved) as Partial<Profile>;
-    return { ...base, ...parsed, org: { ...base.org, ...parsed.org }, visibility: { ...base.visibility, ...parsed.visibility } };
+    const merged = { ...base, ...parsed, org: { ...base.org, ...parsed.org }, visibility: { ...base.visibility, ...parsed.visibility } };
+    // The person's name belongs to the account (Keycloak), not to the profile.
+    if (isKeycloakAuthenticated() && base.name) merged.name = base.name;
+    return merged;
   } catch {
     return base;
   }
@@ -197,24 +200,38 @@ export function subscribeProfiles(listener: () => void) {
   return subscribe(listener);
 }
 
-/** True until the farm or company has a name; the home card then asks to complete the profile. */
-export function isIncomplete(profile: Profile) {
-  return !profile.org.name.trim();
-}
+/**
+ * What the user declared for verification, copied into their profile each time it is loaded from the
+ * server: the verification record is the source of the business identity, so the card others see shows
+ * what the coordinator checks. Empty values leave the profile as it is; details only the profile has
+ * (photo, about, products, visibility) are never touched.
+ */
+export type VerifiedDetails = Partial<Pick<Profile, "title" | "phone" | "email">> & Partial<Omit<Profile["org"], "hectares" | "certifications">> & { hectares?: number | null };
 
-/** Details still empty, in the words the reminder banner uses ("company name", "phone"…). */
-export function missingFields(area: ProfileArea, profile: Profile) {
-  const org = area === "supplier" ? "farm" : "company";
-  const checks: [boolean, string][] = [
-    [!profile.org.name.trim(), `${org} name`],
-    [!profile.title.trim(), "job title"],
-    [!profile.phone.trim(), "phone"],
-    [!profile.org.region.trim(), area === "supplier" ? "growing region" : "office address"],
-    [profile.org.products.length === 0, area === "supplier" ? "crops" : "products you buy"],
-    [!profile.org.address.trim(), "business address"],
-    [!profile.org.volume.trim(), area === "supplier" ? "typical harvest volume" : "typical order volume"],
-  ];
-  return checks.filter(([empty]) => empty).map(([, label]) => label);
+export function syncVerifiedDetails(area: ProfileArea, details: VerifiedDetails) {
+  const current = read(area);
+  const has = (value: unknown) => (Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && String(value).trim() !== "");
+  const pick = <T,>(value: T | undefined, fallback: T) => (has(value) ? (value as T) : fallback);
+  const next: Profile = {
+    ...current,
+    title: pick(details.title, current.title),
+    phone: pick(details.phone, current.phone),
+    email: pick(details.email, current.email),
+    org: {
+      ...current.org,
+      name: pick(details.name, current.org.name),
+      type: pick(details.type, current.org.type),
+      region: pick(details.region, current.org.region),
+      address: pick(details.address, current.org.address),
+      taxId: pick(details.taxId, current.org.taxId),
+      website: pick(details.website, current.org.website),
+      volume: pick(details.volume, current.org.volume),
+      about: pick(details.about, current.org.about),
+      products: pick(details.products, current.org.products),
+      hectares: details.hectares ?? current.org.hectares,
+    },
+  };
+  if (JSON.stringify(next) !== JSON.stringify(current)) saveProfile(area, next);
 }
 
 /** "Tran Minh Anh" → "TA"; one word gives one letter. */

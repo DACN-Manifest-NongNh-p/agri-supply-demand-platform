@@ -554,6 +554,246 @@
       "realmRoles": [
         "BUYER"
       ]
+    },
+    {
+      "id": "1fa43ab0-3cec-51af-82a4-862adf2e5149",
+      "username": "coord.thang.vu",
+      "email": "coord.thang.vu@farmora.local",
+      "emailVerified": true,
+      "firstName": "Thắng",
+      "lastName": "Vũ Ngọc",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0380069136"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "57f5c410-0b58-5abe-8784-b0eea92d134d",
+      "username": "coord.trung.le",
+      "email": "coord.trung.le@farmora.local",
+      "emailVerified": true,
+      "firstName": "Trung",
+      "lastName": "Lê Đức",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0325989570"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "2ca2a4a4-3eb0-556a-91d3-6acd20e1c79f",
+      "username": "coord.vinh.tran",
+      "email": "coord.vinh.tran@farmora.local",
+      "emailVerified": true,
+      "firstName": "Vinh",
+      "lastName": "Trần Văn",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0351063074"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "dffbc3eb-5491-515f-b83a-19630236a685",
+      "username": "coord.trang.luong",
+      "email": "coord.trang.luong@farmora.local",
+      "emailVerified": true,
+      "firstName": "Trang",
+      "lastName": "Lương Kim",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0907836110"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "ed4f9cde-96ba-5c76-a4e3-d74a4d44dca1",
+      "username": "coord.huong.mai",
+      "email": "coord.huong.mai@farmora.local",
+      "emailVerified": true,
+      "firstName": "Hương",
+      "lastName": "Mai Bích",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0345823979"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "fbaf979b-826a-5c6a-950a-d7a10e0c0ead",
+      "username": "coord.vinh.nguyen",
+      "email": "coord.vinh.nguyen@farmora.local",
+      "emailVerified": true,
+      "firstName": "Vinh",
+      "lastName": "Nguyễn Quốc",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0369591796"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "e9629e85-244a-5a58-9660-38ab76c6d8b2",
+      "username": "coord.kien.thai",
+      "email": "coord.kien.thai@farmora.local",
+      "emailVerified": true,
+      "firstName": "Kiên",
+      "lastName": "Thái Hữu",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0703952043"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "d3a0dc26-cbaa-5763-90e6-c261f51fda22",
+      "username": "coord.loi.nguyen",
+      "email": "coord.loi.nguyen@farmora.local",
+      "emailVerified": true,
+      "firstName": "Lợi",
+      "lastName": "Nguyễn Hoàng",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0886723189"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "b2e5cf03-5dac-562c-8707-31cdbf493e60",
+      "username": "coord.lan.lam",
+      "email": "coord.lan.lam@farmora.local",
+      "emailVerified": true,
+      "firstName": "Lan",
+      "lastName": "Lâm Hồng",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0328334897"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
+    },
+    {
+      "id": "9146d8cb-80ee-5aee-8a58-476bae882bf7",
+      "username": "coord.tuan.phan",
+      "email": "coord.tuan.phan@farmora.local",
+      "emailVerified": true,
+      "firstName": "Tuấn",
+      "lastName": "Phan Tấn",
+      "enabled": true,
+      "attributes": {
+        "phone": [
+          "0349398874"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test@1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "COORDINATOR"
+      ]
     }
   ]
 }

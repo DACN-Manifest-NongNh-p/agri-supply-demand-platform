@@ -111,8 +111,7 @@
         }
       },
       "annotations": {
-        "inputType": "html5-tel",
-        "inputHelperTextBefore": "Required for buyers and suppliers"
+        "inputType": "html5-tel"
       },
       "required": {
         "roles": [

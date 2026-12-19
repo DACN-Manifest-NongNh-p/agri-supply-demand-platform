@@ -1,10 +1,15 @@
+// The signed-in user's profile, in three groups that follow who may change what:
+//   1. Account (User): name, login email, phone and password live in Keycloak and change there, no review.
+//   2. Business identity (SupplierProfile / BuyerProfile): what the coordinator verified. Read-only here;
+//      a change goes through the verification page and is checked again (passed in as `identity`).
+//   3. Operating details: contact phone and email, products, volume, about… changed directly here.
 import { useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Camera, Check, Eye, EyeOff, KeyRound, Mail, Phone, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, ShieldCheck, UserRound, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePartyParam } from "@/components/parties/usePartyParam";
 import { SELF_BUYER_ID, SELF_SUPPLIER_ID } from "@/lib/parties";
 import { NotificationSettings } from "@/components/notifications/NotificationSettings";
-import { getKeycloakUsername, isKeycloakAuthenticated, openAccountConsole } from "@/lib/keycloak";
+import { getKeycloakIdentity, getKeycloakUsername, isKeycloakAuthenticated, openAccountConsole } from "@/lib/keycloak";
 import { Avatar } from "./Avatar";
 import { PROFILE_FIELD_LABEL, saveProfile, squarePhoto, useProfile, type Profile, type ProfileArea, type ProfileField } from "./profileStore";
 import "./profile.css";
@@ -12,50 +17,71 @@ import "./profile.css";
 type Props = {
   area: Exclude<ProfileArea, "coordinator">;
   roleLabel: string;
-  /** "Farm" or "Company". */
-  orgLabel: string;
-  /** Extra cards in the side column (e.g. the buyer's delivery points). */
+  /** The verified business identity card (group 2). */
+  identity: ReactNode;
+  /** Shown under the name in the header: the verification state. */
+  badge?: ReactNode;
+  /** Extra cards in the side column (production areas, delivery points). */
   aside?: ReactNode;
+  /**
+   * Also writes the operating details that the verification record holds (contact phone and email…).
+   * Resolves to a note when the record could not be updated now, null when it was.
+   */
+  onSaveOperating?: (profile: Profile) => Promise<string | null>;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^(0|\+84)[0-9 ]{9,13}$/;
 
 function problems(profile: Profile) {
   const list: string[] = [];
-  if (!profile.name.trim()) list.push("Add your name.");
-  if (!EMAIL.test(profile.email.trim())) list.push("Enter a valid email.");
+  if (profile.email.trim() && !EMAIL.test(profile.email.trim())) list.push("Enter a valid contact email.");
+  if (profile.phone.trim() && !PHONE.test(profile.phone.trim())) list.push("Enter a Vietnamese phone number (0 or +84 followed by 9-10 digits).");
   return list;
 }
 
-function ProductTags({ products, onChange }: { products: string[]; onChange: (products: string[]) => void }) {
+/** Who may change a group, shown next to its title. */
+export function Policy({ review }: { review: boolean }) {
+  return review ? (
+    <span className="pf-policy pf-policy--review">
+      <ShieldCheck size={12} /> Coordinator review
+    </span>
+  ) : (
+    <span className="pf-policy">
+      <Pencil size={12} /> Edit anytime
+    </span>
+  );
+}
+
+function Tags({ items, placeholder, onChange }: { items: string[]; placeholder: string; onChange: (items: string[]) => void }) {
   const [text, setText] = useState("");
   const add = () => {
     const value = text.trim();
-    if (value && !products.some((product) => product.toLowerCase() === value.toLowerCase())) onChange([...products, value]);
+    if (value && !items.some((item) => item.toLowerCase() === value.toLowerCase())) onChange([...items, value]);
     setText("");
   };
   return (
     <div className="pf-tags">
-      {products.map((product) => (
-        <span key={product} className="pf-tag">
-          {product}
-          <button type="button" aria-label={`Remove ${product}`} onClick={() => onChange(products.filter((item) => item !== product))}>
+      {items.map((item) => (
+        <span key={item} className="pf-tag">
+          {item}
+          <button type="button" aria-label={`Remove ${item}`} onClick={() => onChange(items.filter((other) => other !== item))}>
             <X size={12} />
           </button>
         </span>
       ))}
       <input
         value={text}
-        placeholder="Add a product…"
-        aria-label="Add a product"
+        placeholder={placeholder}
+        aria-label={placeholder}
         onChange={(event) => setText(event.target.value)}
         onBlur={add}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === ",") {
             event.preventDefault();
             add();
-          } else if (event.key === "Backspace" && !text && products.length > 0) {
-            onChange(products.slice(0, -1));
+          } else if (event.key === "Backspace" && !text && items.length > 0) {
+            onChange(items.slice(0, -1));
           }
         }}
       />
@@ -79,7 +105,6 @@ function Shown({ field, profile, onChange }: { field: ProfileField; profile: Pro
   );
 }
 
-/** A field label with its public / private switch. */
 function Label({ text, field, profile, onChange }: { text: string; field: ProfileField; profile: Profile; onChange: (field: ProfileField, value: boolean) => void }) {
   return (
     <span className="pf-label">
@@ -88,25 +113,35 @@ function Label({ text, field, profile, onChange }: { text: string; field: Profil
   );
 }
 
-/** The signed-in user's profile: photo, personal details and the farm or company they act for. */
-export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
+export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOperating }: Props) {
   const saved = useProfile(area);
   const [draft, setDraft] = useState<Profile>(saved);
   const [errors, setErrors] = useState<string[]>([]);
-  const [justSaved, setJustSaved] = useState(false);
+  const [status, setStatus] = useState<{ tone: "ok" | "note"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const authenticated = isKeycloakAuthenticated();
+  const account = getKeycloakIdentity();
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const supplier = area === "supplier";
+
+  // The profile changes under the form when the verification record syncs; follow it while nothing is edited.
+  const [seen, setSeen] = useState(saved);
+  if (seen !== saved) {
+    setSeen(saved);
+    if (!dirty) setDraft(saved);
+  }
 
   const edit = (patch: Partial<Profile>) => {
     setDraft((current) => ({ ...current, ...patch }));
-    setJustSaved(false);
+    setStatus(null);
   };
   const editOrg = (patch: Partial<Profile["org"]>) => edit({ org: { ...draft.org, ...patch } });
   const setShown = (field: ProfileField, value: boolean) => edit({ visibility: { ...draft.visibility, [field]: value } });
   const { open: openParty } = usePartyParam();
-  const publicCount = (Object.keys(draft.visibility) as ProfileField[]).filter((field) => draft.visibility[field]).length;
+  const fields = (Object.keys(draft.visibility) as ProfileField[]).filter((field) => supplier || (field !== "hectares" && field !== "certifications"));
+  const publicCount = fields.filter((field) => draft.visibility[field]).length;
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -118,31 +153,28 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
     }
   };
 
-  const save = () => {
+  const save = async () => {
     const found = problems(draft);
     setErrors(found);
     if (found.length > 0) return;
     const clean: Profile = {
       ...draft,
-      name: draft.name.trim(),
       title: draft.title.trim(),
       email: draft.email.trim(),
       phone: draft.phone.trim(),
-      org: {
-        ...draft.org,
-        name: draft.org.name.trim(),
-        type: draft.org.type.trim(),
-        region: draft.org.region.trim(),
-        about: draft.org.about.trim(),
-        address: draft.org.address.trim(),
-        taxId: draft.org.taxId.trim(),
-        website: draft.org.website.trim(),
-        volume: draft.org.volume.trim(),
-      },
+      org: { ...draft.org, about: draft.org.about.trim(), website: draft.org.website.trim(), volume: draft.org.volume.trim() },
     };
-    saveProfile(area, clean);
-    setDraft(clean);
-    setJustSaved(true);
+    setBusy(true);
+    try {
+      const note = onSaveOperating ? await onSaveOperating(clean) : null;
+      saveProfile(area, clean);
+      setDraft(clean);
+      setStatus(note ? { tone: "note", text: note } : { tone: "ok", text: "Saved" });
+    } catch (cause) {
+      setErrors([cause instanceof Error ? cause.message : "Could not save your details."]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -172,18 +204,7 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
           <p className="ph-eyebrow">{roleLabel}</p>
           <h1>{draft.name || "Your name"}</h1>
           {(draft.title || draft.org.name) && <p className="pf-hero-sub">{[draft.title, draft.org.name].filter(Boolean).join(" · ")}</p>}
-          <p className="pf-hero-meta">
-            {draft.email && (
-              <span>
-                <Mail size={13} /> {draft.email}
-              </span>
-            )}
-            {draft.phone && (
-              <span>
-                <Phone size={13} /> {draft.phone}
-              </span>
-            )}
-          </p>
+          {badge}
           {draft.photo && (
             <button type="button" className="ph-link-btn pf-remove-photo" onClick={() => edit({ photo: null })}>
               Remove photo
@@ -195,182 +216,159 @@ export function ProfilePage({ area, roleLabel, orgLabel, aside }: Props) {
 
       <div className="pf-columns">
         <div className="pf-main-col">
-        <form
-          className="pf-forms"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save();
-          }}
-        >
-          <section className="ph-card pf-section" aria-labelledby="pf-personal">
-            <h2 id="pf-personal">Personal details</h2>
-            <p className="ph-muted pf-hint">
-              Use <strong>Public</strong> / <strong>Private</strong> to choose what buyers and suppliers see on your card. Private details are shared
-              with the other side only once you have a confirmed order together; coordinators always see them.
-            </p>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <Label text="Full name" field="contact" profile={draft} onChange={setShown} />
-                <input value={draft.name} onChange={(event) => edit({ name: event.target.value })} autoComplete="name" />
-              </label>
-              <label className="ph-field">
-                <span>Job title</span>
-                <input value={draft.title} placeholder={area === "supplier" ? "e.g. Farm owner" : "e.g. Purchasing manager"} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
-              </label>
-            </div>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <Label text="Email" field="email" profile={draft} onChange={setShown} />
-                <input type="email" value={draft.email} onChange={(event) => edit({ email: event.target.value })} autoComplete="email" />
-              </label>
-              <label className="ph-field">
-                <Label text="Phone" field="phone" profile={draft} onChange={setShown} />
-                <input type="tel" value={draft.phone} placeholder="e.g. 0912 345 678" onChange={(event) => edit({ phone: event.target.value })} autoComplete="tel" />
-              </label>
-            </div>
-          </section>
-
-          <section className="ph-card pf-section" aria-labelledby="pf-org">
-            <h2 id="pf-org">{orgLabel}</h2>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <span>{orgLabel} name</span>
-                <input value={draft.org.name} placeholder={area === "supplier" ? "e.g. Hoa Phat Cooperative" : "e.g. GreenBasket Supermarkets"} onChange={(event) => editOrg({ name: event.target.value })} autoComplete="organization" />
-              </label>
-              <label className="ph-field">
-                <span>Type</span>
-                <input value={draft.org.type} placeholder={area === "supplier" ? "Cooperative, family farm…" : "Retail chain, wholesaler, factory…"} onChange={(event) => editOrg({ type: event.target.value })} />
-              </label>
-            </div>
-            <div className={area === "supplier" ? "ph-field-row" : "ph-field-row pf-row-single"}>
-              <label className="ph-field">
-                <span>{area === "supplier" ? "Growing region" : "Head office"}</span>
-                <input value={draft.org.region} placeholder={area === "supplier" ? "District, province" : "Address of the main office"} onChange={(event) => editOrg({ region: event.target.value })} />
-              </label>
-              {area === "supplier" && (
-                <label className="ph-field">
-                  <Label text="Growing area (ha)" field="hectares" profile={draft} onChange={setShown} />
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    value={draft.org.hectares ?? ""}
-                    onChange={(event) => editOrg({ hectares: event.target.value === "" ? null : Math.max(0, Number(event.target.value) || 0) })}
-                  />
-                </label>
-              )}
-            </div>
-            <div className="ph-field">
-              <Label text={area === "supplier" ? "What you grow" : "What you usually buy"} field="products" profile={draft} onChange={setShown} />
-              <ProductTags products={draft.org.products} onChange={(products) => editOrg({ products })} />
-            </div>
-            <label className="ph-field">
-              <Label text="About" field="about" profile={draft} onChange={setShown} />
-              <textarea rows={3} value={draft.org.about} placeholder="A line or two about what you do." onChange={(event) => editOrg({ about: event.target.value })} />
-            </label>
-          </section>
-
-          <section className="ph-card pf-section" aria-labelledby="pf-business">
-            <h2 id="pf-business">Business details</h2>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <Label text="Business address" field="address" profile={draft} onChange={setShown} />
-                <input value={draft.org.address} placeholder="Street, ward, district, province" onChange={(event) => editOrg({ address: event.target.value })} autoComplete="street-address" />
-              </label>
-              <label className="ph-field">
-                <Label text="Tax / registration no." field="taxId" profile={draft} onChange={setShown} />
-                <input value={draft.org.taxId} placeholder="e.g. 0313 554 201" onChange={(event) => editOrg({ taxId: event.target.value })} />
-              </label>
-            </div>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <Label text="Website" field="website" profile={draft} onChange={setShown} />
-                <input value={draft.org.website} placeholder="e.g. hoaphat.coop" onChange={(event) => editOrg({ website: event.target.value })} autoComplete="url" />
-              </label>
-              <label className="ph-field">
-                <Label text={area === "supplier" ? "Typical harvest volume" : "Typical order volume"} field="volume" profile={draft} onChange={setShown} />
-                <input value={draft.org.volume} placeholder={area === "supplier" ? "e.g. about 25 t a month in season" : "e.g. 40–60 t a month"} onChange={(event) => editOrg({ volume: event.target.value })} />
-              </label>
-            </div>
-            {area === "supplier" && (
-              <div className="ph-field">
-                <Label text="Certifications" field="certifications" profile={draft} onChange={setShown} />
-                <ProductTags products={draft.org.certifications} onChange={(certifications) => editOrg({ certifications })} />
-              </div>
-            )}
-          </section>
-
-          {errors.length > 0 && (
-            <ul className="ph-form-errors" role="alert">
-              {errors.map((error) => (
-                <li key={error}>{error}</li>
-              ))}
-            </ul>
-          )}
-
-          <div className="pf-actions">
-            {justSaved && !dirty && (
-              <span className="pf-saved" role="status">
-                <Check size={15} /> Saved
-              </span>
-            )}
-            <button
-              type="button"
-              className="ph-btn"
-              disabled={!dirty}
-              onClick={() => {
-                setDraft(saved);
-                setErrors([]);
-              }}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="ph-btn ph-btn--primary" disabled={!dirty}>
-              Save changes
-            </button>
-          </div>
-        </form>
-        <NotificationSettings area={area} contact={{ email: saved.email, phone: saved.phone }} />
-        </div>
-
-        <aside className="pf-aside">
+          {/* 1. Account */}
           <section className="ph-card pf-section" aria-labelledby="pf-account">
-            <h2 id="pf-account">Account</h2>
-            <dl className="pf-facts">
+            <div className="pf-section-head">
+              <h2 id="pf-account">
+                <UserRound size={18} /> Account
+              </h2>
+              <Policy review={false} />
+            </div>
+            <p className="ph-muted pf-hint">How you sign in to Farmora. These are yours, not your {supplier ? "farm's" : "company's"}, and change in your account settings.</p>
+            <dl className="pf-grid">
+              <div>
+                <dt>Full name</dt>
+                <dd>{account.name || draft.name || "—"}</dd>
+              </div>
               <div>
                 <dt>Username</dt>
                 <dd>{getKeycloakUsername() || "Demo account"}</dd>
               </div>
               <div>
-                <dt>Role</dt>
-                <dd>{roleLabel}</dd>
+                <dt>
+                  <Mail size={12} /> Sign-in email
+                </dt>
+                <dd>{account.email || "—"}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Phone size={12} /> Account phone
+                </dt>
+                <dd>{account.phone || "—"}</dd>
               </div>
             </dl>
             {authenticated && (
-              <button type="button" className="ph-btn pf-wide" onClick={() => void openAccountConsole()}>
-                <KeyRound size={15} /> Password & security
+              <button type="button" className="ph-btn" onClick={() => void openAccountConsole()}>
+                <KeyRound size={15} /> Change name, email, phone or password
               </button>
             )}
           </section>
+
+          {/* 2. Business identity */}
+          {identity}
+
+          {/* 3. Operating details */}
+          <form
+            className="ph-card pf-section"
+            aria-labelledby="pf-operating"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <div className="pf-section-head">
+              <h2 id="pf-operating">
+                <Pencil size={18} /> Operating details
+              </h2>
+              <Policy review={false} />
+            </div>
+            <p className="ph-muted pf-hint">
+              How buyers and suppliers reach you and what you {supplier ? "grow" : "buy"}. Use <strong>Public</strong> / <strong>Private</strong> to choose what
+              appears on your card; private details are shared only once you have a confirmed trade together.
+            </p>
+            <div className="ph-field-row">
+              <label className="ph-field">
+                <Label text="Your job title" field="contact" profile={draft} onChange={setShown} />
+                <input value={draft.title} placeholder={supplier ? "e.g. Farm owner" : "e.g. Purchasing manager"} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
+              </label>
+              <label className="ph-field">
+                <Label text="Website" field="website" profile={draft} onChange={setShown} />
+                <input value={draft.org.website} placeholder={supplier ? "e.g. hoaphat.coop" : "e.g. greenbasket.vn"} onChange={(event) => editOrg({ website: event.target.value })} autoComplete="url" />
+              </label>
+            </div>
+            <div className="ph-field-row">
+              <label className="ph-field">
+                <Label text="Business contact phone" field="phone" profile={draft} onChange={setShown} />
+                <input type="tel" value={draft.phone} placeholder="e.g. 0912 345 678" onChange={(event) => edit({ phone: event.target.value })} autoComplete="tel" />
+              </label>
+              <label className="ph-field">
+                <Label text="Business contact email" field="email" profile={draft} onChange={setShown} />
+                <input type="email" value={draft.email} placeholder="e.g. sales@hoaphat.coop" onChange={(event) => edit({ email: event.target.value })} autoComplete="email" />
+              </label>
+            </div>
+            <div className="ph-field">
+              <Label text={supplier ? "What you grow" : "What you usually buy"} field="products" profile={draft} onChange={setShown} />
+              <Tags items={draft.org.products} placeholder="Add a product…" onChange={(products) => editOrg({ products })} />
+            </div>
+            <div className={supplier ? "ph-field-row" : "ph-field-row pf-row-single"}>
+              <label className="ph-field">
+                <Label text={supplier ? "Typical harvest volume" : "Typical order volume"} field="volume" profile={draft} onChange={setShown} />
+                <input value={draft.org.volume} placeholder={supplier ? "e.g. about 25 t a month in season" : "e.g. 40–60 t a month"} onChange={(event) => editOrg({ volume: event.target.value })} />
+              </label>
+              {supplier && (
+                <div className="ph-field">
+                  <Label text="Certifications" field="certifications" profile={draft} onChange={setShown} />
+                  <Tags items={draft.org.certifications} placeholder="VietGAP, GlobalGAP…" onChange={(certifications) => editOrg({ certifications })} />
+                </div>
+              )}
+            </div>
+            <label className="ph-field">
+              <Label text="About" field="about" profile={draft} onChange={setShown} />
+              <textarea rows={3} value={draft.org.about} placeholder="A line or two about what you do." onChange={(event) => editOrg({ about: event.target.value })} />
+            </label>
+
+            {errors.length > 0 && (
+              <ul className="ph-form-errors" role="alert">
+                {errors.map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className="pf-actions">
+              {status && !dirty && (
+                <span className={status.tone === "ok" ? "pf-saved" : "pf-saved pf-saved--note"} role="status">
+                  <Check size={15} /> {status.text}
+                </span>
+              )}
+              <button
+                type="button"
+                className="ph-btn"
+                disabled={!dirty || busy}
+                onClick={() => {
+                  setDraft(saved);
+                  setErrors([]);
+                }}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="ph-btn ph-btn--primary" disabled={!dirty || busy}>
+                {busy ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+          </form>
+
+          <NotificationSettings area={area} contact={{ email: saved.email || account.email, phone: saved.phone || account.phone }} />
+        </div>
+
+        <aside className="pf-aside">
+          {aside}
           <section className="ph-card pf-section" aria-labelledby="pf-visibility">
             <h2 id="pf-visibility">What others see</h2>
             <p className="ph-muted">
-              {publicCount} of {Object.keys(draft.visibility).length} details are public.
+              {publicCount} of {fields.length} details are public.
             </p>
             <ul className="pf-vis-list">
-              {(Object.keys(draft.visibility) as ProfileField[])
-                .filter((field) => area === "supplier" || (field !== "hectares" && field !== "certifications"))
-                .map((field) => (
-                  <li key={field}>
-                    {PROFILE_FIELD_LABEL[field]} <Shown field={field} profile={draft} onChange={setShown} />
-                  </li>
-                ))}
+              {fields.map((field) => (
+                <li key={field}>
+                  {PROFILE_FIELD_LABEL[field]} <Shown field={field} profile={draft} onChange={setShown} />
+                </li>
+              ))}
             </ul>
-            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => openParty(area === "supplier" ? SELF_SUPPLIER_ID : SELF_BUYER_ID, area)}>
+            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => openParty(supplier ? SELF_SUPPLIER_ID : SELF_BUYER_ID, area)}>
               <Eye size={15} /> Preview my card
             </button>
           </section>
-          {aside}
         </aside>
       </div>
     </main>

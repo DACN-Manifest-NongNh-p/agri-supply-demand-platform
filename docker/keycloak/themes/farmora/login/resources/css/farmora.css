@@ -137,21 +137,6 @@ body#keycloak-bg {
   row-gap: 12px;
 }
 
-/* Registration: first and last name share a row so the form fits without scrolling. */
-#kc-register-form {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 12px;
-}
-
-#kc-register-form > * {
-  grid-column: 1 / -1;
-}
-
-#kc-register-form > .pf-v5-c-form__group:has(#firstName),
-#kc-register-form > .pf-v5-c-form__group:has(#lastName) {
-  grid-column: auto;
-}
-
 .pf-v5-c-login__main-header {
   display: block;
   margin-bottom: 24px;
@@ -284,61 +269,6 @@ body#keycloak-bg {
   text-decoration: underline;
 }
 
-/* account_type options: the unlabelled wrapper between the label and the error container. */
-#kc-register-form .pf-v5-c-form__group:has(input[name="account_type"]) > div:not([class*="group-label"]):not([id]) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-#kc-register-form .pf-v5-c-form__group:has(input[name="account_type"]) > div:not([class*="group-label"]):not([id]) > div {
-  display: flex;
-}
-
-#kc-register-form input[name="account_type"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  clip-path: inset(50%);
-}
-
-#kc-register-form label[for^="account_type-"] {
-  display: flex;
-  width: 100%;
-  min-height: 64px;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 12px;
-  text-align: center;
-  border: 1px solid var(--farmora-line);
-  border-radius: 9px;
-  color: var(--farmora-ink);
-  background: #fff;
-  font-size: 12px;
-  line-height: 1.4;
-  cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
-}
-
-#kc-register-form input[name="account_type"]:checked + label {
-  border-color: var(--farmora-green);
-  background: #e7efdf;
-  box-shadow: inset 0 0 0 1px var(--farmora-green);
-}
-
-#kc-register-form input[name="account_type"]:focus-visible + label {
-  outline: 3px solid rgba(91, 137, 100, 0.35);
-  outline-offset: 2px;
-}
-
-#kc-register-form label[for^="account_type-"]:hover {
-  border-color: #a8c2a8;
-  background: #fbfcf9;
-}
-
 .pf-v5-c-login__main-footer {
   padding: 16px 0 0;
   color: var(--farmora-muted);
@@ -439,6 +369,419 @@ body#keycloak-bg {
   margin-left: 2px;
 }
 
+/* ── Registration (auth-panel.js): two steps, details then role ─────────────────────────────────────────────── */
+
+#kc-register-form {
+  display: block;
+}
+
+.auth-mode-signup .pf-v5-c-login__main-header {
+  margin-bottom: 18px;
+}
+
+/* The title stays where it is on both steps: the column starts at the top instead of centring its content. */
+.auth-mode-signup .pf-v5-c-login__main {
+  padding-top: clamp(24px, 6vh, 72px);
+}
+
+.auth-mode-signup .pf-v5-c-login__main > :first-child {
+  margin-top: 0;
+}
+
+.farmora-progress {
+  display: flex;
+  gap: 8px;
+  margin: -8px 0 18px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.farmora-progress li {
+  flex: 1;
+  padding-top: 8px;
+  border-top: 3px solid var(--farmora-line);
+  color: var(--farmora-muted);
+  font-size: 12px;
+  font-weight: 650;
+  counter-increment: step;
+  transition: border-color 320ms ease, color 320ms ease;
+}
+
+.farmora-progress li::before {
+  content: counter(step) ". ";
+}
+
+#kc-register-form[data-step="details"] .farmora-progress li:first-child,
+#kc-register-form[data-step="role"] .farmora-progress li {
+  border-top-color: var(--farmora-green);
+  color: var(--farmora-green-dark);
+}
+
+.farmora-step,
+#kc-register-form[data-step="role"] .pf-v5-c-login__main-footer-band {
+  display: none;
+}
+
+#kc-register-form[data-step="details"] .farmora-step-details,
+#kc-register-form[data-step="role"] .farmora-step-role {
+  display: grid;
+}
+
+/* Moving between the steps: the new step slides in from the side it comes from. */
+#kc-register-form[data-dir="forward"] .farmora-step {
+  animation: farmora-step-forward 340ms cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+#kc-register-form[data-dir="back"] .farmora-step {
+  animation: farmora-step-back 340ms cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+@keyframes farmora-step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes farmora-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #kc-register-form .farmora-step {
+    animation: none !important;
+  }
+}
+
+.farmora-step-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.farmora-step-details > .farmora-field-email,
+.farmora-step-details > .farmora-next {
+  grid-column: 1 / -1;
+}
+
+/* Floating labels: the field name sits inside the box and moves up once the box has focus or a value. */
+.farmora-float .pf-v5-c-form-control {
+  position: relative;
+  min-height: 58px;
+}
+
+.farmora-float .pf-v5-c-form-control input {
+  min-height: 56px;
+  padding: 26px 14px 8px;
+  outline: none;
+}
+
+.farmora-float-label {
+  position: absolute;
+  top: 50%;
+  left: 15px;
+  max-width: calc(100% - 30px);
+  overflow: hidden;
+  color: var(--farmora-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: top 140ms ease, font-size 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.farmora-float input:focus + .farmora-float-label,
+.farmora-float input:not(:placeholder-shown) + .farmora-float-label,
+.farmora-float input:-webkit-autofill + .farmora-float-label {
+  top: 10px;
+  color: var(--farmora-green-dark);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  transform: none;
+}
+
+/* Browser autofill keeps the white box instead of its blue fill. */
+.farmora-float input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 60px #fff inset;
+  -webkit-text-fill-color: var(--farmora-ink);
+  caret-color: var(--farmora-ink);
+}
+
+.farmora-float input[aria-invalid="true"] {
+  background: #fffafa;
+}
+
+.farmora-float .pf-v5-c-form-control:has(input[aria-invalid="true"]) {
+  border-color: #c9655b;
+}
+
+.farmora-float .pf-v5-c-form-control:has(input[aria-invalid="true"]) .farmora-float-label {
+  color: #a8463c;
+}
+
+.farmora-float .pf-v5-c-button.pf-m-control {
+  min-height: 58px;
+}
+
+#kc-form-login {
+  row-gap: 16px;
+}
+
+/* With "Remember me" gone, "Forgot password?" sits on the right under the password. */
+#kc-form-login .pf-v5-c-helper-text {
+  justify-content: flex-end !important;
+}
+
+#kc-form-login .pf-v5-c-form__helper-text {
+  margin-top: 8px;
+}
+
+#kc-form-login [id^="input-error-container"] .pf-v5-c-form__helper-text {
+  margin: 4px 2px 0;
+  color: #a8463c;
+  font-size: 12px;
+}
+
+#kc-register-form .pf-v5-c-form__helper-text,
+.farmora-field-error {
+  margin: 4px 2px 0;
+  color: #a8463c;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+#kc-register-form .pf-v5-c-helper-text__item-text {
+  color: inherit;
+  font-size: inherit;
+}
+
+.farmora-next,
+.farmora-step-actions .pf-v5-c-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.farmora-next svg,
+.farmora-back svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Step 2: the role cards. The radios stay in the form, visually hidden, and the cards are their labels. */
+.farmora-step-role {
+  gap: 14px;
+}
+
+.farmora-step-lead {
+  margin: 0;
+  color: var(--farmora-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.farmora-step-lead strong {
+  color: var(--farmora-ink);
+  font-weight: 700;
+}
+
+.farmora-roles {
+  display: grid;
+  gap: 12px;
+}
+
+.farmora-role-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.farmora-role {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--farmora-line);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.farmora-role:hover {
+  border-color: #a8c2a8;
+  background: #fbfcf9;
+  transform: translateY(-1px);
+}
+
+.farmora-role-input:checked + .farmora-role {
+  border-color: var(--farmora-green);
+  background: #f1f6ec;
+  box-shadow: inset 0 0 0 1px var(--farmora-green), 0 10px 24px rgba(56, 100, 69, 0.12);
+}
+
+.farmora-role-input:focus-visible + .farmora-role {
+  outline: 3px solid rgba(91, 137, 100, 0.35);
+  outline-offset: 2px;
+}
+
+.farmora-role-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--farmora-green-dark);
+  background: #e7efdf;
+}
+
+.farmora-role-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.farmora-role-input:checked + .farmora-role .farmora-role-icon {
+  color: #fff;
+  background: var(--farmora-green);
+}
+
+.farmora-role-body {
+  display: grid;
+  gap: 3px;
+  padding-right: 26px;
+}
+
+.farmora-role-tag {
+  color: var(--farmora-green);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.farmora-role strong {
+  color: var(--farmora-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.farmora-role-text {
+  color: var(--farmora-muted);
+  font-size: 13px;
+}
+
+.farmora-role ul {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #35453a;
+  font-size: 13px;
+}
+
+.farmora-role li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.farmora-role li svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--farmora-green);
+}
+
+.farmora-role-mark {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1.5px solid var(--farmora-line);
+  border-radius: 50%;
+  color: transparent;
+  background: #fff;
+}
+
+.farmora-role-mark svg {
+  width: 13px;
+  height: 13px;
+}
+
+.farmora-role-input:checked + .farmora-role .farmora-role-mark {
+  border-color: var(--farmora-green);
+  color: #fff;
+  background: var(--farmora-green);
+}
+
+.farmora-step-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.farmora-step-actions .pf-v5-c-button.pf-m-primary {
+  margin-top: 0;
+}
+
+.farmora-step-actions .pf-v5-c-button.pf-m-primary:disabled {
+  background: #b9c8bb;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.farmora-back {
+  min-height: 46px;
+  padding-inline: 16px;
+  border: 1px solid var(--farmora-line);
+  border-radius: 7px;
+  color: var(--farmora-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.farmora-back::after {
+  display: none;
+}
+
+.farmora-back:hover {
+  border-color: #a8c2a8;
+  background: #f3f7f0;
+}
+
+/* Short windows: the role cards drop their one-line description so step 2 still fits without scrolling. */
+@media (max-height: 760px) and (min-width: 761px) {
+  .farmora-role-text {
+    display: none;
+  }
+
+  .farmora-role {
+    padding: 12px 14px;
+  }
+
+  .farmora-step-role {
+    gap: 12px;
+  }
+}
+
 @media (max-width: 760px) {
   .pf-v5-c-login {
     align-items: flex-start;
@@ -510,19 +853,12 @@ body#keycloak-bg {
     font-size: 30px;
   }
 
-  #kc-register-form > .pf-v5-c-form__group:has(#firstName),
-  #kc-register-form > .pf-v5-c-form__group:has(#lastName) {
-    grid-column: 1 / -1;
-  }
-
-  #kc-register-form .pf-v5-c-form__group:has(input[name="account_type"]) > div:not([class*="group-label"]):not([id]) {
+  .farmora-step-details {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  #kc-register-form label[for^="account_type-"] {
-    min-height: 48px;
-    justify-content: flex-start;
-    text-align: left;
+  .farmora-role {
+    padding: 14px;
   }
 
   .pf-v5-c-login__main-footer {

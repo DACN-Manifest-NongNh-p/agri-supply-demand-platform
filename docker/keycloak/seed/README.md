@@ -1,6 +1,6 @@
 # Test accounts
 
-`test-users.json` adds twenty-one local test accounts to the `agri-platform` realm, on top of the three demo accounts
+`test-users.json` adds thirty-one local test accounts to the `agri-platform` realm, on top of the three demo accounts
 of the realm import. Every account has a phone number. Each holds one Farmora role (one account, one role). Password
 for all of them: `Test@1234`.
 
@@ -8,6 +8,7 @@ for all of them: `Test@1234`.
 | --- | --- | --- |
 | `admin.quan` | ADMIN | Administrator |
 | `coord.ha`, `coord.khoa` | COORDINATOR | Two coordinators, to try taking requests from the shared queue |
+| `coord.thang.vu`, `coord.trung.le`, `coord.vinh.tran`, `coord.trang.luong`, `coord.huong.mai`, `coord.vinh.nguyen`, `coord.kien.thai`, `coord.loi.nguyen`, `coord.lan.lam`, `coord.tuan.phan` | COORDINATOR | The other coordinators of the seed data; their decisions and history are in the verification records |
 | `supplier.hoaphat`, `supplier.thuannam`, `coop.mientay` | SUPPLIER | Suppliers with no profile yet |
 | `supplier.lamha` | SUPPLIER | Email not verified |
 | `buyer.greenbasket`, `buyer.bepviet` | BUYER | Buyers with no profile yet |

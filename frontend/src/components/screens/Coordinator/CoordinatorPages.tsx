@@ -1,8 +1,9 @@
 // Coordinator pages. Each reads the stores the supplier and buyer areas write to, so a decision here
-// reaches the other side (after it reloads, or straight away in another tab).
+// reaches the other side (after it reloads, or straight away in another tab). Every list uses the common
+// table (named columns, sorting, paging) and the filter modal next to the title.
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { CalendarClock, Handshake, Plus, TriangleAlert, Truck } from "lucide-react";
 import { savePartner, setPartnerActive, useLogisticsPartners, VEHICLE_TYPES, type LogisticsPartner, type PartnerDraft } from "@/lib/logisticsDirectory";
 import {
   ACCEPTANCE_LABEL,
@@ -21,16 +22,19 @@ import {
 import { computeSlaAlert } from "@/lib/contract/document";
 import { CONTRACT_STATUS_LABEL, TERM_SHEET_STATUS_LABEL } from "@/lib/contract/labels";
 import { RULES } from "@/lib/site";
-import { Facts, Field, PageHead, Pill, Tabs } from "../Buyer/ui/parts";
+import { DataTable, Cell, type Column } from "@/components/datagrid/DataTable";
+import { FilterButton, FilterChips } from "@/components/datagrid/FilterModal";
+import { SideDrawer } from "@/components/datagrid/SideDrawer";
+import { fromKey, inDateRange, matchesText, toKey, useUrlFilters, type FilterDef, type Option } from "@/components/datagrid/filters";
+import { Facts, Field, PageHead, Pill } from "../Buyer/ui/parts";
 import { kg, perKg, vnd } from "../Buyer/ui/format";
 import { MATCH_LABEL, MECHANISM_LABEL, SESSION_LABEL, SESSION_TYPE_LABEL, ZONES, zoneLabel } from "../Buyer/model/catalog";
 import { formatDateTime, formatTime, slotsOn, todayIso } from "../Buyer/model/time";
 import { MATCH_TONE } from "../Buyer/ui/tones";
 import { useBuyerData } from "../Buyer/model/store";
 import { useSupplierData } from "../Supplier/model/store";
+import type { MatchStatus } from "../Buyer/model/types";
 import { COORDINATOR_NAME } from "./CoordinatorLayout";
-
-// ── Overview ───────────────────────────────────────────────────────────────
 
 // ── B0 / B0-Buyer verification: see verification/ ─────────────────────────
 
@@ -38,126 +42,108 @@ export { VerificationQueuePage } from "./verification/QueuePage";
 export { CoordinatorHome } from "./verification/HomePage";
 export { VerificationReviewPage } from "./verification/ReviewPage";
 
+const toOptions = (values: (string | undefined | null)[]): Option[] =>
+  [...new Set(values.filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b, "vi")).map((value) => ({ value, label: value }));
+
+const range = (values: Record<string, string>, key: string) => [values[fromKey(key)], values[toKey(key)]] as const;
+
 // ── B3.3 matching session monitor ──────────────────────────────────────────
+
+type ResultRow = { code: string; session: string; buyer: string; supplier: string; crop: string; quantity: number; price: number; total: number; status: MatchStatus; deadline: number };
 
 export function SessionsPage() {
   const buyer = useBuyerData();
   const supplier = useSupplierData();
   const today = slotsOn(todayIso());
-  const sessions = [...buyer.sessions].sort((a, b) => b.scheduled - a.scheduled);
-  const results = [
-    ...buyer.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: "You (buyer demo)", supplier: item.supplier, crop: `${item.crop} ${item.variety}`, quantity: item.quantity, price: item.clearingPrice, status: item.status, deadline: item.deadline })),
-    ...supplier.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: item.buyer, supplier: "Supplier demo", crop: `${item.crop} ${item.variety}`, quantity: item.quantity, price: item.clearingPrice, status: item.status, deadline: item.deadline })),
-  ];
+  const results: ResultRow[] = useMemo(
+    () => [
+      ...buyer.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: "You (buyer demo)", supplier: item.supplier, crop: `${item.crop} ${item.variety}`, quantity: item.quantity, price: item.clearingPrice, total: item.quantity * item.clearingPrice, status: item.status, deadline: item.deadline })),
+      ...supplier.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: item.buyer, supplier: "Supplier demo", crop: `${item.crop} ${item.variety}`, quantity: item.quantity, price: item.clearingPrice, total: item.quantity * item.clearingPrice, status: item.status, deadline: item.deadline })),
+    ],
+    [buyer.matches, supplier.matches],
+  );
+  const prices = buyer.prices;
   const book = buyer.book.filter((item) => item.remaining > 0);
+  const sellOpen = supplier.sellOrders.filter((item) => ["OPEN", "PARTIALLY_FILLED"].includes(item.status)).length;
+
+  const defs: FilterDef[] = [
+    { kind: "search", key: "q", label: "Search", placeholder: "Result, product, buyer or supplier" },
+    { kind: "select", key: "session", label: "Session", options: toOptions([...results.map((item) => item.session), ...prices.map((item) => item.sessionCode)]), all: "Every session" },
+    { kind: "select", key: "status", label: "Result status", options: (Object.keys(MATCH_LABEL) as MatchStatus[]).map((value) => ({ value, label: MATCH_LABEL[value] })), all: "Every status" },
+    { kind: "select", key: "zone", label: "Price zone", options: ZONES.map((item) => ({ value: item.code, label: item.label })), all: "Every zone" },
+    { kind: "date-range", key: "at", label: "Confirmation deadline or price time" },
+  ];
+  const { values, apply, defaults } = useUrlFilters(defs);
+  const [from, to] = range(values, "at");
+
+  const shownResults = results.filter(
+    (item) => (!values.session || item.session === values.session) && (!values.status || item.status === values.status) && inDateRange(item.deadline, from, to) && matchesText(values.q, item.code, item.crop, item.buyer, item.supplier),
+  );
+  const shownPrices = prices.filter(
+    (item) => (!values.session || item.sessionCode === values.session) && (!values.zone || item.zone === values.zone) && inDateRange(item.at, from, to) && matchesText(values.q, item.crop, item.variety, item.sessionCode),
+  );
+
+  const resultColumns: Column<ResultRow>[] = [
+    { key: "code", header: "Result", render: (item) => <Cell main={item.code} sub={item.session} />, sort: (item) => item.code },
+    { key: "crop", header: "Product", render: (item) => item.crop, sort: (item) => item.crop },
+    { key: "supplier", header: "Supplier", render: (item) => item.supplier, sort: (item) => item.supplier, optional: true },
+    { key: "buyer", header: "Buyer", render: (item) => item.buyer, sort: (item) => item.buyer, optional: true },
+    { key: "qty", header: "Quantity", align: "right", render: (item) => kg(item.quantity), sort: (item) => item.quantity },
+    { key: "price", header: "Clearing price", align: "right", render: (item) => perKg(item.price), sort: (item) => item.price },
+    { key: "total", header: "Value", align: "right", render: (item) => vnd(item.total), sort: (item) => item.total, optional: true },
+    { key: "deadline", header: "Confirm by", render: (item) => <span className="dg-muted">{formatDateTime(item.deadline)}</span>, sort: (item) => item.deadline, optional: true },
+    { key: "status", header: "Status", render: (item) => <Pill tone={MATCH_TONE[item.status]}>{MATCH_LABEL[item.status]}</Pill>, sort: (item) => item.status },
+  ];
+  const priceColumns: Column<(typeof prices)[number]>[] = [
+    { key: "session", header: "Session", render: (item) => item.sessionCode, sort: (item) => item.sessionCode },
+    { key: "crop", header: "Product", render: (item) => `${item.crop}${item.variety ? ` ${item.variety}` : ""}`, sort: (item) => item.crop },
+    { key: "grade", header: "Grade", align: "center", render: (item) => item.grade, sort: (item) => item.grade },
+    { key: "zone", header: "Zone", render: (item) => zoneLabel(item.zone), sort: (item) => item.zone, optional: true },
+    { key: "price", header: "Price", align: "right", render: (item) => perKg(item.price), sort: (item) => item.price },
+    { key: "volume", header: "Volume", align: "right", render: (item) => kg(item.volume), sort: (item) => item.volume },
+    { key: "at", header: "Cleared at", render: (item) => <span className="dg-muted">{formatDateTime(item.at)}</span>, sort: (item) => item.at, optional: true },
+  ];
+
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Order matching"
+        icon={CalendarClock}
         title="Matching sessions"
         summary="Three sessions a day. The engine matches; you watch the book, the clearing prices and the results waiting for confirmation."
         help={`Orders placed before the cut-off join the session. Results must be confirmed by both sides within ${RULES.confirmationHours} h; expired or rejected kilograms return to the orders. The coordinator does not change results.`}
+        actions={<FilterButton title="Matching sessions" defs={defs} values={values} defaults={defaults} onApply={apply} />}
+        below={<FilterChips defs={defs} values={values} defaults={defaults} onApply={apply} />}
       />
-      <section className="ph-card bf-sessions">
-        <ol className="bf-sessions-day">
-          {today.map((slot) => {
-            const ran = buyer.sessions.find((item) => item.code === slot.code);
-            return (
-              <li key={slot.code} className={ran ? "is-done" : undefined}>
-                <strong>
-                  {SESSION_TYPE_LABEL[slot.type]} {formatTime(slot.scheduled)}
-                </strong>
-                <span>{ran ? SESSION_LABEL[ran.status] : `Cut-off ${formatTime(slot.cutoff)}`}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          <section className="ph-card bf-section">
-            <h2>Results waiting or recent</h2>
-            {results.length === 0 ? (
-              <p className="ph-empty">No results yet.</p>
-            ) : (
-              <table className="at-table">
-                <thead>
-                  <tr>
-                    <th>Result</th>
-                    <th>Parties</th>
-                    <th className="at-num">Quantity</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((item) => (
-                    <tr key={item.code}>
-                      <td className="at-product">
-                        <strong>{item.code}</strong>
-                        <span>
-                          {item.crop} · {perKg(item.price)} · {item.session}
-                        </span>
-                      </td>
-                      <td className="at-plain">
-                        {item.supplier} → {item.buyer}
-                      </td>
-                      <td className="at-num">{kg(item.quantity)}</td>
-                      <td>
-                        <Pill tone={MATCH_TONE[item.status]}>{MATCH_LABEL[item.status]}</Pill>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-          <section className="ph-card bf-section">
-            <h2>Clearing prices</h2>
-            {buyer.prices.length === 0 ? (
-              <p className="ph-empty">None yet.</p>
-            ) : (
-              <table className="at-table">
-                <tbody>
-                  {[...buyer.prices]
-                    .sort((a, b) => b.at - a.at)
-                    .slice(0, 15)
-                    .map((item, index) => (
-                      <tr key={`${item.sessionCode}-${index}`}>
-                        <td className="at-plain">
-                          {item.crop}
-                          {item.variety ? ` ${item.variety}` : ""} · Grade {item.grade} · {zoneLabel(item.zone)}
-                        </td>
-                        <td className="at-num">{perKg(item.price)}</td>
-                        <td className="at-num">{kg(item.volume)}</td>
-                        <td className="at-plain">{item.sessionCode}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+
+      <section className="co-strip">
+        {today.map((slot) => {
+          const ran = buyer.sessions.find((item) => item.code === slot.code);
+          return (
+            <div key={slot.code} className={ran ? "co-strip-item is-done" : "co-strip-item"}>
+              <small>{SESSION_TYPE_LABEL[slot.type]}</small>
+              <strong>{formatTime(slot.scheduled)}</strong>
+              <span>{ran ? `${SESSION_LABEL[ran.status]}${ran.matchedQuantity !== undefined ? ` · ${kg(ran.matchedQuantity)}` : ""}` : `Cut-off ${formatTime(slot.cutoff)}`}</span>
+            </div>
+          );
+        })}
+        <div className="co-strip-item co-strip-item--book">
+          <small>Order book</small>
+          <strong>{book.filter((item) => item.side === "BUY").length + book.filter((item) => item.side === "SELL").length + sellOpen}</strong>
+          <span>
+            {book.filter((item) => item.side === "BUY").length} buy · {book.filter((item) => item.side === "SELL").length + sellOpen} sell open
+          </span>
         </div>
-        <aside className="bf-col-side">
-          <section className="ph-card bf-sticky">
-            <h2>Order book</h2>
-            <Facts
-              items={[
-                ["Buy orders open", String(book.filter((item) => item.side === "BUY").length)],
-                ["Sell orders open", String(book.filter((item) => item.side === "SELL").length + supplier.sellOrders.filter((item) => ["OPEN", "PARTIALLY_FILLED"].includes(item.status)).length)],
-              ]}
-            />
-            <h2>Sessions run</h2>
-            <ul className="lc-items">
-              {sessions.slice(0, 8).map((item) => (
-                <li key={item.code}>
-                  <strong>{item.code}</strong> · {SESSION_LABEL[item.status]}
-                  {item.matchedQuantity !== undefined && <small> · {kg(item.matchedQuantity)} matched</small>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
-      </div>
+      </section>
+
+      <section className="co-block" id="results">
+        <h2>Match results</h2>
+        <DataTable rows={shownResults} columns={resultColumns} rowKey={(item) => item.code} initialSort={{ key: "deadline", dir: "desc" }} noun={["result", "results"]} empty="No results for these filters." />
+      </section>
+
+      <section className="co-block" id="prices">
+        <h2>Clearing prices</h2>
+        <DataTable rows={shownPrices} columns={priceColumns} rowKey={(item) => `${item.sessionCode}-${item.crop}-${item.variety ?? ""}-${item.grade}-${item.zone}`} initialSort={{ key: "at", dir: "desc" }} noun={["price", "prices"]} empty="No prices for these filters." />
+      </section>
     </main>
   );
 }
@@ -167,51 +153,217 @@ export function SessionsPage() {
 export function TransactionsMonitorPage() {
   const { records } = useFulfilmentState();
   const [params, setParams] = useSearchParams();
-  const all = Object.values(records).sort((a, b) => b.tx.createdAt - a.tx.createdAt);
-  const selected = records[params.get("open") ?? ""] ?? all[0];
+  const all = useMemo(() => Object.values(records), [records]);
+  const selected = records[params.get("open") ?? ""];
+
+  const defs: FilterDef[] = [
+    { kind: "search", key: "q", label: "Search", placeholder: "Code, product, supplier or buyer" },
+    { kind: "select", key: "stage", label: "Stage", options: STAGES.map((stage) => ({ value: stage.id, label: `${stage.label} (${stage.brd})` })), all: "Every stage" },
+    { kind: "select", key: "mechanism", label: "Formed by", options: Object.entries(MECHANISM_LABEL).map(([value, label]) => ({ value, label })), all: "Every mechanism" },
+    { kind: "select", key: "attention", label: "Needs attention", options: [{ value: "overdue", label: "Payment overdue" }, { value: "sla", label: "Term sheet or contract late" }, { value: "cancelled", label: "Cancelled" }], all: "No condition" },
+    { kind: "date-range", key: "created", label: "Formed between" },
+  ];
+  const { values, apply, defaults } = useUrlFilters(defs);
+  const [from, to] = range(values, "created");
+
+  const rows = all.filter((record) => {
+    if (values.stage && stageOf(record) !== values.stage) return false;
+    if (values.mechanism && record.tx.mechanism !== values.mechanism) return false;
+    if (values.attention === "overdue" && !record.obligations.some((item) => isOverdue(item))) return false;
+    if (values.attention === "sla" && !computeSlaAlert(record.termSheet, record.contract)?.overdue) return false;
+    if (values.attention === "cancelled" && !record.cancelled) return false;
+    if (!inDateRange(record.tx.createdAt, from, to)) return false;
+    return matchesText(values.q, record.tx.code, record.tx.crop, record.tx.variety, record.tx.supplier, record.tx.buyer, record.tx.lotCode);
+  });
+  const inProgress = all.filter((record) => stageOf(record) !== "COMPLETED").length;
+
+  const columns: Column<Fulfilment>[] = [
+    { key: "code", header: "Transaction", render: (record) => <Cell main={record.tx.code} sub={MECHANISM_LABEL[record.tx.mechanism]} />, sort: (record) => record.tx.code },
+    { key: "crop", header: "Product", render: (record) => <Cell main={record.tx.crop} sub={record.tx.variety} />, sort: (record) => record.tx.crop },
+    { key: "supplier", header: "Supplier", render: (record) => record.tx.supplier, sort: (record) => record.tx.supplier, optional: true },
+    { key: "buyer", header: "Buyer", render: (record) => record.tx.buyer, sort: (record) => record.tx.buyer, optional: true },
+    { key: "qty", header: "Quantity", align: "right", render: (record) => kg(record.tx.quantity), sort: (record) => record.tx.quantity },
+    { key: "value", header: "Value", align: "right", render: (record) => vnd(record.tx.quantity * record.tx.price), sort: (record) => record.tx.quantity * record.tx.price, optional: true },
+    { key: "created", header: "Formed", render: (record) => <span className="dg-muted">{formatDateTime(record.tx.createdAt)}</span>, sort: (record) => record.tx.createdAt, optional: true },
+    {
+      key: "stage",
+      header: "Stage",
+      render: (record) => <Pill tone={record.cancelled ? "muted" : stageOf(record) === "COMPLETED" ? "good" : "info"}>{record.cancelled ? "Cancelled" : STAGES.find((item) => item.id === stageOf(record))?.label}</Pill>,
+      sort: (record) => STAGES.findIndex((item) => item.id === stageOf(record)),
+    },
+    { key: "next", header: "Next step", render: (record) => <span className="dg-muted">{nextStep(record).text}</span> },
+  ];
+
+  const openRecord = (code: string | null) => {
+    const next = new URLSearchParams(params);
+    if (code) next.set("open", code);
+    else next.delete("open");
+    setParams(next, { replace: true });
+  };
+
   return (
     <main className="ph-main bf-page">
-      <PageHead eyebrow="Transactions" title="Transactions in fulfilment" summary={`${all.filter((record) => stageOf(record) !== "COMPLETED").length} in progress · ${all.length} in total`} help="Follow each transaction from term sheet to payment. You step in only through cases the sides raise." />
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          <section className="ph-card bo-panel">
-            {all.length === 0 ? (
-              <p className="ph-empty">No transactions yet.</p>
-            ) : (
-              <table className="at-table">
-                <thead>
-                  <tr>
-                    <th>Transaction</th>
-                    <th>Stage</th>
-                    <th>Next</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {all.map((record) => (
-                    <tr key={record.tx.code} className={selected?.tx.code === record.tx.code ? "is-selected" : undefined}>
-                      <td>
-                        <button type="button" className="ph-link-btn at-product" onClick={() => setParams({ open: record.tx.code }, { replace: true })}>
-                          <strong>
-                            {record.tx.code} · {kg(record.tx.quantity)} {record.tx.crop.toLowerCase()}
-                          </strong>
-                          <span>
-                            {record.tx.supplier} → {record.tx.buyer} · {MECHANISM_LABEL[record.tx.mechanism]}
-                          </span>
-                        </button>
-                      </td>
-                      <td>
-                        <Pill tone={stageOf(record) === "COMPLETED" ? "good" : "info"}>{STAGES.find((item) => item.id === stageOf(record))?.label}</Pill>
-                      </td>
-                      <td className="at-plain">{nextStep(record).text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </div>
-        <aside className="bf-col-side">{selected && <RecordPanel record={selected} />}</aside>
-      </div>
+      <PageHead
+        icon={Handshake}
+        title="Transactions"
+        summary={`${inProgress} in fulfilment · ${all.length} in total`}
+        help="Follow each transaction from term sheet to payment. You step in only through cases the sides raise."
+        actions={<FilterButton title="Transactions" defs={defs} values={values} defaults={defaults} onApply={apply} />}
+        below={<FilterChips defs={defs} values={values} defaults={defaults} onApply={apply} />}
+      />
+      <DataTable
+        rows={rows}
+        columns={columns}
+        rowKey={(record) => record.tx.code}
+        selectedKey={selected?.tx.code}
+        onRowClick={(record) => openRecord(record.tx.code)}
+        rowClass={(record) => (record.obligations.some((item) => isOverdue(item)) ? "is-alert" : undefined)}
+        initialSort={{ key: "created", dir: "desc" }}
+        noun={["transaction", "transactions"]}
+      />
+      <SideDrawer open={!!selected} title={selected?.tx.code} onClose={() => openRecord(null)}>
+        {selected && <RecordPanel record={selected} />}
+      </SideDrawer>
+    </main>
+  );
+}
+
+// ── Cases (B4, B6, B7, B8) ─────────────────────────────────────────────────
+
+export function CasesPage() {
+  const { cases, records } = useFulfilmentState();
+  const [params, setParams] = useSearchParams();
+  const current = cases.find((item) => item.id === params.get("open"));
+
+  const defs: FilterDef[] = [
+    { kind: "search", key: "q", label: "Search", placeholder: "Case, transaction or what they say" },
+    { kind: "select", key: "status", label: "Status", options: [{ value: "OPEN", label: "Open" }, { value: "RESOLVED", label: "Resolved" }], all: "Open and resolved" },
+    { kind: "select", key: "kind", label: "Kind", options: Object.entries(CASE_KIND_LABEL).map(([value, label]) => ({ value, label })), all: "Every kind" },
+    { kind: "select", key: "by", label: "Raised by", options: [{ value: "SUPPLIER", label: "Supplier" }, { value: "BUYER", label: "Buyer" }], all: "Either side" },
+    { kind: "date-range", key: "opened", label: "Opened between" },
+  ];
+  const { values, apply, defaults } = useUrlFilters(defs, { status: "OPEN" });
+  const [from, to] = range(values, "opened");
+  const rows = cases.filter(
+    (item) =>
+      (!values.status || item.status === values.status) &&
+      (!values.kind || item.kind === values.kind) &&
+      (!values.by || item.openedBy === values.by) &&
+      inDateRange(item.at, from, to) &&
+      matchesText(values.q, item.id, item.txCode, item.title, item.detail),
+  );
+  const openCount = cases.filter((item) => item.status === "OPEN").length;
+
+  const columns: Column<SupportCase>[] = [
+    { key: "id", header: "Case", render: (item) => <Cell main={item.title} sub={item.id} />, sort: (item) => item.title },
+    { key: "kind", header: "Kind", render: (item) => CASE_KIND_LABEL[item.kind], sort: (item) => item.kind },
+    { key: "tx", header: "Transaction", render: (item) => <span className="dg-mono">{item.txCode}</span>, sort: (item) => item.txCode },
+    { key: "by", header: "Raised by", render: (item) => <span className="dg-muted">{item.openedBy.toLowerCase()}</span>, sort: (item) => item.openedBy, optional: true },
+    { key: "at", header: "Opened", render: (item) => <span className="dg-muted">{formatDateTime(item.at)}</span>, sort: (item) => item.at, optional: true },
+    { key: "resolved", header: "Resolved", render: (item) => <span className="dg-muted">{item.resolvedAt ? formatDateTime(item.resolvedAt) : "—"}</span>, sort: (item) => item.resolvedAt, optional: true },
+    { key: "status", header: "Status", render: (item) => <Pill tone={item.status === "OPEN" ? "warn" : "good"}>{item.status === "OPEN" ? "Open" : "Resolved"}</Pill>, sort: (item) => item.status },
+  ];
+
+  const openCase = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("open", id);
+    else next.delete("open");
+    setParams(next, { replace: true });
+  };
+
+  return (
+    <main className="ph-main bf-page">
+      <PageHead
+        icon={TriangleAlert}
+        title="Cases"
+        summary={`${openCount} open · ${cases.length - openCount} resolved`}
+        help="Cases come from a side asking for help with the contract, an escalated transport incident, a disputed acceptance or a disputed settlement. Your outcome is recorded on the transaction and both sides see it."
+        actions={<FilterButton title="Cases" defs={defs} values={values} defaults={defaults} onApply={apply} />}
+        below={<FilterChips defs={defs} values={values} defaults={defaults} onApply={apply} />}
+      />
+      <DataTable rows={rows} columns={columns} rowKey={(item) => item.id} selectedKey={current?.id} onRowClick={(item) => openCase(item.id)} initialSort={{ key: "at", dir: "desc" }} noun={["case", "cases"]} />
+      <SideDrawer open={!!current} title={current?.id} onClose={() => openCase(null)}>
+        {current && <CasePanel key={current.id + current.status} item={current} record={records[current.txCode]} />}
+      </SideDrawer>
+    </main>
+  );
+}
+
+// ── B5 logistics partner directory ─────────────────────────────────────────
+
+const emptyPartner = (): PartnerDraft => ({ name: "", serviceZones: [], vehicleTypes: [], capacityTonnes: 0, contactName: "", phone: "", email: "", website: "", note: "", active: true });
+
+export function LogisticsDirectoryPage() {
+  const partners = useLogisticsPartners();
+  const [editing, setEditing] = useState<{ id?: string; draft: PartnerDraft } | null>(null);
+
+  const defs: FilterDef[] = [
+    { kind: "search", key: "q", label: "Search", placeholder: "Carrier, contact or phone" },
+    { kind: "select", key: "zone", label: "Zone served", options: ZONES.map((item) => ({ value: item.code, label: item.label })), all: "Every zone" },
+    { kind: "select", key: "vehicle", label: "Vehicle", options: VEHICLE_TYPES.map((value) => ({ value, label: value })), all: "Any vehicle" },
+    { kind: "select", key: "capacity", label: "Largest load", options: [{ value: "5", label: "5 t or more" }, { value: "10", label: "10 t or more" }, { value: "20", label: "20 t or more" }], all: "Any load" },
+    { kind: "select", key: "active", label: "Status", options: [{ value: "yes", label: "Active" }, { value: "no", label: "Inactive" }], all: "Active and inactive" },
+    { kind: "date-range", key: "updated", label: "Updated between" },
+  ];
+  const { values, apply, defaults } = useUrlFilters(defs);
+  const [from, to] = range(values, "updated");
+  const rows = partners.filter(
+    (item) =>
+      (!values.zone || item.serviceZones.includes(values.zone)) &&
+      (!values.vehicle || item.vehicleTypes.includes(values.vehicle)) &&
+      (!values.capacity || item.capacityTonnes >= Number(values.capacity)) &&
+      (!values.active || item.active === (values.active === "yes")) &&
+      inDateRange(item.updatedAt, from, to) &&
+      matchesText(values.q, item.name, item.contactName, item.phone, item.email, item.note),
+  );
+
+  const columns: Column<LogisticsPartner>[] = [
+    { key: "name", header: "Carrier", render: (item) => <Cell main={item.name} sub={item.note} />, sort: (item) => item.name },
+    { key: "vehicles", header: "Vehicles", render: (item) => <span className="dg-muted">{item.vehicleTypes.join(", ")}</span>, optional: true },
+    { key: "capacity", header: "Largest load", align: "right", render: (item) => `${item.capacityTonnes} t`, sort: (item) => item.capacityTonnes },
+    { key: "zones", header: "Zones served", render: (item) => <span className="dg-muted">{item.serviceZones.map(zoneLabel).join(", ")}</span>, optional: true },
+    { key: "contact", header: "Contact", render: (item) => <Cell main={item.contactName} sub={item.email} />, sort: (item) => item.contactName },
+    { key: "phone", header: "Phone", render: (item) => <span className="dg-mono">{item.phone}</span>, optional: true },
+    { key: "updated", header: "Updated", render: (item) => <Cell main={formatDateTime(item.updatedAt)} sub={item.updatedBy} />, sort: (item) => item.updatedAt, optional: true },
+    { key: "status", header: "Status", render: (item) => <Pill tone={item.active ? "good" : "muted"}>{item.active ? "Active" : "Inactive"}</Pill>, sort: (item) => (item.active ? 0 : 1) },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (item) => (
+        <span className="lc-inline-actions" onClick={(event) => event.stopPropagation()}>
+          <button type="button" className="ph-btn" onClick={() => setEditing({ id: item.id, draft: toDraft(item) })}>
+            Edit
+          </button>
+          <button type="button" className="ph-link-btn" onClick={() => setPartnerActive(item.id, !item.active, COORDINATOR_NAME)}>
+            {item.active ? "Deactivate" : "Activate"}
+          </button>
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <main className="ph-main bf-page">
+      <PageHead
+        icon={Truck}
+        title="Logistics directory"
+        summary={`${partners.filter((item) => item.active).length} active carriers · ${partners.length} listed`}
+        help="Suppliers and buyers pick a carrier from this list for their transportation plan and contact it themselves. Carriers have no Farmora account; Farmora does not book, price or dispatch them."
+        actions={
+          <>
+            <FilterButton title="Carriers" defs={defs} values={values} defaults={defaults} onApply={apply} />
+            <button type="button" className="ph-btn ph-btn--primary" onClick={() => setEditing({ draft: emptyPartner() })}>
+              <Plus size={15} /> Add carrier
+            </button>
+          </>
+        }
+        below={<FilterChips defs={defs} values={values} defaults={defaults} onApply={apply} />}
+      />
+      <DataTable rows={rows} columns={columns} rowKey={(item) => item.id} initialSort={{ key: "name", dir: "asc" }} noun={["carrier", "carriers"]} />
+      <SideDrawer open={!!editing} title={editing?.id ? `Edit ${editing.draft.name}` : "Add a carrier"} onClose={() => setEditing(null)}>
+        {editing && <PartnerForm key={editing.id ?? "new"} id={editing.id} initial={editing.draft} onDone={() => setEditing(null)} />}
+      </SideDrawer>
     </main>
   );
 }
@@ -283,62 +435,6 @@ function RecordPanel({ record }: { record: Fulfilment }) {
   );
 }
 
-// ── Cases (B4, B6, B7, B8) ─────────────────────────────────────────────────
-
-export function CasesPage() {
-  const { cases, records } = useFulfilmentState();
-  const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") ?? "open") as "open" | "resolved";
-  const rows = cases.filter((item) => (tab === "open" ? item.status === "OPEN" : item.status === "RESOLVED"));
-  const current = cases.find((item) => item.id === params.get("open")) ?? rows[0];
-  return (
-    <main className="ph-main bf-page">
-      <PageHead eyebrow="Cases" title="Help the two sides" summary={`${cases.filter((item) => item.status === "OPEN").length} open`} help="Cases come from a side asking for help with the contract, an escalated transport incident, a disputed acceptance or a disputed settlement. Your outcome is recorded on the transaction and both sides see it." />
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          <section className="ph-card bo-panel">
-            <Tabs
-              panel
-              label="Cases"
-              value={tab}
-              onChange={(id) => setParams({ tab: id }, { replace: true })}
-              tabs={[
-                { id: "open", label: "Open", count: cases.filter((item) => item.status === "OPEN").length, alert: true },
-                { id: "resolved", label: "Resolved" },
-              ]}
-            />
-            {rows.length === 0 ? (
-              <p className="ph-empty">No cases.</p>
-            ) : (
-              <table className="at-table">
-                <tbody>
-                  {rows.map((item) => (
-                    <tr key={item.id} className={current?.id === item.id ? "is-selected" : undefined}>
-                      <td>
-                        <button type="button" className="ph-link-btn at-product" onClick={() => setParams({ tab, open: item.id }, { replace: true })}>
-                          <strong>{item.title}</strong>
-                          <span>
-                            {item.id} · {item.txCode} · raised by the {item.openedBy.toLowerCase()}
-                          </span>
-                        </button>
-                      </td>
-                      <td>
-                        <Pill tone={item.status === "OPEN" ? "warn" : "good"}>{CASE_KIND_LABEL[item.kind]}</Pill>
-                      </td>
-                      <td className="at-plain">{formatDateTime(item.at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </div>
-        <aside className="bf-col-side">{current && <CasePanel key={current.id + current.status} item={current} record={records[current.txCode]} />}</aside>
-      </div>
-    </main>
-  );
-}
-
 function CasePanel({ item, record }: { item: SupportCase; record?: Fulfilment }) {
   const [resolution, setResolution] = useState("");
   const [qty, setQty] = useState(record?.acceptance?.acceptedQty ?? 0);
@@ -380,90 +476,6 @@ function CasePanel({ item, record }: { item: SupportCase; record?: Fulfilment })
         </div>
       )}
     </section>
-  );
-}
-
-// ── B5 logistics partner directory ─────────────────────────────────────────
-
-const emptyPartner = (): PartnerDraft => ({ name: "", serviceZones: [], vehicleTypes: [], capacityTonnes: 0, contactName: "", phone: "", email: "", website: "", note: "", active: true });
-
-export function LogisticsDirectoryPage() {
-  const partners = useLogisticsPartners();
-  const [editing, setEditing] = useState<{ id?: string; draft: PartnerDraft } | null>(null);
-  const [zone, setZone] = useState("");
-  const rows = useMemo(() => partners.filter((item) => !zone || item.serviceZones.includes(zone)), [partners, zone]);
-  return (
-    <main className="ph-main bf-page">
-      <PageHead
-        eyebrow="Logistics"
-        title="Logistics partner directory"
-        summary={`${partners.filter((item) => item.active).length} active carriers`}
-        help="Suppliers and buyers pick a carrier from this list for their transportation plan and contact it themselves. Carriers have no Farmora account; Farmora does not book, price or dispatch them."
-        actions={
-          !editing ? (
-            <button type="button" className="ph-btn ph-btn--primary" onClick={() => setEditing({ draft: emptyPartner() })}>
-              <Plus size={15} /> Add carrier
-            </button>
-          ) : undefined
-        }
-      />
-      {editing && <PartnerForm id={editing.id} initial={editing.draft} onDone={() => setEditing(null)} />}
-      <section className="ph-card bo-panel">
-        <div className="bf-actions">
-          <label>
-            Zone{" "}
-            <select value={zone} onChange={(e) => setZone(e.target.value)}>
-              <option value="">All</option>
-              {ZONES.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-            </select>
-          </label>
-        </div>
-        <table className="at-table">
-          <thead>
-            <tr>
-              <th>Carrier</th>
-              <th>Zones</th>
-              <th>Contact</th>
-              <th>Status</th>
-              <th aria-label="Action" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((item) => (
-              <tr key={item.id}>
-                <td className="at-product">
-                  <strong>{item.name}</strong>
-                  <span>
-                    {item.vehicleTypes.join(", ")} · up to {item.capacityTonnes} t{item.note ? ` · ${item.note}` : ""}
-                  </span>
-                </td>
-                <td className="at-plain">{item.serviceZones.map(zoneLabel).join(", ")}</td>
-                <td className="at-plain">
-                  {item.contactName} · {item.phone}
-                  {item.email ? ` · ${item.email}` : ""}
-                </td>
-                <td>
-                  <Pill tone={item.active ? "good" : "muted"}>{item.active ? "Active" : "Inactive"}</Pill>
-                  <small className="lc-block">
-                    {item.updatedBy}, {formatDateTime(item.updatedAt)}
-                  </small>
-                </td>
-                <td className="at-action">
-                  <span className="lc-inline-actions">
-                    <button type="button" className="ph-btn" onClick={() => setEditing({ id: item.id, draft: toDraft(item) })}>
-                      Edit
-                    </button>
-                    <button type="button" className="ph-link-btn" onClick={() => setPartnerActive(item.id, !item.active, COORDINATOR_NAME)}>
-                      {item.active ? "Deactivate" : "Activate"}
-                    </button>
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </main>
   );
 }
 
