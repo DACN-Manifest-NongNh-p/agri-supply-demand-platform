@@ -172,3 +172,6 @@ __pycache__/
 *.swp
 *.swo
 *~
+
+# Uploaded evidence files (APP_STORAGE_DIR), from backend/ or the repo root
+data/

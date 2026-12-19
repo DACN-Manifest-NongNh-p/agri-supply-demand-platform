@@ -1,0 +1,162 @@
+package com.agrisupply.platform.repository;
+
+import java.math.BigDecimal;
+import java.sql.Array;
+import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import com.agrisupply.platform.dto.SupplyDtos.MarketFilter;
+import com.agrisupply.platform.dto.SupplyDtos.MarketLotCard;
+
+/** Search over the lots on offer (SRD02-F09). */
+@Repository
+public class MarketRepository {
+
+    /**
+     * A lot is on offer when it is published or partly reserved, before its deadline, with something available,
+     * and both its production area and its supplier are verified (SRD-02 §5.6). Changing a verification status
+     * hides or shows the lot at once (SRD02-D08).
+     */
+    static final String ON_OFFER = """
+            l.lot_status IN ('PUBLISHED', 'PARTIALLY_RESERVED') AND l.available_until >= :today
+              AND l.available_quantity > 0 AND a.area_status = 'VERIFIED' AND s.identity_status = 'VERIFIED'
+            """;
+
+    private static final String FROM = """
+            FROM supply_lot l
+            JOIN measurement_unit u ON u.id = l.quantity_unit_id
+            LEFT JOIN quality_grade g ON g.id = l.grade_id
+            JOIN product p ON p.id = l.product_id
+            JOIN variety v ON v.id = l.variety_id
+            JOIN production_area a ON a.id = l.production_area_id
+            JOIN supplier s ON s.user_id = l.supplier_id
+            LEFT JOIN supply_lot_terms t ON t.supply_lot_id = l.id
+            LEFT JOIN measurement_unit cu ON cu.id = t.currency_unit_id
+            LEFT JOIN measurement_unit pu ON pu.id = t.price_unit_id
+            LEFT JOIN delivery_zone z ON z.id = t.delivery_zone_id
+            """;
+
+    private static final String CARD = """
+            SELECT l.lot_code, l.product_id, p.name AS product_name, p.name_vi AS product_name_vi, v.variety_name,
+                   g.grade_code, g.grade_name, g.grade_rank, a.province, z.zone_code, z.zone_name, l.available_quantity,
+                   u.unit_code, l.available_from, l.available_until, t.asking_price, cu.unit_code AS currency_code,
+                   pu.unit_code AS price_unit_code, t.delivery_method, a.puc_verified, s.legal_name, l.published_at,
+                   ARRAY(SELECT COALESCE(qs.standard_name, ls.other_name) FROM supply_lot_standard ls
+                         LEFT JOIN quality_standard qs ON qs.id = ls.standard_id WHERE ls.supply_lot_id = l.id
+                         ORDER BY qs.id NULLS LAST, ls.other_name) AS standards,
+                   (SELECT e.id FROM supply_lot_evidence e WHERE e.supply_lot_id = l.id AND e.evidence_type = 'PRODUCT_IMAGE'
+                      AND e.first_version IS NOT NULL ORDER BY e.uploaded_at, e.id LIMIT 1) AS image_id
+            """;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public MarketRepository(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record Page(List<MarketLotCard> items, long total) {
+    }
+
+    public Page search(MarketFilter filter, LocalDate today) {
+        MapSqlParameterSource params = new MapSqlParameterSource("today", Date.valueOf(today));
+        StringBuilder where = new StringBuilder("WHERE ").append(ON_OFFER);
+        if (filter.productId() != null) {
+            where.append("AND l.product_id = :product ");
+            params.addValue("product", filter.productId());
+        }
+        if (filter.varietyId() != null) {
+            where.append("AND l.variety_id = :variety ");
+            params.addValue("variety", filter.varietyId());
+        }
+        if (filter.province() != null) {
+            // Areas keep provinces as typed or as the map provider spells them; compare without accents or case.
+            where.append("AND fold_vi(a.province) = fold_vi(:province) ");
+            params.addValue("province", filter.province());
+        }
+        if (filter.zone() != null) {
+            where.append("AND z.zone_code = :zone ");
+            params.addValue("zone", filter.zone());
+        }
+        if (filter.minQuantityKg() != null) {
+            where.append("AND l.available_quantity * u.conversion_factor >= :minKg ");
+            params.addValue("minKg", filter.minQuantityKg());
+        }
+        if (filter.maxGradeRank() != null) {
+            where.append("AND g.grade_rank <= :rank ");
+            params.addValue("rank", filter.maxGradeRank());
+        }
+        if (filter.standard() != null) {
+            where.append("AND EXISTS (SELECT 1 FROM supply_lot_standard ls JOIN quality_standard qs ON qs.id = ls.standard_id "
+                    + "WHERE ls.supply_lot_id = l.id AND qs.standard_code = :standard) ");
+            params.addValue("standard", filter.standard());
+        }
+        if (Boolean.TRUE.equals(filter.pucVerified())) {
+            where.append("AND a.puc_verified ");
+        }
+        // The lot's window [available_from, available_until] overlaps the asked window.
+        if (filter.availableTo() != null) {
+            where.append("AND l.available_from <= :to ");
+            params.addValue("to", Date.valueOf(filter.availableTo()));
+        }
+        if (filter.availableFrom() != null) {
+            where.append("AND l.available_until >= :from ");
+            params.addValue("from", Date.valueOf(filter.availableFrom()));
+        }
+        if (filter.priceMin() != null) {
+            where.append("AND t.asking_price >= :priceMin ");
+            params.addValue("priceMin", filter.priceMin());
+        }
+        if (filter.priceMax() != null) {
+            where.append("AND t.asking_price <= :priceMax ");
+            params.addValue("priceMax", filter.priceMax());
+        }
+        if (filter.deliveryMethod() != null) {
+            where.append("AND t.delivery_method = :method ");
+            params.addValue("method", filter.deliveryMethod());
+        }
+
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + FROM + where, params, Long.class);
+        String order = switch (filter.sort() == null ? "newest" : filter.sort()) {
+            case "price" -> "t.asking_price ASC NULLS LAST, l.published_at DESC";
+            case "ready" -> "l.available_from ASC, l.published_at DESC";
+            case "quantity" -> "l.available_quantity * u.conversion_factor DESC, l.published_at DESC";
+            default -> "l.published_at DESC";
+        };
+        params.addValue("limit", filter.size()).addValue("offset", (long) filter.page() * filter.size());
+        List<MarketLotCard> items = jdbc.query(CARD + FROM + where + "ORDER BY " + order + ", l.id LIMIT :limit OFFSET :offset",
+                params, MarketRepository::card);
+        return new Page(items, total == null ? 0 : total);
+    }
+
+    /** One lot on offer, by code; empty when the lot is not on offer. */
+    public Optional<MarketLotCard> card(String lotCode, LocalDate today) {
+        return jdbc.query(CARD + FROM + "WHERE l.lot_code = :code AND " + ON_OFFER,
+                new MapSqlParameterSource("code", lotCode).addValue("today", Date.valueOf(today)), MarketRepository::card)
+                .stream().findFirst();
+    }
+
+    private static MarketLotCard card(ResultSet rs, int i) throws SQLException {
+        Array standards = rs.getArray("standards");
+        List<String> names = standards == null ? List.of()
+                : Arrays.stream((Object[]) standards.getArray()).map(String::valueOf).toList();
+        BigDecimal price = rs.getBigDecimal("asking_price");
+        return new MarketLotCard(rs.getString("lot_code"), rs.getLong("product_id"), rs.getString("product_name"),
+                rs.getString("product_name_vi"), rs.getString("variety_name"), rs.getString("grade_code"),
+                rs.getString("grade_name"), (Integer) rs.getObject("grade_rank"), rs.getString("province"),
+                rs.getString("zone_code"), rs.getString("zone_name"), rs.getBigDecimal("available_quantity"),
+                rs.getString("unit_code"), ProductionPlanRepository.date(rs, "available_from"),
+                ProductionPlanRepository.date(rs, "available_until"), price, rs.getString("currency_code"),
+                rs.getString("price_unit_code"), rs.getString("delivery_method"), rs.getBoolean("puc_verified"), names,
+                rs.getString("legal_name"), rs.getObject("image_id", UUID.class), ReviewSql.instant(rs, "published_at"));
+    }
+}

@@ -11,7 +11,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A product producers can declare and buyers can ask for. Inactive products are kept for history. */
+/**
+ * A crop type of the M02 catalog (table {@code product}): what suppliers declare and buyers ask for.
+ * Inactive products are kept for history.
+ */
 @Entity
 @Table(name = "product")
 public class Product {
@@ -30,9 +33,6 @@ public class Product {
     @Column(nullable = false, length = 20)
     private ProductCategory category;
 
-    @Column(name = "cold_chain", nullable = false)
-    private boolean coldChain;
-
     @Column(nullable = false)
     private boolean active = true;
 
@@ -45,11 +45,10 @@ public class Product {
     @Column(name = "updated_by", length = 100)
     private String updatedBy;
 
-    public void update(String name, String nameVi, ProductCategory category, boolean coldChain, boolean active, int sortOrder, String updatedBy) {
+    public void update(String name, String nameVi, ProductCategory category, boolean active, int sortOrder, String updatedBy) {
         this.name = name;
         this.nameVi = nameVi;
         this.category = category;
-        this.coldChain = coldChain;
         this.active = active;
         this.sortOrder = sortOrder;
         this.updatedBy = updatedBy;
@@ -70,10 +69,6 @@ public class Product {
 
     public ProductCategory getCategory() {
         return category;
-    }
-
-    public boolean isColdChain() {
-        return coldChain;
     }
 
     public boolean isActive() {

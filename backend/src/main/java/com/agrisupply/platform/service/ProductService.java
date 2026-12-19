@@ -47,7 +47,7 @@ public class ProductService {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, name + " is already in the catalog");
                 });
         String nameVi = request.nameVi() == null || request.nameVi().isBlank() ? null : request.nameVi().strip();
-        product.update(name, nameVi, request.category(), request.coldChain(), request.active(), request.sortOrder(), user);
+        product.update(name, nameVi, request.category(), request.active(), request.sortOrder(), user);
         return ProductView.of(repository.save(product));
     }
 }

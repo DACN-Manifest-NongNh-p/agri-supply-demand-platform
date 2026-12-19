@@ -38,13 +38,13 @@ class ProductServiceTest {
 
     private static Product stored(long id, String name) {
         Product product = new Product();
-        product.update(name, null, ProductCategory.FRUIT, false, true, 10, "farmora.admin");
+        product.update(name, null, ProductCategory.FRUIT, true, 10, "farmora.admin");
         ReflectionTestUtils.setField(product, "id", id);
         return product;
     }
 
     private static ProductRequest request(String name, String nameVi, boolean active) {
-        return new ProductRequest(name, nameVi, ProductCategory.FRUIT, true, active, 5);
+        return new ProductRequest(name, nameVi, ProductCategory.FRUIT, active, 5);
     }
 
     @Test
@@ -53,7 +53,7 @@ class ProductServiceTest {
 
         assertThat(view.name()).isEqualTo("Mango");
         assertThat(view.nameVi()).isNull();
-        assertThat(view.coldChain()).isTrue();
+        assertThat(view.active()).isTrue();
     }
 
     @Test

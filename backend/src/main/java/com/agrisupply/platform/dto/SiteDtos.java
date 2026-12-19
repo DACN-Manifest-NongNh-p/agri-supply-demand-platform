@@ -40,11 +40,11 @@ public final class SiteDtos {
     }
 
     public record ProductView(Long id, String name, String nameVi, ProductCategory category,
-                              boolean coldChain, boolean active, int sortOrder) {
+                              boolean active, int sortOrder) {
 
         public static ProductView of(Product product) {
             return new ProductView(product.getId(), product.getName(), product.getNameVi(), product.getCategory(),
-                    product.isColdChain(), product.isActive(), product.getSortOrder());
+                    product.isActive(), product.getSortOrder());
         }
     }
 
@@ -80,7 +80,6 @@ public final class SiteDtos {
             @NotBlank @Size(max = 80) String name,
             @Size(max = 80) String nameVi,
             @NotNull ProductCategory category,
-            boolean coldChain,
             boolean active,
             @Min(0) @Max(100000) int sortOrder) {
     }
