@@ -33,3 +33,42 @@ jobs:
 
       - name: Build
         run: npm run build
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # No database, Keycloak or AI service needed.
+      - name: Test
+        run: mvn -q -B test
+
+  ai:
+    name: AI service syntax check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Byte-compiles every module without installing the heavy ML dependencies.
+      - name: Compile
+        run: python -m compileall -q app eval scripts

@@ -35,7 +35,7 @@ def _response_part(call_id: str | None, name: str, response: dict) -> types.Part
 
 
 def start_turn(user: str,
-                role: str | None, # buyer, producer, ...
+                role: str | None, # buyer, supplier, ...
                 message: str, 
                 history: list[dict], 
                 page: str # snapshot page

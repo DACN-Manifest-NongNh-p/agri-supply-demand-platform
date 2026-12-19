@@ -22,16 +22,19 @@ TASKS = [
     ("buyer", "Cho tôi xem các đơn đang giao", "/buyer/transactions"),
     ("buyer", "Tôi muốn đăng nhu cầu mua xoài mới", "/buyer/demands/new"),
     ("buyer", "Tìm nguồn hàng đang bán", "/buyer/market"),
-    ("producer", "Tạo lô hàng mới", "/producer/batches/new"),
-    ("producer", "Mở một phiên đấu giá mới", "/producer/auctions/new"),
-    ("producer", "Xem nhu cầu thị trường", "/producer/demand"),
-    ("coordinator", "Mở trang ghép nối", "/coordinator/matching"),
-    ("logistics", "Cho tôi xem đội xe", "/logistics/fleet"),
+    ("buyer", "Xem các hợp đồng của tôi", "/buyer/contracts"),
+    ("supplier", "Tạo lô cung ứng mới", "/supplier/lots/new"),
+    ("supplier", "Mở một phiên đấu giá mới", "/supplier/auctions/new"),
+    ("supplier", "Xem nhu cầu thu mua của người mua", "/supplier/demands"),
+    ("supplier", "Lập kế hoạch sản xuất mới", "/supplier/plans/new"),
+    ("supplier", "Tôi muốn xác minh vùng trồng", "/supplier/areas"),
+    ("coordinator", "Mở hàng chờ xác minh vùng sản xuất", "/coordinator/verification/areas"),
+    ("coordinator", "Cho tôi xem danh bạ đơn vị vận tải", "/coordinator/logistics"),
     ("admin", "Tôi muốn sửa thông số vận hành", "/admin/rules"),
     ("admin", "Quản lý danh mục sản phẩm", "/admin/products"),
 ]
 
-HOME = {"buyer": "/buyer", "producer": "/producer", "coordinator": "/coordinator", "logistics": "/logistics", "admin": "/admin"}
+HOME = {"buyer": "/buyer", "supplier": "/supplier", "coordinator": "/coordinator", "admin": "/admin"}
 
 
 def snapshot(role: str) -> str:

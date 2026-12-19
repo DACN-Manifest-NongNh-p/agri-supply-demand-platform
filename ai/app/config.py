@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     # 2.5 models are closed to new projects; the full 3.x flash models were overloaded when tested.
     gemini_model: str = "gemini-3.5-flash-lite"
-    # Repository docs folder; policies are read from its policy/ subfolder.
+    # Repository docs folder (relative to ai/, where the service runs on the host); policies are read
+    # from its policy/ subfolder. compose.yml mounts it at /knowledge/docs.
     docs_dir: str = "../docs"
     # Spring API, for the live operating rules (GET /api/public/site).
     site_api_url: str = "http://localhost:8082"
