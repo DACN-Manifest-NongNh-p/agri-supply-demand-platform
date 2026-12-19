@@ -1,9 +1,10 @@
 // B0.1–B0.2: who the supplier is, and the papers that prove it, filled next to the details they prove.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Field, PageHead } from "../../Buyer/ui/parts";
-import { CoordinatorAsk, FormSection, HeadActions, PaperFields, requestedDocuments, ServerProblem, Timeline, usePapers } from "@/components/verification/VerificationKit";
+import { CoordinatorAsk, FormSection, HeadActions, PaperFields, ServerProblem, Timeline } from "@/components/verification/VerificationKit";
+import { requestedDocuments, useDraft, usePapers } from "@/components/verification/papers";
 import { supplierApi, useAction } from "@/lib/verification/api";
 import { canSubmit, formatWhen, ownerCanEdit, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
 import type { SupplierProfile, SupplierProfileInput, SupplierType } from "@/lib/verification/types";
@@ -41,18 +42,8 @@ const toInput = (profile: SupplierProfile): SupplierProfileInput => {
   };
 };
 
-export const FIELD_LABEL: Partial<Record<keyof SupplierProfileInput, string>> = {
-  legalName: "Name",
-  identityDocNo: "Citizen ID number",
-  address: "Address",
-  contactPhone: "Phone",
-  businessRegNo: "Registration number",
-  taxCode: "Enterprise / cooperative code",
-  representative: "Owner or representative",
-};
-
 /** Required profile fields of the type, by key. */
-export function requiredKeys(type: SupplierType | ""): (keyof SupplierProfileInput)[] {
+function requiredKeys(type: SupplierType | ""): (keyof SupplierProfileInput)[] {
   switch (type) {
     case "INDIVIDUAL_FARMER":
       return ["legalName", "identityDocNo", "address", "contactPhone"];
@@ -69,10 +60,9 @@ export function requiredKeys(type: SupplierType | ""): (keyof SupplierProfileInp
 /** The identity: saved as a draft, then sent to a coordinator on its own. Production areas are sent separately. */
 export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile; onChange: (next: SupplierProfile) => void }) {
   const saved = useMemo(() => toInput(profile), [profile]);
-  const [draft, setDraft] = useState<SupplierProfileInput>(saved);
+  const [draft, setDraft] = useDraft<SupplierProfileInput>(saved);
   const [tried, setTried] = useState(false);
   const { busy, problem, setProblem, run } = useAction();
-  useEffect(() => setDraft(saved), [saved]);
 
   const status = profile.review.status;
   const editable = ownerCanEdit(status);

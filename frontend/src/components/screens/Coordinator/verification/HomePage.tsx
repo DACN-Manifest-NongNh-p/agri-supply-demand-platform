@@ -7,7 +7,7 @@ import { PATH_OF } from "@/lib/verification/api";
 import { formatWait, SUBJECT_LABEL } from "@/lib/verification/labels";
 import { getKeycloakSubject } from "@/lib/keycloak";
 import { useOpenQueue } from "./openQueue";
-import { groupOf, inGroup, kindLabel } from "./QueuePage";
+import { groupOf, inGroup, kindLabel } from "./queueGroups";
 
 export function CoordinatorHome() {
   const open = useOpenQueue();

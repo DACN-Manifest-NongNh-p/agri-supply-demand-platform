@@ -1,5 +1,5 @@
 // Calls to the entity verification endpoints (SRD-01). Every call goes out signed in.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import { ApiError, apiRequest, getPublic, openProtectedFile } from "@/lib/api";
 import { createStore } from "@/lib/store";
 import type {
@@ -151,28 +151,50 @@ export function toProblem(error: unknown): Problem {
   return { message: error instanceof Error ? error.message : "Something went wrong.", fields: {} };
 }
 
-/** Loads once, then `reload` or `replace` with what an action returned. */
+type Loaded<T> = { key: string | null; data: T | null; error: Problem | null };
+
+/**
+ * Loads when mounted and again whenever `deps` change (plain values: ids, query strings), then `reload` or
+ * `replace` with what an action returned. While a new key loads, the previous data stays on screen.
+ */
 export function useResource<T>(load: () => Promise<T>, deps: unknown[] = []) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<Problem | null>(null);
-  const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useCallback(load, deps);
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await run());
-      setError(null);
-    } catch (problem) {
-      setError(toProblem(problem));
-    } finally {
-      setLoading(false);
-    }
-  }, [run]);
+  const key = JSON.stringify(deps);
+  // The latest loader, so a reload never runs one captured from an earlier render.
+  const loader = useRef(load);
+  useLayoutEffect(() => {
+    loader.current = load;
+  });
+  const [state, setState] = useState<Loaded<T>>({ key: null, data: null, error: null });
+  const [reloading, setReloading] = useState(false);
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
-  return { data, error, loading, reload, replace: setData };
+    let live = true;
+    loader.current().then(
+      (data) => live && setState({ key, data, error: null }),
+      (problem) => live && setState((current) => ({ key, data: current.data, error: toProblem(problem) })),
+    );
+    return () => {
+      live = false;
+    };
+  }, [key]);
+
+  const reload = useCallback(async () => {
+    setReloading(true);
+    try {
+      const data = await loader.current();
+      setState({ key, data, error: null });
+    } catch (problem) {
+      setState((current) => ({ ...current, error: toProblem(problem) }));
+    } finally {
+      setReloading(false);
+    }
+  }, [key]);
+
+  const replace = useCallback((next: SetStateAction<T | null>) => {
+    setState((current) => ({ ...current, data: typeof next === "function" ? (next as (value: T | null) => T | null)(current.data) : next }));
+  }, []);
+
+  return { data: state.data, error: state.error, loading: reloading || state.key !== key, reload, replace };
 }
 
 /** Runs one action at a time; keeps the server's message and field errors. */

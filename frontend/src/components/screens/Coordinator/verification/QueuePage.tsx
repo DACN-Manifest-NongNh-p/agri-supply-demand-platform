@@ -7,10 +7,11 @@ import { PageHead, Pill } from "../../Buyer/ui/parts";
 import { Combobox } from "@/components/ui/Combobox";
 import { LoadFailed, Loading, StatusPill } from "@/components/verification/VerificationKit";
 import { coordinatorApi, PATH_OF, useResource } from "@/lib/verification/api";
-import { BUSINESS_TYPE_LABEL, formatDay, formatWait, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
-import type { BusinessType, QueueItem, Status, SubjectType, SupplierType } from "@/lib/verification/types";
+import { formatDay, formatWait } from "@/lib/verification/labels";
+import type { Status, SubjectType } from "@/lib/verification/types";
 import { getKeycloakSubject } from "@/lib/keycloak";
 import { useOpenQueue } from "./openQueue";
+import { inGroup, type QueueGroup } from "./queueGroups";
 
 type View = "open" | "mine" | "waiting" | "done";
 const STATUSES: Record<View, Status[]> = {
@@ -25,17 +26,7 @@ const TYPES = [
   { value: "BUYER", label: "Buyers" },
 ];
 
-export type QueueGroup = "profiles" | "areas";
-export const inGroup = (group: QueueGroup) => (item: Pick<QueueItem, "subjectType">) => (group === "areas") === (item.subjectType === "PRODUCTION_AREA");
-export const groupOf = (type: SubjectType): QueueGroup => (type === "PRODUCTION_AREA" ? "areas" : "profiles");
 const TYPE_SHORT: Record<SubjectType, string> = { SUPPLIER_IDENTITY: "Supplier", PRODUCTION_AREA: "Area", BUYER: "Buyer" };
-
-export const kindLabel = (item: Pick<QueueItem, "subjectType" | "kind">) =>
-  item.subjectType === "SUPPLIER_IDENTITY"
-    ? SUPPLIER_TYPE_LABEL[item.kind as SupplierType] ?? item.kind
-    : item.subjectType === "BUYER"
-      ? BUSINESS_TYPE_LABEL[item.kind as BusinessType] ?? item.kind
-      : item.kind;
 
 export function VerificationQueuePage({ group }: { group: QueueGroup }) {
   const navigate = useNavigate();

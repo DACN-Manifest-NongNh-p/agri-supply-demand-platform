@@ -14,17 +14,17 @@ import {
   Loading,
   PaperFields,
   ProvinceInput,
-  requestedDocuments,
   ReviewTrack,
   ServerProblem,
   Timeline,
-  usePapers,
 } from "@/components/verification/VerificationKit";
+import { requestedDocuments, useDraft, usePapers } from "@/components/verification/papers";
 import { buyerApi, refreshSummary, useAction, useResource } from "@/lib/verification/api";
 import { BUSINESS_TYPE_LABEL, canSubmit, FREQUENCY_LABEL, formatDay, formatWhen, ownerCanEdit, PROVINCES, REP_TYPE_LABEL } from "@/lib/verification/labels";
 import type { BusinessType, BuyerProfile, BuyerProfileInput, Frequency, RepType } from "@/lib/verification/types";
 import { Field, PageHead } from "./ui/parts";
-import { Combobox, toOptions } from "@/components/ui/Combobox";
+import { Combobox } from "@/components/ui/Combobox";
+import { toOptions } from "@/components/ui/options";
 import { syncBuyerProfile } from "./model/store";
 
 const STEPS = ["Details", "Submitted", "Business check", "Representative check", "Verified"];
@@ -129,8 +129,7 @@ export default function CompanyPage() {
 function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (next: BuyerProfile) => void }) {
   const products = useSite().products.filter((product) => product.active && product.id !== undefined);
   const saved = useMemo(() => toInput(profile), [profile]);
-  const [draft, setDraft] = useState<BuyerProfileInput>(saved);
-  useEffect(() => setDraft(saved), [saved]);
+  const [draft, setDraft] = useDraft<BuyerProfileInput>(saved);
   const [tried, setTried] = useState(false);
   const { busy, problem, run, setProblem } = useAction();
 

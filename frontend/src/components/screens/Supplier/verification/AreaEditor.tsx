@@ -1,9 +1,10 @@
 // One production area: location (map suggestion or typed by hand), land, crops and documents.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ExternalLink, MapPin, Plus, Trash2 } from "lucide-react";
 import { Field, PageHead } from "../../Buyer/ui/parts";
-import { Combobox, toOptions } from "@/components/ui/Combobox";
+import { Combobox } from "@/components/ui/Combobox";
+import { toOptions } from "@/components/ui/options";
 import {
   AddressSearch,
   CoordinatorAsk,
@@ -11,11 +12,10 @@ import {
   HeadActions,
   PaperFields,
   ProvinceInput,
-  requestedDocuments,
   ServerProblem,
   Timeline,
-  usePapers,
 } from "@/components/verification/VerificationKit";
+import { requestedDocuments, useDraft, usePapers } from "@/components/verification/papers";
 import { supplierApi, useAction, useVarieties } from "@/lib/verification/api";
 import { canSubmit, formatWhen, METHOD_LABEL, ownerCanEdit, OWNERSHIP_LABEL } from "@/lib/verification/labels";
 import type { Area, AreaInput, CropInput, CultivationMethod, OwnershipType, Status } from "@/lib/verification/types";
@@ -76,8 +76,7 @@ function missingFields(input: AreaInput): string[] {
 /** One area, saved as a draft and sent to a coordinator on its own once the identity has been submitted. */
 export function AreaEditor({ area, identity, onChange }: { area?: Area; identity: Status; onChange: (area: Area) => void }) {
   const saved = useMemo(() => toInput(area), [area]);
-  const [draft, setDraft] = useState<AreaInput>(saved);
-  useEffect(() => setDraft(saved), [saved]);
+  const [draft, setDraft] = useDraft<AreaInput>(saved);
   const varieties = useVarieties();
   const cropOptions = useMemo(() => toOptions(Array.from(new Set(varieties.map((item) => item.crop))).sort()), [varieties]);
   const { busy, problem, setProblem, run } = useAction();
@@ -89,7 +88,7 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
   const certified = draft.crops.some((crop) => CERTIFIED.includes(crop.cultivationMethod));
   const required = useMemo(() => ["LAND_USE_PROOF", ...(certified ? ["PRODUCTION_STANDARD_CERT"] : [])], [certified]);
   const proof = PROOF[draft.ownershipType] ?? null;
-  const requested = area ? requestedDocuments(area.review, area.decisions) : [];
+  const requested = useMemo(() => (area ? requestedDocuments(area.review, area.decisions) : []), [area]);
   const extra = useMemo(() => requested.filter((item) => !required.includes(item)), [requested, required]);
   const shown = useMemo(() => [...required, ...extra], [required, extra]);
   const papers = usePapers(shown, area?.documents ?? []);

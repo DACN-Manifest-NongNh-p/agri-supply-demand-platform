@@ -4,7 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { Check, ChevronDown, Search } from "lucide-react";
 import "./combobox.css";
 
-export type Option = { value: string; label: string; hint?: string };
+import type { Option } from "./options";
+
+export type { Option } from "./options";
 
 const plain = (text: string) =>
   text
@@ -14,8 +16,6 @@ const plain = (text: string) =>
     .replace(/Đ/g, "D")
     .toLowerCase();
 
-export const toOptions = (values: readonly string[] | Record<string, string>): Option[] =>
-  Array.isArray(values) ? values.map((value) => ({ value, label: value })) : Object.entries(values).map(([value, label]) => ({ value, label }));
 
 type Props = {
   value: string;

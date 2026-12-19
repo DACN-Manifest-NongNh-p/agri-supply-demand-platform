@@ -8,7 +8,7 @@ import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { PATH_OF } from "@/lib/verification/api";
 import { SUBJECT_LABEL } from "@/lib/verification/labels";
 import { useOpenQueue } from "./verification/openQueue";
-import { inGroup } from "./verification/QueuePage";
+import { inGroup } from "./verification/queueGroups";
 import type { Notice } from "@/components/notifications/NotificationBell";
 import "@/styles/workspace.css";
 import "../Buyer/styles/Buyer.css";

@@ -1,7 +1,8 @@
 // One request under review: everything the party sent on the left, the decision on the right.
 // Only the coordinator who took the request can check documents and decide.
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useNow } from "@/components/orders/useNow";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, ExternalLink, RotateCcw, X } from "lucide-react";
 import { Facts, Field, PageHead, Pill } from "../../Buyer/ui/parts";
 import { DocumentChecklist, FormSection, LoadFailed, Loading, ServerProblem, StatusPill, Timeline } from "@/components/verification/VerificationKit";
@@ -27,7 +28,7 @@ import {
 import type { BusinessType, Doc, DocumentStatus, Frequency, RepType, SubjectDetail, SubjectPath, SupplierType } from "@/lib/verification/types";
 import { getKeycloakSubject } from "@/lib/keycloak";
 import { refreshOpenQueue } from "./openQueue";
-import { groupOf } from "./QueuePage";
+import { groupOf } from "./queueGroups";
 
 type Reviewed = NonNullable<SubjectDetail["supplier"] | SubjectDetail["area"] | SubjectDetail["buyer"]>;
 
@@ -45,6 +46,7 @@ const titleOf = (detail: SubjectDetail) =>
 
 export function VerificationReviewPage() {
   const { kind = "suppliers", id = "" } = useParams<{ kind: SubjectPath; id: string }>();
+  const now = useNow(60_000);
   const resource = useResource(() => coordinatorApi.detail(kind, id), [kind, id]);
   const action = useAction();
   const apply = async (name: string, call: () => Promise<SubjectDetail>) => {
@@ -80,7 +82,7 @@ export function VerificationReviewPage() {
   const me = getKeycloakSubject();
   const mine = review.status === "UNDER_REVIEW" && review.assignedCoordinatorId === me;
   const takenByOther = review.status === "UNDER_REVIEW" && !mine;
-  const waiting = review.submittedAt ? Math.floor((Date.now() - Date.parse(review.submittedAt)) / 3_600_000) : 0;
+  const waiting = review.submittedAt ? Math.floor((now - Date.parse(review.submittedAt)) / 3_600_000) : 0;
   const problems = Object.entries(detail.autoCheckProblems ?? {});
 
   return (
@@ -506,11 +508,14 @@ function BuyerStagePanel({ detail, action, apply, id }: { detail: SubjectDetail;
   const [note, setNote] = useState("");
   const [docs, setDocs] = useState<string[]>([]);
   const [expiry, setExpiry] = useState(buyer.authorizationExpiryDate ?? "");
-  useEffect(() => {
+  // A new stage starts with an empty decision (adjusted while rendering, not in an effect).
+  const [decisionStage, setDecisionStage] = useState(stage);
+  if (decisionStage !== stage) {
+    setDecisionStage(stage);
     setChoice(null);
     setNote("");
     setDocs([]);
-  }, [stage]);
+  }
   const errors = action.problem?.fields ?? {};
   const authorised = stage === "REPRESENTATIVE" && buyer.repType === "AUTHORIZED_REPRESENTATIVE";
   const result = choice === "VERIFIED" ? "PASSED" : choice;

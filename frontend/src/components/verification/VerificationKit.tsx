@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Eye, FileText, Loader2, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Field, Pill } from "@/components/screens/Buyer/ui/parts";
-import { Combobox, toOptions } from "@/components/ui/Combobox";
+import { Combobox } from "@/components/ui/Combobox";
+import { toOptions } from "@/components/ui/options";
 import { displayValue, fieldsOf, missingFields, type DocField } from "@/lib/verification/documentFields";
 import { geoApi, type Problem } from "@/lib/verification/api";
 import { DOC_STATUS_LABEL, DOC_STATUS_TONE, DOCUMENT_LABEL, eventLabel, formatDay, formatSize, formatWhen, PROVINCES, STATUS_LABEL, STATUS_TONE } from "@/lib/verification/labels";
 import type { AddressSuggestion, DecisionRecord, Doc, EventRecord, PlaceDetail, Review, Status } from "@/lib/verification/types";
+import { useNow } from "@/components/orders/useNow";
+import type { Papers } from "./papers";
 import "./verification.css";
 
 export function StatusPill({ status }: { status: Status }) {
@@ -36,10 +39,11 @@ export function ReviewTrack({ status, steps, current }: { status: Status; steps?
 
 /** What the coordinator asked for, on top of the form it concerns. */
 export function CoordinatorAsk({ review, decisions }: { review: Review; decisions: DecisionRecord[] }) {
+  const now = useNow(60_000);
   if (review.status !== "NEEDS_ADDITIONAL_INFORMATION" && review.status !== "REJECTED") return null;
   const last = decisions[0];
   const docs = last?.requestedDocumentTypes ?? [];
-  const waitUntil = review.resubmitAvailableAt && new Date(review.resubmitAvailableAt).getTime() > Date.now() ? review.resubmitAvailableAt : null;
+  const waitUntil = review.resubmitAvailableAt && new Date(review.resubmitAvailableAt).getTime() > now ? review.resubmitAvailableAt : null;
   return (
     <div className={review.status === "REJECTED" ? "vf-ask vf-ask--bad" : "vf-ask"} role="status">
       <AlertTriangle size={18} aria-hidden="true" />
@@ -395,24 +399,23 @@ export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { 
  */
 export function AddressSearch({ onPick, disabled, placeholder = "Search an address" }: { onPick: (place: PlaceDetail, suggestion: AddressSuggestion) => void; disabled?: boolean; placeholder?: string }) {
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<AddressSuggestion[]>([]);
+  const [found, setFound] = useState<AddressSuggestion[]>([]);
+  // Fewer than 3 characters: no suggestions, without clearing them in an effect.
+  const items = query.trim().length < 3 ? [] : found;
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "loading" | "off" | "error">("idle");
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (query.trim().length < 3) {
-      setItems([]);
-      return;
-    }
+    if (query.trim().length < 3) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setState("loading");
       geoApi
         .suggest(query.trim(), controller.signal)
         .then((answer) => {
-          setItems(answer.suggestions);
+          setFound(answer.suggestions);
           setState(answer.available ? "idle" : "off");
           setActive(0);
           setOpen(true);
@@ -523,61 +526,6 @@ export function FormSection({ id, title, done, children, aside }: { id?: string;
 }
 
 
-/** Values typed into a document, kept apart for each type. */
-type PaperValues = Record<string, Record<string, string>>;
-
-const usableDoc = (doc?: Doc) => !!doc && (doc.status === "PENDING" || doc.status === "ACCEPTED");
-
-/**
- * The documents of a form, filled in place next to the details they prove and saved with the form.
- * types: the documents shown; documents: what the server holds.
- */
-export function usePapers(types: string[], documents: Doc[]) {
-  const latest = useMemo(() => Object.fromEntries(types.map((type) => [type, documents.filter((doc) => doc.documentType === type).at(-1)])), [types, documents]);
-  const saved = useMemo<PaperValues>(() => Object.fromEntries(types.map((type) => [type, Object.fromEntries(fieldsOf(type).map((field) => [field.key, latest[type]?.details?.[field.key] ?? ""]))])), [types, latest]);
-  const [values, setValues] = useState<PaperValues>(saved);
-  const savedKey = JSON.stringify(saved);
-  useEffect(() => setValues(JSON.parse(savedKey) as PaperValues), [savedKey]);
-
-  const [shown, setShown] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const changed = types.filter((type) => JSON.stringify(values[type] ?? {}) !== JSON.stringify(saved[type] ?? {}));
-  const missingOf = (type: string) => missingFields(type, values[type] ?? {});
-  /** Documents still to fill: not on file and not completely typed in. */
-  const incomplete = types.filter((type) => !(usableDoc(latest[type]) && !changed.includes(type)) && missingOf(type).length > 0);
-  return {
-    types,
-    values,
-    latest,
-    dirty: changed.length > 0,
-    changed,
-    incomplete,
-    missingOf,
-    set: (type: string, key: string, value: string) => setValues((current) => ({ ...current, [type]: { ...current[type], [key]: value } })),
-    /** Marks the empty required fields of the documents still to fill (after a submit with fields left). */
-    showMissing: () => setShown(true),
-    /** This document's field errors: the server's when its save failed, and the empty ones once shown. */
-    errorsFor: (type: string, server: Record<string, string>) => ({
-      ...(shown && incomplete.includes(type) ? Object.fromEntries(missingOf(type).map((key) => [`fields.${key}`, "Required"])) : {}),
-      ...(failed === type ? server : {}),
-    }),
-    /** Sends every changed, complete document; returns the last answer, or null when one failed. */
-    async save<R>(declare: (type: string, fields: Record<string, string>) => Promise<R | undefined>): Promise<R | null | undefined> {
-      let last: R | undefined;
-      for (const type of changed) {
-        if (missingOf(type).length > 0) continue;
-        setFailed(type);
-        const next = await declare(type, values[type]);
-        if (!next) return null;
-        setFailed(null);
-        last = next;
-      }
-      return last;
-    },
-  };
-}
-
-export type Papers = ReturnType<typeof usePapers>;
 
 /**
  * The fields of one document, for a form grid. heading names the document when the section holds more than it.
@@ -627,12 +575,6 @@ export function PaperFields({
   );
 }
 
-/** Documents a coordinator asked for in the latest request for more information. */
-export function requestedDocuments(review: Review, decisions: DecisionRecord[]) {
-  if (review.status !== "NEEDS_ADDITIONAL_INFORMATION") return [];
-  const latest = [...decisions].sort((a, b) => a.decidedAt.localeCompare(b.decidedAt)).at(-1);
-  return latest?.requestedDocumentTypes ?? [];
-}
 
 /** Status, then Save draft and Submit, for the page head. */
 export function HeadActions({ status, editable, busy, dirty, onSave, onSubmit, canSend, saveLabel }: { status: Status; editable: boolean; busy: string | null; dirty: boolean; onSave: () => void; onSubmit?: () => void; canSend: boolean; saveLabel?: string }) {
