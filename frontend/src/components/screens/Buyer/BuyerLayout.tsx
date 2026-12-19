@@ -4,7 +4,7 @@ import { BuyerTopBar } from "./sections/BuyerTopBar";
 import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
-import { SELF, startBuyerClock, syncBuyerProfile } from "./model/store";
+import { SELF, startBuyerClock, syncBuyerProfile, syncProcurement } from "./model/store";
 import { buyerApi } from "@/lib/verification/api";
 import { startFulfilmentClock } from "@/lib/fulfilmentStore";
 import { VerificationBanner } from "./ui/parts";
@@ -34,6 +34,8 @@ export default function BuyerLayout() {
         syncBuyerDetails(profile);
       })
       .catch(() => undefined);
+    // Demands, proposals and awards (B3.1) live on the backend too.
+    void syncProcurement().catch(() => undefined);
     return () => {
       live = false;
     };

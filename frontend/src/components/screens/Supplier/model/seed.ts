@@ -189,35 +189,6 @@ export const seedMatches: SupplierMatch[] = [
   { code: "MR-8731", sessionCode: slots[2].code, sellOrderCode: "SO-2041", lotCode: "SL-DF-104", buyer: "Saigon Fresh Mart", crop: "Dragon fruit", variety: "Red flesh", grade: "A", quantity: 600, clearingPrice: 24_500, total: 14_700_000, deliveryLocation: "District 7, Ho Chi Minh City", deliveryWindow: `${d(1)} – ${d(3)}`, buyerSide: "CONFIRMED", supplier: "PENDING", status: "PARTIALLY_CONFIRMED", createdAt: slots[2].scheduled, deadline: slots[2].scheduled + 24 * HOUR },
 ];
 
-export const seedDemands: OpenDemand[] = [
-  { code: "DM-0598", buyer: "GreenBasket Supermarkets", title: "Red-flesh dragon fruit for the Tet promotion", crop: "Dragon fruit", variety: "Red flesh", grade: "A", quantity: 3000, deliveryFrom: d(4), deliveryTo: d(6), deliveryLocation: "GreenBasket DC, Tan Thuan EPZ, District 7, HCMC", certifications: ["VietGAP"], criteria: [{ type: "PRICE", weight: 40 }, { type: "QUALITY", weight: 30 }, { type: "CAPACITY", weight: 20 }, { type: "DELIVERY_TIME", weight: 10 }], deadline: now + 6 * HOUR, status: "PUBLISHED", notes: "350 g and up, export packing" },
-  { code: "DM-0603", buyer: "Mekong Juice Co.", title: "Dragon fruit for juice processing", crop: "Dragon fruit", grade: "B", quantity: 8000, deliveryFrom: d(5), deliveryTo: d(12), deliveryLocation: "Mekong Juice factory, Long An", certifications: [], criteria: [{ type: "PRICE", weight: 60 }, { type: "CAPACITY", weight: 40 }], deadline: now + 2 * DAY, status: "PUBLISHED" },
-  { code: "DM-0606", buyer: "Hanoi Fruit Hub", title: "White-flesh dragon fruit, weekly lots", crop: "Dragon fruit", variety: "White flesh", grade: "A", quantity: 2500, deliveryFrom: d(6), deliveryTo: d(9), deliveryLocation: "Long Bien market, Ha Noi", certifications: [], criteria: [], deadline: now + 30 * HOUR, status: "PUBLISHED" },
-  { code: "DM-0587", buyer: "GreenBasket Supermarkets", title: "Mango Cat Hoa Loc, 2 tonnes", crop: "Mango", variety: "Cat Hoa Loc", grade: "A", quantity: 2000, deliveryFrom: d(3), deliveryTo: d(4), deliveryLocation: "GreenBasket DC, HCMC", certifications: [], criteria: [], deadline: now + 20 * HOUR, status: "PUBLISHED" },
-  { code: "DM-0571", buyer: "Coastal Hotels Group", title: "Dragon fruit for hotel breakfasts", crop: "Dragon fruit", variety: "Red flesh", grade: "A", quantity: 800, deliveryFrom: d(2), deliveryTo: d(3), deliveryLocation: "Coastal Hotels central kitchen, Phan Thiet", certifications: [], criteria: [], deadline: ago(DAY), status: "AWARDED" },
-];
-
-export const seedProposals: MyProposal[] = [
-  { code: "SP-5121", demandCode: "DM-0598", lotCode: "SL-DF-104", quantity: 1500, price: 23_800, deliveryDate: d(5), deliveryMethod: "SUPPLIER_DELIVERY", terms: "Delivered in crates, refrigerated", status: "SUBMITTED", submittedAt: ago(8 * HOUR), rounds: [], history: [{ at: ago(8 * HOUR), by: "SUPPLIER", action: "Submitted" }] },
-  {
-    code: "SP-5098",
-    demandCode: "DM-0571",
-    lotCode: "SL-DF-104",
-    quantity: 800,
-    price: 25_000,
-    deliveryDate: d(2),
-    deliveryMethod: "SUPPLIER_DELIVERY",
-    status: "SELECTED",
-    submittedAt: ago(4 * DAY),
-    rounds: [{ round: 1, by: "BUYER", price: 24_000, note: "Can you meet 24,000 for 800 kg?", status: "PENDING", at: ago(3 * HOUR) }],
-    history: [
-      { at: ago(4 * DAY), by: "SUPPLIER", action: "Submitted" },
-      { at: ago(5 * HOUR), by: "BUYER", action: "Selected" },
-      { at: ago(3 * HOUR), by: "BUYER", action: "Proposed other terms", note: "24,000 ₫/kg" },
-    ],
-  },
-];
-
 export const seedAuctions: MyAuction[] = [
   { code: "AU-311", lotCode: "SL-DF-104", name: "Red-flesh dragon fruit, Plot 5", crop: "Dragon fruit", variety: "Red flesh", grade: "A", quantity: 1500, minBid: 200, startingPrice: 25_000, startTime: ago(5 * HOUR), endTime: now + 3 * HOUR, deliveryLocation: "Hoa Phat packhouse, Ham Thuan Nam", deliveryTerms: "Ex-packhouse; buyer arranges pickup within 2 days", status: "ACTIVE", history: [{ at: ago(6 * HOUR), by: "SUPPLIER", action: "Created" }, { at: ago(5 * HOUR), by: "SUPPLIER", action: "Published" }] },
   { code: "AU-306", lotCode: "SL-DF-104", name: "Red-flesh dragon fruit, first picking", crop: "Dragon fruit", variety: "Red flesh", grade: "A", quantity: 1100, minBid: 200, startingPrice: 24_000, startTime: ago(3 * DAY), endTime: ago(2 * DAY), endedAt: ago(2 * DAY), endReason: "Ended on time", deliveryLocation: "Hoa Phat packhouse, Ham Thuan Nam", status: "COMPLETED", history: [{ at: ago(3 * DAY), by: "SUPPLIER", action: "Published" }, { at: ago(2 * DAY), by: "SYSTEM", action: "Ended on time" }] },

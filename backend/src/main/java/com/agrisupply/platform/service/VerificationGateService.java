@@ -91,6 +91,15 @@ public class VerificationGateService {
         }
     }
 
+    /** For the trading flows of a supplier (proposals, auctions, sell orders): the identity is VERIFIED. */
+    @Transactional(readOnly = true)
+    public void requireVerifiedSupplier(String supplierId) {
+        boolean identity = suppliers.find(supplierId).map(s -> Status.VERIFIED.name().equals(s.review().status())).orElse(false);
+        if (!identity) {
+            throw VerificationWorkflow.conflict("Your supplier identity must be verified first");
+        }
+    }
+
     /** For the commitment flows: the buyer profile is VERIFIED (SRD01-FR-43). */
     @Transactional(readOnly = true)
     public void requireVerifiedBuyer(String buyerId) {

@@ -121,10 +121,7 @@ function ReopenForm({ demand }: { demand: Demand }) {
       <button
         type="button"
         className="ph-btn"
-        onClick={() => {
-          const result = reopenDemand(demand.code, fromLocalInput(deadline), reason);
-          setErrors(result.ok ? {} : result.errors);
-        }}
+        onClick={() => void reopenDemand(demand.code, fromLocalInput(deadline), reason).then((result) => setErrors(result.ok ? {} : result.errors))}
       >
         Reopen
       </button>
@@ -221,10 +218,7 @@ export default function DemandDetailPage() {
                 <button
                   type="button"
                   className="ph-btn ph-btn--primary"
-                  onClick={() => {
-                    const result = startEvaluation(demand.code);
-                    setErrors(result.ok ? {} : result.errors);
-                  }}
+                  onClick={() => void startEvaluation(demand.code).then((result) => setErrors(result.ok ? {} : result.errors))}
                 >
                   Start evaluation
                 </button>
@@ -312,8 +306,8 @@ export default function DemandDetailPage() {
         text={live > 0 ? `You will evaluate the ${live} proposal${live === 1 ? "" : "s"} received so far. Suppliers can no longer send or change proposals.` : "No proposal has arrived yet: the demand ends without proposals."}
         confirmLabel="Close now"
         onClose={() => setDialog(null)}
-        onConfirm={(reason) => {
-          const result = closeDemandEarly(demand.code, reason);
+        onConfirm={async (reason) => {
+          const result = await closeDemandEarly(demand.code, reason);
           return result.ok ? null : result.errors;
         }}
       />
@@ -324,8 +318,8 @@ export default function DemandDetailPage() {
         confirmLabel="Cancel demand"
         danger
         onClose={() => setDialog(null)}
-        onConfirm={(reason) => {
-          const result = cancelDemand(demand.code, reason);
+        onConfirm={async (reason) => {
+          const result = await cancelDemand(demand.code, reason);
           return result.ok ? null : result.errors;
         }}
       />

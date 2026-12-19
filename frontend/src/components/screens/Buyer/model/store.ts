@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { RULES } from "@/lib/site";
 import { ensureFulfilment } from "@/lib/fulfilmentStore";
+import { buyerProcurementApi, errorsOf, toAllocation, toDemand, toProposal, type AllocationView, type DemandDetail, type DemandView, type ProposalView } from "@/lib/procurement/api";
 import { loadSaved, saveState } from "@/lib/persist";
 import type { BuyerProfile as ServerBuyerProfile } from "@/lib/verification/types";
 import type { Notice } from "@/components/notifications/NotificationBell";
@@ -14,9 +15,6 @@ import { endOfDay, formatDate, formatDateRange, HOUR, nextSlot, lockedSlot, slot
 import {
   validateBid,
   validateBuyOrder,
-  validateDemand,
-  validateNegotiation,
-  validatePublish,
   type BidDraft,
   type BuyOrderDraft,
   type DemandDraft,
@@ -39,7 +37,6 @@ import type {
   MatchingSession,
   MatchResult,
   Mechanism,
-  Negotiation,
   OrderStatus,
   Proposal,
   SupplyLot,
@@ -79,9 +76,9 @@ const KEY = "farmora.buyer.v2";
 let state: BuyerData = loadSaved<BuyerData>(KEY, () => ({
   profile: seed.seedProfile,
   lots: seed.seedLots,
-  demands: seed.seedDemands,
-  proposals: seed.seedProposals,
-  awardAllocations: seed.seedAwardAllocations,
+  demands: [],
+  proposals: [],
+  awardAllocations: [],
   auctions: seed.seedAuctions,
   bids: seed.seedBids,
   auctionAllocations: seed.seedAuctionAllocations,
@@ -208,8 +205,8 @@ function changeLot(lots: SupplyLot[], code: string, delta: number) {
 
 export const tradable = (lot?: SupplyLot) => !!lot && (lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED");
 
-function createTransaction(input: Omit<Transaction, "code" | "status" | "createdAt" | "unit" | "total">) {
-  const code = nextId("TX");
+function createTransaction(input: Omit<Transaction, "code" | "status" | "createdAt" | "unit" | "total">, serverCode?: string) {
+  const code = serverCode ?? nextId("TX");
   const transaction: Transaction = { ...input, code, unit: "kg", total: input.quantity * input.price, status: "PENDING_TERM_SHEET", createdAt: Date.now() };
   set((current) => ({ ...current, transactions: [transaction, ...current.transactions] }));
   // B4: the system drafts the term sheet straight away (FR-B4-01).
@@ -223,384 +220,147 @@ function createTransaction(input: Omit<Transaction, "code" | "status" | "created
   return code;
 }
 
-// ── B3.1 Buyer-led procurement ─────────────────────────────────────────────
+// ── B3.1 Buyer-led procurement (backend: /api/buyer/demands, /api/buyer/proposals) ─────────────
 
-/** B3.1.1: create or edit a demand while it is a draft. Drafts need no verification (A-03). */
-export function saveDemand(draft: DemandDraft, code?: string): Result<string> {
-  const errors = validateDemand(draft);
-  if (Object.keys(errors).length) return fail(errors);
-  if (code) {
-    const existing = state.demands.find((item) => item.code === code);
-    if (!existing || existing.status !== "DRAFT") return fail({ form: "Only a draft can be edited." });
-    set((current) => ({
-      ...current,
-      demands: current.demands.map((item) => (item.code === code ? { ...item, ...draft, criteria: item.criteria, history: [...item.history, log("BUYER", "Draft edited")] } : item)),
-    }));
-    return ok(code);
-  }
-  const newCode = nextId("DM");
-  const demand: Demand = { ...draft, code: newCode, criteria: [], status: "DRAFT", createdAt: Date.now(), history: [log("BUYER", "Draft created")] };
-  set((current) => ({ ...current, demands: [demand, ...current.demands] }));
-  return ok(newCode);
-}
-
-/** B3.1.2: publish. Quantity, quality and criteria are frozen from here (FR-B3.1-07). */
-export function publishDemand(code: string, draft: PublishDraft): Result {
-  const blocked = verificationBlock();
-  if (blocked) return fail(blocked);
-  const demand = state.demands.find((item) => item.code === code);
-  if (!demand || demand.status !== "DRAFT") return fail({ form: "Only a draft can be published." });
-  const errors = validatePublish(demand, draft, Date.now());
-  if (Object.keys(errors).length) return fail(errors);
+/** Replaces one demand, its proposals and allocations with what the server returned. */
+function applyDetail(detail: DemandDetail) {
+  const demand = toDemand(detail.demand);
   set((current) => ({
     ...current,
-    demands: current.demands.map((item) =>
-      item.code === code ? { ...item, ...draft, status: "PUBLISHED", publishedAt: Date.now(), history: [...item.history, log("BUYER", "Published")] } : item,
-    ),
+    demands: current.demands.some((item) => item.code === demand.code) ? current.demands.map((item) => (item.code === demand.code ? demand : item)) : [demand, ...current.demands],
+    proposals: [...current.proposals.filter((item) => item.demandCode !== demand.code), ...detail.proposals.map(toProposal)],
+    awardAllocations: [...current.awardAllocations.filter((item) => item.demandCode !== demand.code), ...detail.allocations.map(toAllocation)],
   }));
-  simulateProposals(code);
-  return ok(undefined);
-}
-
-/** Demo: suppliers in scope with a fitting lot send a proposal a few seconds after publishing. */
-function simulateProposals(code: string) {
-  const demand = state.demands.find((item) => item.code === code)!;
-  const reference = latestPrice(demand.crop, demand.qualityStandard ?? "C") ?? 30_000;
-  const fitting = state.lots.filter(
-    (lot) =>
-      tradable(lot) &&
-      lot.crop === demand.crop &&
-      (!demand.variety || lot.variety === demand.variety) &&
-      (demand.scope?.kind !== "REGIONS" || demand.scope.regions.some((region) => lot.region.includes(region))) &&
-      demand.requiredCertifications.every((cert) => lot.certifications.includes(cert)),
-  );
-  const seen = new Set<string>();
-  fitting
-    .filter((lot) => (seen.has(lot.supplier) ? false : (seen.add(lot.supplier), true)))
-    .slice(0, 3)
-    .forEach((lot, index) => {
-      later(6000 + index * 5000, () => {
-        const current = state.demands.find((item) => item.code === code);
-        if (current?.status !== "PUBLISHED") return;
-        const quantity = Math.min(lot.available, demand.quantity);
-        if (quantity <= 0) return;
-        const price = Math.round((reference * (lot.grade === "A" ? 1.04 : lot.grade === "B" ? 0.97 : 0.9) + index * 300) / 100) * 100;
-        const proposal: Proposal = {
-          code: nextId("PR"),
-          demandCode: code,
-          supplier: lot.supplier,
-          lotCode: lot.code,
-          quantity,
-          unitPrice: price,
-          qualityDescription: `Grade ${lot.grade}, ${lot.variety}${lot.certifications.length ? `, ${lot.certifications.join(" + ")}` : ""}`,
-          qualityEvidence: lot.qualityEvidence,
-          deliveryDate: demand.deliveryFrom,
-          deliveryLocation: demand.deliveryLocation,
-          deliveryMethod: "Refrigerated truck, supplier arranges",
-          evidence: lot.certifications.map((cert) => ({ type: "Certificate", name: `${cert}-${lot.code}.pdf` })),
-          status: "SUBMITTED",
-          submittedAt: Date.now(),
-          negotiations: [],
-          agreed: { price, quantity },
-        };
-        set((data) => ({ ...data, proposals: [...data.proposals, proposal] }));
-        notify({ tone: "info", title: `New proposal for ${code}`, detail: `${lot.supplier}: ${quantity.toLocaleString("en-GB")} kg. You can compare proposals once submissions close.`, link: { label: "Open demand", to: `/buyer/demands/${code}` } });
-      });
-    });
-}
-
-const proposalsOf = (code: string, data = state) => data.proposals.filter((item) => item.demandCode === code);
-
-/** B3.1.4: close at the deadline, or early with a reason. */
-function closeSubmissions(code: string, by: Actor, reason?: string) {
-  const live = proposalsOf(code).filter((item) => item.status === "SUBMITTED").length;
-  set((current) => ({
-    ...current,
-    demands: current.demands.map((item) =>
-      item.code === code
-        ? {
-            ...item,
-            status: live > 0 ? "CLOSED" : "NO_PROPOSAL",
-            closedAt: Date.now(),
-            closeReason: reason,
-            history: [...item.history, log(by, by === "SYSTEM" ? "Closed at the submission deadline" : "Closed early", reason ?? `${live} proposal${live === 1 ? "" : "s"} received`)],
-          }
-        : item,
-    ),
-  }));
-  notify({
-    tone: live > 0 ? "warning" : "info",
-    title: live > 0 ? `${code} closed: ${live} proposal${live === 1 ? "" : "s"} to evaluate` : `${code} closed without proposals`,
-    detail: live > 0 ? "Compare the proposals and choose suppliers." : "Re-publish it as a new demand, or try order matching.",
-    link: { label: "Open demand", to: `/buyer/demands/${code}` },
-  });
-}
-
-export function closeDemandEarly(code: string, reason: string): Result {
-  if (!reason.trim()) return fail({ reason: "Give a reason for closing early." });
-  const demand = state.demands.find((item) => item.code === code);
-  if (demand?.status !== "PUBLISHED") return fail({ form: "Only a demand receiving proposals can be closed." });
-  closeSubmissions(code, "BUYER", reason.trim());
-  return ok(undefined);
-}
-
-/** FR-B3.1-21 (Could): reopen a closed demand with a new deadline. */
-export function reopenDemand(code: string, deadline: number, reason: string): Result {
-  const blocked = verificationBlock();
-  if (blocked) return fail(blocked);
-  const demand = state.demands.find((item) => item.code === code);
-  if (demand?.status !== "CLOSED") return fail({ form: "Only a closed demand that is not awarded can be reopened." });
-  const errors: Errors = {};
-  if (!reason.trim()) errors.reason = "Give a reason for reopening.";
-  if (!(deadline > Date.now())) errors.deadline = "The new deadline must be in the future.";
-  else if (deadline >= Date.parse(`${demand.deliveryFrom}T00:00:00+07:00`)) errors.deadline = "The deadline must be before the delivery window.";
-  if (Object.keys(errors).length) return fail(errors);
-  set((current) => ({
-    ...current,
-    demands: current.demands.map((item) =>
-      item.code === code ? { ...item, status: "PUBLISHED", submissionDeadline: deadline, closedAt: undefined, history: [...item.history, log("BUYER", "Reopened", reason.trim())] } : item,
-    ),
-  }));
-  return ok(undefined);
-}
-
-/** FR-B3.1-08: cancel before AWARDED, with a reason; every proposal becomes NOT_SELECTED. */
-export function cancelDemand(code: string, reason: string): Result {
-  if (!reason.trim()) return fail({ reason: "Give a reason for cancelling." });
-  const demand = state.demands.find((item) => item.code === code);
-  if (!demand || ["AWARDED", "CANCELLED", "NO_PROPOSAL"].includes(demand.status)) return fail({ form: "This demand can no longer be cancelled." });
-  set((current) => ({
-    ...current,
-    demands: current.demands.map((item) => (item.code === code ? { ...item, status: "CANCELLED", cancelReason: reason.trim(), history: [...item.history, log("BUYER", "Cancelled", reason.trim())] } : item)),
-    proposals: current.proposals.map((item) => (item.demandCode === code && ["SUBMITTED", "UNDER_REVIEW"].includes(item.status) ? { ...item, status: "NOT_SELECTED" } : item)),
-  }));
-  return ok(undefined);
-}
-
-/** Why a proposal can no longer be chosen, if its lot changed (B3.1-VAL10, VAL12). */
-function invalidReason(proposal: Proposal, data = state) {
-  const lot = data.lots.find((item) => item.code === proposal.lotCode);
-  if (!tradable(lot)) return "The supply lot is no longer open for trading.";
-  if (lot!.available < proposal.agreed.quantity) return `The lot has only ${lot!.available.toLocaleString("en-GB")} kg available now.`;
-  return undefined;
-}
-
-/** B3.1.5 step 1–2: open the evaluation and re-check every proposal. */
-export function startEvaluation(code: string): Result {
-  const demand = state.demands.find((item) => item.code === code);
-  if (demand?.status !== "CLOSED") return fail({ form: "Evaluation starts on a closed demand." });
-  set((current) => ({
-    ...current,
-    demands: current.demands.map((item) => (item.code === code ? { ...item, status: "UNDER_EVALUATION", history: [...item.history, log("BUYER", "Evaluation started")] } : item)),
-    proposals: current.proposals.map((item) => {
-      if (item.demandCode !== code || item.status !== "SUBMITTED") return item;
-      const reason = invalidReason(item, current);
-      return reason ? { ...item, status: "INVALID", invalidReason: reason } : { ...item, status: "UNDER_REVIEW" };
-    }),
-  }));
-  return ok(undefined);
-}
-
-const pendingRound = (proposal: Proposal) => proposal.negotiations.find((round) => round.status === "PENDING");
-
-function updateProposal(code: string, change: (proposal: Proposal) => Proposal) {
-  set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? change(item) : item)) }));
-}
-
-/** B3.1.6: the buyer proposes new terms on a proposal under review. */
-export function proposeTerms(proposalCode: string, input: { price?: number; quantity?: number; terms?: string; note?: string }): Result {
-  const blocked = verificationBlock();
-  if (blocked) return fail(blocked);
-  const proposal = state.proposals.find((item) => item.code === proposalCode);
-  if (!proposal || proposal.status !== "UNDER_REVIEW") return fail({ form: "Only a proposal under review can be negotiated." });
-  if (pendingRound(proposal)) return fail({ form: "Wait for the answer to the open round, or withdraw it." });
-  const lot = state.lots.find((item) => item.code === proposal.lotCode);
-  const errors = validateNegotiation(input, lot?.available ?? 0);
-  if (Object.keys(errors).length) return fail(errors);
-  const round: Negotiation = { round: proposal.negotiations.length + 1, by: "BUYER", ...input, status: "PENDING", at: Date.now() };
-  updateProposal(proposalCode, (item) => ({ ...item, negotiations: [...item.negotiations, round] }));
-  simulateSupplierReply(proposalCode, round.round);
-  return ok(undefined);
-}
-
-/** Demo: the supplier accepts a small cut, counters a bigger one halfway, rejects a large one. */
-function simulateSupplierReply(proposalCode: string, roundNumber: number) {
-  later(5000, () => {
-    const proposal = state.proposals.find((item) => item.code === proposalCode);
-    const round = proposal?.negotiations.find((item) => item.round === roundNumber);
-    if (!proposal || round?.status !== "PENDING") return;
-    const asked = round.price ?? proposal.agreed.price;
-    const cut = (proposal.agreed.price - asked) / proposal.agreed.price;
-    const now = Date.now();
-    const closeRound = (status: Negotiation["status"]) => proposal.negotiations.map((item) => (item.round === roundNumber ? { ...item, status, respondedAt: now } : item));
-    if (cut <= 0.03) {
-      updateProposal(proposalCode, (item) => ({
-        ...item,
-        negotiations: closeRound("ACCEPTED"),
-        agreed: { price: asked, quantity: round.quantity ?? item.agreed.quantity, terms: round.terms ?? item.agreed.terms },
-      }));
-      notify({ tone: "info", title: `${proposal.supplier} accepted your terms`, detail: `${proposalCode}: ${asked.toLocaleString("en-GB")} VND/kg is now the agreed price.`, link: { label: "Open demand", to: `/buyer/demands/${proposal.demandCode}` } });
-    } else if (cut <= 0.08) {
-      const counter = Math.round((proposal.agreed.price + asked) / 2 / 100) * 100;
-      updateProposal(proposalCode, (item) => ({
-        ...item,
-        negotiations: [...closeRound("COUNTERED"), { round: roundNumber + 1, by: "SUPPLIER", price: counter, quantity: round.quantity, terms: round.terms, note: `We can do ${counter.toLocaleString("en-GB")}.`, status: "PENDING", at: now }],
-      }));
-      notify({ tone: "warning", title: `${proposal.supplier} countered`, detail: `${proposalCode}: ${counter.toLocaleString("en-GB")} VND/kg. Accept, reject or counter.`, link: { label: "Answer", to: `/buyer/demands/${proposal.demandCode}` } });
-    } else {
-      updateProposal(proposalCode, (item) => ({ ...item, negotiations: closeRound("REJECTED") }));
-      notify({ tone: "warning", title: `${proposal.supplier} rejected your terms`, detail: `${proposalCode} keeps its original terms.`, link: { label: "Open demand", to: `/buyer/demands/${proposal.demandCode}` } });
-    }
-  });
-}
-
-/** The buyer answers a supplier's counter. */
-export function answerCounter(proposalCode: string, answer: "ACCEPT" | "REJECT"): Result {
-  const blocked = verificationBlock();
-  if (blocked) return fail(blocked);
-  const proposal = state.proposals.find((item) => item.code === proposalCode);
-  const round = proposal && pendingRound(proposal);
-  if (!proposal || !round || round.by !== "SUPPLIER") return fail({ form: "There is no counter to answer." });
-  updateProposal(proposalCode, (item) => ({
-    ...item,
-    negotiations: item.negotiations.map((entry) => (entry.round === round.round ? { ...entry, status: answer === "ACCEPT" ? "ACCEPTED" : "REJECTED", respondedAt: Date.now() } : entry)),
-    agreed: answer === "ACCEPT" ? { price: round.price ?? item.agreed.price, quantity: round.quantity ?? item.agreed.quantity, terms: round.terms ?? item.agreed.terms } : item.agreed,
-  }));
-  return ok(undefined);
-}
-
-/** A counter from the buyer closes the supplier's round as COUNTERED and opens a new one. */
-export function counterSupplier(proposalCode: string, input: { price?: number; quantity?: number; terms?: string; note?: string }): Result {
-  const proposal = state.proposals.find((item) => item.code === proposalCode);
-  const round = proposal && pendingRound(proposal);
-  if (!proposal || !round || round.by !== "SUPPLIER") return fail({ form: "There is no counter to answer." });
-  const lot = state.lots.find((item) => item.code === proposal.lotCode);
-  const errors = validateNegotiation(input, lot?.available ?? 0);
-  if (Object.keys(errors).length) return fail(errors);
-  updateProposal(proposalCode, (item) => ({
-    ...item,
-    negotiations: item.negotiations.map((entry) => (entry.round === round.round ? { ...entry, status: "COUNTERED", respondedAt: Date.now() } : entry)),
-  }));
-  return proposeTerms(proposalCode, input);
-}
-
-export function withdrawTerms(proposalCode: string) {
-  const proposal = state.proposals.find((item) => item.code === proposalCode);
-  const round = proposal && pendingRound(proposal);
-  if (!round || round.by !== "BUYER") return;
-  updateProposal(proposalCode, (item) => ({
-    ...item,
-    negotiations: item.negotiations.map((entry) => (entry.round === round.round ? { ...entry, status: "WITHDRAWN", respondedAt: Date.now() } : entry)),
-  }));
+  formTransactions(detail.allocations, detail.proposals, [detail.demand]);
 }
 
 /**
- * B3.1.6 steps 5–8: confirm the award. Checks VAL17–19, then reserves every lot at once or none
- * (NFR-B3.1-03). Also used to add proposals after a supplier declined (FR-B3.1-35).
+ * An allocation the supplier confirmed formed a transaction on the server. Until the transaction stages (B4–B8)
+ * have their own API, the fulfilment demo starts from it here, under the server's code.
  */
-export function confirmAward(demandCode: string, proposalCodes: string[]): Result {
-  const blocked = verificationBlock();
-  if (blocked) return fail(blocked);
-  const demand = state.demands.find((item) => item.code === demandCode);
-  const adding = demand?.status === "AWARDED";
-  if (!demand || (demand.status !== "UNDER_EVALUATION" && !adding)) return fail({ form: "Suppliers are chosen during evaluation." });
-  if (proposalCodes.length === 0) return fail({ form: "Select at least one proposal." });
-
-  const chosen = proposalCodes.map((code) => state.proposals.find((item) => item.code === code)!);
-  const errors: Errors = {};
-  for (const proposal of chosen) {
-    const allowed = adding ? proposal.status === "NOT_SELECTED" : proposal.status === "UNDER_REVIEW";
-    if (!allowed) errors[proposal.code] = "This proposal can no longer be selected.";
-    else if (pendingRound(proposal)) errors[proposal.code] = "A negotiation round is still open on this proposal.";
-    else {
-      const reason = invalidReason(proposal);
-      if (reason) errors[proposal.code] = reason;
-    }
+function formTransactions(allocations: AllocationView[], proposals: ProposalView[], demands: DemandView[]) {
+  for (const allocation of allocations) {
+    const code = allocation.transactionCode;
+    if (allocation.status !== "CONFIRMED" || !code || state.transactions.some((item) => item.code === code)) continue;
+    const proposal = proposals.find((item) => item.code === allocation.proposalCode);
+    const demand = demands.find((item) => item.code === allocation.demandCode);
+    if (!proposal || !demand) continue;
+    createTransaction(
+      {
+        mechanism: "BUYER_LED_PROCUREMENT",
+        sourceRef: allocation.id,
+        sourceParent: allocation.demandCode,
+        supplier: allocation.supplierName,
+        lotCode: allocation.lotCode,
+        crop: demand.productName,
+        variety: demand.varietyName ?? "",
+        quantity: Number(allocation.quantity),
+        price: Number(allocation.price),
+        qualityTerms: proposal.qualityDescription ?? "",
+        deliveryTerms: `${proposal.deliveryMethod}; to ${proposal.deliveryLocation} on ${formatDate(proposal.deliveryDate)}`,
+        additionalTerms: allocation.terms ?? undefined,
+        buyerConfirmedAt: Date.parse(allocation.createdAt),
+        supplierConfirmedAt: allocation.respondedAt ? Date.parse(allocation.respondedAt) : Date.now(),
+      },
+      code,
+    );
   }
-  if (Object.keys(errors).length) return fail({ ...errors, form: "Some selected proposals cannot be awarded. Unselect them or renegotiate the quantity." });
-
-  const now = Date.now();
-  const deadline = now + confirmHours() * HOUR;
-  const allocations: AwardAllocation[] = chosen.map((proposal) => ({
-    id: nextId("AA"),
-    demandCode,
-    proposalCode: proposal.code,
-    supplier: proposal.supplier,
-    lotCode: proposal.lotCode,
-    quantity: proposal.agreed.quantity,
-    price: proposal.agreed.price,
-    terms: proposal.agreed.terms,
-    negotiated: proposal.negotiations.some((round) => round.status === "ACCEPTED"),
-    status: "PENDING_SUPPLIER_CONFIRMATION",
-    createdAt: now,
-    deadline,
-  }));
-  const total = allocations.reduce((sum, item) => sum + item.quantity, 0);
-  set((current) => {
-    let lots = current.lots;
-    for (const allocation of allocations) lots = changeLot(lots, allocation.lotCode, -allocation.quantity);
-    return {
-      ...current,
-      lots,
-      awardAllocations: [...current.awardAllocations, ...allocations],
-      proposals: current.proposals.map((item) => {
-        if (item.demandCode !== demandCode) return item;
-        if (proposalCodes.includes(item.code)) return { ...item, status: "SELECTED" };
-        return item.status === "UNDER_REVIEW" ? { ...item, status: "NOT_SELECTED" } : item;
-      }),
-      demands: current.demands.map((item) =>
-        item.code === demandCode
-          ? { ...item, status: "AWARDED", history: [...item.history, log("BUYER", adding ? "Proposals added to the award" : "Award confirmed", `${allocations.length} proposal${allocations.length === 1 ? "" : "s"}, ${total.toLocaleString("en-GB")} kg`)] }
-          : item,
-      ),
-    };
-  });
-  allocations.forEach((allocation, index) => simulateSupplierConfirmation(allocation.id, index));
-  return ok(undefined);
 }
 
-/** Demo: suppliers confirm the award; Green Hills Farm declines, to show the replacement path. */
-function simulateSupplierConfirmation(allocationId: string, index: number) {
-  later(6000 + index * 3000, () => {
-    const allocation = state.awardAllocations.find((item) => item.id === allocationId);
-    if (allocation?.status !== "PENDING_SUPPLIER_CONFIRMATION") return;
-    respondToAward(allocationId, allocation.supplier === "Green Hills Farm" ? "DECLINE" : "CONFIRM", "The lot was damaged by rain; we can no longer supply it.");
-  });
-}
+let lastProcurementSync = 0;
 
-function respondToAward(allocationId: string, answer: "CONFIRM" | "DECLINE", reason?: string) {
-  const allocation = state.awardAllocations.find((item) => item.id === allocationId)!;
-  const now = Date.now();
+/** Loads the buyer's demands, proposals and allocations from the server (on every visit of the area). */
+export async function syncProcurement() {
+  lastProcurementSync = Date.now();
+  const bundle = await buyerProcurementApi.bundle();
   set((current) => ({
     ...current,
-    lots: answer === "DECLINE" ? changeLot(current.lots, allocation.lotCode, allocation.quantity) : current.lots,
-    awardAllocations: current.awardAllocations.map((item) =>
-      item.id === allocationId ? { ...item, status: answer === "CONFIRM" ? "CONFIRMED" : "DECLINED", respondedAt: now, declineReason: answer === "DECLINE" ? reason : undefined } : item,
-    ),
+    demands: bundle.demands.map(toDemand),
+    proposals: bundle.proposals.map(toProposal),
+    awardAllocations: bundle.allocations.map(toAllocation),
   }));
-  if (answer === "CONFIRM") {
-    const proposal = state.proposals.find((item) => item.code === allocation.proposalCode)!;
-    const lot = state.lots.find((item) => item.code === allocation.lotCode)!;
-    const demand = state.demands.find((item) => item.code === allocation.demandCode)!;
-    createTransaction({
-      mechanism: "BUYER_LED_PROCUREMENT",
-      sourceRef: allocation.id,
-      sourceParent: allocation.demandCode,
-      supplier: allocation.supplier,
-      lotCode: allocation.lotCode,
-      crop: lot.crop,
-      variety: lot.variety,
-      quantity: allocation.quantity,
-      price: allocation.price,
-      qualityTerms: proposal.qualityDescription,
-      deliveryTerms: `${proposal.deliveryMethod}; to ${demand.deliveryLocation} on ${formatDate(proposal.deliveryDate)}`,
-      additionalTerms: allocation.terms,
-      buyerConfirmedAt: allocation.createdAt,
-      supplierConfirmedAt: now,
-    });
-  } else {
-    notify({ tone: "urgent", title: `${allocation.supplier} declined the award`, detail: `${allocation.quantity.toLocaleString("en-GB")} kg released. You can add another proposal to ${allocation.demandCode}.`, link: { label: "Choose another", to: `/buyer/demands/${allocation.demandCode}` } });
+  formTransactions(bundle.allocations, bundle.proposals, bundle.demands);
+}
+
+/** Runs a call, puts its demand into the store and answers like the other actions. */
+async function procurementCall<T = undefined>(call: () => Promise<DemandDetail>, value?: (detail: DemandDetail) => T): Promise<Result<T>> {
+  try {
+    const detail = await call();
+    applyDetail(detail);
+    return ok(value ? value(detail) : (undefined as T));
+  } catch (error) {
+    return fail(errorsOf(error));
   }
+}
+
+/** B3.1.1: create or edit a demand while it is a draft. Drafts need no verification (A-03). */
+export function saveDemand(draft: DemandDraft, code?: string): Promise<Result<string>> {
+  return procurementCall(() => (code ? buyerProcurementApi.update(code, draft) : buyerProcurementApi.create(draft)), (detail) => detail.demand.code);
+}
+
+/** B3.1.2: publish. Quantity, quality and criteria are frozen from here (FR-B3.1-07). */
+export function publishDemand(code: string, draft: PublishDraft): Promise<Result> {
+  const blocked = verificationBlock();
+  if (blocked) return Promise.resolve(fail(blocked));
+  return procurementCall(() => buyerProcurementApi.publish(code, draft));
+}
+
+/** B3.1.4: close early, with a reason. */
+export function closeDemandEarly(code: string, reason: string): Promise<Result> {
+  return procurementCall(() => buyerProcurementApi.close(code, reason));
+}
+
+/** FR-B3.1-21 (Could): reopen a closed demand with a new deadline. */
+export function reopenDemand(code: string, deadline: number, reason: string): Promise<Result> {
+  const blocked = verificationBlock();
+  if (blocked) return Promise.resolve(fail(blocked));
+  return procurementCall(() => buyerProcurementApi.reopen(code, deadline, reason));
+}
+
+/** FR-B3.1-08: cancel before AWARDED, with a reason; every proposal becomes NOT_SELECTED. */
+export function cancelDemand(code: string, reason: string): Promise<Result> {
+  return procurementCall(() => buyerProcurementApi.cancel(code, reason));
+}
+
+/** B3.1.5 step 1–2: open the evaluation; the server re-checks every proposal against its lot. */
+export function startEvaluation(code: string): Promise<Result> {
+  return procurementCall(() => buyerProcurementApi.startEvaluation(code));
+}
+
+export const pendingRound = (proposal: Proposal) => proposal.negotiations.find((round) => round.status === "PENDING");
+
+/** B3.1.6: the buyer proposes new terms on a proposal under review. */
+export function proposeTerms(proposalCode: string, input: { price?: number; quantity?: number; terms?: string; note?: string }): Promise<Result> {
+  const blocked = verificationBlock();
+  if (blocked) return Promise.resolve(fail(blocked));
+  return procurementCall(() => buyerProcurementApi.proposeTerms(proposalCode, input));
+}
+
+/** The buyer answers a supplier's counter. */
+export function answerCounter(proposalCode: string, answer: "ACCEPT" | "REJECT"): Promise<Result> {
+  const blocked = verificationBlock();
+  if (blocked) return Promise.resolve(fail(blocked));
+  return procurementCall(() => buyerProcurementApi.answerCounter(proposalCode, answer));
+}
+
+/** A counter from the buyer closes the supplier's round as COUNTERED and opens a new one. */
+export function counterSupplier(proposalCode: string, input: { price?: number; quantity?: number; terms?: string; note?: string }): Promise<Result> {
+  return procurementCall(() => buyerProcurementApi.counter(proposalCode, input));
+}
+
+export function withdrawTerms(proposalCode: string): Promise<Result> {
+  return procurementCall(() => buyerProcurementApi.withdrawTerms(proposalCode));
+}
+
+/**
+ * B3.1.6 steps 5–8: confirm the award. The server checks VAL17–19 and reserves every lot at once or none
+ * (NFR-B3.1-03). Also used to add proposals after a supplier declined (FR-B3.1-35).
+ */
+export function confirmAward(demandCode: string, proposalCodes: string[]): Promise<Result> {
+  const blocked = verificationBlock();
+  if (blocked) return Promise.resolve(fail(blocked));
+  if (proposalCodes.length === 0) return Promise.resolve(fail({ form: "Select at least one proposal." }));
+  return procurementCall(() => buyerProcurementApi.award(demandCode, proposalCodes));
 }
 
 // ── B3.2 Supplier-led auction ──────────────────────────────────────────────
@@ -869,9 +629,6 @@ function simulateSupplierMatchConfirmation(code: string, index: number) {
   });
 }
 
-function latestPrice(crop: string, grade: string, data = state) {
-  return data.prices.filter((price) => price.crop === crop && price.grade === grade).sort((a, b) => b.at - a.at)[0]?.price;
-}
 
 /** B3.3.4: snapshot at cut-off, run the engine, create match results, publish prices. */
 export function runMatchingSession(slot: SessionSlot) {
@@ -974,13 +731,12 @@ function tick() {
   const now = Date.now();
   const today = todayIso();
 
-  // B3.1.4: close submissions at the deadline.
-  for (const demand of state.demands) {
-    if (demand.status === "PUBLISHED" && demand.submissionDeadline && demand.submissionDeadline <= now) closeSubmissions(demand.code, "SYSTEM");
-  }
-  // B3.1.6-A5: no answer from the supplier in time counts as a decline.
-  for (const allocation of state.awardAllocations) {
-    if (allocation.status === "PENDING_SUPPLIER_CONFIRMATION" && allocation.deadline <= now) respondToAward(allocation.id, "DECLINE", "No answer before the confirmation deadline.");
+  // B3.1: the server closes demands at their deadline and lets unanswered awards lapse; while something is
+  // waiting on the other side, reload every 30 s so answers and deadlines show up.
+  const waiting = state.demands.some((item) => item.status === "PUBLISHED") || state.awardAllocations.some((item) => item.status === "PENDING_SUPPLIER_CONFIRMATION") || state.proposals.some((item) => pendingRound(item));
+  if (waiting && now - lastProcurementSync > 30_000) {
+    lastProcurementSync = now;
+    void syncProcurement().catch(() => undefined);
   }
   // B3.2: auctions start and end on time; allocations expire.
   for (const auction of state.auctions) {

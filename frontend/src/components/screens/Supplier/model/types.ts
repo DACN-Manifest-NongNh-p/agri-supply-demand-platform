@@ -220,6 +220,8 @@ export type MyProposal = {
   code: string;
   demandCode: string;
   lotCode: string;
+  /** The lot's id on the backend (sent with the proposal). */
+  lotId?: string;
   quantity: number;
   price: number;
   deliveryDate: string;
@@ -230,7 +232,7 @@ export type MyProposal = {
   rounds: Round[];
   history: HistoryEntry[];
   /** Set when the buyer confirmed an award with this proposal (FR-B3.1-34). */
-  award?: { quantity: number; price: number; deadline: number; status: "PENDING_SUPPLIER_CONFIRMATION" | "CONFIRMED" | "DECLINED"; reason?: string };
+  award?: { quantity: number; price: number; deadline: number; status: "PENDING_SUPPLIER_CONFIRMATION" | "CONFIRMED" | "DECLINED"; reason?: string; transactionCode?: string };
 };
 
 // ── B3.2 ────────────────────────────────────────────────────────────────────

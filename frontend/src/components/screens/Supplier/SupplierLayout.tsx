@@ -8,7 +8,7 @@ import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation, useUnreadCount } from "@/lib/messageStore";
 import { supplierApi } from "@/lib/verification/api";
 import { startFulfilmentClock } from "@/lib/fulfilmentStore";
-import { dismissNotice, pendingActions, syncVerification, SELF, startSupplierClock, useSupplierData } from "./model/store";
+import { dismissNotice, pendingActions, syncProcurement, syncVerification, SELF, startSupplierClock, useSupplierData } from "./model/store";
 import { SellingBanner } from "./ui";
 import { syncSupplierDetails } from "@/components/profile/verifiedDetails";
 import { useTxStatus } from "./labels";
@@ -46,6 +46,8 @@ export default function SupplierLayout() {
       syncVerification(server, serverAreas);
       syncSupplierDetails(server, serverAreas);
     });
+    // Demands and proposals (B3.1) live on the backend too.
+    void syncProcurement().catch(() => undefined);
     return () => {
       live = false;
     };

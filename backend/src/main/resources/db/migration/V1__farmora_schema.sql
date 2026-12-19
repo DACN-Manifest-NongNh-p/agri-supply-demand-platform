@@ -1323,6 +1323,8 @@ CREATE TRIGGER supply_lot_quantity_event_append_only BEFORE UPDATE OR DELETE ON 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- demand: Nhu cầu thu mua của Buyer
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE demand_code_seq;
+
 CREATE TABLE demand (
 	id                      uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID nhu cầu
 	code                    varchar(30)      NOT NULL,               -- Mã nhu cầu
@@ -1434,6 +1436,8 @@ CREATE TABLE demand_evaluation_criteria (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- supplier_proposal: Hồ sơ chào hàng của Supplier
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE supplier_proposal_code_seq;
+
 CREATE TABLE supplier_proposal (
 	id                  uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID hồ sơ
 	code                varchar(30)      NOT NULL,               -- Mã hồ sơ
@@ -1679,6 +1683,8 @@ CREATE TABLE award_allocation (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- auction: Phiên đấu giá do Supplier tổ chức
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE auction_code_seq;
+
 CREATE TABLE auction (
 	id                    uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID phiên đấu giá
 	code                  varchar(30)      NOT NULL,               -- Mã phiên đấu giá
@@ -1836,6 +1842,8 @@ CREATE TABLE auction_allocation (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- trade_order: Lệnh giao dịch (lớp cha của lệnh mua và lệnh bán)
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE trade_order_code_seq;
+
 CREATE TABLE trade_order (
 	id                    uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID lệnh
 	code                  varchar(30)      NOT NULL,               -- Mã lệnh
@@ -2103,6 +2111,8 @@ CREATE TRIGGER matching_session_order_append_only BEFORE UPDATE OR DELETE ON mat
 -- ---------------------------------------------------------------------------------------------------------------------
 -- match_result: Kết quả khớp giữa một lệnh mua và một lệnh bán (bất biến: chỉ thêm dòng)
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE match_result_code_seq;
+
 CREATE TABLE match_result (
 	id                  uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID kết quả khớp
 	code                varchar(30)      NOT NULL,                       -- Mã kết quả khớp
@@ -2155,6 +2165,8 @@ CREATE TRIGGER match_result_append_only BEFORE UPDATE OR DELETE ON match_result
 -- ---------------------------------------------------------------------------------------------------------------------
 -- trade_transaction: Giao dịch hình thành từ một trong ba cơ chế
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE trade_transaction_code_seq;
+
 CREATE TABLE trade_transaction (
 	id                    uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID giao dịch
 	code                  varchar(30)      NOT NULL,               -- Mã giao dịch
@@ -2216,6 +2228,8 @@ CREATE TABLE trade_transaction (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- term_sheet: Bảng điều khoản giao dịch
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE term_sheet_code_seq;
+
 CREATE TABLE term_sheet (
 	id                   uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID Term Sheet
 	code                 varchar(30)      NOT NULL,                         -- Mã Term Sheet
@@ -2316,6 +2330,8 @@ CREATE TRIGGER term_sheet_review_append_only BEFORE UPDATE OR DELETE ON term_she
 -- ---------------------------------------------------------------------------------------------------------------------
 -- contract: Hợp đồng
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE contract_code_seq;
+
 CREATE TABLE contract (
 	id                    uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID hợp đồng
 	code                  varchar(30)      NOT NULL,                           -- Mã hợp đồng
@@ -2392,6 +2408,8 @@ CREATE TABLE contract_signing (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- contract_amendment: Phụ lục sửa đổi hợp đồng
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE contract_amendment_code_seq;
+
 CREATE TABLE contract_amendment (
 	id           uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID phụ lục
 	code         varchar(30)      NOT NULL,                   -- Mã phụ lục
@@ -2428,6 +2446,8 @@ CREATE TABLE contract_amendment (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- transportation_plan: Kế hoạch vận chuyển
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE transportation_plan_code_seq;
+
 CREATE TABLE transportation_plan (
 	id                     uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID kế hoạch vận chuyển
 	code                   varchar(30)      NOT NULL,               -- Mã kế hoạch vận chuyển
@@ -2611,6 +2631,8 @@ CREATE TABLE capability_service_region (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- shipment_tracking: Theo dõi chuyến hàng
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE shipment_tracking_code_seq;
+
 CREATE TABLE shipment_tracking (
 	id                        uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID phiên theo dõi
 	code                      varchar(30)      NOT NULL,               -- Mã tham chiếu chuyến hàng
@@ -2683,6 +2705,8 @@ CREATE TRIGGER transportation_event_append_only BEFORE UPDATE OR DELETE ON trans
 -- ---------------------------------------------------------------------------------------------------------------------
 -- transportation_incident: Sự cố vận chuyển
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE transportation_incident_code_seq;
+
 CREATE TABLE transportation_incident (
 	id                   uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID sự cố
 	code                 varchar(30)      NOT NULL,               -- Mã sự cố
@@ -2794,6 +2818,8 @@ CREATE TABLE acceptance_criteria (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- delivery_record: Lần giao nhận hàng
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE delivery_record_code_seq;
+
 CREATE TABLE delivery_record (
 	id                   uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID lần giao nhận
 	code                 varchar(30)      NOT NULL,                           -- Mã lần giao nhận
@@ -2837,6 +2863,8 @@ CREATE TABLE delivery_record (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- acceptance_record: Bản ghi nghiệm thu
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE acceptance_record_code_seq;
+
 CREATE TABLE acceptance_record (
 	id                 uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID bản ghi nghiệm thu
 	code               varchar(30)      NOT NULL,               -- Mã bản ghi nghiệm thu
@@ -2878,6 +2906,8 @@ CREATE TABLE acceptance_record (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- delivery_discrepancy: Sai lệch khi nghiệm thu
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE delivery_discrepancy_code_seq;
+
 CREATE TABLE delivery_discrepancy (
 	id                       uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID sai lệch
 	code                     varchar(30)      NOT NULL,               -- Mã sai lệch
@@ -2966,6 +2996,8 @@ CREATE TABLE delivery_evidence (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- settlement: Bản đối soát giá trị giao dịch
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE settlement_code_seq;
+
 CREATE TABLE settlement (
 	id                      uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID bản đối soát
 	code                    varchar(30)      NOT NULL,               -- Mã bản đối soát
@@ -3048,6 +3080,8 @@ CREATE TABLE settlement_adjustment (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- payment_obligation: Nghĩa vụ thanh toán theo đợt
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE payment_obligation_code_seq;
+
 CREATE TABLE payment_obligation (
 	id                 uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID nghĩa vụ thanh toán
 	code               varchar(30)      NOT NULL,               -- Mã nghĩa vụ thanh toán
@@ -3093,6 +3127,8 @@ CREATE TABLE payment_obligation (
 -- ---------------------------------------------------------------------------------------------------------------------
 -- payment_record: Lần thanh toán Buyer khai báo
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE SEQUENCE payment_record_code_seq;
+
 CREATE TABLE payment_record (
 	id                    uuid             NOT NULL DEFAULT gen_random_uuid(), -- ID bản ghi thanh toán
 	code                  varchar(30)      NOT NULL,                       -- Mã bản ghi thanh toán

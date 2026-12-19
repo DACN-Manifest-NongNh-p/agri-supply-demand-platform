@@ -22,10 +22,10 @@ export function PublishPanel({ demand }: { demand: Demand }) {
   const [errors, setErrors] = useState<Errors>({});
   const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
 
-  const publish = () => {
+  const publish = async () => {
     const criteria = useCriteria ? (Object.keys(weights) as CriteriaType[]).filter((type) => weights[type] > 0).map((type) => ({ type, weight: weights[type] })) : [];
     // A weight left at 0 is dropped; the rest must still add up to 100.
-    const result = publishDemand(demand.code, { title, description, scope, submissionDeadline: fromLocalInput(deadline), criteria });
+    const result = await publishDemand(demand.code, { title, description, scope, submissionDeadline: fromLocalInput(deadline), criteria });
     setErrors(result.ok ? {} : result.errors);
   };
 

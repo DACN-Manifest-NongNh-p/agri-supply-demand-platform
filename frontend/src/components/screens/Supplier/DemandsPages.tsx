@@ -13,8 +13,6 @@ import {
   answerRound,
   counterRound,
   DELIVERY_METHODS,
-  lotAvailable,
-  lotTradable,
   submitProposal,
   useSupplierData,
   withdrawProposal,
@@ -23,11 +21,14 @@ import {
 import type { MyProposal, OpenDemand } from "./model/types";
 import { FormProblem, SellingGate } from "./ui";
 import { proposalState } from "./labels";
+import { lotApi } from "@/lib/supply/api";
+import { useResource } from "@/lib/verification/api";
 
 export function DemandsPage() {
   const data = useSupplierData();
   const mine = (code: string) => data.proposals.find((item) => item.demandCode === code && item.status !== "WITHDRAWN");
-  const crops = new Set(data.lots.filter(lotTradable).map((lot) => lot.crop));
+  const mineLots = useResource(() => lotApi.list(), []);
+  const crops = new Set((mineLots.data ?? []).filter((lot) => lot.offering).map((lot) => lot.productName));
   return (
     <main className="ph-main bf-page">
       <PageHead
@@ -137,34 +138,38 @@ export function DemandDetailPage() {
 }
 
 function ProposalForm({ demand, proposal }: { demand: OpenDemand; proposal?: MyProposal }) {
-  const data = useSupplierData();
-  const lots = data.lots.filter((lot) => lotTradable(lot) && lot.crop === demand.crop);
-  const [draft, setDraft] = useState<ProposalDraft>(proposal ? { lotCode: proposal.lotCode, quantity: proposal.quantity, price: proposal.price, deliveryDate: proposal.deliveryDate, deliveryMethod: proposal.deliveryMethod, terms: proposal.terms } : { lotCode: lots[0]?.code ?? "", quantity: 0, price: 0, deliveryDate: demand.deliveryFrom, deliveryMethod: "SUPPLIER_DELIVERY", terms: "" });
+  // The supplier's own lots of this product that are on offer, from the backend.
+  const mine = useResource(() => lotApi.list(), []);
+  const lots = (mine.data ?? []).filter((lot) => lot.offering && lot.productName === demand.crop && (!demand.variety || lot.varietyName === demand.variety));
+  const [draft, setDraft] = useState<ProposalDraft>(proposal ? { lotId: proposal.lotId ?? "", quantity: proposal.quantity, price: proposal.price, deliveryDate: proposal.deliveryDate, deliveryMethod: proposal.deliveryMethod, terms: proposal.terms } : { lotId: "", quantity: 0, price: 0, deliveryDate: demand.deliveryFrom, deliveryMethod: "SUPPLIER_DELIVERY", terms: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const set = <K extends keyof ProposalDraft>(key: K, value: ProposalDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const lot = data.lots.find((item) => item.code === draft.lotCode);
+  const lot = lots.find((item) => item.id === draft.lotId);
   return (
     <form
       className="ph-card bf-section lc-form"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-        const result = submitProposal(demand.code, draft);
+        setBusy(true);
+        const result = await submitProposal(demand.code, draft);
+        setBusy(false);
         setErrors(result.ok ? {} : result.errors);
         setSent(result.ok);
       }}
     >
       <h2>{proposal ? "Edit your proposal" : "Your proposal"}</h2>
       <SellingGate />
-      {lots.length === 0 && <p className="bf-callout bf-callout--warn">You have no published {demand.crop.toLowerCase()} lot with free kilograms.</p>}
+      {mine.data && lots.length === 0 && <p className="bf-callout bf-callout--warn">You have no published {demand.crop.toLowerCase()}{demand.variety ? ` (${demand.variety})` : ""} lot with free kilograms.</p>}
       <div className="bf-grid">
         <Field label="From lot" error={errors.lotCode}>
-          <select value={draft.lotCode} onChange={(e) => set("lotCode", e.target.value)}>
+          <select value={draft.lotId} onChange={(e) => set("lotId", e.target.value)}>
             <option value="">Choose…</option>
-            {lots.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.variety} · Grade {item.grade} · {kg(lotAvailable(item))} free</option>)}
+            {lots.map((item) => <option key={item.id} value={item.id}>{item.lotCode} · {item.varietyName}{item.gradeName ? ` · ${item.gradeName}` : ""} · {kg(Number(item.availableQuantity))} free</option>)}
           </select>
         </Field>
-        <Field label="Quantity (kg)" error={errors.quantity} hint={lot ? `${kg(lotAvailable(lot))} free · buyer asks ${kg(demand.quantity)}` : undefined}>
+        <Field label="Quantity (kg)" error={errors.quantity} hint={lot ? `${kg(Number(lot.availableQuantity))} free · buyer asks ${kg(demand.quantity)}` : undefined}>
           <input type="number" min={0} value={draft.quantity || ""} onChange={(e) => set("quantity", Number(e.target.value))} />
         </Field>
         <Field label="Price (₫/kg)" error={errors.price}>
@@ -185,8 +190,8 @@ function ProposalForm({ demand, proposal }: { demand: OpenDemand; proposal?: MyP
       <FormProblem errors={errors} />
       <div className="bf-actions">
         {sent && <span className="ph-muted">Saved. You can edit it until the deadline.</span>}
-        <button type="submit" className="ph-btn ph-btn--primary">
-          {proposal ? "Save changes" : "Submit proposal"}
+        <button type="submit" className="ph-btn ph-btn--primary" disabled={busy}>
+          {busy ? "Sending…" : proposal ? "Save changes" : "Submit proposal"}
         </button>
       </div>
     </form>
@@ -200,7 +205,7 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
   const [counter, setCounter] = useState<{ price: number; quantity: number; note: string } | null>(null);
   const state = proposalState(proposal);
   const round = proposal.rounds.at(-1);
-  const result = (r: { ok: boolean; errors?: Record<string, string> }) => setErrors(r.ok ? {} : r.errors ?? {});
+  const result = (call: Promise<{ ok: boolean; errors?: Record<string, string> }>) => void call.then((r) => setErrors(r.ok ? {} : r.errors ?? {}));
   if (editing) return <ProposalForm demand={demand} proposal={proposal} />;
   return (
     <>
@@ -211,7 +216,7 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
         </header>
         <Facts
           items={[
-            ["Lot", <Link key="l" to={`/supplier/lots/${proposal.lotCode}`}>{proposal.lotCode}</Link>],
+            ["Lot", <Link key="l" to={`/supplier/lots/${proposal.lotId ?? proposal.lotCode}`}>{proposal.lotCode}</Link>],
             ["Quantity", kg(proposal.quantity)],
             ["Price", perKg(proposal.price)],
             ["Delivery", `${formatDate(proposal.deliveryDate)} · ${DELIVERY_METHODS.find((item) => item.value === proposal.deliveryMethod)?.label}`],
@@ -287,10 +292,10 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
           {counter && (
             <form
               className="lc-form lc-inset"
-              onSubmit={(event) => {
+              onSubmit={async (event) => {
                 event.preventDefault();
-                const r = counterRound(proposal.code, { price: counter.price, quantity: counter.quantity, note: counter.note || undefined });
-                result(r);
+                const r = await counterRound(proposal.code, { price: counter.price, quantity: counter.quantity, note: counter.note || undefined });
+                setErrors(r.ok ? {} : r.errors);
                 if (r.ok) setCounter(null);
               }}
             >
@@ -325,8 +330,8 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
         confirmLabel="Decline"
         danger
         onClose={() => setDeclining(false)}
-        onConfirm={(reason) => {
-          const r = answerAward(proposal.code, "DECLINE", reason);
+        onConfirm={async (reason) => {
+          const r = await answerAward(proposal.code, "DECLINE", reason);
           return r.ok ? null : r.errors;
         }}
       />

@@ -152,7 +152,7 @@ export function ReasonDialog({
   text: string;
   confirmLabel: string;
   danger?: boolean;
-  onConfirm: (reason: string) => Errors | null;
+  onConfirm: (reason: string) => Errors | null | Promise<Errors | null>;
   onClose: () => void;
   extra?: ReactNode;
   /** A plain confirmation, for actions the BRD does not require a reason for. */
@@ -179,9 +179,10 @@ export function ReasonDialog({
         method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
-          const result = onConfirm(reason);
-          if (result) setErrors(result);
-          else onClose();
+          void Promise.resolve(onConfirm(reason)).then((result) => {
+            if (result) setErrors(result);
+            else onClose();
+          });
         }}
       >
         <div className="ph-form-dialog-head">
