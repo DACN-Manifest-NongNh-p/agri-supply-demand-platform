@@ -14,7 +14,7 @@ for all of them: `Test@1234`.
 | `buyer.locked` | BUYER | Disabled account |
 | `pending.norole` | none | Registered as a buyer but holds no role |
 
-Accounts with sample profiles (rows in [`backend/src/main/resources/db/seed/R__demo_data.sql`](../../../backend/src/main/resources/db/seed/R__demo_data.sql), loaded by Flyway):
+Accounts with sample profiles (rows in the [`backend/src/main/resources/db/seed/R__seed_*.sql`](../../../backend/src/main/resources/db/seed/) files, loaded by Flyway):
 
 | Username | Role | Profile | Verification |
 | --- | --- | --- | --- |
