@@ -184,7 +184,7 @@ Staff accounts never go through the public registration form. They sign in on th
 
 ### Pre-provisioned admin account
 
-The realm import creates one application admin for local development:
+One application admin for local development, created with the commands below:
 
 | Field | Value |
 | --- | --- |

@@ -1,6 +1,12 @@
 # Farmora: Agri Supply-Demand Platform
 
-Farmora connects farm **supply** (batches declared by producers and cooperatives) with **demand** (orders posted by buyers such as supermarkets and kitchens). It accounts for harvest time, shelf life, distance and the cold chain. The system matches supply and demand automatically. Coordinators handle the exceptions, and logistics providers carry the goods.
+Farmora is a B2B platform that connects agricultural **supply** (supply lots from verified suppliers: farm households, cooperatives, businesses) with **demand** (businesses that buy produce).
+
+- Buyers and suppliers trade through three mechanisms: buyer-led procurement, supplier-led auction, or order matching by session.
+- Every confirmed result becomes a transaction. It is followed through term sheet, contract, transportation, acceptance, settlement and payment tracking.
+- Coordinators verify the parties, follow the transactions and handle the cases.
+
+The business flows B0–B8 are specified in the BRDs (`docs/analysis` of the Farmora documentation).
 
 This README is the handover entry point:
 
@@ -15,35 +21,43 @@ This README is the handover entry point:
 | Part | State |
 | --- | --- |
 | Sign-up, login, password reset, role-based routing | **Real**: Keycloak (realm `agri-platform`) |
-| Admin area: page text, announcements, operating rules, product catalog | **Real**: Spring Boot API + PostgreSQL |
-| User table (`app_user`): recorded at sign-in, synced from Keycloak | **Real**: API + PostgreSQL |
-| Producer, buyer, coordinator, logistics areas: batches, demands, matching, holds, orders, deliveries, fleet, temperature | **UI prototypes on demo data in the browser**. Nothing is saved, and the areas do not share state. |
-
-The next big step is moving batches, demands and matching into the database. See [Next steps](#next-steps).
+| Admin area: page text, announcements, operating rules, product catalog, users | **Real**: Spring Boot API + PostgreSQL |
+| Verification of suppliers, production areas and buyers (B0, B0-Buyer), with documents, coordinator decisions and history | **Real**: API + PostgreSQL |
+| Production plans (B1), supply lots (B2), the lot market, server notices | **Real**: API + PostgreSQL |
+| Demands, auctions, buy and sell orders, matching sessions (B3), transactions B4–B8, cases | **UI on demo data in the browser**, kept in localStorage and shared between tabs of one browser |
+| Assistant chat, page actions and voice input | **Real** when the API and the AI service are running |
 
 ## Roles
 
 | Role | How you get it | Lands on | Does |
 | --- | --- | --- | --- |
-| Producer | Sign-up (account type) | `/producer` | Declares batches, accepts matches, confirms orders |
-| Buyer | Sign-up | `/buyer` | Posts demands, reserves supply, tracks deliveries |
-| Logistics provider | Sign-up | `/logistics` | Declares fleet and capacity, accepts transport orders, reports trip status and incidents |
-| Coordinator | Granted by an admin in Keycloak | `/coordinator` | Monitors exceptions, approves cases that need a person, handles incidents |
+| Supplier | Sign-up (account type) | `/supplier` | Gets verified with production areas, plans production, creates supply lots, sells through proposals, auctions or sell orders, completes term sheets, confirms payments received |
+| Buyer | Sign-up (account type) | `/buyer` | Gets verified, buys through demands, auction bids or buy orders, confirms contracts, records acceptance and payments |
+| Coordinator | Granted by an admin in Keycloak | `/coordinator` | Verifies suppliers, production areas and buyers; monitors sessions and transactions; keeps the logistics directory; handles cases |
 | Admin | Granted by an admin in Keycloak | `/admin` | Changes site text, announcements, rules and products; sees all users |
 
-Pre-provisioned admin: **`farmora.admin` / `Admin@123`**. The password is temporary, and Keycloak asks for a new one at the first login. The Keycloak console itself (`http://localhost:8081`) uses `admin` / `admin` from `.env`.
+Logistics partners have no account: they are entries in the coordinator's directory. Old `/producer/*` links redirect to `/supplier`.
+
+Accounts:
+- **Demo accounts** from the realm import: `farmora.supplier` / `Supplier@123`, `farmora.buyer` / `Buyer@123`, `farmora.coordinator` / `Coordinator@123`.
+- **Admin account**: created with the commands in [docs/auth](docs/auth/README.md#pre-provisioned-admin-account).
+- **Test accounts** matching the backend's demo verification data: [docker/keycloak/seed](docker/keycloak/seed/README.md) (password `Test@1234`).
+- **Keycloak console** (`http://localhost:8081`): `admin` / `admin` from `.env`.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     U[Browser] -->|"React SPA :5173"| FE[frontend/]
-    FE -->|"login (OIDC + PKCE)"| KC[Keycloak :8081<br/>realm agri-platform]
+    FE -->|"login (OIDC + PKCE)"| KC[Keycloak :8081<br/>docker/keycloak]
     FE -->|"REST + Bearer JWT"| API[Spring Boot API :8082<br/>backend/]
     API -->|"validates JWT"| KC
     API -->|"Admin API, read-only<br/>(farmora-api service account)"| KC
-    KC --- KDB[(keycloak-db<br/>PostgreSQL, Docker)]
-    API --- ADB[(app database<br/>PostgreSQL: app-db :5433 or Neon)]
+    API -->|"chat, page actions, voice"| AI[AI service :8000<br/>ai/]
+    AI -->|"GET /api/public/site"| API
+    AI --- ES[(Elasticsearch :9200)]
+    KC --- KDB[(keycloak-db<br/>PostgreSQL)]
+    API --- ADB[(app database<br/>app-db :5433 or Neon)]
 ```
 
 | Layer | Stack | Folder |
@@ -51,15 +65,18 @@ flowchart LR
 | Frontend | React 19, Vite 8, TypeScript, React Router 7, keycloak-js | `frontend/` |
 | API | Spring Boot 3.5 (Java 21), OAuth2 resource server, Spring Data JPA, Flyway | `backend/` |
 | Identity | Keycloak 26 with the Farmora login theme and a role-assigner extension | `docker/keycloak/` |
-| App database | PostgreSQL 16: local `app-db` container, or a shared Neon project | `backend/src/main/resources/db/migration/` |
+| App database | PostgreSQL 16: local `app-db` container, or a shared Neon project | `backend/src/main/resources/db/` |
+| Assistant | FastAPI, Elasticsearch, Gemini, local Whisper for voice input | `ai/`, policies in `docs/policy/` |
 
 Some rules hold across all layers:
 
 - The API trusts **only the token** for who the user is (`sub`, `preferred_username`, realm roles). It never trusts ids sent in a request body.
 - `/api/public/**` is open.
 - `/api/admin/**` needs `ROLE_ADMIN`, checked twice: in `SecurityConfig` and with `@PreAuthorize`.
+- `/api/supplier/**`, `/api/buyer/**` and `/api/coordinator/**` need the matching role.
 - Every other `/api/**` needs a valid token.
 - Errors come back as problem details with a readable `detail`.
+- The browser never calls the AI service; `/api/assistant/**` proxies it with authentication and rate limiting.
 
 ## Run it locally
 
@@ -67,14 +84,12 @@ You need Docker Desktop, JDK 21, Maven 3.9+ and Node 20.19+ (or 22.12+). The ful
 
 ```powershell
 # 1. Config
-Copy-Item .env.example .env
+Copy-Item .env.example .env                       # add GEMINI_API_KEY for the assistant
 Copy-Item frontend/.env.example frontend/.env.local
-Copy-Item backend/.env.example backend/.env     # leave commented to use the local app-db
+Copy-Item backend/.env.example backend/.env       # leave the APP_DB_* lines commented to use the local app-db
 
-# 2. Keycloak + PostgreSQL
+# 2. Keycloak, PostgreSQL, Elasticsearch and the AI service
 docker compose up -d --build
-#    first time only: apply the account-type field and, for an older realm, the farmora-api client
-#    (commands in docs/setup, "Apply the registration account-type field" and "Create the user-sync client")
 
 # 3. API (from backend/)
 mvn spring-boot:run
@@ -84,13 +99,18 @@ npm install
 npm run dev
 ```
 
+**Coming from the earlier version of this repository:** the Flyway migrations and the realm import were rebuilt for the BRD roles. Reset the local data once with `docker compose down -v` before step 2. This deletes the local Keycloak users and the app database.
+
 | URL | What |
 | --- | --- |
 | http://localhost:5173 | The app |
 | http://localhost:8082/api/health | API health |
 | http://localhost:8081 | Keycloak (its root opens the *master* console; that is normal) |
+| http://localhost:8000/health | AI service health |
 
-Checks: `mvn -q -f backend/pom.xml test`, then `npm run lint` and `npm run build` in `frontend/`.
+`docker compose --profile app up -d --build` also builds and starts the API (`api`) and the production frontend (`web`, nginx) in containers.
+
+Checks: `mvn -q -f backend/pom.xml test`, then `npm run lint`, `npm run build` and `npm test` in `frontend/`.
 
 ## Database
 
@@ -115,103 +135,55 @@ The API reads `APP_DB_URL`, `APP_DB_USER` and `APP_DB_PASSWORD` from `backend/.e
 
 ### Tables today
 
-```mermaid
-erDiagram
-    app_user {
-        varchar keycloak_id PK "token sub"
-        varchar username
-        varchar email
-        varchar first_name
-        varchar last_name
-        boolean email_verified
-        varchar account_type "BUYER | PRODUCER | LOGISTICS"
-        varchar roles "CSV of Farmora roles"
-        boolean enabled
-        timestamptz registered_at
-        timestamptz first_seen_at "null until first visit"
-        timestamptz last_seen_at
-        timestamptz synced_at
-    }
-    product {
-        bigserial id PK
-        varchar name UK
-        varchar name_vi
-        varchar category "FRUIT | VEGETABLE | OTHER"
-        boolean cold_chain
-        boolean active
-        integer sort_order
-    }
-    announcement {
-        bigserial id PK
-        varchar message
-        varchar tone "INFO | WARNING | URGENT"
-        varchar audiences "CSV"
-        timestamptz starts_at
-        timestamptz ends_at
-        boolean active
-    }
-    platform_setting {
-        varchar setting_key PK
-        numeric setting_value
-    }
-    site_content {
-        varchar content_key PK
-        text content_value
-    }
-```
-
-| Table | Purpose | Written by |
+| Group | Tables | Written by |
 | --- | --- | --- |
-| `app_user` | Everyone with a Farmora account. Keyed by the **Keycloak id**, which stays the same if a username changes. No passwords. | `GET /api/me` at each sign-in; `POST /api/admin/users/sync` (Keycloak Admin API) |
-| `product` | Product catalog used in demand and batch forms and sheet imports. Seeded with 11 fruits. Products are switched off, never deleted. | Admin → Products |
-| `announcement` | Messages from the admin, shown under the bell (on a banner for producers and the public site), with audience and time window | Admin → Announcements |
-| `platform_setting` | Operating rules that differ from the default: auto-match score, sign-off kg, hold hours, cold-chain range… | Admin → Operating rules |
-| `site_content` | Landing-page text that differs from the default | Admin → Site content |
+| Users | `app_user`: everyone with a Farmora account, keyed by the **Keycloak id**, with phone. No passwords. | `GET /api/me` at each sign-in; `POST /api/admin/users/sync` |
+| Site configuration | `site_content`, `announcement`, `platform_setting` | Admin pages |
+| M02 catalogs | `product`, `crop_category`, `measurement_unit`, `variety`, `quality_standard`, `product_standard`, `quality_grade`, `quality_attribute`, `delivery_zone`, `product_zone` | Migrations (seed); Admin → Products |
+| M03 supplier | `supplier`, `production_area`, `production_area_crop`, `verification_document`, `verification_record` (+ `_document`) | `/api/supplier/**`, `/api/coordinator/verification/**` |
+| M04 buyer | `buyer`, `buyer_procurement_category`, `buyer_preferred_region`, `buyer_verification_document`, `buyer_verification_record` (+ `_document`) | `/api/buyer/**`, `/api/coordinator/verification/**` |
+| Verification history | `coordinator`, `verification_event` | Verification services |
+| Supply | `production_plan`, `production_plan_change`, `supply_lot` with `_quality`, `_standard`, `_evidence`, `_terms`, `_version`, `_quantity_event` | `/api/supplier/plans`, `/api/supplier/lots`, lot expiry job |
+| Notices | `notification` | Supply and verification services; `/api/notifications` |
 
-The configuration tables, along with the `updated_by` / `updated_at` columns they also carry, are described in [docs/admin](docs/admin/README.md#database).
-
-Two design rules:
+Three design rules:
 
 - `platform_setting` and `site_content` store **only overrides**. The defaults live in code (`PlatformRule.java`, `siteContent.ts`), so "restore default" deletes the row.
-- `app_user` is the anchor for every future business table: anything owned by a person references `app_user.keycloak_id`.
+- `app_user` is the anchor for every business table: anything owned by a person references `app_user.keycloak_id`.
+- Decision records and the verification history are append-only: database triggers refuse UPDATE and DELETE on them. Evidence files are kept on disk (`APP_STORAGE_DIR`), not in the database.
+
+Details: [docs/admin](docs/admin/README.md#database) and [backend/README.md](backend/README.md#database).
 
 ### Migrations
 
-Flyway applies the files in `backend/src/main/resources/db/migration/` when the API starts. Hibernate only checks the schema (`ddl-auto: validate`).
+Flyway applies `backend/src/main/resources/db/migration/` when the API starts, then the local demo data in `db/seed/` (leave it out in production with `FLYWAY_LOCATIONS=classpath:db/migration`). Hibernate only checks the schema (`ddl-auto: validate`).
 
 | Version | File | Adds |
 | --- | --- | --- |
-| V1 | `V1__site_configuration.sql` | `site_content`, `announcement`, `platform_setting`, `product` (+ seed) |
-| V2 | `V2__app_user.sql` | `app_user` |
-| V3 | `V3__app_user_keycloak_sync.sql` | Optional visit times; `enabled`, `registered_at`, `synced_at` |
+| V1 | `V1__core.sql` | `app_user`, site configuration, `product` and the M02 catalogs (+ seed) |
+| V2 | `V2__entity_verification.sql` | Supplier identity and production areas, buyer profile, decision records and history |
+| V3 | `V3__declared_documents.sql` | Documents declared as typed fields |
+| V4 | `V4__area_essentials.sql` | Areas verified on their essentials; the crop calendar moves to planning |
+| V5 | `V5__supply_management.sql` | Production plans, supply lots, notifications |
 
-Change the schema only with a **new** `V4__….sql`. Never edit an applied file: Flyway checksums them, and the API refuses to start. Never alter tables by hand on Neon either; the entity check fails at start-up. To try a migration safely, create a Neon branch and point `backend/.env` at it.
-
-### Planned business tables
-
-These are not built yet. The role areas still run on demo data.
-
-| Table | For |
-| --- | --- |
-| `organization` | A producer's cooperative, a buyer's company or a logistics company: name, tax code, address, logo URL (images go to object storage, not the database). Owner → `app_user`. |
-| `delivery_point` | A buyer's delivery addresses |
-| `batch` | Supply: product, kg, harvest date, shelf life, location, price |
-| `demand` | Need: product, kg, deadline, delivery point, price range |
-| `match` / `hold` | System-proposed pairing, with score and reasons; reservations with expiry |
-| `transport_order`, `trip`, `vehicle`, `temperature_reading` | Logistics and the cold chain |
+Change the schema only with a **new** `V6__….sql`. Never edit an applied file: Flyway checksums them, and the API refuses to start. Never alter tables by hand on Neon either; the entity check fails at start-up. To try a migration safely, create a Neon branch and point `backend/.env` at it.
 
 ## Repository map
 
 | Path | Contents |
 | --- | --- |
-| `frontend/src/components/screens/<Area>/` | One folder per area (Producer, Buyer, Coordinator, Logistics, Admin, LandingPage, Auth): pages, `sections/`, `data/` (demo data and logic), `styles/` |
-| `frontend/src/lib/` | `keycloak.ts` (login, roles), `api.ts` (API calls), `site.ts` / `siteContent.ts` (admin configuration with defaults), `spreadsheet.ts` (Excel/CSV import) |
-| `frontend/src/components/notifications/` | Notification bell and announcement banner, shared by all areas |
-| `backend/src/main/java/com/agrisupply/platform/` | `config/` (security, role mapping), `controller/`, `service/`, `domain/` (entities), `repository/`, `dto/` |
-| `backend/src/main/resources/` | `application.yml`, Flyway migrations |
-| `docker/keycloak/` | Realm import, user profile, login theme, role-assigner extension |
-| `compose.yml` | `keycloak-db`, `keycloak`, `app-db` |
-| `docs/` | Handover documentation (below) |
+| `frontend/src/components/screens/<Area>/` | One folder per area (Supplier, Buyer, Coordinator, Admin, LandingPage, Auth): pages, `sections/`, `model/` or `data/` (demo data and rules), `styles/` |
+| `frontend/src/components/workspace/` | `AreaTopBar`: the top bar of the supplier and buyer areas, with menus for groups of pages |
+| `frontend/src/components/lifecycle/` | Transaction lifecycle, term sheet and contract pages (B4–B8) |
+| `frontend/src/components/chatbot/` | Assistant chat, page actions and voice input |
+| `frontend/src/lib/` | `keycloak.ts` (login, roles), `api.ts` (API calls), `verification/` and `supply/` (API clients), `fulfilmentStore.ts` (shared demo state of transactions), `site.ts` / `siteContent.ts` (admin configuration with defaults) |
+| `backend/src/main/java/com/agrisupply/platform/` | `config/` (security, role mapping), `controller/`, `service/`, `domain/`, `repository/`, `dto/`, `exception/` |
+| `backend/src/main/resources/` | `application.yml`, Flyway migrations, demo seed |
+| `ai/` | AI service: ingest, retrieval, Gemini agent, speech to text, evaluation |
+| `docker/keycloak/` | Realm import, user profile, login theme, role-assigner extension, test accounts |
+| `docker/elasticsearch/` | Elasticsearch image with the `analysis-icu` plugin |
+| `compose.yml` | `keycloak-db`, `keycloak`, `app-db`, `elasticsearch`, `ai`; `api` and `web` with profile `app`; `kibana` with profile `dev` |
+| `docs/` | Handover documentation (below) and `docs/policy/`, the policies the assistant answers from |
 
 ## Documentation
 
@@ -221,12 +193,18 @@ These are not built yet. The role areas still run on demo data.
 | [Local setup](docs/setup/README.md) | Running everything, ports, Keycloak first-time steps, Neon, troubleshooting |
 | [Authentication](docs/auth/README.md) | Keycloak, tokens, role routing, the role-assigner extension |
 | [Admin area](docs/admin/README.md) | Admin pages, the API, the database in detail, the user sync |
-| [Producer](docs/producer/README.md) · [Buyer](docs/buyer/README.md) · [Coordinator](docs/coordinator/README.md) · [Logistics](docs/logistics/README.md) | Each role's screens and flow |
+| [Supplier](docs/supplier/README.md) · [Buyer](docs/buyer/README.md) · [Coordinator](docs/coordinator/README.md) | Each role's screens and flow |
+| [AI service](ai/README.md) · [Policies](docs/policy/README.md) | The assistant, its knowledge base and how to write a policy |
+| [Backend](backend/README.md) | Endpoints, migrations, package layout |
 
 ## Next steps
 
-1. **Core data in the database.** Migrations and APIs for `organization`, `batch` and `demand`. Then switch the producer and buyer areas from demo data to the API, so the roles finally share state.
-2. **Matching on the server.** Matching is the core feature: score supply against demand on the API and store the score and its reasons with each match. Holds and approvals follow from there.
-3. **Orders, logistics and temperature** on the same model.
-4. **Shared environments.** One Keycloak for the whole team; today each person's local Keycloak feeds the shared Neon `app_user` table. A hosted frontend and API.
-5. Smaller items: a bell for producers, history and undo for admin changes, a scheduled user sync, and marking users deleted in Keycloak.
+1. **Trading in the database.** Tables and APIs for demands and proposals, auctions and bids, buy and sell orders (B3), then switch the supplier and buyer areas from demo stores to the API.
+2. **Matching on the server.** Sessions at the configured times, uniform clearing price per group, price–time priority, match results with their confirmation deadline.
+3. **Transactions B4–B8** on the same model: term sheet, contract, transportation plan and tracking, acceptance, settlement and payment records.
+4. **Shared environments.** One Keycloak for the whole team, a hosted frontend and API.
+5. Smaller items:
+   - a new evaluation set for the assistant (`ai/eval/questions.jsonl` was written for the earlier policies);
+   - dark mode for the verification pages;
+   - the remaining lint errors in the verification pages;
+   - a scheduled user sync.

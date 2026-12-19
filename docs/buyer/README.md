@@ -2,9 +2,9 @@
 
 How this role fits into the whole system, and the demo order for all roles: [system flow and demo script](../system/README.md).
 
-Access: all `/buyer` routes require the Keycloak `BUYER` role, and buyers land on `/buyer` after login (see [auth docs](../auth/README.md#frontend-routing-by-role)).
+Access: all `/buyer` routes require the Keycloak `BUYER` role, and buyers land on `/buyer` after login (see [auth](../auth/README.md#frontend-routing-by-role)).
 
-The buyer area follows the Farmora BRDs in `farmora_docs/analysis`:
+The buyer area follows the Farmora BRDs in `docs/analysis`:
 
 | BRD | Scope | Pages |
 |---|---|---|
@@ -13,13 +13,23 @@ The buyer area follows the Farmora BRDs in `farmora_docs/analysis`:
 | 3.3 B3.3 | Agricultural Order Matching (main channel) | `/buyer/orders` |
 | 3.1 B3.1 | Buyer-led Procurement | `/buyer/demands` |
 | 3.2 B3.2 | Supplier-led Auction | `/buyer/auctions` |
+| 4–8 B4–B8 | Term sheet, contract, transportation, tracking, acceptance, settlement | `/buyer/transactions/:code`, `/buyer/term-sheets`, `/buyer/contracts` |
 
-> **Status:** UI on demo data. All buyer state lives in `frontend/src/components/screens/Buyer/model/store.ts` (seeded from `model/seed.ts`). Suppliers, the coordinator and the matching engine are simulated in the browser, and nothing is persisted. The rules in `model/` are the ones the backend should implement.
+> **Status:**
+> - **Business verification (B0-Buyer) and the supply market are real.** They are saved and read through the API (`/api/buyer/**`, `/api/market/lots`), and the coordinator decides verification in `/coordinator/verification/profiles`.
+> - **Buy orders, demands, auctions and transactions run on demo data in the browser.** This state lives in `src/components/screens/Buyer/model/store.ts` (seeded from `model/seed.ts`) and is kept in localStorage (`farmora.buyer.v1`). **Reset demo data** in the profile menu clears it.
+> - The B4–B8 lifecycle of every transaction lives in `lib/fulfilmentStore.ts`, shared with the supplier and coordinator areas. Other suppliers and the matching engine are simulated. The rules in `model/` are the ones the backend should implement.
+
+## Navigation
+
+One top bar: **Home** · **Market ▾** (supply lots, price board) · **Trading ▾** (buy orders, demands, auctions) · **Transactions ▾** (all transactions, term sheets, contracts) · **Messages**. A red count on Trading shows the decisions waiting. Business profile and delivery points are in the account menu.
+
+Under the bar: the admin's announcements, a reminder to complete the profile, and the verification banner until the business is verified.
 
 ## Core rules
 
 - **The buyer chooses the mechanism** (BR-B3-01). There are three: buy orders, demands and auction bids. Nothing is bought straight off a lot: there is no reserve, no lock and no cart.
-- **No payment on Farmora** (BR-B3-07). There is no deposit and no checkout. A confirmed result becomes a **Transaction**, which then goes through term sheet → contract → fulfilment → delivery. Payment follows the contract, outside Farmora.
+- **No payment on Farmora** (BR-B3-07). There is no deposit and no checkout. A confirmed result becomes a **Transaction**, which then goes through term sheet → contract → transportation plan → tracking → delivery and acceptance → settlement and payment (B4–B8). Payment follows the contract, outside Farmora: the buyer records each payment and the supplier confirms receipt.
 - **Both sides confirm** before a Transaction exists (BR-B3-06).
 - **Verification gate** (BR-B0B-07). An unverified buyer can browse the market and keep demand drafts. Every commitment is blocked until the business profile is `VERIFIED`: publishing a demand, negotiating, awarding, bidding, placing/changing/cancelling buy orders, and confirming results.
 - **One quantity counter per supply lot.** Quantity is held only once a mechanism produces a result: an award, an auction allocation or a match result. It is released when the result is declined, rejected or expires.
@@ -30,31 +40,37 @@ The buyer area follows the Farmora BRDs in `farmora_docs/analysis`:
 | Route | Page |
 |---|---|
 | `/buyer` | Home: things waiting for an answer, next session, entry to each mechanism |
-| `/buyer/market`, `/market/:code` | Published supply lots (read-only), quality evidence, latest clearing prices |
+| `/buyer/market`, `/market/:code` | Published supply lots (read-only), quality evidence |
+| `/buyer/prices` | Price board: latest clearing prices of the matching sessions |
 | `/buyer/orders` | Buy orders, match results, session clock |
 | `/buyer/orders/new`, `/orders/:code`, `/orders/:code/edit` | Place, follow, change or cancel a buy order |
 | `/buyer/demands`, `/demands/new`, `/demands/:code`, `/demands/:code/edit` | Demand lifecycle |
 | `/buyer/auctions`, `/auctions/:id` | Auctions, bid, confirm allocation |
 | `/buyer/transactions`, `/transactions/:code` | Confirmed trades from every mechanism |
+| `/buyer/term-sheets`, `/term-sheets/:code` | Term sheets to review |
+| `/buyer/contracts`, `/contracts/:code` | Contracts to confirm, with their amendments |
 | `/buyer/company` | Business profile, documents, verification status |
 | `/buyer/delivery-points` | Saved receiving addresses used by demands and buy orders |
-| `/buyer/deliveries/:id` | Shipment tracking and problem reports for an active transaction |
+| `/buyer/messages` | Messages with suppliers and the coordinator |
+| `/buyer/profile` | Personal profile and notification settings |
+
+Old `/buyer/supply/*` and `/buyer/deliveries/*` links redirect to the market and transactions.
 
 ## B0-Buyer: verification
 
 Profile groups A–E: business, registered address, representative, procurement (optional), documents. The required documents depend on the representative type; an authorised representative also needs a letter of authorisation.
 
-The profile moves `NOT_SUBMITTED → PENDING_VERIFICATION → UNDER_REVIEW → VERIFIED`, or to `NEEDS_ADDITIONAL_INFORMATION` / `REJECTED` with the coordinator's note. Editing a legal field of a verified profile sends it back to `PENDING_VERIFICATION` (FR-B0B-21). The demo simulates the coordinator. The page also has a "Demo: set verification status" control so you can see what each status blocks.
+The profile moves `NOT_SUBMITTED → PENDING_VERIFICATION → UNDER_REVIEW → VERIFIED`, or to `NEEDS_ADDITIONAL_INFORMATION` / `REJECTED` with the coordinator's note. Editing a legal field of a verified profile sends it back to `PENDING_VERIFICATION` (FR-B0B-21). The coordinator decides the request in `/coordinator/verification/profiles`; the buyer area picks up the result on its next page change.
 
 ## B3.3: Order matching (main channel)
 
 1. The buyer places a **buy order**: product, optional variety, minimum grade, quantity, **maximum price**, certifications, delivery location and zone, delivery window, and validity (`DAY` by default, or `GTC` with an end date).
-2. Sessions run at **08:00, 11:00 and 14:00** (Vietnam time). The book closes 10 minutes before each one, and orders in that session's snapshot are **locked**: they cannot be changed or cancelled until the session has run.
+2. Sessions run at **08:00, 11:00 and 14:00** (Vietnam time). The book closes `sessionCutoffMinutes` (admin rule, default 30) before each one, and orders in that session's snapshot are **locked**: they cannot be changed or cancelled until the session has run.
 3. The engine (`model/engine.ts`) groups orders by (product, variety, grade, zone). For each group it picks a **uniform clearing price**: the one with the largest matched volume, then the smallest imbalance, then the price nearest the reference or midpoint, then the lower price. It then allocates by **price–time priority**, with partial fills and several counter-orders allowed. Each buy/sell pair produces one **match result**.
 4. The buyer **confirms** or **rejects** (with a reason) each match result before the deadline. Price and quantity are fixed. A result confirmed by both sides becomes a Transaction. A rejected or expired result returns its quantity to the order while the order is still valid.
 5. Unmatched quantity carries over to the next session until the order is filled, cancelled or expires. Raising the price or the quantity resets time priority.
 
-Demo: the "Run next session now" button runs the coming session immediately.
+Demo: the button on the buy orders page runs an extra session immediately, outside the schedule.
 
 ## B3.1: Buyer-led procurement
 
@@ -79,14 +95,14 @@ Demo: the "Run next session now" button runs the coming session immediately.
 Buyer/
   model/      types, catalogs, time & sessions, matching engine, proposal scoring, validation, seed, store
   ui/         shared parts (pills, fields, reason dialog, history, gate, session strip), tones, address picker
-  sections/   top bar, match card, publish panel, evaluation board, negotiation, address form
+  sections/   top bar (BuyerTopBar, on components/workspace/AreaTopBar), match card, publish panel, evaluation board, negotiation, address form
   *.tsx       pages
-  data/       legacy prototype data still imported by the coordinator and producer areas
+  data/       buyer identity and addresses (mockBuyer.ts), supplier directory used by party cards (producers.ts)
 ```
 
 ## Open questions taken as demo defaults
 
-- Confirmation deadline (Q-03): the admin rule `holdHours`.
+- Confirmation deadline (Q-03): the admin rule `confirmationHours`.
 - Scoring conversion (A-06 / Q-05): see `model/evaluation.ts`; the rules are shown on the evaluation table.
 - Auction bid visibility (Q-02): sealed, so buyers see only their own bid.
 - Compatibility groups (Q-02 of B3.3): grouped by the buy side; sell orders that fit several groups are cleared group by group, so nothing is allocated twice.

@@ -298,10 +298,11 @@ The API has its **own** PostgreSQL, separate from Keycloak's:
 
 Flyway applies on first start:
 
-- `V1__site_configuration.sql`: the four configuration tables, plus 11 seeded products.
-- `V2__app_user.sql`: the user table.
-- `V3__app_user_keycloak_sync.sql`: visit times become optional; adds `enabled`, `registered_at`, `synced_at`.
-- `V4__brd_alignment_and_catalogs.sql`: `PRODUCER` becomes `SUPPLIER` and `LOGISTICS` is removed (in `app_user` and announcement audiences); stored overrides of the old hold, deposit and cold-chain rules are deleted; `product.cold_chain` is dropped; adds the M02 catalogs `crop_category`, `measurement_unit`, `variety`, `quality_standard` + `product_standard`, `quality_grade`, `quality_attribute`, `delivery_zone` + `product_zone`, with seed data. They are read through `GET /api/public/catalog`.
+- `V1__core.sql`: `app_user` (with `phone`), the four configuration tables, `product` and the M02 catalogs `crop_category`, `measurement_unit`, `variety`, `quality_standard` + `product_standard`, `quality_grade`, `quality_attribute`, `delivery_zone` + `product_zone`, with seed data. The catalogs are read through `GET /api/public/catalog`.
+- `V2__entity_verification.sql` to `V4__area_essentials.sql`: supplier, production area and buyer verification.
+- `V5__supply_management.sql`: production plans, supply lots and notifications.
+
+The migrations were rebuilt for the BRD roles (Supplier, Buyer, Coordinator, Admin). A database migrated with the earlier files must be reset; see [local setup](../setup/README.md).
 
 ```mermaid
 erDiagram
