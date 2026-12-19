@@ -4,16 +4,13 @@ import { addDays, DAY, formatDate, formatDateRange, HOUR, MINUTE, slotsOn, today
 import type {
   Auction,
   AuctionAllocation,
-  AwardAllocation,
   Bid,
   BookOrder,
   BuyerProfile,
   BuyOrder,
   ClearingPrice,
-  Demand,
   MatchingSession,
   MatchResult,
-  Proposal,
   SupplyLot,
   Transaction,
 } from "./types";

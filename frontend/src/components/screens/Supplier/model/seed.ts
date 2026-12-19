@@ -1,7 +1,7 @@
 // Demo data for the supplier "Hoa Phat Dragon Fruit Cooperative" (the same cooperative buyers see on
 // the market). Dates are relative to now so the demo always has something live.
 import { addDays, DAY, HOUR, MINUTE, slotsOn, todayIso } from "../../Buyer/model/time";
-import type { Allocation, BuyerBid, MyAuction, MyProposal, OpenDemand, ProductionArea, ProductionPlan, SellOrder, SupplierMatch, SupplierProfile, SupplierTransaction, SupplyLot } from "./types";
+import type { Allocation, BuyerBid, MyAuction, ProductionArea, ProductionPlan, SellOrder, SupplierMatch, SupplierProfile, SupplierTransaction, SupplyLot } from "./types";
 
 export const SELF = "Hoa Phat Dragon Fruit Cooperative";
 
