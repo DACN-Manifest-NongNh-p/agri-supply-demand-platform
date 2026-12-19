@@ -1,4 +1,4 @@
-// Search, sort, tab, page and filters of a list page, kept in the address (ruleFe.md L-07).
+// Search, sort, tab, page and filters of a list page, kept in the address.
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 

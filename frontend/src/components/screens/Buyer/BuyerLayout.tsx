@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { BUYER_MENU, BUYER_SECTIONS } from "./sections/BuyerTopBar";
-import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
+import { BuyerTopBar } from "./sections/BuyerTopBar";
+import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
+import { ProfileNudge } from "@/components/profile/ProfileNudge";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
 import { SELF, startBuyerClock, syncBuyerProfile } from "./model/store";
@@ -10,11 +11,12 @@ import { startFulfilmentClock } from "@/lib/fulfilmentStore";
 import { VerificationBanner } from "./ui/parts";
 // The buyer area reuses the producer styles (same layout, cards and palette) and adds its own.
 import "@/styles/workspace.css";
+import "@/styles/supply.css";
 import "./styles/Buyer.css";
 import "./styles/BuyerFlow.css";
 import "./styles/BuyOrders.css";
 
-/** Shell for all buyer pages: header and sidebar, the verification banner, and the clock that drives deadlines. */
+/** Shell for all buyer pages: top bar, banners, and the clock that drives deadlines. */
 export default function BuyerLayout() {
   const location = useLocation();
   useMessageSimulation();
@@ -45,16 +47,11 @@ export default function BuyerLayout() {
 
   return (
     <div className="producer-home buyer-area" id="top">
-      <WorkspaceShell
-        area="buyer"
-        audience="BUYER"
-        roleLabel="Buyer"
-        sections={BUYER_SECTIONS}
-        menu={BUYER_MENU}
-        banner={location.pathname !== "/buyer/company" ? <VerificationBanner /> : null}
-      >
-        <Outlet />
-      </WorkspaceShell>
+      <BuyerTopBar />
+      <AnnouncementBanner audience="BUYER" />
+      <ProfileNudge area="buyer" />
+      {location.pathname !== "/buyer/company" && <VerificationBanner />}
+      <Outlet />
       <PartyDrawer viewer={{ area: "buyer", self: SELF }} />
     </div>
   );

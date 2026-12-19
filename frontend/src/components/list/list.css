@@ -1,30 +1,31 @@
-/* List pages (ruleFe.md §5.2). Values come from styles/tokens.css only. */
+/* List pages. Built on the workspace palette (--ph-*, styles/workspace.css). */
 
 /* ── Page head ────────────────────────────────────────────────────────── */
 .ls-screen {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
 }
 .ls-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 16px;
 }
 .ls-crumb {
-  margin: 0 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 500;
+  margin: 0 0 4px;
+  color: var(--ph-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 .ls-title {
   margin: 0;
-  color: var(--color-text);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 38px;
+  color: var(--ph-ink);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 /* ── Buttons ──────────────────────────────────────────────────────────── */
@@ -32,35 +33,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  height: 40px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ph-line-strong);
+  border-radius: 8px;
+  background: var(--ph-card);
+  color: var(--ph-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out, transform 0.12s ease-out;
 }
 .ls-btn:hover {
-  background: var(--color-surface-hover);
+  background: var(--ph-subtle);
 }
 .ls-btn:active {
   transform: scale(0.98);
 }
 .ls-btn--primary {
-  border-color: var(--brand-500);
-  background: var(--brand-500);
+  border-color: var(--ph-green);
+  background: var(--ph-green);
   color: #fff;
 }
 .ls-btn--primary:hover {
-  border-color: var(--brand-600);
-  background: var(--brand-600);
+  border-color: var(--ph-green-dark);
+  background: var(--ph-green-dark);
 }
 .ls-icon-btn {
   display: inline-grid;
@@ -68,90 +69,90 @@
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out, color 0.12s ease-out;
 }
 .ls-icon-btn:hover:not(:disabled) {
-  background: var(--brand-50);
-  color: var(--brand-700);
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 .ls-icon-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 :is(.ls-btn, .ls-icon-btn, .ls-filter-btn, .ls-page, .ls-tab, .ls-row-link, .ls-th-sort):focus-visible {
-  outline: 2px solid var(--brand-500);
+  outline: 2px solid var(--ph-green);
   outline-offset: 2px;
 }
 
 /* ── Card ─────────────────────────────────────────────────────────────── */
 .ls-card {
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--ph-line);
+  border-radius: var(--ph-radius);
+  background: var(--ph-card);
+  box-shadow: var(--ph-shadow);
 }
 
 /* ── Tabs ─────────────────────────────────────────────────────────────── */
 .ls-tabs {
   display: flex;
-  gap: var(--space-1);
-  padding: 0 var(--space-4);
+  gap: 4px;
+  padding: 0 16px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--ph-line);
   scrollbar-width: none;
 }
 .ls-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   height: 52px;
-  padding: 0 var(--space-3);
+  padding: 0 12px;
   border: 0;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--motion-fast) var(--ease-out);
+  transition: color 0.12s ease-out;
 }
 .ls-tab:hover {
-  color: var(--color-text);
+  color: var(--ph-ink);
 }
 .ls-tab[aria-selected="true"] {
-  color: var(--brand-700);
+  color: var(--ph-green-dark);
   font-weight: 650;
 }
 .ls-tab[aria-selected="true"]::after {
   position: absolute;
-  right: var(--space-2);
+  right: 8px;
   bottom: -1px;
-  left: var(--space-2);
+  left: 8px;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--brand-500);
+  background: var(--ph-green);
   content: "";
 }
 .ls-tab-count {
   min-width: 22px;
   padding: 1px 7px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
+  border-radius: 999px;
+  background: var(--ph-subtle);
+  color: var(--ph-muted);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
 .ls-tab[aria-selected="true"] .ls-tab-count {
-  background: var(--brand-50);
-  color: var(--brand-700);
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 
 /* ── Toolbar ──────────────────────────────────────────────────────────── */
@@ -159,25 +160,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: 12px;
+  padding: 16px;
 }
 .ls-search {
   display: flex;
   flex: 1 1 280px;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   height: 40px;
-  padding: 0 var(--space-2) 0 var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-subtle);
-  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--ph-line-strong);
+  border-radius: 8px;
+  background: var(--ph-card);
+  color: var(--ph-muted);
+  transition: border-color 0.12s ease-out, box-shadow 0.12s ease-out;
 }
 .ls-search:focus-within {
-  border-color: var(--brand-500);
-  box-shadow: 0 0 0 3px var(--brand-100);
+  border-color: var(--ph-green);
+  box-shadow: 0 0 0 3px #cfe3d2;
 }
 .ls-search input {
   flex: 1;
@@ -186,7 +187,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--color-text);
+  color: var(--ph-ink);
   font: inherit;
   font-size: 14px;
 }
@@ -195,17 +196,17 @@
 }
 .ls-search kbd {
   padding: 1px 7px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-subtle);
+  border: 1px solid var(--ph-line);
+  border-radius: 6px;
+  color: var(--ph-muted);
   font-family: inherit;
   font-size: 12px;
 }
 .ls-sort {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
+  gap: 8px;
+  color: var(--ph-muted);
   font-size: 13px;
   font-weight: 500;
 }
@@ -213,44 +214,44 @@
 .ls-field select,
 .ls-field input {
   height: 40px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+  padding: 0 12px;
+  border: 1px solid var(--ph-line-strong);
+  border-radius: 8px;
+  background: var(--ph-card);
+  color: var(--ph-ink);
   font: inherit;
   font-size: 14px;
 }
 .ls-sort select:focus,
 .ls-field select:focus,
 .ls-field input:focus {
-  border-color: var(--brand-500);
+  border-color: var(--ph-green);
   outline: 0;
-  box-shadow: 0 0 0 3px var(--brand-100);
+  box-shadow: 0 0 0 3px #cfe3d2;
 }
 .ls-filter-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   height: 40px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+  padding: 0 16px;
+  border: 1px solid var(--ph-line-strong);
+  border-radius: 8px;
+  background: var(--ph-card);
+  color: var(--ph-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
 }
 .ls-filter-btn:hover {
-  background: var(--color-surface-hover);
+  background: var(--ph-subtle);
 }
 .ls-filter-btn.is-on {
-  border-color: var(--brand-100);
-  background: var(--brand-50);
-  color: var(--brand-700);
+  border-color: #cfe3d2;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 .ls-badge {
   display: inline-grid;
@@ -258,8 +259,8 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--brand-500);
+  border-radius: 999px;
+  background: var(--ph-green);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -270,21 +271,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-4);
+  gap: 8px;
+  padding: 0 16px 16px;
 }
 .ls-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 4px;
   height: 30px;
-  padding: 0 var(--space-1) 0 var(--space-3);
-  border: 1px solid var(--brand-100);
-  border-radius: var(--radius-full);
-  background: var(--brand-50);
-  color: var(--brand-700);
+  padding: 0 4px 0 12px;
+  border: 1px solid #cfe3d2;
+  border-radius: 999px;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
   font-size: 13px;
-  animation: ls-pop var(--motion-base) var(--ease-out);
+  animation: ls-pop 0.2s ease-out;
 }
 .ls-chip strong {
   font-weight: 650;
@@ -295,18 +296,18 @@
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 999px;
   background: transparent;
   color: inherit;
   cursor: pointer;
 }
 .ls-chip button:hover {
-  background: var(--brand-100);
+  background: #cfe3d2;
 }
 .ls-clear {
   border: 0;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -330,12 +331,12 @@
 .ls-table th {
   position: sticky;
   top: 0;
-  padding: 0 var(--space-4);
+  padding: 0 16px;
   height: 44px;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
+  border-top: 1px solid var(--ph-line);
+  border-bottom: 1px solid var(--ph-line);
+  background: var(--ph-subtle);
+  color: var(--ph-muted);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
@@ -344,7 +345,7 @@
 .ls-th-sort {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 4px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -354,21 +355,21 @@
 }
 .ls-th-sort:hover,
 .ls-th-sort.is-on {
-  color: var(--color-text);
+  color: var(--ph-ink);
 }
 .ls-table td {
   height: 60px;
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ph-line);
+  color: var(--ph-ink);
   white-space: nowrap;
 }
 .ls-table tbody tr {
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out;
 }
 .ls-table tbody tr:hover {
-  background: var(--color-surface-hover);
+  background: var(--ph-subtle);
 }
 .ls-table tbody tr:last-child td {
   border-bottom: 0;
@@ -384,11 +385,11 @@
   text-decoration: none;
 }
 .ls-row-link strong {
-  color: var(--brand-700);
+  color: var(--ph-green-dark);
   font-weight: 650;
 }
 .ls-sub {
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font-size: 12px;
 }
 .ls-meter {
@@ -397,16 +398,16 @@
   margin-top: 6px;
   margin-left: auto;
   overflow: hidden;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
+  border-radius: 999px;
+  background: var(--ph-subtle);
 }
 .ls-meter span {
   display: block;
   height: 100%;
-  background: var(--brand-500);
+  background: var(--ph-green);
 }
 .ls-meter.is-over span {
-  background: var(--warning);
+  background: #7a4b00;
 }
 
 /* ── Status badge ─────────────────────────────────────────────────────── */
@@ -414,8 +415,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px var(--space-2);
-  border-radius: var(--radius-full);
+  padding: 3px 8px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -427,11 +428,11 @@
   background: currentColor;
   content: "";
 }
-.ls-status.is-success { background: var(--success-bg); color: var(--success); }
-.ls-status.is-info { background: var(--info-bg); color: var(--info); }
-.ls-status.is-warning { background: var(--warning-bg); color: var(--warning); }
-.ls-status.is-danger { background: var(--danger-bg); color: var(--danger); }
-.ls-status.is-neutral { background: var(--neutral-bg); color: var(--neutral); }
+.ls-status.is-success { background: var(--ph-green-soft); color: var(--ph-green-dark); }
+.ls-status.is-info { background: #e8f1fa; color: #1f4f7a; }
+.ls-status.is-warning { background: #fdf1dc; color: #7a4b00; }
+.ls-status.is-danger { background: var(--ph-red-soft); color: var(--ph-red); }
+.ls-status.is-neutral { background: var(--ph-subtle); color: var(--ph-muted); }
 
 /* ── Mobile cards ─────────────────────────────────────────────────────── */
 .ls-cards {
@@ -442,13 +443,13 @@
   list-style: none;
 }
 .ls-cards li + li {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--ph-line);
 }
 .ls-mcard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  gap: 8px;
+  padding: 16px;
   color: inherit;
   text-decoration: none;
 }
@@ -456,17 +457,17 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 12px;
 }
 .ls-mcard dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: var(--space-1) var(--space-4);
+  gap: 4px 16px;
   margin: 0;
   font-size: 13px;
 }
 .ls-mcard dt {
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
 }
 .ls-mcard dd {
   margin: 0;
@@ -479,38 +480,38 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted);
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ph-line);
+  color: var(--ph-muted);
   font-size: 13px;
 }
 .ls-pager nav {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 4px;
 }
 .ls-page {
   min-width: 32px;
   height: 32px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background: transparent;
-  color: var(--color-text);
+  color: var(--ph-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .ls-page:hover {
-  background: var(--color-surface-hover);
+  background: var(--ph-subtle);
 }
 .ls-page.is-current {
-  background: var(--brand-500);
+  background: var(--ph-green);
   color: #fff;
 }
 .ls-gap {
-  padding: 0 var(--space-1);
+  padding: 0 4px;
 }
 
 /* ── Empty, loading ───────────────────────────────────────────────────── */
@@ -518,9 +519,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-10) var(--space-4);
-  color: var(--color-text-muted);
+  gap: 12px;
+  padding: 40px 16px;
+  color: var(--ph-muted);
   text-align: center;
 }
 .ls-empty-icon {
@@ -528,24 +529,24 @@
   place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: var(--radius-full);
-  background: var(--brand-50);
-  color: var(--brand-600);
+  border-radius: 999px;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 .ls-empty strong {
-  color: var(--color-text);
+  color: var(--ph-ink);
   font-size: 16px;
 }
 .ls-skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  gap: 8px;
+  padding: 16px;
 }
 .ls-skeleton span {
   height: 52px;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--color-surface-sunken) 25%, var(--color-surface-hover) 50%, var(--color-surface-sunken) 75%);
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--ph-subtle) 25%, var(--ph-subtle) 50%, var(--ph-subtle) 75%);
   background-size: 200% 100%;
   animation: ls-shimmer 1.2s linear infinite;
 }
@@ -557,9 +558,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  color: var(--danger);
+  gap: 12px;
+  padding: 16px;
+  color: var(--ph-red);
 }
 
 /* ── Drawer ───────────────────────────────────────────────────────────── */
@@ -571,23 +572,23 @@
   justify-content: flex-end;
   background: rgba(23, 35, 27, 0.45);
   backdrop-filter: blur(2px);
-  animation: ls-fade var(--motion-slow) var(--ease-out);
+  animation: ls-fade 0.28s ease-out;
 }
 .ls-drawer {
   display: flex;
   flex-direction: column;
   width: min(420px, 100%);
   height: 100%;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
-  animation: ls-slide var(--motion-slow) var(--ease-out);
+  background: var(--ph-card);
+  box-shadow: 0 24px 56px -20px rgba(20, 30, 22, 0.35);
+  animation: ls-slide 0.28s ease-out;
 }
 .ls-drawer-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-5) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--ph-line);
 }
 .ls-drawer-head h2 {
   margin: 0;
@@ -598,18 +599,18 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-5) var(--space-6);
+  gap: 24px;
+  padding: 20px 24px;
   overflow-y: auto;
 }
 .ls-drawer-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
 }
 .ls-drawer-group h3 {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -618,16 +619,16 @@
 .ls-field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 4px;
   font-size: 13px;
   font-weight: 500;
 }
 .ls-drawer-foot {
   display: grid;
   grid-template-columns: 1fr 2fr;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--ph-line);
 }
 @keyframes ls-fade {
   from { opacity: 0; }
@@ -640,7 +641,7 @@
 
 /* ── Responsive ───────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
-  .ls-title { font-size: 24px; line-height: 30px; }
+  .ls-title { font-size: 24px; }
   .ls-head .ls-btn--primary { width: 100%; }
   .ls-table-wrap { display: none; }
   .ls-cards { display: flex; }

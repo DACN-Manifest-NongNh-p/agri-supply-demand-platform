@@ -1,4 +1,4 @@
-// Advanced filters in a drawer from the right (ruleFe.md L-03, L-04). Mount it only while open: it starts from the
+// Advanced filters in a drawer from the right. Mount it only while open: it starts from the
 // filters in force and applies them together.
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";

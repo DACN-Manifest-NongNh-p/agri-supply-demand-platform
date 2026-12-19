@@ -1,4 +1,4 @@
-// Search, sort and the Filters button of a list page (ruleFe.md L-01 → L-03).
+// Search, sort and the Filters button of a list page.
 import { useEffect, useRef, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import "./list.css";

@@ -1,4 +1,4 @@
-// The filters in force, each removable on its own (ruleFe.md L-05).
+// The filters in force, each removable on its own.
 import { X } from "lucide-react";
 import "./list.css";
 

@@ -1,9 +1,9 @@
-/* Supplier home (ruleFe.md §5.1). Values come from styles/tokens.css only. */
+/* Supplier home. Built on the workspace palette (--ph-*, styles/workspace.css). */
 
 .sh {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: 24px;
 }
 
 /* ── Head ─────────────────────────────────────────────────────────────── */
@@ -12,20 +12,21 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 16px;
 }
 .sh-date {
-  margin: 0 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 500;
+  margin: 0 0 4px;
+  color: var(--ph-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 .sh-title {
   margin: 0;
-  color: var(--color-text);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 38px;
+  color: var(--ph-ink);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 /* ── Buttons ──────────────────────────────────────────────────────────── */
@@ -33,21 +34,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  height: 40px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: 14px;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ph-line-strong);
+  border-radius: 8px;
+  background: var(--ph-card);
+  color: var(--ph-ink);
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out, transform 0.12s ease-out;
 }
 .sh-btn:hover {
-  background: var(--color-surface-hover);
+  background: var(--ph-subtle);
 }
 .sh-btn:active {
   transform: scale(0.98);
@@ -56,50 +57,50 @@
 .sh-task:focus-visible,
 .sh-shortcut:focus-visible,
 .sh-link:focus-visible {
-  outline: 2px solid var(--brand-500);
+  outline: 2px solid var(--ph-green);
   outline-offset: 2px;
 }
 .sh-btn--primary {
-  border-color: var(--brand-500);
-  background: var(--brand-500);
+  border-color: var(--ph-green);
+  background: var(--ph-green);
   color: #fff;
 }
 .sh-btn--primary:hover {
-  border-color: var(--brand-600);
-  background: var(--brand-600);
+  border-color: var(--ph-green-dark);
+  background: var(--ph-green-dark);
 }
 .sh-btn--ghost {
   height: 32px;
-  padding: 0 var(--space-3);
+  padding: 0 12px;
   border-color: transparent;
   background: transparent;
-  color: var(--brand-700);
+  color: var(--ph-green-dark);
 }
 .sh-btn--ghost:hover {
-  background: var(--brand-50);
+  background: var(--ph-green-soft);
 }
 
 /* ── Cards ────────────────────────────────────────────────────────────── */
 .sh-card {
-  padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-xs);
+  padding: 24px;
+  border: 1px solid var(--ph-line);
+  border-radius: var(--ph-radius);
+  background: var(--ph-card);
+  box-shadow: var(--ph-shadow);
 }
 .sh-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  gap: 12px;
+  margin-bottom: 16px;
 }
 .sh-card-head h2 {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   margin: 0;
-  color: var(--color-text);
+  color: var(--ph-ink);
   font-size: 20px;
   font-weight: 650;
   line-height: 28px;
@@ -109,10 +110,10 @@
   place-items: center;
   min-width: 24px;
   height: 24px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--warning-bg);
-  color: var(--warning);
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fdf1dc;
+  color: #7a4b00;
   font-size: 12px;
   font-weight: 700;
 }
@@ -121,7 +122,7 @@
 .sh-tasks {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -130,17 +131,17 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text);
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--ph-line);
+  border-radius: 8px;
+  color: var(--ph-ink);
   text-decoration: none;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out, transform 0.12s ease-out;
 }
 .sh-task:hover {
-  border-color: var(--brand-100);
-  background: var(--brand-50);
+  border-color: #cfe3d2;
+  background: var(--ph-green-soft);
   transform: translateX(2px);
 }
 .sh-task-icon {
@@ -148,13 +149,13 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-full);
-  background: var(--brand-50);
-  color: var(--brand-700);
+  border-radius: 999px;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 .sh-task.is-urgent .sh-task-icon {
-  background: var(--warning-bg);
-  color: var(--warning);
+  background: #fdf1dc;
+  color: #7a4b00;
 }
 .sh-task-text {
   display: flex;
@@ -169,30 +170,30 @@
   white-space: nowrap;
 }
 .sh-task-text small {
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font-size: 12px;
 }
 .sh-due {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--warning-bg);
-  color: var(--warning);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fdf1dc;
+  color: #7a4b00;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 .sh-arrow {
-  color: var(--color-text-subtle);
+  color: var(--ph-muted);
 }
 .sh-done {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   margin: 0;
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--success-bg);
-  color: var(--success);
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
   font-weight: 600;
 }
 
@@ -200,24 +201,24 @@
 .sh-shortcuts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 16px;
 }
 .sh-shortcut {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-xs);
-  color: var(--color-text);
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--ph-line);
+  border-radius: var(--ph-radius);
+  background: var(--ph-card);
+  box-shadow: var(--ph-shadow);
+  color: var(--ph-ink);
   text-decoration: none;
-  transition: box-shadow var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
+  transition: box-shadow 0.2s ease-out, transform 0.2s ease-out, border-color 0.2s ease-out;
 }
 .sh-shortcut:hover {
-  border-color: var(--brand-100);
-  box-shadow: var(--shadow-sm);
+  border-color: #cfe3d2;
+  box-shadow: 0 4px 14px -6px rgba(20, 30, 22, 0.18);
   transform: translateY(-2px);
 }
 .sh-shortcut-icon {
@@ -225,16 +226,16 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md);
-  background: var(--brand-50);
-  color: var(--brand-600);
+  border-radius: 8px;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 .sh-shortcut strong {
   font-size: 16px;
   font-weight: 600;
 }
 .sh-shortcut span {
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font-size: 13px;
 }
 
@@ -242,13 +243,13 @@
 .sh-columns {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: var(--space-5);
+  gap: 20px;
   align-items: start;
 }
 .sh-side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
 }
 
 /* ── Table ────────────────────────────────────────────────────────────── */
@@ -258,32 +259,32 @@
   font-size: 14px;
 }
 .sh-table th {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ph-line);
+  background: var(--ph-subtle);
+  color: var(--ph-muted);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
 .sh-table th:first-child {
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  border-radius: 6px 0 0 6px;
 }
 .sh-table th:last-child {
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: 0 6px 6px 0;
 }
 .sh-table td {
   height: 56px;
-  padding: 0 var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ph-line);
+  color: var(--ph-ink);
 }
 .sh-table tbody tr {
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  transition: background-color 0.12s ease-out;
 }
 .sh-table tbody tr:hover {
-  background: var(--color-surface-hover);
+  background: var(--ph-subtle);
 }
 .sh-table tbody tr:last-child td {
   border-bottom: 0;
@@ -298,11 +299,11 @@
   flex-direction: column;
 }
 .sh-code strong {
-  color: var(--brand-700);
+  color: var(--ph-green-dark);
   font-weight: 650;
 }
 .sh-code small {
-  color: var(--color-text-muted);
+  color: var(--ph-muted);
   font-size: 12px;
 }
 
@@ -311,8 +312,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px var(--space-2);
-  border-radius: var(--radius-full);
+  padding: 3px 8px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -324,51 +325,51 @@
   background: currentColor;
   content: "";
 }
-.sh-status.is-success { background: var(--success-bg); color: var(--success); }
-.sh-status.is-info { background: var(--info-bg); color: var(--info); }
-.sh-status.is-warning { background: var(--warning-bg); color: var(--warning); }
-.sh-status.is-danger { background: var(--danger-bg); color: var(--danger); }
-.sh-status.is-neutral { background: var(--neutral-bg); color: var(--neutral); }
+.sh-status.is-success { background: var(--ph-green-soft); color: var(--ph-green-dark); }
+.sh-status.is-info { background: #e8f1fa; color: #1f4f7a; }
+.sh-status.is-warning { background: #fdf1dc; color: #7a4b00; }
+.sh-status.is-danger { background: var(--ph-red-soft); color: var(--ph-red); }
+.sh-status.is-neutral { background: var(--ph-subtle); color: var(--ph-muted); }
 
 /* ── Setup progress ───────────────────────────────────────────────────── */
 .sh-progress {
   height: 8px;
-  margin-bottom: var(--space-4);
+  margin-bottom: 16px;
   overflow: hidden;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
+  border-radius: 999px;
+  background: var(--ph-subtle);
 }
 .sh-progress span {
   display: block;
   height: 100%;
-  border-radius: var(--radius-full);
-  background: var(--brand-500);
-  transition: width var(--motion-slow) var(--ease-out);
+  border-radius: 999px;
+  background: var(--ph-green);
+  transition: width 0.28s ease-out;
 }
 .sh-steps {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
+  gap: 12px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
 .sh-steps li {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-muted);
+  gap: 12px;
+  color: var(--ph-muted);
   font-size: 14px;
 }
 .sh-steps li svg {
   flex: none;
-  color: var(--color-border-strong);
+  color: var(--ph-line-strong);
 }
 .sh-steps li.is-done {
-  color: var(--color-text);
+  color: var(--ph-ink);
 }
 .sh-steps li.is-done svg {
-  color: var(--success);
+  color: var(--ph-green-dark);
 }
 
 /* ── Side lists ───────────────────────────────────────────────────────── */
@@ -380,15 +381,15 @@
   list-style: none;
 }
 .sh-list li + li {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--ph-line);
 }
 .sh-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  color: var(--color-text);
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--ph-ink);
   text-decoration: none;
 }
 .sh-link:hover .sh-code strong {
@@ -400,9 +401,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-8) var(--space-4);
-  color: var(--color-text-muted);
+  gap: 12px;
+  padding: 32px 16px;
+  color: var(--ph-muted);
   text-align: center;
 }
 .sh-empty-icon {
@@ -410,23 +411,23 @@
   place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: var(--radius-full);
-  background: var(--brand-50);
-  color: var(--brand-600);
+  border-radius: 999px;
+  background: var(--ph-green-soft);
+  color: var(--ph-green-dark);
 }
 .sh-empty strong {
-  color: var(--color-text);
+  color: var(--ph-ink);
   font-size: 16px;
 }
 .sh-skeleton {
   height: 56px;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--color-surface-sunken) 25%, var(--color-surface-hover) 50%, var(--color-surface-sunken) 75%);
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--ph-subtle) 25%, var(--ph-subtle) 50%, var(--ph-subtle) 75%);
   background-size: 200% 100%;
   animation: sh-shimmer 1.2s linear infinite;
 }
 .sh-skeleton + .sh-skeleton {
-  margin-top: var(--space-2);
+  margin-top: 8px;
 }
 @keyframes sh-shimmer {
   from { background-position: 200% 0; }
@@ -439,8 +440,8 @@
   .sh-columns { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .sh-title { font-size: 24px; line-height: 30px; }
-  .sh-card { padding: var(--space-4); }
+  .sh-title { font-size: 24px; }
+  .sh-card { padding: 16px; }
   .sh-head .sh-btn--primary { width: 100%; }
   .sh-task { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .sh-task .sh-arrow { display: none; }

@@ -1,0 +1,29 @@
+/* AreaTopBar: the top bar, nav and menus come from workspace.css (.ph-topbar, .ph-nav) and BuyerFlow.css
+   (.bf-navmenu). Only what the extra groups need lives here. */
+
+.ph-topbar .at-nav {
+  overflow: visible;
+}
+
+.at-nav .bf-navmenu-btn {
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  /* The nav takes its own row: let it wrap instead of scrolling, so the menus are not clipped. */
+  .ph-topbar .at-nav {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .at-nav .bf-navmenu-btn {
+    padding: 8px 10px;
+  }
+  .at-nav .bf-navmenu-panel {
+    width: min(330px, calc(100vw - 32px));
+  }
+  /* Menus of the right-hand groups open towards the left edge of the screen. */
+  .at-nav > .bf-navmenu:nth-last-child(-n + 2) .bf-navmenu-panel {
+    right: -8px;
+    left: auto;
+  }
+}

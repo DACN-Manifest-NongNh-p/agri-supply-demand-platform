@@ -1,4 +1,4 @@
-// Overview · Home (ruleFe.md §5.1): what needs the supplier now, shortcuts to the main work, recent lots,
+// Overview · Home: what needs the supplier now, shortcuts to the main work, recent lots,
 // the setup progress and the transactions in progress.
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Circle, Gavel, ListOrdered, Megaphone, PackageOpen, PackagePlus, ShieldCheck, Sprout, Truck, type LucideIcon } from "lucide-react";

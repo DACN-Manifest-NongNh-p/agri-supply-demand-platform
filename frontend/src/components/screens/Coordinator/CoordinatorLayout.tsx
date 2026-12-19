@@ -1,9 +1,9 @@
 // The coordinator's area: verify suppliers, production areas and buyers (B0, B0-Buyer) and watch trading and
-// operations. Same shell as the supplier and buyer areas: groups in the header, their pages in the sidebar.
+// operations. Sidebar shell (AreaSidebar), as in the admin area. No dark mode: the verification pages are light only.
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { Activity, CalendarClock, ClipboardCheck, Handshake, House, LayoutDashboard, MapPin, TriangleAlert, Truck, UserCheck } from "lucide-react";
-import { WorkspaceShell, type ShellSection } from "@/components/workspace/WorkspaceShell";
+import { CalendarClock, Handshake, LayoutGrid, MapPin, TriangleAlert, Truck, UserCheck } from "lucide-react";
+import { AreaSidebar } from "./sections/AreaSidebar";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { PATH_OF } from "@/lib/verification/api";
 import { SUBJECT_LABEL } from "@/lib/verification/labels";
@@ -39,63 +39,28 @@ export default function CoordinatorLayout() {
       link: { label: "Open", to: `/coordinator/verification/${PATH_OF[item.subjectType]}/${encodeURIComponent(item.subjectId)}` },
     }));
 
-  const sections: ShellSection[] = [
-    {
-      id: "overview",
-      label: "Overview",
-      icon: LayoutDashboard,
-      description: "What needs you today",
-      pages: [{ label: "Overview", to: "/coordinator", end: true, icon: House }],
-    },
-    {
-      id: "verification",
-      label: "Verification",
-      icon: ClipboardCheck,
-      description: "Suppliers, buyers and production areas",
-      pages: [
-        // A review page belongs to the queue it was opened from.
-        { label: "Profiles", to: "/coordinator/verification/profiles", icon: UserCheck, count: profiles, match: ["/coordinator/verification/suppliers", "/coordinator/verification/buyers"] },
-        { label: "Production areas", to: "/coordinator/verification/areas", icon: MapPin, count: areas },
-      ],
-    },
-    {
-      id: "trading",
-      label: "Trading",
-      icon: Activity,
-      description: "Matching sessions and transactions",
-      pages: [
-        { label: "Matching sessions", to: "/coordinator/sessions", icon: CalendarClock },
-        { label: "Transactions", to: "/coordinator/transactions", icon: Handshake },
-      ],
-    },
-    {
-      id: "operations",
-      label: "Operations",
-      icon: Truck,
-      description: "Cases and the logistics directory",
-      pages: [
-        { label: "Cases", to: "/coordinator/cases", icon: TriangleAlert },
-        { label: "Logistics directory", to: "/coordinator/logistics", icon: Truck },
-      ],
-    },
-  ];
-
   return (
-    <div className="producer-home buyer-area" id="top">
-      <WorkspaceShell
-        area="coordinator"
-        audience="COORDINATOR"
+    <div className="producer-home buyer-area coordinator-area" id="top">
+      <AreaSidebar
+        home="/coordinator"
         roleLabel="Coordinator"
-        notices={notices}
-        sections={sections}
-        menu={[
-          { label: "Profile verification", to: "/coordinator/verification/profiles", icon: UserCheck },
-          { label: "Production area verification", to: "/coordinator/verification/areas", icon: MapPin },
+        fallbackName={COORDINATOR_NAME}
+        notifications={notices}
+        audience="COORDINATOR"
+        pages={[
+          { label: "Overview", to: "/coordinator", end: true, icon: LayoutGrid },
+          { label: "Profiles", to: "/coordinator/verification/profiles", icon: UserCheck, count: profiles, match: ["/coordinator/verification/suppliers", "/coordinator/verification/buyers"] },
+          { label: "Production areas", to: "/coordinator/verification/areas", icon: MapPin, count: areas },
+          { label: "Matching sessions", to: "/coordinator/sessions", icon: CalendarClock },
+          { label: "Transactions", to: "/coordinator/transactions", icon: Handshake },
+          { label: "Cases", to: "/coordinator/cases", icon: TriangleAlert },
+          { label: "Logistics directory", to: "/coordinator/logistics", icon: Truck },
         ]}
-      >
+      />
+      <div className="co-content">
         <Outlet />
-      </WorkspaceShell>
-      <PartyDrawer viewer={{ area: "coordinator" }} />
+        <PartyDrawer viewer={{ area: "coordinator" }} />
+      </div>
     </div>
   );
 }

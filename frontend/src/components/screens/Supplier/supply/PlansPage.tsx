@@ -1,4 +1,4 @@
-// Supply · Production plans (SRD02-F01, F02), as a list page of ruleFe.md §5.2.
+// Supply · Production plans (SRD02-F01, F02).
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, PackagePlus, Plus, SearchX, Sprout } from "lucide-react";

@@ -1,4 +1,4 @@
-// Pages of a list with the number of results (ruleFe.md L-08).
+// Pages of a list with the number of results.
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./list.css";
 
