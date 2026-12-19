@@ -65,4 +65,4 @@ Evidence files are stored on disk in `APP_STORAGE_DIR` (default `./data/uploads`
 - `repository`: data access
 - `service`: business rules (verification, plans, lots, assistant)
 
-More: [docs/setup](docs/setup/README.md), [docs/auth](docs/auth/README.md), [docs/admin](docs/admin/README.md).
+More: [setup](../docs/setup/README.md), [auth](../docs/auth/README.md), [admin](../docs/admin/README.md).

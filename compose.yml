@@ -13,7 +13,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Farmora's own database (site content, announcements, operating rules, product catalog).
+  # Farmora's own database (site configuration, verification, plans, lots).
   # Published on 5433 so the Spring Boot API on the host can reach it.
   app-db:
     image: postgres:16-alpine
@@ -51,16 +51,54 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak-local}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Read by the realm import (${FRONTEND_URL:...} placeholders in docker/keycloak/realms/*.json).
+      # They only apply when the realm is first imported into an empty Keycloak database.
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      KEYCLOAK_SYNC_CLIENT_SECRET: ${KEYCLOAK_SYNC_CLIENT_SECRET:-farmora-api-local-secret}
     ports:
       - "8081:8080"
+    # The image already contains these files; the mounts let theme and realm edits show without a rebuild.
+    # The theme keeps its own copies of logo.png and auth-pic.jpg: update them when frontend/src/assets changes.
     volumes:
       - ./docker/keycloak/realms:/opt/keycloak/data/import:ro
       - ./docker/keycloak/user-profile.json:/opt/keycloak/user-profile.json:ro
       - ./docker/keycloak/themes:/opt/keycloak/themes:ro
-      - ./frontend/src/assets:/opt/keycloak/themes/farmora/login/resources/img:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
+
+  # The Spring Boot API in a container. Not started by a plain `docker compose up`:
+  # use `docker compose --profile app up -d --build`. During development run it on the host
+  # (`mvn spring-boot:run` in backend/) instead: the token issuer must be the same URL for the browser and
+  # the API, and the container cannot reach the browser's http://localhost:8081.
+  api:
+    profiles: ["app"]
+    build: ./backend
+    image: farmora-api
+    environment:
+      APP_DB_URL: jdbc:postgresql://app-db:5432/${APP_DB:-farmora}
+      APP_DB_USER: ${APP_DB_USER:-farmora}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-farmora-local}
+      # Must equal the issuer in the tokens the browser receives, and be reachable from this container.
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/agri-platform}
+      KEYCLOAK_SYNC_CLIENT_ID: ${KEYCLOAK_SYNC_CLIENT_ID:-farmora-api}
+      KEYCLOAK_SYNC_CLIENT_SECRET: ${KEYCLOAK_SYNC_CLIENT_SECRET:-farmora-api-local-secret}
+      APP_CORS_ALLOWED_ORIGIN: ${APP_CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+      AI_SERVICE_URL: http://ai:8000
+      ASSISTANT_MESSAGES_PER_MINUTE: ${ASSISTANT_MESSAGES_PER_MINUTE:-10}
+      ASSISTANT_TRANSCRIPTIONS_PER_MINUTE: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:-20}
+      # Entity verification: evidence files on the api-uploads volume, address suggestions from Goong.
+      APP_STORAGE_DIR: /data/uploads
+      GOONG_API_KEY: ${GOONG_API_KEY:-}
+    volumes:
+      - api-uploads:/data/uploads
+    ports:
+      - "8082:8082"
+    depends_on:
+      app-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
 
   # Knowledge index for the assistant (RAG over the site's docs and policies).
   # Single node, security off: local development only.
@@ -128,5 +166,6 @@ services:
 volumes:
   keycloak-db-data:
   app-db-data:
+  api-uploads:
   es-data:
   ai-models:
