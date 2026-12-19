@@ -1,4 +1,4 @@
-import { formatKg, formatVnd } from "../../Producer/data/format";
+import { formatKg, formatVnd } from "@/lib/format";
 import { useBuyerData, verificationBlock } from "../model/store";
 
 export const kg = (value: number) => formatKg(value);

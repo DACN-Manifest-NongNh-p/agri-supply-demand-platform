@@ -19,7 +19,7 @@ export function Seller({ name, size = 34 }: { name: string; size?: number }) {
         {initials(name)}
       </span>
       <span className="sl-text">
-        <button type="button" className="sl-name" onClick={() => open(name, "producer")} title={`About ${name}`}>
+        <button type="button" className="sl-name" onClick={() => open(name, "supplier")} title={`About ${name}`}>
           {name}
         </button>
         <span className="sl-meta">

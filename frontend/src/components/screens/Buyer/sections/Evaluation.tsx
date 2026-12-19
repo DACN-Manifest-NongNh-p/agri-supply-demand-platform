@@ -215,7 +215,7 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                         </td>
                       )}
                       <td>
-                        <PartyLink name={proposal.supplier} role="producer" />
+                        <PartyLink name={proposal.supplier} role="supplier" />
                         <small className="bf-block">{proposal.code}</small>
                       </td>
                       <td className="bf-num">

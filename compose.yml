@@ -100,6 +100,22 @@ services:
       keycloak:
         condition: service_started
 
+  # The production build of the frontend (nginx), e.g. to check routing before a deployment. Not started by a plain
+  # `docker compose up`: use `docker compose --profile app up -d --build web`, and stop `npm run dev` first (both
+  # use port 5173, the origin Keycloak and the API's CORS allow). VITE_* values are compiled into the bundle.
+  web:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      args:
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8081}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-agri-platform}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-farmora-web}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8082}
+    image: farmora-frontend
+    ports:
+      - "5173:80"
+
   # Knowledge index for the assistant (RAG over the site's docs and policies).
   # Single node, security off: local development only.
   elasticsearch:

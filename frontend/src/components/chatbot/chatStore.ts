@@ -59,11 +59,10 @@ export function resetMessages(): ChatMessage[] {
 
 /** Questions offered under the conversation, by the area the user is in. */
 const SUGGESTIONS: Record<string, string[]> = {
-  producer: ["Làm sao mở phiên đấu giá khi quả còn trên cây?", "Điểm uy tín thấp bị hạn chế gì?"],
-  buyer: ["Hủy đơn đặt trước có mất cọc không?", "Hàng bị dập bao nhiêu thì được từ chối nhận?"],
-  coordinator: ["Khi nào việc giữ hàng cần tôi duyệt?", "Có những phương án giải cứu nào?"],
-  logistics: ["Xe lạnh phải giữ nhiệt độ bao nhiêu?", "Giao trễ làm hỏng hàng thì ai chịu?"],
-  admin: ["Các vai trò trên Farmora được làm gì?", "Điểm uy tín được tính thế nào?"],
+  supplier: ["Vùng sản xuất có mã PUC được xác minh thế nào?", "Kết quả khớp lệnh phải xác nhận trong bao lâu?"],
+  buyer: ["Chọn cơ chế khớp lệnh, mua theo nhu cầu hay đấu giá khi nào?", "Hàng giao thiếu thì ghi nhận nghiệm thu ra sao?"],
+  coordinator: ["Xác minh người mua gồm những bước nào?", "Tranh chấp nghiệm thu được xử lý thế nào?"],
+  admin: ["Các vai trò trên Farmora được làm gì?", "Những quy tắc vận hành nào có thể chỉnh?"],
 };
 
 export function suggestionsFor(pathname: string): string[] {

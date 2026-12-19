@@ -4,13 +4,11 @@ import { ArrowRight, CalendarClock, ChevronDown, ClipboardList, Clock, Gavel, Li
 import { Link } from "react-router-dom";
 import { useNow } from "@/components/orders/useNow";
 import { useProfile } from "@/components/profile/profileStore";
-import { DeliveryCard } from "../Producer/sections/DeliveryCard";
-import { deliveryStatus, sortDeliveries } from "../Producer/data/deliveries";
-import { greeting } from "../Producer/data/format";
-import { deliveries } from "./data/mockBuyer";
+import { SHIPMENT_LABEL, useFulfilmentState, type Fulfilment } from "@/lib/fulfilmentStore";
+import { greeting } from "@/lib/format";
 import { SESSION_TYPE_LABEL, VERIFICATION_LABEL } from "./model/catalog";
 import { answerAuctionAllocation, confirmMatch, pendingActions, tradable, upcomingSlot, useBuyerData } from "./model/store";
-import { addDays, formatDate, formatLeft, formatTime, todayIso } from "./model/time";
+import { addDays, formatDate, formatLeft, formatTime, todayIso, vnDate } from "./model/time";
 import type { Errors } from "./model/validation";
 import { kg, perKg, vnd } from "./ui/format";
 import { ConfirmFacts, FormError, ReasonDialog } from "./ui/parts";
@@ -226,7 +224,8 @@ function OrderPipeline() {
   const openDemands = data.demands.filter((demand) => ["PUBLISHED", "CLOSED", "UNDER_EVALUATION"].includes(demand.status));
   const bids = data.bids.filter((bid) => bid.status === "SUBMITTED");
   const tx = data.transactions.filter((item) => item.status !== "CANCELLED");
-  const onRoad = tx.filter((item) => item.deliveryId && deliveries.find((delivery) => delivery.id === item.deliveryId && delivery.step < 3));
+  const { records } = useFulfilmentState();
+  const onRoad = tx.filter((item) => records[item.code]?.shipment.status === "DEPARTED");
   const rows = [
     { label: "Waiting to match", count: live.length + openDemands.length + bids.length, to: "/buyer/orders" },
     { label: "To confirm", count: pending.matches.length + pending.auctionResults.length, to: "/buyer/orders?tab=matches" },
@@ -291,21 +290,24 @@ function CompanyCard() {
   );
 }
 
-/** Shipments of confirmed trades on their way, as delivery tickets. */
+/** The buyer's transactions whose goods are planned to move or on the road (B5–B6). */
+function useMyShipments(): Fulfilment[] {
+  const { records } = useFulfilmentState();
+  return Object.values(records)
+    .filter((record) => record.self === "BUYER" && record.plan?.status === "CONFIRMED" && record.shipment.status !== "ARRIVED")
+    .sort((a, b) => (a.plan?.etaAt ?? 0) - (b.plan?.etaAt ?? 0));
+}
+
+/** Shipments of confirmed trades planned or on their way. */
 function OnTheWay() {
-  const data = useBuyerData();
-  const linked = new Set(data.transactions.map((item) => item.deliveryId).filter(Boolean));
-  const active = sortDeliveries(
-    deliveries.filter((item) => linked.has(item.id)),
-    data.deliveryIssues,
-  ).filter((delivery) => deliveryStatus(delivery, data.deliveryIssues[delivery.id]) !== "delivered");
+  const active = useMyShipments();
   return (
     <section className="ph-deliveries" aria-labelledby="deliveries-title">
       <div className="ph-section-head">
         <div>
           <h2 id="deliveries-title">On the way to you</h2>
           <p className="ph-section-sub">
-            {active.length} {active.length === 1 ? "shipment" : "shipments"} in transit
+            {active.length} {active.length === 1 ? "shipment" : "shipments"} planned or in transit
           </p>
         </div>
         <Link to="/buyer/transactions" className="ph-btn">
@@ -316,9 +318,16 @@ function OnTheWay() {
         <p className="ph-muted">Nothing on the road right now.</p>
       ) : (
         <ul className="ph-trips">
-          {active.slice(0, 2).map((delivery) => (
-            <li key={delivery.id}>
-              <DeliveryCard delivery={delivery} reported={data.deliveryIssues[delivery.id]} to={`/buyer/deliveries/${delivery.id}`} title={`${delivery.product} from ${delivery.producer}`} />
+          {active.slice(0, 3).map((record) => (
+            <li key={record.tx.code}>
+              <Link to={`/buyer/transactions/${record.tx.code}`} className="ph-card lc-ship-card">
+                <strong>
+                  {kg(record.tx.quantity)} {record.tx.crop.toLowerCase()} from {record.tx.supplier}
+                </strong>
+                <span>
+                  {SHIPMENT_LABEL[record.shipment.status]} · {record.plan?.carrierName} · ETA {record.plan ? formatTime(record.plan.etaAt) : "—"}
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -334,6 +343,7 @@ const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "
 /** The next seven days: delivery windows of orders and demands, and shipments arriving. */
 function WeekAhead() {
   const data = useBuyerData();
+  const shipments = useMyShipments();
   const today = todayIso();
   const days = Array.from({ length: 7 }, (_, index) => ({ date: addDays(today, index), items: [] as WeekItem[] }));
   const put = (date: string, item: WeekItem) => days.find((day) => day.date === date)?.items.push(item);
@@ -346,12 +356,9 @@ function WeekAhead() {
     if (!["PUBLISHED", "CLOSED", "UNDER_EVALUATION", "AWARDED"].includes(demand.status)) continue;
     put(demand.deliveryFrom, { id: demand.code, kind: "due", title: demand.code, detail: `${kg(demand.quantity)} ${demand.crop.toLowerCase()}`, to: `/buyer/demands/${demand.code}` });
   }
-  const linked = new Set(data.transactions.map((item) => item.deliveryId).filter(Boolean));
-  for (const delivery of deliveries) {
-    if (!linked.has(delivery.id) || delivery.step >= 3) continue;
-    const offset = /^today/i.test(delivery.eta) ? 0 : /^tomorrow/i.test(delivery.eta) ? 1 : undefined;
-    if (offset === undefined) continue;
-    put(addDays(today, offset), { id: delivery.id, kind: "arrives", title: `${delivery.id} arrives`, detail: `${kg(delivery.quantityKg)} ${delivery.product.toLowerCase()}`, to: `/buyer/deliveries/${delivery.id}` });
+  for (const record of shipments) {
+    if (!record.plan) continue;
+    put(vnDate(record.plan.etaAt), { id: record.tx.code, kind: "arrives", title: `${record.tx.code} arrives`, detail: `${kg(record.tx.quantity)} ${record.tx.crop.toLowerCase()}`, to: `/buyer/transactions/${record.tx.code}` });
   }
 
   return (

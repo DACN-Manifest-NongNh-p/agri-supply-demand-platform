@@ -1,0 +1,439 @@
+/* SRD-04 Term Sheet & Contract clean workspace styles */
+
+/* Dedicated Transaction Header shared across Overview, Term Sheet, and Contract */
+.tx-header {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 14px;
+  background: var(--ph-surface, #fff);
+}
+
+.tx-header__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.tx-header__id {
+  display: grid;
+  gap: 4px;
+}
+
+.tx-header__crumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ph-muted, #6b7280);
+}
+
+.tx-header__crumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.tx-header__crumb a:hover {
+  color: var(--ph-ink, #111827);
+}
+
+.tx-header__title {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.25;
+}
+
+.tx-header__sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ph-muted, #4b5563);
+}
+
+.tx-header__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--ph-line, #f1f3f5);
+  margin: 4px -20px 0;
+  padding: 0 16px;
+  overflow-x: auto;
+}
+
+.tx-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 14px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ph-muted, #4b5563);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tx-nav-link:hover {
+  color: var(--ph-ink, #111827);
+}
+
+.tx-nav-link--active {
+  color: #067647;
+  border-bottom-color: #067647;
+  font-weight: 600;
+}
+
+.tx-nav-link__badge {
+  font-size: 0.72rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ph-surface-2, #f3f4f6);
+  color: var(--ph-muted, #4b5563);
+}
+
+.tx-nav-link--active .tx-nav-link__badge {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.ct-stack {
+  display: grid;
+  gap: 16px;
+}
+
+/* Compact locked trade KPI bar */
+.ct-kpi-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  background: var(--ph-surface, #fff);
+}
+
+.ct-kpi {
+  display: grid;
+  gap: 2px;
+}
+
+.ct-kpi__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  color: var(--ph-muted, #6b7280);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.ct-kpi__value {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ph-ink, #111827);
+}
+
+/* Compact SLA strip */
+.ct-sla {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #f0f7ff;
+  color: #1e429f;
+  font-size: 0.84rem;
+  width: fit-content;
+}
+
+.ct-sla--overdue {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+/* Stepper tabs for Term Sheet & Contract sections */
+.ct-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--ph-line, #e5e7eb);
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+
+.ct-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ph-muted, #4b5563);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ct-tab:hover {
+  background: var(--ph-surface-2, #f3f4f6);
+  color: var(--ph-ink, #111827);
+}
+
+.ct-tab--active {
+  background: #ecfdf3;
+  color: #067647;
+  border-color: #abefc6;
+  font-weight: 600;
+}
+
+.ct-tab--error {
+  border-color: #fda29b;
+  color: #b42318;
+  background: #fef3f2;
+}
+
+.ct-tab__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Clean section cards inside tabs */
+.ct-section-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.ct-group {
+  padding: 16px 18px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+  background: var(--ph-surface, #fff);
+}
+
+.ct-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ct-group__head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+/* Summary 2-column grid */
+.ct-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.ct-summary-card {
+  padding: 14px 16px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+  background: var(--ph-surface, #fff);
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.ct-summary-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--ph-line, #f1f3f5);
+  padding-bottom: 8px;
+}
+
+.ct-summary-card__head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.ct-kv {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.ct-kv__row {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.ct-kv__row dt {
+  color: var(--ph-muted, #6b7280);
+  font-weight: 500;
+}
+
+.ct-kv__row dd {
+  margin: 0;
+  color: var(--ph-ink, #111827);
+}
+
+.ct-missing {
+  color: #b42318;
+  font-style: italic;
+}
+
+/* Step footer navigation */
+.ct-step-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ph-line, #e5e7eb);
+}
+
+/* Signing boxes */
+.ct-signing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.ct-signing-box {
+  padding: 14px 16px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+  background: var(--ph-surface-2, #f9fafb);
+  display: grid;
+  gap: 6px;
+}
+
+.ct-signing-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ct-signing-box__meta {
+  font-size: 0.82rem;
+  color: var(--ph-muted, #6b7280);
+}
+
+/* Summary card metadata in TransactionLifecycle */
+.ct-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.88rem;
+  color: var(--ph-muted, #4b5563);
+  margin: 8px 0 12px;
+}
+
+/* Modal popup for Report / History / Propose Amendment */
+.ct-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 60;
+}
+
+.ct-modal {
+  width: min(560px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--ph-surface, #fff);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+  display: grid;
+  gap: 14px;
+}
+
+.ct-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ct-modal__head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ct-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ct-history-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--ph-line, #e5e7eb);
+  border-radius: 10px;
+  display: grid;
+  gap: 4px;
+}
+
+.ct-history-list__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ct-history-list time {
+  font-size: 0.78rem;
+  color: var(--ph-muted, #6b7280);
+}
+
+.ct-doc-disclaimer {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ph-surface-2, #f4f6f3);
+  color: var(--ph-muted, #6b7280);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.ct-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .ct-kv__row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .ct-group,
+  .ct-summary-card {
+    padding: 12px;
+  }
+}

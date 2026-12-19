@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { initializeKeycloak } from './lib/keycloak'
 import { recordSignIn } from './lib/api'
 import { loadSite } from './lib/site'
+import './styles/tokens.css'
 import './index.css'
 import App from './App.tsx'
 

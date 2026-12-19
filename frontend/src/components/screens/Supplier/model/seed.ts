@@ -233,5 +233,5 @@ export const seedBids: BuyerBid[] = [
 export const seedAllocations: Allocation[] = [{ id: "AL-77", auctionCode: "AU-306", bidCode: "BD-880", buyer: "Saigon Fresh Mart", quantity: 1100, price: 25_200, deadline: ago(DAY), status: "CONFIRMED", createdAt: ago(2 * DAY) }];
 
 export const seedTransactions: SupplierTransaction[] = [
-  { code: "TX-3015", mechanism: "SUPPLIER_LED_AUCTION", sourceRef: "AL-77", sourceParent: "AU-306", buyer: "Saigon Fresh Mart", lotCode: "SL-DF-104", crop: "Dragon fruit", variety: "Red flesh", quantity: 1100, price: 25_200, total: 27_720_000, deliveryTerms: "Ex-packhouse, pickup within 2 days", status: "ACTIVE", createdAt: ago(1.8 * DAY), deliveryId: "S-301" },
+  { code: "TX-3015", mechanism: "SUPPLIER_LED_AUCTION", sourceRef: "AL-77", sourceParent: "AU-306", buyer: "Saigon Fresh Mart", lotCode: "SL-DF-104", crop: "Dragon fruit", variety: "Red flesh", quantity: 1100, price: 25_200, total: 27_720_000, deliveryTerms: "Ex-packhouse, pickup within 2 days", status: "ACTIVE", createdAt: ago(1.8 * DAY) },
 ];

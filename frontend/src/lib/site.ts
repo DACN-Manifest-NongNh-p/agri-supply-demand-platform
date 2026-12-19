@@ -4,17 +4,19 @@
 import { useSyncExternalStore } from "react";
 import { getPublic } from "@/lib/api";
 
+/** System configuration parameters (BRD M02 SYSTEM_CONFIGURATION), edited by an admin. */
 export type RuleKey =
-  | "autoMatchMinScore"
-  | "lockMinutes"
-  | "depositPercent"
-  | "signOffKg"
-  | "holdHours"
-  | "holdWarningHours"
-  | "dueSoonDays"
-  | "sellSoonDays"
-  | "coldChainMin"
-  | "coldChainMax";
+  | "confirmationHours"
+  | "sessionCutoffMinutes"
+  | "termSheetReviewHours"
+  | "contractSigningDays"
+  | "transportPlanConfirmHours"
+  | "acceptanceWindowHours"
+  | "quantityTolerancePercent"
+  | "discrepancyResponseHours"
+  | "settlementConfirmHours"
+  | "paymentReminderDays"
+  | "maxEvidenceFileSizeMb";
 
 export type Rule = {
   key: RuleKey;
@@ -36,12 +38,11 @@ export type CatalogProduct = {
   name: string;
   nameVi?: string | null;
   category: ProductCategory;
-  coldChain: boolean;
   active: boolean;
   sortOrder: number;
 };
 
-export type Audience = "PUBLIC" | "PRODUCER" | "BUYER" | "COORDINATOR" | "LOGISTICS";
+export type Audience = "PUBLIC" | "SUPPLIER" | "BUYER" | "COORDINATOR";
 export type AnnouncementTone = "INFO" | "WARNING" | "URGENT";
 
 export type Announcement = {
@@ -68,31 +69,32 @@ export type SiteState = {
 };
 
 const DEFAULT_RULES: Rule[] = [
-  { key: "autoMatchMinScore", label: "Auto-match score", unit: "%", value: 75, defaultValue: 75, min: 50, max: 100, description: "Matches scoring at least this are held automatically; lower ones wait for a coordinator." },
-  { key: "lockMinutes", label: "Checkout lock", unit: "min", value: 15, defaultValue: 15, min: 1, max: 120, description: "Minutes a buyer has to pay the deposit after picking a batch; then the kilograms go back on the market." },
-  { key: "depositPercent", label: "Deposit", unit: "%", value: 50, defaultValue: 50, min: 10, max: 100, description: "Share of the order value a buyer pays up front to confirm an order; the rest is paid on delivery." },
-  { key: "signOffKg", label: "Sign-off quantity", unit: "kg", value: 3000, defaultValue: 3000, min: 100, max: 100000, description: "Holds of this many kilograms or more need a coordinator's approval." },
-  { key: "holdHours", label: "Hold length", unit: "h", value: 24, defaultValue: 24, min: 1, max: 168, description: "Hours a producer has to confirm a hold before it lapses." },
-  { key: "holdWarningHours", label: "Hold warning", unit: "h", value: 6, defaultValue: 6, min: 1, max: 48, description: "Warn the producer, buyer and coordinator when a hold has this many hours or less left." },
-  { key: "dueSoonDays", label: "Demand due soon", unit: "days", value: 3, defaultValue: 3, min: 1, max: 30, description: "A demand needed within this many days and not fully sourced is flagged." },
-  { key: "sellSoonDays", label: "Selling soon", unit: "days", value: 3, defaultValue: 3, min: 1, max: 30, description: "Unsold kilograms within this many days of their sell-by date are listed first." },
-  { key: "coldChainMin", label: "Cold chain minimum", unit: "°C", value: 2, defaultValue: 2, min: -10, max: 15, description: "Lowest safe temperature for refrigerated shipments." },
-  { key: "coldChainMax", label: "Cold chain maximum", unit: "°C", value: 8, defaultValue: 8, min: 0, max: 25, description: "Highest safe temperature for refrigerated shipments." },
+  { key: "confirmationHours", label: "Match confirmation window", unit: "h", value: 24, defaultValue: 24, min: 1, max: 168, description: "CONFIRMATION_SLA_HOURS: hours both sides have to confirm a match result, an award or an allocation before it lapses (B3)." },
+  { key: "sessionCutoffMinutes", label: "Matching session cut-off", unit: "min", value: 30, defaultValue: 30, min: 5, max: 240, description: "MATCHING_SESSION_CUTOFF: orders placed less than this many minutes before a session run wait for the next session (B3.3)." },
+  { key: "termSheetReviewHours", label: "Term sheet review", unit: "h", value: 48, defaultValue: 48, min: 1, max: 336, description: "Hours a side has to complete or review the term sheet before the coordinator is reminded (B4)." },
+  { key: "contractSigningDays", label: "Contract confirmation", unit: "days", value: 3, defaultValue: 3, min: 1, max: 30, description: "Days both sides have to confirm the contract once the term sheet is agreed (B4)." },
+  { key: "transportPlanConfirmHours", label: "Transport plan confirmation", unit: "h", value: 24, defaultValue: 24, min: 1, max: 168, description: "Hours the other side has to confirm or answer a proposed transportation plan (B5)." },
+  { key: "acceptanceWindowHours", label: "Acceptance window", unit: "h", value: 24, defaultValue: 24, min: 1, max: 168, description: "Hours after arrival the buyer has to record delivery and acceptance (B7)." },
+  { key: "quantityTolerancePercent", label: "Quantity tolerance", unit: "%", value: 3, defaultValue: 3, min: 0, max: 20, description: "Default shortfall allowed without a recorded discrepancy; the term sheet can change it (B4, B7)." },
+  { key: "discrepancyResponseHours", label: "Discrepancy response", unit: "h", value: 48, defaultValue: 48, min: 1, max: 336, description: "Hours the supplier has to agree with or dispute an acceptance result (B7)." },
+  { key: "settlementConfirmHours", label: "Settlement confirmation", unit: "h", value: 72, defaultValue: 72, min: 1, max: 720, description: "Hours both sides have to confirm the settlement amount (B8)." },
+  { key: "paymentReminderDays", label: "Payment reminder", unit: "days", value: 2, defaultValue: 2, min: 0, max: 30, description: "Days before a payment obligation is due that both sides are reminded (B8)." },
+  { key: "maxEvidenceFileSizeMb", label: "Evidence file size", unit: "MB", value: 10, defaultValue: 10, min: 1, max: 100, description: "MAX_EVIDENCE_FILE_SIZE_MB: largest file accepted as a document or evidence." },
 ];
 
 const DEFAULT_PRODUCTS: CatalogProduct[] = [
-  ["Dragon fruit", "Thanh long", true],
-  ["Mango", "Xoài", true],
-  ["Pomelo", "Bưởi", false],
-  ["Avocado", "Bơ", true],
-  ["Durian", "Sầu riêng", true],
-  ["Rambutan", "Chôm chôm", true],
-  ["Longan", "Nhãn", true],
-  ["Lychee", "Vải thiều", true],
-  ["Mangosteen", "Măng cụt", true],
-  ["Banana", "Chuối", false],
-  ["Pineapple", "Dứa", false],
-].map(([name, nameVi, coldChain], index) => ({ name: name as string, nameVi: nameVi as string, category: "FRUIT", coldChain: coldChain as boolean, active: true, sortOrder: (index + 1) * 10 }));
+  ["Dragon fruit", "Thanh long"],
+  ["Mango", "Xoài"],
+  ["Pomelo", "Bưởi"],
+  ["Avocado", "Bơ"],
+  ["Durian", "Sầu riêng"],
+  ["Rambutan", "Chôm chôm"],
+  ["Longan", "Nhãn"],
+  ["Lychee", "Vải thiều"],
+  ["Mangosteen", "Măng cụt"],
+  ["Banana", "Chuối"],
+  ["Pineapple", "Dứa"],
+].map(([name, nameVi], index) => ({ name, nameVi, category: "FRUIT" as const, active: true, sortOrder: (index + 1) * 10 }));
 
 let state: SiteState = { content: {}, rules: DEFAULT_RULES, products: DEFAULT_PRODUCTS, announcements: [], source: "defaults" };
 const listeners = new Set<() => void>();
@@ -122,7 +124,7 @@ export function useSite() {
   );
 }
 
-/** Current value of an operating rule, for logic outside React (matching, alerts, holds). */
+/** Current value of an operating rule, for logic outside React (matching, deadlines). */
 export function rule(key: RuleKey): number {
   return state.rules.find((item) => item.key === key)?.value ?? DEFAULT_RULES.find((item) => item.key === key)!.value;
 }
@@ -152,36 +154,39 @@ export async function loadSite(timeoutMs = 2500) {
   }
 }
 
-/** Operating rules as properties (RULES.holdHours), read at the moment they are used. */
+/** Operating rules as properties (RULES.confirmationHours), read at the moment they are used. */
 export const RULES = {
-  get autoMatchMinScore() {
-    return rule("autoMatchMinScore");
+  get confirmationHours() {
+    return rule("confirmationHours");
   },
-  get lockMinutes() {
-    return rule("lockMinutes");
+  get sessionCutoffMinutes() {
+    return rule("sessionCutoffMinutes");
   },
-  get depositPercent() {
-    return rule("depositPercent");
+  get termSheetReviewHours() {
+    return rule("termSheetReviewHours");
   },
-  get signOffKg() {
-    return rule("signOffKg");
+  get contractSigningDays() {
+    return rule("contractSigningDays");
   },
-  get holdHours() {
-    return rule("holdHours");
+  get transportPlanConfirmHours() {
+    return rule("transportPlanConfirmHours");
   },
-  get holdWarningHours() {
-    return rule("holdWarningHours");
+  get acceptanceWindowHours() {
+    return rule("acceptanceWindowHours");
   },
-  get dueSoonDays() {
-    return rule("dueSoonDays");
+  get quantityTolerancePercent() {
+    return rule("quantityTolerancePercent");
   },
-  get sellSoonDays() {
-    return rule("sellSoonDays");
+  get discrepancyResponseHours() {
+    return rule("discrepancyResponseHours");
   },
-  get coldChainMin() {
-    return rule("coldChainMin");
+  get settlementConfirmHours() {
+    return rule("settlementConfirmHours");
   },
-  get coldChainMax() {
-    return rule("coldChainMax");
+  get paymentReminderDays() {
+    return rule("paymentReminderDays");
+  },
+  get maxEvidenceFileSizeMb() {
+    return rule("maxEvidenceFileSizeMb");
   },
 };

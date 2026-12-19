@@ -28,10 +28,9 @@ beforeEach(() => {
 
 describe("getRoleHome", () => {
   it.each([
-    ["PRODUCER", "/producer"],
+    ["SUPPLIER", "/supplier"],
     ["BUYER", "/buyer"],
     ["COORDINATOR", "/coordinator"],
-    ["LOGISTICS", "/logistics"],
     ["ADMIN", "/admin"],
   ])("sends a %s to %s", (role, path) => {
     signIn(role);
@@ -51,8 +50,8 @@ describe("getRoleHome", () => {
   });
 
   it("uses the priority order when a user has several roles", () => {
-    signIn("BUYER", "PRODUCER");
-    expect(getRoleHomePath()).toBe("/producer");
+    signIn("BUYER", "SUPPLIER");
+    expect(getRoleHomePath()).toBe("/supplier");
 
     signIn("ADMIN", "BUYER");
     expect(getRoleHomePath()).toBe("/buyer");
@@ -64,8 +63,8 @@ describe("getRoleHome", () => {
 
 describe("hasRole", () => {
   it("reads the realm roles of the token", () => {
-    signIn("LOGISTICS");
-    expect(hasRole("LOGISTICS")).toBe(true);
+    signIn("SUPPLIER");
+    expect(hasRole("SUPPLIER")).toBe(true);
     expect(hasRole("ADMIN")).toBe(false);
   });
 });

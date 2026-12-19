@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Snowflake } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useSite, type CatalogProduct, type ProductCategory } from "@/lib/site";
 import { listProducts, saveProduct } from "./data/adminApi";
 
@@ -9,7 +9,7 @@ const CATEGORIES: { id: ProductCategory; label: string }[] = [
   { id: "OTHER", label: "Other" },
 ];
 
-const blank = (sortOrder: number): CatalogProduct => ({ name: "", nameVi: "", category: "FRUIT", coldChain: false, active: true, sortOrder });
+const blank = (sortOrder: number): CatalogProduct => ({ name: "", nameVi: "", category: "FRUIT", active: true, sortOrder });
 
 function ProductForm({ initial, onSave, onCancel, busy }: { initial: CatalogProduct; onSave: (product: CatalogProduct) => void; onCancel: () => void; busy: boolean }) {
   const [product, setProduct] = useState(initial);
@@ -43,10 +43,6 @@ function ProductForm({ initial, onSave, onCancel, busy }: { initial: CatalogProd
       <label className="ad-field ad-field--narrow">
         <span className="ad-label">Order</span>
         <input className="ad-input" type="number" min={0} value={product.sortOrder} onChange={(event) => set("sortOrder", Number(event.target.value) || 0)} />
-      </label>
-      <label className="ad-switch">
-        <input type="checkbox" checked={product.coldChain} onChange={(event) => set("coldChain", event.target.checked)} />
-        Needs cold chain
       </label>
       <label className="ad-switch">
         <input type="checkbox" checked={product.active} onChange={(event) => set("active", event.target.checked)} />
@@ -131,7 +127,7 @@ export default function ProductsPage() {
                     {item.nameVi && <span>{item.nameVi}</span>}
                   </span>
                   <span className="ad-muted">{CATEGORIES.find((category) => category.id === item.category)?.label}</span>
-                  <span className="ad-muted">{item.coldChain && <><Snowflake size={13} aria-hidden="true" /> Cold chain</>}</span>
+                  <span className="ad-muted" />
                   <span className={item.active ? "ad-state ad-state--live" : "ad-state ad-state--off"}>{item.active ? "Available" : "Off"}</span>
                   <span className="ad-row-actions">
                     <button type="button" className="ph-btn" onClick={() => setEditing(item.id!)} disabled={busy || editing !== null}>

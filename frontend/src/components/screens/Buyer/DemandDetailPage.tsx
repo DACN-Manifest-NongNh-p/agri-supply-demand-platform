@@ -246,7 +246,7 @@ export default function DemandDetailPage() {
                     <li key={allocation.id} className="bf-row bf-row--static">
                       <span>
                         <strong>
-                          <PartyLink name={allocation.supplier} role="producer" /> · {kg(allocation.quantity)} at {perKg(allocation.price)}
+                          <PartyLink name={allocation.supplier} role="supplier" /> · {kg(allocation.quantity)} at {perKg(allocation.price)}
                           {allocation.negotiated && <small> (negotiated)</small>}
                         </strong>
                         <small>

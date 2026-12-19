@@ -4,8 +4,10 @@
 // a backend takes those over later, and the rules stay the same.
 import { useSyncExternalStore } from "react";
 import { RULES } from "@/lib/site";
+import { ensureFulfilment } from "@/lib/fulfilmentStore";
+import { loadSaved, saveState } from "@/lib/persist";
+import type { BuyerProfile as ServerBuyerProfile } from "@/lib/verification/types";
 import type { Notice } from "@/components/notifications/NotificationBell";
-import type { DeliveryIssue } from "../../Producer/data/deliveries";
 import { canDeliver, meetsGrade } from "./catalog";
 import { runSession, groupKey, type EngineOrder } from "./engine";
 import { endOfDay, formatDate, formatDateRange, HOUR, nextSlot, lockedSlot, slotsOn, todayIso, vnDate, type SessionSlot } from "./time";
@@ -14,7 +16,6 @@ import {
   validateBuyOrder,
   validateDemand,
   validateNegotiation,
-  validateProfile,
   validatePublish,
   type BidDraft,
   type BuyOrderDraft,
@@ -35,7 +36,6 @@ import type {
   BuyOrder,
   ClearingPrice,
   Demand,
-  DocumentType,
   MatchingSession,
   MatchResult,
   Mechanism,
@@ -50,7 +50,7 @@ import type {
 export const SELF = seed.SELF;
 
 /** Hours the other side has to confirm a result. The BRDs leave it open (Q-03); the admin rule applies. */
-export const confirmHours = () => RULES.holdHours;
+export const confirmHours = () => RULES.confirmationHours;
 
 export type BuyerData = {
   profile: BuyerProfile;
@@ -68,13 +68,15 @@ export type BuyerData = {
   matches: MatchResult[];
   transactions: Transaction[];
   notices: Notice[];
-  deliveryIssues: Record<string, DeliveryIssue>;
   /** Saved delivery points, default first; picked when declaring where to receive goods. */
   addresses: DeliveryAddress[];
   seq: number;
 };
 
-let state: BuyerData = {
+const KEY = "farmora.buyer.v1";
+
+// Persisted so a cross-role demo (sign out, decide as the coordinator, sign back in) keeps its state.
+let state: BuyerData = loadSaved<BuyerData>(KEY, () => ({
   profile: seed.seedProfile,
   lots: seed.seedLots,
   demands: seed.seedDemands,
@@ -90,16 +92,16 @@ let state: BuyerData = {
   matches: seed.seedMatches,
   transactions: seed.seedTransactions,
   notices: [],
-  deliveryIssues: {},
   addresses: seedAddresses,
   seq: 100,
-};
+}));
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
 function set(update: (current: BuyerData) => BuyerData) {
   state = update(state);
+  saveState(KEY, state);
   emit();
 }
 
@@ -157,104 +159,35 @@ export function verificationBlock(): Errors | null {
   return { form: why[status], gate: "verification" };
 }
 
-const LEGAL_FIELDS: (keyof BuyerProfile)[] = [
-  "businessName",
-  "businessType",
-  "registrationNumber",
-  "taxCode",
-  "country",
-  "province",
-  "ward",
-  "streetAddress",
-  "representativeName",
-  "representativePosition",
-  "representativeEmail",
-  "representativePhone",
-  "representativeType",
-];
+const BUSINESS_TYPES = ["PROCESSING_COMPANY", "DISTRIBUTOR", "WHOLESALER", "RETAILER", "FOOD_SERVICE", "EXPORTER", "COOPERATIVE", "HOUSEHOLD_BUSINESS", "OTHER"];
 
-export function legalFieldsChanged(next: BuyerProfile, previous = state.profile) {
-  return LEGAL_FIELDS.some((field) => next[field] !== previous[field]);
-}
-
-/** Saves the profile. Changing a legal field of a verified profile sends it back for review (FR-B0B-21). */
-export function saveProfile(next: BuyerProfile): Result<{ reverify: boolean }> {
-  const previous = state.profile;
-  const reverify = previous.status === "VERIFIED" && legalFieldsChanged(next, previous);
-  if (reverify) {
-    const errors = validateProfile(next);
-    if (Object.keys(errors).length) return fail(errors);
-  }
-  set((current) => ({
-    ...current,
-    profile: {
-      ...next,
-      status: reverify ? "PENDING_VERIFICATION" : previous.status,
-      history: [...previous.history, log("BUYER", reverify ? "Legal details changed, sent for re-verification" : "Profile saved")],
-    },
-  }));
-  if (reverify) simulateReview();
-  return ok({ reverify });
-}
-
-export function addDocument(type: DocumentType, fileName: string) {
-  set((current) => ({
-    ...current,
-    profile: { ...current.profile, documents: [...current.profile.documents, { id: `DOC-${Date.now()}`, type, fileName, uploadedAt: Date.now() }] },
-  }));
-}
-
-export function removeDocument(id: string) {
-  set((current) => ({ ...current, profile: { ...current.profile, documents: current.profile.documents.filter((doc) => doc.id !== id) } }));
-}
-
-/** B0B.2: submit for verification. */
-export function submitProfile(profile: BuyerProfile): Result {
-  if (!["NOT_SUBMITTED", "NEEDS_ADDITIONAL_INFORMATION", "REJECTED"].includes(state.profile.status))
-    return fail({ form: "This profile is already submitted." });
-  const errors = validateProfile(profile);
-  if (Object.keys(errors).length) return fail(errors);
-  set((current) => ({
-    ...current,
-    profile: { ...profile, status: "PENDING_VERIFICATION", reviewNote: undefined, history: [...current.profile.history, log("BUYER", "Submitted for verification")] },
-  }));
-  simulateReview();
-  return ok(undefined);
-}
-
-function setVerification(status: VerificationStatus, action: string, note?: string) {
+/** Copies where the business profile stands on the backend into this store, so the trading gate follows it. */
+export function syncBuyerProfile(server: ServerBuyerProfile) {
   set((current) => ({
     ...current,
     profile: {
       ...current.profile,
-      status,
-      verifiedAt: status === "VERIFIED" ? Date.now() : current.profile.verifiedAt,
-      reviewNote: status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED" ? note : undefined,
-      history: [...current.profile.history, log("COORDINATOR", action, note)],
+      businessName: server.businessName ?? current.profile.businessName,
+      businessType: BUSINESS_TYPES.includes(server.businessType ?? "") ? (server.businessType as BuyerProfile["businessType"]) : current.profile.businessType,
+      registrationNumber: server.businessRegNo ?? "",
+      taxCode: server.taxCode ?? "",
+      industry: server.industry ?? "",
+      businessEmail: server.businessEmail ?? "",
+      businessPhone: server.businessPhone ?? "",
+      country: server.country ?? current.profile.country,
+      province: server.province ?? "",
+      ward: server.ward ?? "",
+      streetAddress: server.streetAddress ?? "",
+      representativeName: server.repName ?? "",
+      representativePosition: server.repPosition ?? "",
+      representativeEmail: server.repEmail ?? "",
+      representativePhone: server.repPhone ?? "",
+      representativeType: server.repType === "AUTHORIZED_REPRESENTATIVE" ? "AUTHORIZED_REPRESENTATIVE" : "LEGAL_REPRESENTATIVE",
+      status: server.review.status,
+      verifiedAt: server.review.verifiedAt ? Date.parse(server.review.verifiedAt) : undefined,
+      reviewNote: server.review.note ?? undefined,
     },
   }));
-}
-
-/** Demo: a coordinator picks the profile up, checks the business, then the representative (B0B.3–B0B.4). */
-function simulateReview() {
-  later(4000, () => {
-    if (state.profile.status !== "PENDING_VERIFICATION") return;
-    setVerification("UNDER_REVIEW", "Review started");
-  });
-  later(9000, () => {
-    if (state.profile.status !== "UNDER_REVIEW") return;
-    setVerification("VERIFIED", "Business and representative verified");
-    notify({ tone: "info", title: "Your business is verified", detail: "You can now publish demands, bid, place buy orders and confirm results.", link: { label: "Open profile", to: "/buyer/company" } });
-  });
-}
-
-/** Demo only: put the profile in any verification state to see what is blocked. */
-export function demoSetVerification(status: VerificationStatus) {
-  const notes: Partial<Record<VerificationStatus, string>> = {
-    NEEDS_ADDITIONAL_INFORMATION: "The authorisation letter is not signed by the legal representative. Upload a signed copy.",
-    REJECTED: "The registration number does not match the business name in the national registry.",
-  };
-  setVerification(status, `Demo: set to ${status}`, notes[status]);
 }
 
 // ── Supply lot counter (FR-B3-03 → 05) ─────────────────────────────────────
@@ -277,8 +210,10 @@ export const tradable = (lot?: SupplyLot) => !!lot && (lot.status === "PUBLISHED
 
 function createTransaction(input: Omit<Transaction, "code" | "status" | "createdAt" | "unit" | "total">) {
   const code = nextId("TX");
-  const transaction: Transaction = { ...input, code, unit: "kg", total: input.quantity * input.price, status: "CONFIRMED", createdAt: Date.now() };
+  const transaction: Transaction = { ...input, code, unit: "kg", total: input.quantity * input.price, status: "PENDING_TERM_SHEET", createdAt: Date.now() };
   set((current) => ({ ...current, transactions: [transaction, ...current.transactions] }));
+  // B4: the system drafts the term sheet straight away (FR-B4-01).
+  ensureFulfilment({ code, mechanism: input.mechanism, buyer: SELF, supplier: input.supplier, lotCode: input.lotCode, crop: input.crop, variety: input.variety, quantity: input.quantity, price: input.price, deliveryTerms: input.deliveryTerms, createdAt: transaction.createdAt }, "BUYER");
   notify({
     tone: "info",
     title: `Transaction ${code} created`,
@@ -1098,10 +1033,6 @@ export function pendingActions(data: BuyerData, now = Date.now()) {
       (item) => item.status === "DECLINED" && !data.awardAllocations.some((other) => other.demandCode === item.demandCode && other.createdAt > item.createdAt),
     ),
   };
-}
-
-export function reportDeliveryIssue(deliveryId: string, issue: DeliveryIssue) {
-  set((current) => ({ ...current, deliveryIssues: { ...current.deliveryIssues, [deliveryId]: issue } }));
 }
 
 export function mechanismPath(mechanism: Mechanism, parent: string) {

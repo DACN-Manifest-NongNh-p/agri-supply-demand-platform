@@ -95,10 +95,9 @@ export const keycloakUserUrl = (id: string) => `${KEYCLOAK_CONSOLE}#/${KEYCLOAK_
 
 export const AUDIENCE_LABEL: Record<Audience, string> = {
   PUBLIC: "Public website",
-  PRODUCER: "Producers",
+  SUPPLIER: "Suppliers",
   BUYER: "Buyers",
   COORDINATOR: "Coordinators",
-  LOGISTICS: "Logistics providers",
 };
 
 export const TONE_LABEL: Record<AnnouncementTone, string> = { INFO: "Information", WARNING: "Warning", URGENT: "Urgent" };

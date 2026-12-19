@@ -146,8 +146,6 @@ export type Transaction = {
   supplierConfirmedAt: number;
   status: TransactionStatus;
   createdAt: number;
-  /** Shipment once the contract is being carried out (Fulfillment, outside B3). */
-  deliveryId?: string;
 };
 
 // ── B3.1 Buyer-led procurement ─────────────────────────────────────────────

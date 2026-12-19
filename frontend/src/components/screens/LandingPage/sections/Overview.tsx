@@ -110,7 +110,7 @@ const ROLES = [
   {
     icon: Sprout,
     title: "If you sell",
-    who: "Farms, cooperatives, producers",
+    who: "Farms, cooperatives, growers' groups",
     items: ["Publish the produce you have, with grade and certificates", "Sell at the market price three times a day", "Answer buyers who post what they need", "Auction a harvest to the best buyers"],
   },
   {
