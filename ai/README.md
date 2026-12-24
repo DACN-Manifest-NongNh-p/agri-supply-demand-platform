@@ -19,6 +19,9 @@ Frontend chat ─▶ Spring Boot (JWT, rate limit, user role) ─▶ ai service 
 | `app/ingest/` | Knowledge pipeline: load → chunk → embed → index |
 | `app/retrieval/` | Hybrid search filtered by role |
 | `app/agent/` | Gemini prompts, tools and tool-calling loop |
+| `app/speech/` | Speech to text for voice input (local Whisper) |
+| `app/websearch/` | Web search tool for outside facts (skeleton, not wired in yet) |
+| `app/localdata/` | Local search over the user's own records through the Spring API (skeleton, waits for the business API) |
 | `eval/` | Question set for measuring retrieval and answers |
 
 What goes where: written guides and policies are indexed here. Numbers an admin can change
