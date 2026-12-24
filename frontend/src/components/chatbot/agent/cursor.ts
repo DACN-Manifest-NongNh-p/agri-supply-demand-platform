@@ -138,7 +138,25 @@ export function hideCaption() {
   caption?.classList.remove("is-visible");
 }
 
-/** Fades everything out once a run is over. */
+let handedOver: HTMLElement | null = null;
+
+/**
+ * Outlines the button the assistant left for the user to press, until they press it or ask again. A data
+ * attribute rather than a class, because React rewrites class names when it re-renders the button.
+ */
+export function markForUser(element: HTMLElement) {
+  clearMarkForUser();
+  handedOver = element;
+  element.setAttribute("data-cw-handover", "");
+  element.addEventListener("click", clearMarkForUser, { once: true });
+}
+
+export function clearMarkForUser() {
+  handedOver?.removeAttribute("data-cw-handover");
+  handedOver = null;
+}
+
+/** Fades everything out once a run is over. The button left for the user stays marked. */
 export function hideCursor() {
   cursor?.classList.remove("is-visible");
   highlight?.classList.remove("is-visible");

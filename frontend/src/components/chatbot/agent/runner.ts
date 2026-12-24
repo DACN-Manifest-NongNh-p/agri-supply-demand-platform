@@ -4,7 +4,8 @@
 //   message + page ──▶ actions ──▶ run them ──▶ results + new page ──▶ actions … ──▶ answer
 import { stepAssistant, type ActionResult, type PageAction, type StepReply } from "../assistantApi";
 import type { ChatSource } from "../chatStore";
-import { runAction, type ActionContext, type AgentAction } from "./actions";
+import { pointAt, runAction, type ActionContext, type AgentAction } from "./actions";
+import { markForUser } from "./cursor";
 import { elementForRef, formatSnapshot, takeSnapshot } from "./snapshot";
 
 export type TurnCallbacks = {
@@ -16,19 +17,34 @@ export type TurnCallbacks = {
 };
 
 /**
- * Buttons whose effect matters (money, commitments, deletions) need the user's yes before the pointer
- * clicks them. Marked explicitly with data-agent-confirm, or recognised by the verb they start with.
+ * The assistant opens pages and fills in; it never presses a button whose effect matters (money,
+ * commitments, deletions, a form sent). Those are left for the user. They are marked explicitly with
+ * data-agent-confirm, recognised by the verb they start with, or submit a form.
  * The verb must end the word: a Unicode-aware check, because `\b` without the u flag only knows ASCII letters and
  * missed verbs that end in an accented letter ("Giữ", "Xoá", "Huỷ").
+ * Besides the usual verbs, the list holds the buttons of this app that change a record at once:
+ * "Mark delivered", "Move to Allocated", "Verify Green Hills Farm", "Turn off", "Make default", "Ask producers",
+ * "Find me a buyer" (both ask a coordinator), "Reopen", "Start evaluation", "Match now". Plain "Resolve" and
+ * "Open 6" are left out: one opens a form, the other is a filter.
  */
 export const CONSEQUENTIAL =
-  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|delete|remove|cancel|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|đăng|xóa|xoá|hủy|huỷ|đăng xuất)(?![\p{L}\p{N}])/iu;
+  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|declare|record|delete|remove|cancel|reopen|mark|move|verify|invite|ask|find me a buyer|make default|turn on|turn off|open auction|start evaluation|match now|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|khai báo|ghi nhận|đăng|xóa|xoá|hủy|huỷ|mở lại|đánh dấu|chuyển sang|xác minh|mời|bật|tắt|mở phiên|bắt đầu đánh giá|khớp ngay|đăng xuất)(?![\p{L}\p{N}])/iu;
 
-export function needsConfirmation(element: HTMLElement) {
+/** Moving between the steps of a form commits nothing, even when the button submits it. */
+const NEXT_STEP = /^(next|back|previous|continue|tiếp|tiếp tục|quay lại|trở lại)(?![\p{L}\p{N}])/iu;
+
+/** The name of the button if its click is the user's to make, otherwise null. */
+export function leftForUser(element: HTMLElement) {
   if (element.dataset.agentConfirm !== undefined) return element.dataset.agentConfirm || element.innerText.trim();
   if (!element.matches("button, [role=button], input[type=submit], input[type=button]")) return null;
   const label = (element.getAttribute("aria-label") || element.innerText || (element as HTMLInputElement).value || "").trim();
-  return CONSEQUENTIAL.test(label) ? label : null;
+  if (CONSEQUENTIAL.test(label)) return label;
+  // A form's submit button sends what was filled in ("Declare batch", "Open auction", "Add vehicle",
+  // "Picked up"), whatever words it uses. A button without a type submits its form too.
+  const submitsForm =
+    (element instanceof HTMLButtonElement || element instanceof HTMLInputElement) && element.type === "submit" && element.form !== null;
+  if (submitsForm && !NEXT_STEP.test(label)) return label || "Gửi biểu mẫu";
+  return null;
 }
 
 function toAction(action: PageAction): AgentAction {
@@ -58,11 +74,17 @@ async function runOne(action: PageAction, context: ActionContext, callbacks: Tur
     const step = toAction(action);
     if (step.type === "click") {
       const element = elementForRef(step.ref);
-      const label = element && needsConfirmation(element);
-      // Temporary gate: a native dialog until the in-chat confirmation card (phase 5).
-      if (label && !window.confirm(`Trợ lý muốn bấm “${label}”.\n${step.caption ?? ""}\n\nĐồng ý?`)) {
-        callbacks.onAction(`Bạn đã từ chối bấm “${label}”.`);
-        return { ok: false, error: "declined: the user did not allow this click" };
+      const label = element && leftForUser(element);
+      if (element && label) {
+        // Not clicked: the pointer shows the button, which stays outlined until the user presses it.
+        await pointAt(element, `Bạn kiểm tra rồi tự bấm “${label}”`, context);
+        markForUser(element);
+        callbacks.onAction(`Đã dừng ở nút “${label}”: bạn kiểm tra rồi tự bấm.`);
+        // Not ok, so the rest of the batch is skipped and the model answers.
+        return {
+          ok: false,
+          error: `left for the user: "${label}" saves, sends or commits, so the user presses it. Stop, say what you filled in and that "${label}" is theirs to press.`,
+        };
       }
     }
     const result = await runAction(step, context);

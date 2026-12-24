@@ -48,6 +48,7 @@ function ProductTags({ products, onChange }: { products: string[]; onChange: (pr
         value={text}
         placeholder="Add a product…"
         aria-label="Add a product"
+        title="Type a product, then press Enter to add it"
         onChange={(event) => setText(event.target.value)}
         onBlur={add}
         onKeyDown={(event) => {
@@ -70,6 +71,8 @@ function Shown({ field, profile, onChange }: { field: ProfileField; profile: Pro
     <button
       type="button"
       className={on ? "pf-vis is-public" : "pf-vis"}
+      // Said with the field it belongs to: there are a dozen of these on the page.
+      aria-label={`${PROFILE_FIELD_LABEL[field]}: ${on ? "Public" : "Private"}`}
       aria-pressed={on}
       title={on ? "Buyers and producers can see this. Click to keep it private." : "Only you and Farmora coordinators see this. Click to publish it."}
       onClick={() => onChange(field, !on)}
