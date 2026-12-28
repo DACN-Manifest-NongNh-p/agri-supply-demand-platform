@@ -123,7 +123,18 @@ function clickLike(element: HTMLElement) {
   element.click();
 }
 
+/** A ui/DateField shows day, month and year parts; its hidden date input takes the whole ISO day, "" to clear it. */
+function setDate(field: HTMLElement, text: string) {
+  const day = text.trim();
+  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Type the date as YYYY-MM-DD.");
+  const input = field.querySelector<HTMLInputElement>("input[type=date]");
+  if (!input) throw new Error("That date field cannot be typed into.");
+  setNativeValue(input, day);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 async function typeInto(element: HTMLElement, text: string, signal: AbortSignal) {
+  if (element.dataset.date !== undefined) return setDate(element, text);
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
     throw new Error("That element is not a text field.");
   }

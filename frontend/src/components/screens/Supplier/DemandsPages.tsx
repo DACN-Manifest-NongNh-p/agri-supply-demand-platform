@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useNow } from "@/components/orders/useNow";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Megaphone } from "lucide-react";
 import { Facts, Field, History, PageHead, Pill, ReasonDialog, TimeLeft } from "../Buyer/ui/parts";
 import { kg, perKg } from "../Buyer/ui/format";
 import { CRITERIA_LABEL } from "../Buyer/model/catalog";
@@ -32,7 +32,7 @@ export function DemandsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Buyer-led procurement"
+        icon={Megaphone}
         title="Demands from buyers"
         summary={`${data.demands.filter((demand) => demand.status === "PUBLISHED").length} open · ${data.proposals.filter((item) => item.status === "SUBMITTED").length} proposals submitted`}
         help="Buyers publish what they need, with quantity, delivery window and how they weigh price, quality, capacity and delivery time. Submit a proposal from a published lot before the deadline. The buyer may negotiate and then award; you confirm the award to create a transaction."

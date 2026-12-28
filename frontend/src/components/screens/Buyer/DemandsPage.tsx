@@ -1,5 +1,5 @@
 // B3.1 Buyer-led procurement: the buyer's demands, in progress / awarded / closed.
-import { Plus } from "lucide-react";
+import { Megaphone, Plus } from "lucide-react";
 import { useNow } from "@/components/orders/useNow";
 import { ProcurementDemo } from "../LandingPage/sections/Demos";
 import { Link, useSearchParams } from "react-router-dom";
@@ -78,7 +78,7 @@ export default function DemandsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Procurement"
+        icon={Megaphone}
         title="Demands"
         summary="Ask suppliers for offers and pick the best."
         demo={<ProcurementDemo />}

@@ -145,74 +145,6 @@
 
 /* ---- Matching hero (home) ---- */
 
-.bu-featured-head {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 6px 0 16px;
-}
-
-.bu-featured-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.bu-featured-title small {
-  margin-left: 6px;
-  color: var(--ph-muted);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.ph-match-more li:has(.bu-more-link) {
-  align-items: flex-start;
-}
-
-.bu-more-link {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  color: inherit;
-  text-decoration: none;
-}
-
-.bu-more-link:hover .ph-match-more-buyer {
-  text-decoration: underline;
-}
-
-.bu-more-track {
-  display: block;
-  height: 4px;
-  margin-top: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.bu-more-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--cream);
-}
-
-.bu-more-count {
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: var(--moss-900);
-  background: var(--cream);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.bu-more-count--none {
-  color: rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.1);
-}
-
 /* ---- Reserve control ---- */
 .bu-reserve {
   display: inline-flex;
@@ -325,10 +257,6 @@
   color: #fff;
   font-size: 26px;
   font-weight: 600;
-}
-
-.bu-detail-hero .ph-match-hero-head {
-  align-items: flex-start;
 }
 
 .bu-detail-progress {
@@ -484,10 +412,6 @@
   margin-top: 16px;
 }
 
-.bu-suggest .ph-mp-foot .ph-featured-criteria {
-  margin: 0;
-}
-
 .bu-suggest .ph-mp-actions {
   display: flex;
   align-items: center;
@@ -568,52 +492,6 @@
 }
 
 /* ---- Home side panel: pipeline ---- */
-.bu-pipeline ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.bu-pipeline a {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) 24px;
-  gap: 10px;
-  align-items: center;
-  margin: 0 -8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  color: inherit;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.bu-pipeline a:hover {
-  background: var(--ph-subtle);
-}
-
-.bu-pipeline strong {
-  font-weight: 600;
-  text-align: right;
-}
-
-.bu-pipeline-label {
-  color: var(--ph-muted);
-}
-
-.bu-pipeline-bar {
-  display: block;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--g-100);
-}
-
-.bu-pipeline-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--moss-700, var(--ph-green));
-}
 
 /* ---- Find supply ---- */
 .bu-filters {
@@ -847,10 +725,6 @@
 
   .bu-reserve-qty input {
     width: 100%;
-  }
-
-  .bu-pipeline a {
-    grid-template-columns: 96px minmax(0, 1fr) 24px;
   }
 }
 
@@ -1108,10 +982,6 @@
 
 .bu-batch-main .ph-section-head {
   margin-bottom: 4px;
-}
-
-.bu-batch-fits .ph-featured-criteria {
-  margin: 0;
 }
 
 .bu-batch-more > li {
@@ -1822,136 +1692,10 @@
 }
 
 /* Company card: the edit action is a link styled as a pill, no underline. */
-.ph-farm a.ph-link-btn {
-  text-decoration: none;
-}
 
 /* ---------- Home: this week ---------- */
-.bu-week,
 .bu-market {
   margin-top: 20px;
-}
-
-.bu-week-legend {
-  display: inline-flex;
-  gap: 14px;
-  color: var(--ph-muted);
-  font-size: 12px;
-}
-
-.bu-week-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.bu-week-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(110px, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0 0 4px;
-  overflow-x: auto;
-  list-style: none;
-}
-
-.bu-week-day {
-  display: flex;
-  min-height: 140px;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--ph-line);
-  border-radius: 12px;
-}
-
-.bu-week-day.is-today {
-  border-color: var(--g-700);
-  background: var(--g-50, #f4f7f1);
-}
-
-.bu-week-date {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0;
-}
-
-.bu-week-date small {
-  color: var(--ph-muted);
-  font-size: 12px;
-}
-
-.bu-week-date strong {
-  color: var(--ph-ink);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.bu-week-none {
-  margin: auto 0;
-  color: var(--ph-line-strong);
-  text-align: center;
-}
-
-.bu-week-day ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.bu-week-item {
-  display: flex;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  color: var(--ph-ink);
-  text-decoration: none;
-}
-
-.bu-week-item svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-.bu-week-item span {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
-.bu-week-item strong {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.bu-week-item small {
-  color: var(--ph-muted);
-  font-size: 11.5px;
-  line-height: 1.3;
-}
-
-.bu-week-item--due {
-  background: #fbf1df;
-}
-
-.bu-week-item--due svg {
-  color: #a86a12;
-}
-
-.bu-week-item--arrives {
-  background: var(--ph-green-soft);
-}
-
-.bu-week-item--arrives svg {
-  color: var(--ph-green-dark);
-}
-
-.bu-week-item:hover {
-  filter: brightness(0.97);
 }
 
 /* ---------- Home: on the market ---------- */

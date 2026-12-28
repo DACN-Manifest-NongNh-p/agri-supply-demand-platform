@@ -159,14 +159,3 @@
 }
 
 /* A shipment of a transaction, on the buyer home. */
-.lc-ship-card {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
-  color: inherit;
-  text-decoration: none;
-}
-.lc-ship-card span {
-  color: var(--ph-muted, #6b7280);
-  font-size: 0.88rem;
-}

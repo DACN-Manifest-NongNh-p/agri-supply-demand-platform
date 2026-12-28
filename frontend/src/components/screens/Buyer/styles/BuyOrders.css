@@ -280,20 +280,6 @@
 }
 
 /* Home: compact week, and the "My orders" header link */
-.bu-week-day {
-  min-height: 0;
-}
-.bu-week-item strong,
-.bu-week-item small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bu-pipeline .ph-section-head a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 
 /* Demand evaluation: keep "Counter to answer" on one line */
 .bf-compare .ph-link-btn {
@@ -894,8 +880,7 @@
 .bf-dialog { color: var(--ph-ink); }
 .bf-dialog h2 { color: var(--ph-ink); }
 .bf-dialog .ph-muted { color: var(--ph-muted); }
-.producer-home .ph-match-hero .bf-dialog h2,
-dialog.bf-dialog h2 {
+.producer-home .bf-dialog h2 {
   margin: 0;
   color: var(--ph-ink);
   font-size: 20px;
@@ -1072,11 +1057,6 @@ dialog.bf-dialog h2 {
   line-height: 1.08;
 }
 
-.bf-auction-detail .ph-hello-summary {
-  margin-top: 10px;
-  font-size: 15px;
-}
-
 .bf-auction-detail .bf-columns {
   grid-template-columns: minmax(0, 1fr) 354px;
   gap: 24px;
@@ -1124,13 +1104,6 @@ dialog.bf-dialog h2 {
 
 .bf-auction-detail .bf-evidence {
   gap: 7px;
-}
-
-.bf-auction-detail .bf-evidence .bf-pill,
-.bf-auction-detail .bf-head-actions .bf-pill {
-  border-color: #e2e4e0;
-  color: #5c645d;
-  background: #f3f4f1;
 }
 
 .bf-auction-detail .at-deal,
@@ -1307,16 +1280,6 @@ dialog.bf-dialog h2 {
   border-radius: 9px;
 }
 
-.bf-auction-detail .bf-bid-panel .ph-btn--primary {
-  border-color: #29352c;
-  background: #29352c;
-}
-
-.bf-auction-detail .bf-bid-panel .ph-btn--primary:hover {
-  border-color: #19241c;
-  background: #19241c;
-}
-
 @media (max-width: 960px) {
   .bf-auction-detail .bf-columns {
     grid-template-columns: minmax(0, 1fr);
@@ -1364,25 +1327,6 @@ dialog.bf-dialog h2 {
 /* Supplier auctions: let the produce and trading details lead, not generic crop glyphs. */
 .bf-auction-market {
   gap: 18px;
-}
-
-.bf-auction-market .bf-page-head {
-  margin-bottom: 4px;
-  padding: 4px 0 18px;
-  border-bottom: 1px solid var(--ph-line);
-}
-
-.bf-auction-market .bf-page-head h1 {
-  margin: 0;
-  font-size: clamp(30px, 3.5vw, 38px);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
-}
-
-.bf-auction-market .ph-hello-summary {
-  margin-top: 8px;
-  font-size: 15px;
 }
 
 .bf-auction-market .at-soon {
@@ -1470,17 +1414,6 @@ dialog.bf-dialog h2 {
   background: #fbfcfa;
 }
 
-.bf-auction-market .at-table th {
-  padding: 12px 18px;
-  background: #fbfcfa;
-  font-size: 11px;
-  letter-spacing: 0.025em;
-}
-
-.bf-auction-market .at-table td {
-  padding: 16px 18px;
-}
-
 .bf-auction-market .at-product {
   gap: 3px;
 }
@@ -1497,10 +1430,6 @@ dialog.bf-dialog h2 {
 .bf-auction-market .at-product small {
   color: #899187;
   font-size: 11px;
-}
-
-.bf-auction-market .at-table tbody tr:hover td {
-  background: #fafbf9;
 }
 
 .bf-auction-market .at-time {
@@ -1550,38 +1479,6 @@ dialog.bf-dialog h2 {
   min-height: 36px;
   padding: 0 13px;
   border-radius: 9px;
-}
-
-.bf-auction-market .bf-chips .ph-chip {
-  border-radius: 6px;
-  color: #5f665f;
-  background: transparent;
-}
-
-.bf-auction-market .bf-chips .ph-chip:hover {
-  color: var(--ph-ink);
-  background: #f4f5f2;
-}
-
-.bf-auction-market .bf-chips .ph-chip.ph-chip--active {
-  border-color: #687269;
-  color: #28332a;
-  background: transparent;
-}
-
-.bf-auction-market .ph-count-badge.is-alert {
-  color: #454c46;
-  background: #eceeeb;
-}
-
-.bf-auction-market .at-action .ph-btn--primary {
-  border-color: #29352c;
-  background: #29352c;
-}
-
-.bf-auction-market .at-action .ph-btn--primary:hover {
-  border-color: #19241c;
-  background: #19241c;
 }
 
 @media (max-width: 720px) {
@@ -1653,66 +1550,6 @@ dialog.bf-dialog h2 {
   font-weight: 500;
 }
 
-.bf-auction-market .at-table th {
-  font-size: 11px;
-  letter-spacing: 0.025em;
-  text-transform: none;
-}
-
-.bf-auction-market .at-table td {
-  border-bottom-color: #eeefec;
-}
-
-.bf-auction-market .at-table tbody tr:hover td {
-  background: #fafbf9;
-}
-
-.bf-auction-market .ph-chip {
-  border-radius: 6px;
-  color: #5f665f;
-  background: transparent;
-}
-
-.bf-auction-market .ph-chip:hover {
-  color: var(--ph-ink);
-  background: #f4f5f2;
-}
-
-.bf-auction-market .ph-chip.ph-chip--active {
-  border-color: #687269;
-  color: #28332a;
-  background: transparent;
-}
-
-.bf-auction-market .ph-count-badge.is-alert {
-  color: #454c46;
-  background: #eceeeb;
-}
-
-.bf-auction-market .bf-head-actions .bf-pill,
-.bf-auction-market .at-table .bf-pill {
-  border-color: #e2e4e0;
-  color: #5c645d;
-  background: #f3f4f1;
-}
-
-.bf-auction-market .at-action .ph-btn--primary {
-  border-color: #29352c;
-  background: #29352c;
-}
-
-.bf-auction-market .at-action .ph-btn--primary:hover {
-  border-color: #19241c;
-  background: #19241c;
-}
-
-.bf-auction-detail .bf-evidence .bf-pill,
-.bf-auction-detail .bf-head-actions .bf-pill {
-  border-color: #e2e4e0;
-  color: #5c645d;
-  background: #f3f4f1;
-}
-
 .bf-auction-detail .of-stats {
   background: #f5f6f3;
 }
@@ -1760,14 +1597,4 @@ dialog.bf-dialog h2 {
 
 .bf-auction-detail .bf-auction-total {
   background: #f1f2ef;
-}
-
-.bf-auction-detail .bf-bid-panel .ph-btn--primary {
-  border-color: #29352c;
-  background: #29352c;
-}
-
-.bf-auction-detail .bf-bid-panel .ph-btn--primary:hover {
-  border-color: #19241c;
-  background: #19241c;
 }

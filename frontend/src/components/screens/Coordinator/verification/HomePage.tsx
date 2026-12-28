@@ -7,7 +7,6 @@ import {
   ArrowRight,
   BadgeCheck,
   CalendarClock,
-  CheckCircle2,
   ClipboardCheck,
   Clock,
   Handshake,
@@ -17,7 +16,6 @@ import {
   TriangleAlert,
   Truck,
   UserCheck,
-  type LucideIcon,
 } from "lucide-react";
 import { StatusPill } from "@/components/verification/VerificationKit";
 import { coordinatorApi, PATH_OF, useResource } from "@/lib/verification/api";
@@ -26,51 +24,17 @@ import type { QueueItem, Status, SubjectType } from "@/lib/verification/types";
 import { getKeycloakIdentity, getKeycloakSubject, getKeycloakUsername } from "@/lib/keycloak";
 import { CASE_KIND_LABEL, stageOf, STAGES, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { useLogisticsPartners } from "@/lib/logisticsDirectory";
-import { greeting } from "@/lib/format";
+import { Bars, DashCard, DashEmpty, DashHero, DashPage, Kpi } from "@/components/dashboard/Dashboard";
 import { useBuyerData } from "../../Buyer/model/store";
 import { SESSION_LABEL, SESSION_TYPE_LABEL, ZONES, zoneLabel } from "../../Buyer/model/catalog";
 import { formatDateTime, formatTime, slotsOn, todayIso } from "../../Buyer/model/time";
 import { kg, perKg } from "../../Buyer/ui/format";
 import { kindLabel } from "./queueGroups";
-import "./dashboard.css";
 
 const ALL: Status[] = ["PENDING_VERIFICATION", "UNDER_REVIEW", "NEEDS_ADDITIONAL_INFORMATION", "VERIFIED", "REJECTED"];
 const OPEN = (status: Status) => status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
 const reviewPath = (item: QueueItem) => `/coordinator/verification/${PATH_OF[item.subjectType]}/${encodeURIComponent(item.subjectId)}`;
 const queuePath = (type: SubjectType) => (type === "PRODUCTION_AREA" ? "/coordinator/verification/areas" : "/coordinator/verification/profiles");
-
-type Tone = "blue" | "teal" | "violet" | "orange" | "rose" | "green";
-
-function Kpi({ icon: Icon, tone, value, label, sub, to }: { icon: LucideIcon; tone: Tone; value: number | string; label: string; sub: string; to: string }) {
-  return (
-    <Link to={to} className={`db-kpi db-kpi--${tone}`}>
-      <span className="db-kpi-icon" aria-hidden="true">
-        <Icon size={18} />
-      </span>
-      <strong>{value}</strong>
-      <span className="db-kpi-label">{label}</span>
-      <small>{sub}</small>
-    </Link>
-  );
-}
-
-function Card({ title, icon: Icon, action, className, children }: { title: string; icon: LucideIcon; action?: { label: string; to: string }; className?: string; children: React.ReactNode }) {
-  return (
-    <section className={`db-card ${className ?? ""}`}>
-      <header className="db-card-head">
-        <h2>
-          <Icon size={17} aria-hidden="true" /> {title}
-        </h2>
-        {action && (
-          <Link to={action.to} className="db-card-link">
-            {action.label} <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        )}
-      </header>
-      {children}
-    </section>
-  );
-}
 
 /** Verification pipeline: one stacked bar per party, split by review state. */
 const PIPE = [
@@ -165,27 +129,6 @@ function WaitingChart({ items }: { items: QueueItem[] }) {
   );
 }
 
-/** A labelled horizontal bar per row, one hue (magnitude). */
-function Bars({ rows, unit }: { rows: { label: string; value: number; to?: string }[]; unit: string }) {
-  const max = Math.max(1, ...rows.map((row) => row.value));
-  return (
-    <ul className="db-bars">
-      {rows.map((row) => {
-        const inner = (
-          <>
-            <span className="db-bar-name">{row.label}</span>
-            <span className="db-bar-track">
-              <span className="db-bar" style={{ width: `${(row.value / max) * 100}%` }} title={`${row.label}: ${row.value} ${unit}`} />
-            </span>
-            <span className="db-bar-value">{row.value}</span>
-          </>
-        );
-        return <li key={row.label}>{row.to ? <Link to={row.to}>{inner}</Link> : <div>{inner}</div>}</li>;
-      })}
-    </ul>
-  );
-}
-
 export function CoordinatorHome() {
   const me = getKeycloakSubject();
   const name = getKeycloakIdentity().name || getKeycloakUsername() || "Coordinator";
@@ -212,29 +155,16 @@ export function CoordinatorHome() {
   const activePartners = partners.filter((partner) => partner.active);
 
   return (
-    <main className="ph-main db-page">
-      <section className="db-hero">
-        <div>
-          <p>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
-          <h1>
-            {greeting()}, {name.split(" ").at(-1)}
-          </h1>
-          <span>
-            {mine.length} in review by you · {waiting.length} waiting for a coordinator · {openCases.length} open {openCases.length === 1 ? "case" : "cases"}
-          </span>
-        </div>
-        <div className="db-hero-actions">
-          <Link to="/coordinator/verification/profiles" className="db-btn db-btn--lime">
-            <UserCheck size={16} /> Review profiles
-          </Link>
-          <Link to="/coordinator/verification/areas" className="db-btn">
-            <MapPin size={16} /> Production areas
-          </Link>
-          <Link to="/coordinator/cases" className="db-btn">
-            <TriangleAlert size={16} /> Cases
-          </Link>
-        </div>
-      </section>
+    <DashPage>
+      <DashHero
+        name={name.split(" ").at(-1) ?? name}
+        summary={`${mine.length} in review by you · ${waiting.length} waiting for a coordinator · ${openCases.length} open ${openCases.length === 1 ? "case" : "cases"}`}
+        actions={[
+          { label: "Review profiles", to: "/coordinator/verification/profiles", icon: UserCheck },
+          { label: "Production areas", to: "/coordinator/verification/areas", icon: MapPin },
+          { label: "Cases", to: "/coordinator/cases", icon: TriangleAlert },
+        ]}
+      />
 
       <section className="db-kpis">
         <Kpi icon={UserCheck} tone="blue" value={waiting.filter((item) => item.subjectType !== "PRODUCTION_AREA").length} label="Profiles waiting" sub={`${open.filter((item) => item.subjectType !== "PRODUCTION_AREA").length} open in total`} to="/coordinator/verification/profiles?status=PENDING_VERIFICATION" />
@@ -246,19 +176,17 @@ export function CoordinatorHome() {
       </section>
 
       <div className="db-grid">
-        <Card title="Verification pipeline" icon={ClipboardCheck} action={{ label: "All profiles", to: "/coordinator/verification/profiles?status=" }} className="db-span-7 db-photo-people">
+        <DashCard title="Verification pipeline" icon={ClipboardCheck} action={{ label: "All profiles", to: "/coordinator/verification/profiles?status=" }} span={7} photo="people">
           {queue.loading && !queue.data ? <p className="db-muted">Loading…</p> : <Pipeline items={items} />}
-        </Card>
+        </DashCard>
 
-        <Card title="How long requests wait" icon={Clock} className="db-span-5 db-photo-fields">
+        <DashCard title="How long requests wait" icon={Clock} span={5} photo="fields">
           <WaitingChart items={open} />
-        </Card>
+        </DashCard>
 
-        <Card title="Up next" icon={ArrowRight} action={{ label: "Open the queue", to: "/coordinator/verification/profiles" }} className="db-span-7 db-photo-harvest">
+        <DashCard title="Up next" icon={ArrowRight} action={{ label: "Open the queue", to: "/coordinator/verification/profiles" }} span={7} photo="harvest">
           {next.length === 0 ? (
-            <p className="db-empty">
-              <CheckCircle2 size={16} aria-hidden="true" /> Nothing waits.
-            </p>
+            <DashEmpty>Nothing waits.</DashEmpty>
           ) : (
             <ul className="db-list">
               {next.map((item) => (
@@ -280,9 +208,9 @@ export function CoordinatorHome() {
               ))}
             </ul>
           )}
-        </Card>
+        </DashCard>
 
-        <Card title="Decisions" icon={BadgeCheck} className="db-span-5 db-photo-greens">
+        <DashCard title="Decisions" icon={BadgeCheck} span={5} photo="greens">
           <div className="db-outcomes">
             <Link to="/coordinator/verification/profiles?status=VERIFIED" className="db-outcome db-outcome--good">
               <BadgeCheck size={20} aria-hidden="true" />
@@ -301,13 +229,13 @@ export function CoordinatorHome() {
             </Link>
           </div>
           <p className="db-muted">{decided ? `${Math.round((verified.length / decided) * 100)}% of the requests decided so far were verified.` : "No decisions yet."}</p>
-        </Card>
+        </DashCard>
 
-        <Card title="Trades by stage" icon={Handshake} action={{ label: "Transactions", to: "/coordinator/transactions" }} className="db-span-7 db-photo-port">
+        <DashCard title="Trades by stage" icon={Handshake} action={{ label: "Transactions", to: "/coordinator/transactions" }} span={7} photo="port">
           <Bars unit="trades" rows={STAGES.map((stage) => ({ label: stage.label, value: trades.filter((record) => stageOf(record) === stage.id).length, to: `/coordinator/transactions?stage=${stage.id}` }))} />
-        </Card>
+        </DashCard>
 
-        <Card title="Today's matching sessions" icon={CalendarClock} action={{ label: "Sessions", to: "/coordinator/sessions" }} className="db-span-5 db-photo-market">
+        <DashCard title="Today's matching sessions" icon={CalendarClock} action={{ label: "Sessions", to: "/coordinator/sessions" }} span={5} photo="market">
           <ol className="db-slots">
             {slots.map((slot) => {
               const ran = buyer.sessions.find((item) => item.code === slot.code);
@@ -334,13 +262,11 @@ export function CoordinatorHome() {
               ))}
             </ul>
           )}
-        </Card>
+        </DashCard>
 
-        <Card title="Open cases" icon={TriangleAlert} action={{ label: "All cases", to: "/coordinator/cases" }} className="db-span-6 db-photo-produce">
+        <DashCard title="Open cases" icon={TriangleAlert} action={{ label: "All cases", to: "/coordinator/cases" }} span={6} photo="produce">
           {openCases.length === 0 ? (
-            <p className="db-empty">
-              <CheckCircle2 size={16} aria-hidden="true" /> No case needs you.
-            </p>
+            <DashEmpty>No case needs you.</DashEmpty>
           ) : (
             <ul className="db-list">
               {openCases.slice(0, 5).map((item) => (
@@ -359,12 +285,12 @@ export function CoordinatorHome() {
               ))}
             </ul>
           )}
-        </Card>
+        </DashCard>
 
-        <Card title="Carrier coverage by zone" icon={Truck} action={{ label: "Directory", to: "/coordinator/logistics" }} className="db-span-6 db-photo-transport">
+        <DashCard title="Carrier coverage by zone" icon={Truck} action={{ label: "Directory", to: "/coordinator/logistics" }} span={6} photo="transport">
           <Bars unit="active carriers" rows={ZONES.map((zone) => ({ label: zone.label, value: activePartners.filter((partner) => partner.serviceZones.includes(zone.code)).length, to: `/coordinator/logistics?zone=${zone.code}&active=yes` }))} />
-        </Card>
+        </DashCard>
       </div>
-    </main>
+    </DashPage>
   );
 }

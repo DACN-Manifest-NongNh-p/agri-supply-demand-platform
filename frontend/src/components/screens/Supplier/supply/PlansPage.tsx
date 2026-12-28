@@ -121,10 +121,14 @@ export default function PlansPage() {
 
   return (
     <main className="ph-main ls-screen">
-      <header className="ls-head">
+      <header className="ls-head ph-page-head--icon">
         <div>
-          <p className="ls-crumb">Supply</p>
-          <h1 className="ls-title">Production plans</h1>
+          <h1 className="ls-title">
+            <span className="ph-title-icon" aria-hidden="true">
+              <Sprout size={22} />
+            </span>
+            Production plans
+          </h1>
         </div>
         <Link to="/supplier/plans/new" className="ls-btn ls-btn--primary">
           <Plus size={16} /> New plan

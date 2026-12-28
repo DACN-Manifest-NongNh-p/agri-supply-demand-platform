@@ -71,10 +71,14 @@ export default function DeliveryPointsPage() {
         <ArrowLeft size={16} /> {returnTo ? "Back to your form" : "Back to home"}
       </Link>
 
-      <section className="ph-page-head">
+      <section className="ph-page-head ph-page-head--icon">
         <div>
-          <p className="ph-eyebrow">Delivery points</p>
-          <h1>Where you receive goods</h1>
+          <h1>
+            <span className="ph-title-icon" aria-hidden="true">
+              <MapPin size={22} />
+            </span>
+            Delivery points
+          </h1>
           <p className="ph-hello-summary">
             Demands and buy orders take their delivery location from these. Your registered business address is part of the{" "}
             <Link to="/buyer/company">business profile</Link>.

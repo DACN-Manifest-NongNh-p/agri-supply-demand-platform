@@ -20,6 +20,7 @@
   /* Fixed elements are placed against the viewport, so the padding above does not move them;
      these are the ones pinned to the right edge or spanning the width. */
   html.chat-open .nav-header,
+  html.chat-open .ui-overlay,
   html.chat-open .co-detail-backdrop {
     right: var(--chat-w);
   }

@@ -1,0 +1,20 @@
+/* Placement of dialogs and drawers. Above the page and its top bar, below the assistant (100 and up). */
+.ui-overlay {
+  position: fixed;
+  z-index: 95;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.ui-overlay--center {
+  place-items: center;
+}
+
+.ui-overlay--side {
+  place-items: stretch end;
+}
+
+.ui-overlay [role="dialog"] {
+  outline: none;
+}

@@ -3,7 +3,7 @@
 // both sides within the confirmation window; then it becomes a transaction.
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarClock, Plus, Zap } from "lucide-react";
+import { CalendarClock, ListOrdered, Plus, Zap } from "lucide-react";
 import { useNow } from "@/components/orders/useNow";
 import { Field, PageHead, Pill, ReasonDialog, Tabs, TimeLeft } from "../Buyer/ui/parts";
 import { kg, perKg, vnd } from "../Buyer/ui/format";
@@ -28,7 +28,7 @@ export default function SellOrdersPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Order matching"
+        icon={ListOrdered}
         title="Sell orders"
         summary={`${data.sellOrders.filter((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status)).length} in the book · ${waiting.length} results to confirm`}
         help={`Place a sell order from a published lot with the lowest price you accept. At each session (morning, midday, afternoon) orders placed before the cut-off are matched with buy orders at one price per product, grade and zone. Confirm each result within ${RULES.confirmationHours} h; when the buyer confirms too it becomes a transaction.`}

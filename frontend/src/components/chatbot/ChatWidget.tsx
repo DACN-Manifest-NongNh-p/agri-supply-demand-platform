@@ -163,7 +163,7 @@ export function ChatWidget() {
 
   if (!shown) {
     return (
-      <button type="button" className="cw-bubble" aria-label="Open assistant" onClick={() => setOpen(true)}>
+      <button type="button" className="cw-bubble" data-react-aria-top-layer="true" aria-label="Open assistant" onClick={() => setOpen(true)}>
         <MessageCircle size={24} />
       </button>
     );
@@ -172,6 +172,8 @@ export function ChatWidget() {
   return (
     <aside
       className="cw-panel"
+      // Keeps the assistant usable while one of the page's dialogs is open.
+      data-react-aria-top-layer="true"
       aria-label="Assistant"
       onKeyDown={(event) => {
         if (event.key === "Escape") setOpen(false);

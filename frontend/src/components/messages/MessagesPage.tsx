@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, MessageCircle, MessageSquare, Send } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { conversationsOf, markRead, openConversation, otherSide, sendMessage, unreadIn, useConversations } from "@/lib/messageStore";
 import { partyId, useParties } from "@/lib/parties";
@@ -58,10 +58,14 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
 
   return (
     <main className="ph-main">
-      <section className="ph-page-head">
+      <section className="ph-page-head ph-page-head--icon">
         <div>
-          <p className="ph-eyebrow">Messages</p>
-          <h1>Talk to {area === "supplier" ? "buyers" : "suppliers"}</h1>
+          <h1>
+            <span className="ph-title-icon" aria-hidden="true">
+              <MessageSquare size={22} />
+            </span>
+            Talk to {area === "supplier" ? "buyers" : "suppliers"}
+          </h1>
           <p className="ph-hello-summary">
             Agree on packing, timing and quality before you confirm. Price and quantity changes belong in the offer itself, so both sides have a record.
           </p>

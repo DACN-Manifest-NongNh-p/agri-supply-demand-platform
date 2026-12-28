@@ -55,7 +55,7 @@ export default function AreasPage() {
   return (
     <main className="ph-main bf-page vf-page">
       <PageHead
-        eyebrow="Verification"
+        icon={MapPin}
         title="Production areas"
         actions={
           started ? (

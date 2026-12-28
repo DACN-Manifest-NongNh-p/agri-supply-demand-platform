@@ -1,8 +1,10 @@
 // Small building blocks shared by the buyer pages: status pills, fields with errors, the reason
 // dialog every cancel/close/decline needs, the audit trail, the verification gate and session clock.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dialog, Heading } from "react-aria-components";
 import { Link } from "react-router-dom";
 import { CalendarClock, Info, Lock, PlayCircle, ShieldAlert, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { AreaModal } from "@/components/ui/AreaModal";
 import { useNow } from "@/components/orders/useNow";
 import { SESSION_TYPE_LABEL, VERIFICATION_LABEL } from "../model/catalog";
 import { formatDateTime, formatLeft, formatTime, slotsOn, todayIso } from "../model/time";
@@ -136,18 +138,7 @@ export function ConfirmFacts({ rows, note }: { rows: [string, ReactNode][]; note
   );
 }
 
-export function ReasonDialog({
-  open,
-  title,
-  text,
-  confirmLabel,
-  danger,
-  onConfirm,
-  onClose,
-  extra,
-  noReason,
-}: {
-  open: boolean;
+type ReasonDialogProps = {
   title: string;
   text: string;
   confirmLabel: string;
@@ -157,62 +148,60 @@ export function ReasonDialog({
   extra?: ReactNode;
   /** A plain confirmation, for actions the BRD does not require a reason for. */
   noReason?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
+};
+
+export function ReasonDialog({ open, ...form }: ReasonDialogProps & { open: boolean }) {
+  return (
+    <AreaModal open={open} onClose={form.onClose} dismissable={false} overlayClassName="bf-dialog-overlay" className="ph-form-dialog bf-dialog">
+      <Dialog>
+        <ReasonForm {...form} />
+      </Dialog>
+    </AreaModal>
+  );
+}
+
+/** Mounted only while the dialog is open, so each opening starts empty. */
+function ReasonForm({ title, text, confirmLabel, danger, onConfirm, onClose, extra, noReason }: ReasonDialogProps) {
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Errors>({});
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      setReason("");
-      setErrors({});
-      dialog.showModal();
-    }
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
   return (
-    <dialog ref={ref} className="ph-form-dialog bf-dialog" onClose={onClose} aria-labelledby="reason-title">
-      <form
-        method="dialog"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void Promise.resolve(onConfirm(reason)).then((result) => {
-            if (result) setErrors(result);
-            else onClose();
-          });
-        }}
-      >
-        <div className="ph-form-dialog-head">
-          <div>
-            <h2 id="reason-title">{title}</h2>
-            <p className="ph-muted">{text}</p>
-          </div>
-          <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={onClose}>
-            <X size={16} />
-          </button>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void Promise.resolve(onConfirm(reason)).then((result) => {
+          if (result) setErrors(result);
+          else onClose();
+        });
+      }}
+    >
+      <div className="ph-form-dialog-head">
+        <div>
+          <Heading slot="title">{title}</Heading>
+          <p className="ph-muted">{text}</p>
         </div>
-        <div className="bf-dialog-body">
-          {extra}
-          {!noReason && (
-            <Field label="Reason (recorded and shared with the other side)" error={errors.reason}>
-              <textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
-            </Field>
-          )}
-          <FormError errors={errors} />
-        </div>
-        <div className="bf-dialog-foot">
-          <button type="button" className="ph-btn" onClick={onClose}>
-            Back
-          </button>
-          <button type="submit" className={danger ? "ph-btn ph-btn--warn" : "ph-btn ph-btn--primary"}>
-            {confirmLabel}
-          </button>
-        </div>
-      </form>
-    </dialog>
+        <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={onClose}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="bf-dialog-body">
+        {extra}
+        {!noReason && (
+          <Field label="Reason (recorded and shared with the other side)" error={errors.reason}>
+            <textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />
+          </Field>
+        )}
+        <FormError errors={errors} />
+      </div>
+      <div className="bf-dialog-foot">
+        <button type="button" className="ph-btn" onClick={onClose}>
+          Back
+        </button>
+        <button type="submit" className={danger ? "ph-btn ph-btn--warn" : "ph-btn ph-btn--primary"}>
+          {confirmLabel}
+        </button>
+      </div>
+    </form>
   );
 }
 

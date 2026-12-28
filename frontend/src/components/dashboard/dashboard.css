@@ -1,4 +1,5 @@
-/* Coordinator dashboard. Chart colours are the validated categorical slots 1-3 (blue, orange, aqua) and a
+/* Dashboard kit (components/dashboard/Dashboard.tsx), used by the coordinator, buyer and supplier overviews.
+   Chart colours are the validated categorical slots 1-3 (blue, orange, aqua) and a
    single blue for magnitudes; the KPI tiles use soft tints only as decoration, their text stays in ink. */
 
 .db-page {
@@ -30,7 +31,7 @@
   color: #f5f5eb;
   background:
     linear-gradient(90deg, rgba(38, 70, 49, 0.92), rgba(47, 85, 57, 0.6)),
-    url("../../../../assets/hero-harvest.jpg") center 40% / cover;
+    url("../../assets/hero-harvest.jpg") center 40% / cover;
   box-shadow: 0 14px 34px rgba(31, 61, 41, 0.22);
 }
 
@@ -155,12 +156,12 @@
   font-size: 12px;
 }
 
-.db-kpi--blue { --tint: #e8f1fc; --accent: #257de0; --photo: url("../../../../assets/blur/fresh.jpg"); }
-.db-kpi--teal { --tint: #e3f6f1; --accent: #0f9b7f; --photo: url("../../../../assets/blur/analyze.jpg"); }
-.db-kpi--violet { --tint: #eeebfc; --accent: #6a4ce2; --photo: url("../../../../assets/blur/card-farmer.jpg"); }
-.db-kpi--orange { --tint: #fdeee5; --accent: #d9601f; --photo: url("../../../../assets/blur/distribution.jpg"); }
-.db-kpi--rose { --tint: #fcebec; --accent: #d23f40; --photo: url("../../../../assets/blur/rescue-produce.jpg"); }
-.db-kpi--green { --tint: #e6f3e8; --accent: #2f7d4f; --photo: url("../../../../assets/blur/market.jpg"); }
+.db-kpi--blue { --tint: #e8f1fc; --accent: #257de0; --photo: url("../../assets/blur/fresh.jpg"); }
+.db-kpi--teal { --tint: #e3f6f1; --accent: #0f9b7f; --photo: url("../../assets/blur/analyze.jpg"); }
+.db-kpi--violet { --tint: #eeebfc; --accent: #6a4ce2; --photo: url("../../assets/blur/card-farmer.jpg"); }
+.db-kpi--orange { --tint: #fdeee5; --accent: #d9601f; --photo: url("../../assets/blur/distribution.jpg"); }
+.db-kpi--rose { --tint: #fcebec; --accent: #d23f40; --photo: url("../../assets/blur/rescue-produce.jpg"); }
+.db-kpi--green { --tint: #e6f3e8; --accent: #2f7d4f; --photo: url("../../assets/blur/market.jpg"); }
 
 /* ---- Grid of cards ---- */
 .db-grid {
@@ -203,14 +204,14 @@
   content: "";
 }
 
-.db-photo-fields { --photo: url("../../../../assets/blur/analyze.jpg"); }
-.db-photo-market { --photo: url("../../../../assets/blur/market.jpg"); }
-.db-photo-port { --photo: url("../../../../assets/blur/distribution.jpg"); }
-.db-photo-transport { --photo: url("../../../../assets/blur/card-transport.jpg"); }
-.db-photo-people { --photo: url("../../../../assets/blur/fresh.jpg"); }
-.db-photo-greens { --photo: url("../../../../assets/blur/card-farmer.jpg"); }
-.db-photo-produce { --photo: url("../../../../assets/blur/rescue-produce.jpg"); }
-.db-photo-harvest { --photo: url("../../../../assets/blur/hero-harvest.jpg"); }
+.db-photo-fields { --photo: url("../../assets/blur/analyze.jpg"); }
+.db-photo-market { --photo: url("../../assets/blur/market.jpg"); }
+.db-photo-port { --photo: url("../../assets/blur/distribution.jpg"); }
+.db-photo-transport { --photo: url("../../assets/blur/card-transport.jpg"); }
+.db-photo-people { --photo: url("../../assets/blur/fresh.jpg"); }
+.db-photo-greens { --photo: url("../../assets/blur/card-farmer.jpg"); }
+.db-photo-produce { --photo: url("../../assets/blur/rescue-produce.jpg"); }
+.db-photo-harvest { --photo: url("../../assets/blur/hero-harvest.jpg"); }
 
 .db-card-head {
   display: flex;
@@ -658,6 +659,237 @@
   }
 
   .db-list a > .bf-pill {
+    display: none;
+  }
+}
+
+/* ---- Featured item: the most urgent answer, given in place ---- */
+.db-dot--orange { background: #d9601f; }
+.db-dot--violet { background: #6a4ce2; }
+
+.db-feature {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #f3cdb4;
+  border-radius: 14px;
+  background: rgba(253, 243, 235, 0.9);
+}
+
+.db-feature header,
+.db-feature footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.db-feature header {
+  justify-content: space-between;
+}
+
+.db-feature header > div {
+  display: grid;
+}
+
+.db-feature header strong {
+  font-size: 17px;
+}
+
+.db-feature small {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.db-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #a3420f;
+  background: #fbdcc6;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.db-feature dl {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px 28px;
+  margin: 0;
+}
+
+.db-feature dt {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.db-feature dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.db-feature dd a {
+  color: var(--ph-green-dark, #2f6340);
+}
+
+/* ---- Company card ---- */
+.db-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.db-about strong {
+  font-size: 17px;
+}
+
+.db-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.db-line svg {
+  flex: none;
+  color: var(--ph-green, #3d7a4e);
+}
+
+.db-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-tags li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--ph-green-dark, #2f6340);
+  background: #e6f0de;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ---- Setup progress ---- */
+.db-progress {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--db-mag-soft);
+}
+
+.db-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--db-mag);
+}
+
+.db-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--db-muted);
+  font-size: 13.5px;
+}
+
+.db-steps li.is-done {
+  color: var(--db-ink);
+}
+
+.db-steps li.is-done svg {
+  color: #2f7d4f;
+}
+
+/* ---- Small table ---- */
+.db-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.db-table th {
+  padding: 8px 10px;
+  color: #3b5141;
+  background: #eef4e9;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.db-table th:first-child { border-radius: 8px 0 0 8px; }
+.db-table th:last-child { border-radius: 0 8px 8px 0; }
+
+.db-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--db-line);
+}
+
+.db-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.db-table tbody tr {
+  cursor: pointer;
+}
+
+.db-table tbody tr:hover {
+  background: #f6f9f2;
+}
+
+.db-table td a {
+  display: grid;
+  color: inherit;
+  text-decoration: none;
+}
+
+.db-table small {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.db-table .is-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-card > .ph-btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+  .db-hero-actions {
+    width: 100%;
+  }
+
+  .db-feature dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .db-feature dl > div:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .db-table .is-wide {
     display: none;
   }
 }

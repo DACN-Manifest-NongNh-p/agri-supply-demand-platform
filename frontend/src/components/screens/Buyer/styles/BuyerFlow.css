@@ -988,6 +988,10 @@ a.bf-row:hover {
 }
 
 /* Dialog */
+.bf-dialog-overlay {
+  background: rgba(16, 24, 18, 0.5);
+  backdrop-filter: blur(2px);
+}
 .bf-dialog form {
   display: flex;
   flex-direction: column;
@@ -1018,91 +1022,6 @@ a.bf-row:hover {
 .buyer-area .ph-nav {
   overflow: visible;
 }
-.bf-navmenu {
-  position: relative;
-  display: flex;
-  align-self: stretch;
-}
-.bf-navmenu-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--ph-muted);
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.bf-navmenu-btn:hover,
-.bf-navmenu-btn[aria-expanded="true"] {
-  color: var(--ph-ink);
-}
-.bf-navmenu-btn.is-active {
-  border-bottom-color: var(--ph-green);
-  color: var(--ph-ink);
-  font-weight: 600;
-}
-.bf-navmenu-panel {
-  position: absolute;
-  z-index: 50;
-  top: calc(100% + 6px);
-  left: -8px;
-  display: flex;
-  width: 330px;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px;
-  border: 1px solid var(--ph-line);
-  border-radius: 14px;
-  background: var(--ph-card);
-  box-shadow: 0 18px 40px -16px rgba(20, 30, 22, 0.35);
-  animation: dm-pop 0.18s ease both;
-}
-.bf-navmenu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border-radius: 10px;
-  color: var(--ph-ink);
-  text-decoration: none;
-}
-.bf-navmenu-item:hover,
-.bf-navmenu-item.is-current {
-  background: var(--ph-green-soft);
-}
-.bf-navmenu-icon {
-  display: grid;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border-radius: 10px;
-  color: var(--ph-green-dark);
-  background: var(--ph-subtle);
-}
-.bf-navmenu-item.is-current .bf-navmenu-icon {
-  color: #fff;
-  background: var(--ph-green);
-}
-.bf-navmenu-text {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-}
-.bf-navmenu-text strong {
-  font-size: 14px;
-}
-.bf-navmenu-text small {
-  color: var(--ph-muted);
-  font-size: 12px;
-}
 @keyframes dm-pop {
   from {
     transform: translateY(-4px);
@@ -1128,39 +1047,6 @@ a.bf-row:hover {
 }
 
 /* Home hero: the countdown between "you" and the supplier, where the score ring used to sit. */
-.bf-deadline {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 96px;
-  padding: 10px 12px;
-  border: 2px solid var(--ph-lime);
-  border-radius: 999px;
-  color: var(--ph-ink);
-  background: #fff;
-  text-align: center;
-}
-.bf-deadline strong {
-  font-size: 14px;
-  white-space: nowrap;
-}
-.bf-deadline small {
-  color: var(--ph-muted);
-  font-size: 11px;
-}
-.bf-featured-state {
-  font-size: 22px;
-}
-@media (max-width: 640px) {
-  .ph-featured-pair {
-    grid-template-columns: 1fr;
-  }
-  .ph-featured-link {
-    justify-content: center;
-  }
-}
 
 /* ── Buy order: four-step form ───────────────────────────── */
 .bw-steps {
@@ -1571,14 +1457,6 @@ a.bf-row:hover {
 }
 
 /* ── Home: "+ New" menu ─────────────────────────────────── */
-.bf-new {
-  position: relative;
-}
-.bf-new-panel {
-  right: 0;
-  left: auto;
-  width: 290px;
-}
 
 /* "How it works" next to a page title: the explanation, only when asked for. */
 .bf-help {

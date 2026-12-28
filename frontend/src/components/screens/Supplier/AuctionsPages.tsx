@@ -3,7 +3,7 @@
 // replacement bid. Confirmed allocations become transactions.
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Gavel, Plus } from "lucide-react";
 import { Facts, Field, History, PageHead, Pill, ReasonDialog, TimeLeft } from "../Buyer/ui/parts";
 import { kg, perKg, vnd } from "../Buyer/ui/format";
 import { formatDateTime, fromLocalInput, toLocalInput } from "../Buyer/model/time";
@@ -28,7 +28,7 @@ export function AuctionsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Supplier-led auction"
+        icon={Gavel}
         title="Your auctions"
         summary={`${data.auctions.filter((item) => item.status === "ACTIVE").length} taking bids · ${data.auctions.filter((item) => item.status === "ENDED").length} to allocate`}
         help="Put part of a published lot up for auction with a starting price and minimum bid. Buyers bid without seeing each other's bids. When it ends, choose which bids win and how much each gets; buyers confirm and transactions are created."

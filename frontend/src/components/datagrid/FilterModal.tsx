@@ -1,7 +1,10 @@
 // The Filters button next to a page title, the modal holding every filter of the list (search, value
 // lists, date ranges), and the chips of the active filters under the title.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CalendarRange, Filter, RotateCcw, Search, X } from "lucide-react";
+import { Dialog } from "react-aria-components";
+import { AreaModal } from "@/components/ui/AreaModal";
+import { DateField } from "@/components/ui/DateField";
 import { activeCount, fromKey, toKey, type FilterDef, type FilterValues } from "./filters";
 import "./datagrid.css";
 
@@ -28,15 +31,14 @@ const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() +
 export function FilterButton({ title, defs, values, defaults = {}, onApply }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(values);
-  const ref = useRef<HTMLDialogElement>(null);
   const count = activeCount(defs, values, defaults);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
+  // ISO days compare as text. The date fields already show the error.
+  const reversedRange = defs.some((def) => {
+    const from = def.kind === "date-range" && draft[fromKey(def.key)];
+    const to = def.kind === "date-range" && draft[toKey(def.key)];
+    return !!from && !!to && from > to;
+  });
 
   const set = (key: string, value: string) => setDraft((current) => ({ ...current, [key]: value }));
   const reset = () => {
@@ -64,115 +66,103 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
         {count > 0 && <span className="dg-filter-count">{count}</span>}
       </button>
 
-      <dialog
-        ref={ref}
-        className="dg-modal"
-        aria-label={`Filter ${title}`}
-        onClose={() => setOpen(false)}
-        onClick={(event) => {
-          if (event.target === ref.current) setOpen(false);
-        }}
-      >
-        <form
-          method="dialog"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onApply(draft);
-            setOpen(false);
-          }}
-        >
-          <header className="dg-modal-head">
-            <span className="dg-modal-icon" aria-hidden="true">
-              <Filter size={18} />
-            </span>
-            <span>
-              <strong>Filter {title.toLowerCase()}</strong>
-              <small>Narrow the list, then apply. The filters stay in the page address.</small>
-            </span>
-            <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={() => setOpen(false)}>
-              <X size={16} />
-            </button>
-          </header>
+      <AreaModal open={open} onClose={() => setOpen(false)} overlayClassName="dg-overlay" className="dg-modal">
+        <Dialog className="dg-modal-panel" aria-label={`Filter ${title}`}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (reversedRange) return;
+              onApply(draft);
+              setOpen(false);
+            }}
+          >
+            <header className="dg-modal-head">
+              <span className="dg-modal-icon" aria-hidden="true">
+                <Filter size={18} />
+              </span>
+              <span>
+                <strong>Filter {title.toLowerCase()}</strong>
+                <small>Narrow the list, then apply. The filters stay in the page address.</small>
+              </span>
+              <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={() => setOpen(false)}>
+                <X size={16} />
+              </button>
+            </header>
 
-          <div className="dg-modal-body">
-            {defs.map((def) => {
-              if (def.kind === "search") {
+            <div className="dg-modal-body">
+              {defs.map((def) => {
+                if (def.kind === "search") {
+                  return (
+                    <label key={def.key} className="dg-field dg-field--wide">
+                      <span>{def.label}</span>
+                      <span className="dg-search">
+                        <Search size={15} aria-hidden="true" />
+                        <input type="search" value={draft[def.key] ?? ""} placeholder={def.placeholder ?? "Type to search"} onChange={(event) => set(def.key, event.target.value)} />
+                      </span>
+                    </label>
+                  );
+                }
+                if (def.kind === "select") {
+                  return (
+                    <label key={def.key} className="dg-field">
+                      <span>{def.label}</span>
+                      <select value={draft[def.key] ?? ""} onChange={(event) => set(def.key, event.target.value)}>
+                        <option value="">{def.all ?? "All"}</option>
+                        {def.options.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                }
+                const from = fromKey(def.key);
+                const to = toKey(def.key);
                 return (
-                  <label key={def.key} className="dg-field dg-field--wide">
-                    <span>{def.label}</span>
-                    <span className="dg-search">
-                      <Search size={15} aria-hidden="true" />
-                      <input type="search" value={draft[def.key] ?? ""} placeholder={def.placeholder ?? "Type to search"} onChange={(event) => set(def.key, event.target.value)} />
-                    </span>
-                  </label>
-                );
-              }
-              if (def.kind === "select") {
-                return (
-                  <label key={def.key} className="dg-field">
-                    <span>{def.label}</span>
-                    <select value={draft[def.key] ?? ""} onChange={(event) => set(def.key, event.target.value)}>
-                      <option value="">{def.all ?? "All"}</option>
-                      {def.options.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
+                  <fieldset key={def.key} className="dg-field dg-field--wide dg-range">
+                    <legend>
+                      <CalendarRange size={14} aria-hidden="true" /> {def.label}
+                    </legend>
+                    <div className="dg-range-inputs">
+                      <DateField label="From" value={draft[from] ?? ""} max={draft[to]} onChange={(value) => set(from, value)} />
+                      <DateField label="To" value={draft[to] ?? ""} min={draft[from]} onChange={(value) => set(to, value)} />
+                    </div>
+                    <div className="dg-presets">
+                      {PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            const end = new Date();
+                            const start = new Date();
+                            start.setDate(end.getDate() - preset.days);
+                            setDraft((current) => ({ ...current, [from]: isoDay(start), [to]: isoDay(end) }));
+                          }}
+                        >
+                          {preset.label}
+                        </button>
                       ))}
-                    </select>
-                  </label>
-                );
-              }
-              const from = fromKey(def.key);
-              const to = toKey(def.key);
-              return (
-                <fieldset key={def.key} className="dg-field dg-field--wide dg-range">
-                  <legend>
-                    <CalendarRange size={14} aria-hidden="true" /> {def.label}
-                  </legend>
-                  <div className="dg-range-inputs">
-                    <label>
-                      <small>From</small>
-                      <input type="date" value={draft[from] ?? ""} max={draft[to] || undefined} onChange={(event) => set(from, event.target.value)} />
-                    </label>
-                    <label>
-                      <small>To</small>
-                      <input type="date" value={draft[to] ?? ""} min={draft[from] || undefined} onChange={(event) => set(to, event.target.value)} />
-                    </label>
-                  </div>
-                  <div className="dg-presets">
-                    {PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => {
-                          const end = new Date();
-                          const start = new Date();
-                          start.setDate(end.getDate() - preset.days);
-                          setDraft((current) => ({ ...current, [from]: isoDay(start), [to]: isoDay(end) }));
-                        }}
-                      >
-                        {preset.label}
+                      <button type="button" onClick={() => setDraft((current) => ({ ...current, [from]: "", [to]: "" }))}>
+                        Any time
                       </button>
-                    ))}
-                    <button type="button" onClick={() => setDraft((current) => ({ ...current, [from]: "", [to]: "" }))}>
-                      Any time
-                    </button>
-                  </div>
-                </fieldset>
-              );
-            })}
-          </div>
+                    </div>
+                  </fieldset>
+                );
+              })}
+            </div>
 
-          <footer className="dg-modal-foot">
-            <button type="button" className="ph-btn" onClick={reset}>
-              <RotateCcw size={15} /> Reset
-            </button>
-            <button type="submit" className="ph-btn ph-btn--primary">
-              Apply filters
-            </button>
-          </footer>
-        </form>
-      </dialog>
+            <footer className="dg-modal-foot">
+              <button type="button" className="ph-btn" onClick={reset}>
+                <RotateCcw size={15} /> Reset
+              </button>
+              <button type="submit" className="ph-btn ph-btn--primary">
+                Apply filters
+              </button>
+            </footer>
+          </form>
+        </Dialog>
+      </AreaModal>
     </>
   );
 }

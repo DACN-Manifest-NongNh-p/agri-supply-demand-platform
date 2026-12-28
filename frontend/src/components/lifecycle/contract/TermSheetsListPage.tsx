@@ -1,7 +1,7 @@
 // Dedicated list page for Term Sheets under the Transactions top-level section (SRD04-F01 → F03).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock } from "lucide-react";
+import { Clock, FileSignature } from "lucide-react";
 import { PageHead, Pill, Tabs } from "@/components/screens/Buyer/ui/parts";
 import { SELF as BUYER_SELF, useBuyerData } from "@/components/screens/Buyer/model/store";
 import { SELF as SUPPLIER_SELF, useSupplierData } from "@/components/screens/Supplier/model/store";
@@ -85,7 +85,7 @@ export function TermSheetsListPage({ side }: { side: Side }) {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Transactions"
+        icon={FileSignature}
         title="Term sheets"
         summary={`${actionCount} waiting for you · ${all.length} total`}
       />

@@ -3,7 +3,7 @@
 // (B8), shown by the shared lifecycle.
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Handshake } from "lucide-react";
 import { ensureFulfilment, nextStep, presetFor, useFulfilment, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { TransactionLifecycle } from "@/components/lifecycle/TransactionLifecycle";
 import { TransactionHeader } from "@/components/lifecycle/contract/TransactionHeader";
@@ -30,7 +30,7 @@ export function TransactionsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Transactions"
+        icon={Handshake}
         title="Confirmed trades"
         summary={`${rows.filter((tx) => status(tx) !== "COMPLETED").length} in progress`}
         help="Each confirmed result becomes a transaction. You complete the term sheet, both sides confirm the contract, agree how the goods travel, record the shipment, the buyer accepts the delivery, and the settlement and payments are confirmed. Money is paid outside Farmora."

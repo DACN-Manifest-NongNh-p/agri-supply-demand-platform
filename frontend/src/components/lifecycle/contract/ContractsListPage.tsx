@@ -1,7 +1,7 @@
 // Dedicated list page for Contracts under the Transactions top-level section (SRD04-F04 → F06).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock } from "lucide-react";
+import { Clock, FileText } from "lucide-react";
 import { PageHead, Pill, Tabs } from "@/components/screens/Buyer/ui/parts";
 import { SELF as BUYER_SELF, useBuyerData } from "@/components/screens/Buyer/model/store";
 import { SELF as SUPPLIER_SELF, useSupplierData } from "@/components/screens/Supplier/model/store";
@@ -95,7 +95,7 @@ export function ContractsListPage({ side }: { side: Side }) {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Transactions"
+        icon={FileText}
         title="Contracts"
         summary={`${actionCount} waiting for your confirmation · ${withContracts.length} total`}
       />

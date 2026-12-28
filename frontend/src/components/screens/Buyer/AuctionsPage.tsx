@@ -1,6 +1,6 @@
 // B3.2 Supplier-led auctions from the buyer's side: find open and scheduled auctions (FR-B3.2-10),
 // follow your bids, and confirm results the supplier allocated to you.
-import { Users } from "lucide-react";
+import { Gavel, Users } from "lucide-react";
 import { AuctionDemo } from "../LandingPage/sections/Demos";
 import { useNow } from "@/components/orders/useNow";
 import { Link, useSearchParams } from "react-router-dom";
@@ -103,7 +103,7 @@ export default function AuctionsPage() {
   return (
     <main className="ph-main bf-page bf-auction-market">
       <PageHead
-        eyebrow="Auctions"
+        icon={Gavel}
         title="Supplier auctions"
         summary="Bid on lots that suppliers put up for auction."
         demo={<AuctionDemo />}

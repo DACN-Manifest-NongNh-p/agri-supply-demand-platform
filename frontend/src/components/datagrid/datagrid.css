@@ -54,22 +54,19 @@
   font-weight: 700;
 }
 
+/* The dimmed page behind the filter modal and the side drawer. */
+.dg-overlay {
+  background: rgba(22, 34, 26, 0.38);
+}
+
 .dg-modal {
-  width: min(640px, calc(100vw - 32px));
-  padding: 0;
-  border: 0;
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
   border-radius: 20px;
   color: var(--ph-ink, #1d2820);
   background: #fff;
   box-shadow: 0 30px 80px rgba(20, 38, 26, 0.3);
-}
-
-.dg-modal::backdrop,
-.dg-drawer::backdrop {
-  background: rgba(22, 34, 26, 0.38);
-}
-
-.dg-modal[open] {
   animation: dg-pop 180ms ease;
 }
 
@@ -185,17 +182,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-}
-
-.dg-range-inputs label {
-  display: grid;
-  gap: 4px;
-}
-
-.dg-range-inputs small {
-  color: var(--ph-muted, #687269);
-  font-size: 11.5px;
-  font-weight: 500;
 }
 
 .dg-presets {
@@ -510,21 +496,17 @@
 
 /* ---- Side drawer ---- */
 .dg-drawer {
-  width: min(480px, 100vw);
-  height: 100vh;
-  max-height: none;
-  margin: 0 0 0 auto;
-  padding: 0;
-  border: 0;
+  width: min(480px, 100%);
   color: var(--ph-ink, #1d2820);
   background: var(--ph-bg, #f6f7f3);
   box-shadow: -20px 0 60px rgba(20, 38, 26, 0.22);
+  animation: dg-slide 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.dg-drawer[open] {
+.dg-drawer-panel {
   display: flex;
+  height: 100%;
   flex-direction: column;
-  animation: dg-slide 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @keyframes dg-slide {
@@ -545,6 +527,12 @@
   font-size: 16px;
 }
 
+.dg-drawer-head .dg-drawer-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
 .dg-drawer-body {
   flex: 1;
   overflow-y: auto;
@@ -556,8 +544,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dg-modal[open],
-  .dg-drawer[open] {
+  .dg-modal,
+  .dg-drawer {
     animation: none;
   }
 }

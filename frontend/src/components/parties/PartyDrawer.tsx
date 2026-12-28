@@ -1,6 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BadgeCheck, Building2, Lock, Mail, MapPin, MessageCircle, Phone, Star, X } from "lucide-react";
+import { Dialog, Heading } from "react-aria-components";
 import { useNavigate } from "react-router-dom";
+import { AreaModal } from "@/components/ui/AreaModal";
 import { findParty, partyId, publicView, useParties, type Party } from "@/lib/parties";
 import { STAGES, stageOf, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { openConversation } from "@/lib/messageStore";
@@ -23,13 +25,6 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
   const { records } = useFulfilmentState();
   const navigate = useNavigate();
   const party = id ? findParty(id, parties) : undefined;
-
-  useEffect(() => {
-    if (!party) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [party, close]);
 
   if (!party) return null;
 
@@ -58,15 +53,14 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
   };
 
   return (
-    <div className="pt-drawer-layer">
-      <button type="button" className="pt-backdrop" aria-label="Close" onClick={close} />
-      <aside className="pt-drawer" role="dialog" aria-modal="true" aria-labelledby="pt-title">
+    <AreaModal open onClose={close} placement="side" overlayClassName="pt-overlay" className="pt-drawer">
+      <Dialog className="pt-drawer-panel">
         <header className="pt-head">
           <div>
             <p className="pt-kicker">{party.role === "buyer" ? "Buyer" : "Supplier"} · {shown.type}</p>
-            <h2 id="pt-title">
+            <Heading slot="title">
               {shown.name} {party.verified && <BadgeCheck size={18} className="pt-verified" aria-label="Verified by Farmora" />}
-            </h2>
+            </Heading>
             {shown.region && (
               <p className="ph-muted">
                 <MapPin size={14} /> {shown.region}
@@ -202,7 +196,7 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
             </ul>
           </section>
         )}
-      </aside>
-    </div>
+      </Dialog>
+    </AreaModal>
   );
 }

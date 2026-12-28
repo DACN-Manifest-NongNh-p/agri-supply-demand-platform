@@ -1,7 +1,7 @@
 // B0-Buyer: business, registered address, representative, procurement and documents, verified on
 // the backend in two checks (business, then representative).
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, Building2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSite } from "@/lib/site";
 import { getKeycloakIdentity } from "@/lib/keycloak";
@@ -198,7 +198,7 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
   return (
     <>
       <PageHead
-        eyebrow="Business profile"
+        icon={Building2}
         title={profile.businessName || "Your business"}
         actions={<HeadActions status={status} editable={editable} busy={busy} dirty={dirty} canSend={canSubmit(status)} saveLabel={critical ? "Save and re-verify" : undefined} onSave={() => void save()} onSubmit={() => void submit()} />}
       />

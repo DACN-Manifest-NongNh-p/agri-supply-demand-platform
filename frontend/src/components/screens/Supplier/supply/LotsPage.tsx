@@ -1,7 +1,7 @@
 // The signed-in supplier's supply lots (SRD02-F03 → F08): drafts to finish, lots on offer with their counters,
 // and lots that ended. A lot hidden for now says why.
 import { Link, useSearchParams } from "react-router-dom";
-import { EyeOff, PackagePlus } from "lucide-react";
+import { EyeOff, Package, PackagePlus } from "lucide-react";
 import { PageHead, Tabs } from "../../Buyer/ui/parts";
 import { LoadFailed, Loading } from "@/components/verification/VerificationKit";
 import { lotApi } from "@/lib/supply/api";
@@ -35,7 +35,7 @@ export default function LotsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Supply · Supply lots"
+        icon={Package}
         title="Supply lots"
         summary="Real produce you offer: each lot comes from a production plan and carries its quality, evidence and terms."
         help="Create a lot from an active plan, describe its quality with a photo and any certificates, set the handover terms, then publish. Buyers only see lots that are published, before their deadline, with a verified area and supplier. Once part of a lot is held or sold, its quality and handover terms are locked."

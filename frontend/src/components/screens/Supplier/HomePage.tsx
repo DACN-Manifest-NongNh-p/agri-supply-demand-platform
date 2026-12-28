@@ -1,29 +1,25 @@
-// Overview · Home: what needs the supplier now, shortcuts to the main work, recent lots,
-// the setup progress and the transactions in progress.
+// Overview · Home: what needs the supplier now, the main figures, recent lots, the setup progress and
+// the transactions in progress. Built from the shared dashboard kit.
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Circle, Gavel, ListOrdered, Megaphone, PackageOpen, PackagePlus, ShieldCheck, Sprout, Truck, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, ClipboardCheck, Clock, Gavel, Handshake, ListChecks, ListOrdered, Megaphone, Package, PackagePlus, ShieldCheck, Sprout } from "lucide-react";
 import { nextStep, useFulfilmentState } from "@/lib/fulfilmentStore";
-import { greeting } from "@/lib/format";
+import { Bars, DashCard, DashEmpty, DashHero, DashPage, DashRow, Kpi, type DotTone } from "@/components/dashboard/Dashboard";
 import { useNow } from "@/components/orders/useNow";
 import { MessagesPage } from "@/components/messages/MessagesPage";
 import { lotApi, planApi } from "@/lib/supply/api";
 import { cropName, day, LOT_STATUS_LABEL, LOT_STATUS_TONE, qty } from "@/lib/supply/labels";
 import type { LotStatus } from "@/lib/supply/types";
 import { useResource } from "@/lib/verification/api";
-import type { Tone } from "../Buyer/ui/parts";
+import { Pill } from "../Buyer/ui/parts";
 import { kg } from "../Buyer/ui/format";
 import { TRANSACTION_LABEL } from "../Buyer/model/catalog";
 import { pendingActions, SELF, useSupplierData, verifiedAreas } from "./model/store";
 import { useTxStatus } from "./labels";
-import "./home.css";
 
-type Task = { key: string; icon: LucideIcon; title: string; kind: string; to: string; due?: number };
+type Task = { key: string; tone: DotTone; title: string; kind: string; to: string; due?: number };
 
-const TONE_CLASS: Record<Tone, string> = { good: "is-success", info: "is-info", warn: "is-warning", bad: "is-danger", muted: "is-neutral", neutral: "is-neutral" };
-
-function Status({ status }: { status: LotStatus }) {
-  return <span className={`sh-status ${TONE_CLASS[LOT_STATUS_TONE[status]]}`}>{LOT_STATUS_LABEL[status]}</span>;
-}
+/** The lot states shown as bars: a lot still on its way to a buyer, or sold. */
+const LOT_BARS: LotStatus[] = ["DRAFT", "PUBLISHED", "PARTIALLY_RESERVED", "FULLY_RESERVED", "IN_TRANSACTION", "COMPLETED"];
 
 /** "Due in 3h", "Due in 2 days", "Overdue". */
 function dueLabel(at: number, now: number) {
@@ -52,16 +48,16 @@ export default function SupplierHome() {
   const now = useNow(60_000);
 
   const tasks = ([
-    ...(pending.identity ? [{ key: "identity", icon: ShieldCheck, title: data.profile.status === "NOT_SUBMITTED" ? "Submit your identity" : "Add the information asked for your identity", kind: "Verification", to: "/supplier/verification" }] : []),
-    ...pending.areas.map((area) => ({ key: `area-${area.code}`, icon: ShieldCheck, title: `Add the information asked for ${area.code}`, kind: "Production area", to: "/supplier/areas" })),
-    ...pending.matches.map((match) => ({ key: `match-${match.code}`, icon: ListOrdered, title: `Confirm match ${match.code} · ${kg(match.quantity)}`, kind: "Sell order", to: "/supplier/sell-orders?tab=results", due: match.deadline })),
-    ...pending.awards.map((proposal) => ({ key: `award-${proposal.code}`, icon: Megaphone, title: `Confirm the award on ${proposal.demandCode}`, kind: "Demand", to: `/supplier/demands/${proposal.demandCode}`, due: proposal.award?.deadline })),
-    ...pending.rounds.map((proposal) => ({ key: `round-${proposal.code}`, icon: Megaphone, title: `Answer the terms on ${proposal.demandCode}`, kind: "Demand", to: `/supplier/demands/${proposal.demandCode}` })),
-    ...pending.toAllocate.map((auction) => ({ key: `auction-${auction.code}`, icon: Gavel, title: `Choose winning bids for ${auction.code}`, kind: "Auction", to: `/supplier/auctions/${auction.code}` })),
+    ...(pending.identity ? [{ key: "identity", tone: "orange", title: data.profile.status === "NOT_SUBMITTED" ? "Submit your identity" : "Add the information asked for your identity", kind: "Verification", to: "/supplier/verification" }] : []),
+    ...pending.areas.map((area) => ({ key: `area-${area.code}`, tone: "orange", title: `Add the information asked for ${area.code}`, kind: "Production area", to: "/supplier/areas" })),
+    ...pending.matches.map((match) => ({ key: `match-${match.code}`, tone: "blue", title: `Confirm match ${match.code} · ${kg(match.quantity)}`, kind: "Sell order", to: "/supplier/sell-orders?tab=results", due: match.deadline })),
+    ...pending.awards.map((proposal) => ({ key: `award-${proposal.code}`, tone: "violet", title: `Confirm the award on ${proposal.demandCode}`, kind: "Demand", to: `/supplier/demands/${proposal.demandCode}`, due: proposal.award?.deadline })),
+    ...pending.rounds.map((proposal) => ({ key: `round-${proposal.code}`, tone: "violet", title: `Answer the terms on ${proposal.demandCode}`, kind: "Demand", to: `/supplier/demands/${proposal.demandCode}` })),
+    ...pending.toAllocate.map((auction) => ({ key: `auction-${auction.code}`, tone: "teal", title: `Choose winning bids for ${auction.code}`, kind: "Auction", to: `/supplier/auctions/${auction.code}` })),
     ...data.transactions
       .filter((tx) => records[tx.code] && nextStep(records[tx.code]).who === "SUPPLIER")
-      .map((tx) => ({ key: `tx-${tx.code}`, icon: Truck, title: `${tx.code}: ${nextStep(records[tx.code]).text}`, kind: "Transaction", to: `/supplier/transactions/${tx.code}` })),
-    ...drafts.map((lot) => ({ key: `draft-${lot.id}`, icon: PackagePlus, title: `Finish draft lot ${lot.lotCode}`, kind: "Supply lot", to: `/supplier/lots/${lot.id}/edit` })),
+      .map((tx) => ({ key: `tx-${tx.code}`, tone: "green", title: `${tx.code}: ${nextStep(records[tx.code]).text}`, kind: "Transaction", to: `/supplier/transactions/${tx.code}` })),
+    ...drafts.map((lot) => ({ key: `draft-${lot.id}`, tone: "orange", title: `Finish draft lot ${lot.lotCode}`, kind: "Supply lot", to: `/supplier/lots/${lot.id}/edit` })),
   ] as Task[]).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
 
   const steps = [
@@ -73,101 +69,115 @@ export default function SupplierHome() {
   const doneSteps = steps.filter((step) => step.done).length;
   const nextSetup = steps.find((step) => !step.done);
 
-  const shortcuts: { icon: LucideIcon; title: string; meta: string; to: string }[] = [
-    { icon: Sprout, title: "Production plans", meta: `${plans.data?.length ?? 0} active`, to: "/supplier/plans" },
-    { icon: PackagePlus, title: "Supply lots", meta: `${onOffer.length} on offer`, to: "/supplier/lots" },
-    { icon: Megaphone, title: "Buyer demands", meta: `${openDemands.length} open`, to: "/supplier/demands" },
-    { icon: Gavel, title: "Auctions", meta: `${liveAuctions.length} running`, to: "/supplier/auctions" },
-  ];
+  const toConfirm = pending.matches.length + pending.awards.length;
+
+  const transactions = (
+    <DashCard title="Transactions in progress" icon={Handshake} action={{ label: "View all", to: "/supplier/transactions" }} span={5} photo="port">
+      {openTx.length === 0 ? (
+        <p className="db-muted">No transactions in progress.</p>
+      ) : (
+        <ul className="db-list">
+          {openTx.slice(0, 5).map((tx) => (
+            <DashRow
+              key={tx.code}
+              to={`/supplier/transactions/${tx.code}`}
+              tone="green"
+              title={`${tx.code} · ${kg(tx.quantity)}`}
+              sub={tx.buyer}
+              badge={<Pill tone="info">{TRANSACTION_LABEL[status(tx)]}</Pill>}
+            />
+          ))}
+        </ul>
+      )}
+    </DashCard>
+  );
 
   return (
-    <main className="ph-main sh">
-      <header className="sh-head">
-        <div>
-          <p className="sh-date">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
-          <h1 className="sh-title">
-            {greeting()}, {data.profile.contactName || data.profile.name || SELF}
-          </h1>
-        </div>
-        <Link to="/supplier/lots/new" className="sh-btn sh-btn--primary">
-          <PackagePlus size={16} /> New supply lot
-        </Link>
-      </header>
+    <DashPage>
+      <DashHero
+        name={data.profile.contactName || data.profile.name || SELF}
+        summary={`${tasks.length} ${tasks.length === 1 ? "task needs" : "tasks need"} you · ${onOffer.length} ${onOffer.length === 1 ? "lot" : "lots"} on offer · ${openTx.length} ${openTx.length === 1 ? "trade" : "trades"} in progress`}
+        actions={[
+          { label: "New supply lot", to: "/supplier/lots/new", icon: PackagePlus },
+          { label: "Buyer demands", to: "/supplier/demands", icon: Megaphone },
+          { label: "Sell orders", to: "/supplier/sell-orders", icon: ListOrdered },
+        ]}
+      />
 
-      <section className="sh-card" aria-labelledby="needs-you">
-        <div className="sh-card-head">
-          <h2 id="needs-you">
-            Needs you {tasks.length > 0 && <span className="sh-count">{tasks.length}</span>}
-          </h2>
-        </div>
-        {tasks.length === 0 ? (
-          <p className="sh-done">
-            <CheckCircle2 size={20} /> You are all caught up
-          </p>
-        ) : (
-          <ul className="sh-tasks">
-            {tasks.slice(0, 6).map((task) => (
-              <li key={task.key}>
-                <Link to={task.to} className={task.due && task.due - now < 24 * 3_600_000 ? "sh-task is-urgent" : "sh-task"}>
-                  <span className="sh-task-icon">
-                    <task.icon size={18} aria-hidden="true" />
-                  </span>
-                  <span className="sh-task-text">
-                    <strong>{task.title}</strong>
-                    <small>{task.kind}</small>
-                  </span>
-                  {task.due ? <span className="sh-due">{dueLabel(task.due, now)}</span> : <span />}
-                  <ArrowRight size={16} className="sh-arrow" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+      <section className="db-kpis">
+        <Kpi icon={ListChecks} tone="rose" value={toConfirm} label="Results to confirm" sub="Matches and awards" to={pending.matches.length > 0 || pending.awards.length === 0 ? "/supplier/sell-orders?tab=results" : "/supplier/demands"} />
+        <Kpi icon={Sprout} tone="teal" value={plans.data?.length ?? 0} label="Active plans" sub="What you grow now" to="/supplier/plans" />
+        <Kpi icon={Package} tone="blue" value={onOffer.length} label="Lots on offer" sub={`${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"} to finish`} to="/supplier/lots" />
+        <Kpi icon={Megaphone} tone="violet" value={openDemands.length} label="Buyer demands" sub="Open for proposals" to="/supplier/demands" />
+        <Kpi icon={Gavel} tone="orange" value={liveAuctions.length} label="Auctions" sub="Running or scheduled" to="/supplier/auctions" />
+        <Kpi icon={Handshake} tone="green" value={openTx.length} label="Trades in progress" sub={`${data.transactions.length} in total`} to="/supplier/transactions" />
       </section>
 
-      <nav className="sh-shortcuts" aria-label="Shortcuts">
-        {shortcuts.map((item) => (
-          <Link key={item.to} to={item.to} className="sh-shortcut">
-            <span className="sh-shortcut-icon">
-              <item.icon size={22} aria-hidden="true" />
-            </span>
-            <strong>{item.title}</strong>
-            <span>{item.meta}</span>
-          </Link>
-        ))}
-      </nav>
+      <div className="db-grid">
+        <DashCard title="Needs you" icon={ClipboardCheck} span={7} photo="harvest">
+          {tasks.length === 0 ? (
+            <DashEmpty>You are all caught up.</DashEmpty>
+          ) : (
+            <ul className="db-list">
+              {tasks.slice(0, 6).map((task) => (
+                <DashRow
+                  key={task.key}
+                  to={task.to}
+                  tone={task.tone}
+                  title={task.title}
+                  sub={task.kind}
+                  wait={
+                    task.due && (
+                      <span className={task.due - now < 24 * 3_600_000 ? "db-wait is-late" : "db-wait"}>
+                        <Clock size={13} aria-hidden="true" /> {dueLabel(task.due, now)}
+                      </span>
+                    )
+                  }
+                  badge={<ArrowRight size={15} aria-hidden="true" />}
+                />
+              ))}
+            </ul>
+          )}
+        </DashCard>
 
-      <div className="sh-columns">
-        <section className="sh-card" aria-labelledby="recent-lots">
-          <div className="sh-card-head">
-            <h2 id="recent-lots">Recent supply lots</h2>
-            <Link to="/supplier/lots" className="sh-btn sh-btn--ghost">
-              View all <ArrowRight size={14} />
-            </Link>
-          </div>
-          {lots.loading && !lots.data ? (
-            <div aria-busy="true">
-              <div className="sh-skeleton" />
-              <div className="sh-skeleton" />
-              <div className="sh-skeleton" />
+        {nextSetup ? (
+          <DashCard title="Get ready to sell" icon={ShieldCheck} span={5} photo="people">
+            <div className="db-progress" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneSteps}>
+              <span style={{ width: `${(doneSteps / steps.length) * 100}%` }} />
             </div>
+            <ul className="db-steps">
+              {steps.map((step) => (
+                <li key={step.label} className={step.done ? "is-done" : undefined}>
+                  {step.done ? <CheckCircle2 size={17} aria-hidden="true" /> : <Circle size={17} aria-hidden="true" />}
+                  {step.label}
+                </li>
+              ))}
+            </ul>
+            <Link to={nextSetup.to} className="ph-btn ph-btn--primary">
+              {nextSetup.label.replace(/ (verified|created|published)$/, "")} <ArrowRight size={16} />
+            </Link>
+          </DashCard>
+        ) : (
+          transactions
+        )}
+
+        <DashCard title="Recent supply lots" icon={Package} action={{ label: "View all", to: "/supplier/lots" }} span={7} photo="greens">
+          {lots.loading && !lots.data ? (
+            <p className="db-muted">Loading…</p>
           ) : recent.length === 0 ? (
-            <div className="sh-empty">
-              <span className="sh-empty-icon">
-                <PackageOpen size={26} aria-hidden="true" />
-              </span>
-              <strong>No supply lots yet</strong>
-              <Link to="/supplier/lots/new" className="sh-btn sh-btn--primary">
+            <>
+              <p className="db-muted">No supply lots yet.</p>
+              <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary">
                 <PackagePlus size={16} /> Create a lot
               </Link>
-            </div>
+            </>
           ) : (
-            <table className="sh-table">
+            <table className="db-table">
               <thead>
                 <tr>
                   <th>Lot</th>
-                  <th className="sh-num">Available</th>
-                  <th className="sh-hide-sm">Deadline</th>
+                  <th className="is-right">Available</th>
+                  <th className="is-wide">Deadline</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -177,15 +187,15 @@ export default function SupplierHome() {
                   return (
                     <tr key={lot.id} onClick={() => navigate(to)}>
                       <td>
-                        <Link to={to} className="sh-code" onClick={(event) => event.stopPropagation()}>
+                        <Link to={to} onClick={(event) => event.stopPropagation()}>
                           <strong>{lot.lotCode}</strong>
                           <small>{cropName(lot.productName, lot.productNameVi)}</small>
                         </Link>
                       </td>
-                      <td className="sh-num">{lot.status === "DRAFT" ? qty(lot.totalQuantity, lot.quantityUnit) : qty(lot.availableQuantity, lot.quantityUnit)}</td>
-                      <td className="sh-hide-sm">{lot.availableUntil ? day(lot.availableUntil) : ""}</td>
+                      <td className="is-right">{lot.status === "DRAFT" ? qty(lot.totalQuantity, lot.quantityUnit) : qty(lot.availableQuantity, lot.quantityUnit)}</td>
+                      <td className="is-wide">{lot.availableUntil ? day(lot.availableUntil) : ""}</td>
                       <td>
-                        <Status status={lot.status} />
+                        <Pill tone={LOT_STATUS_TONE[lot.status]}>{LOT_STATUS_LABEL[lot.status]}</Pill>
                       </td>
                     </tr>
                   );
@@ -193,72 +203,17 @@ export default function SupplierHome() {
               </tbody>
             </table>
           )}
-        </section>
+        </DashCard>
 
-        <div className="sh-side">
-          {nextSetup && (
-            <section className="sh-card" aria-labelledby="setup">
-              <div className="sh-card-head">
-                <h2 id="setup">Get ready to sell</h2>
-                <span className="sh-code">
-                  <small>
-                    {doneSteps} / {steps.length}
-                  </small>
-                </span>
-              </div>
-              <div className="sh-progress" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneSteps}>
-                <span style={{ width: `${(doneSteps / steps.length) * 100}%` }} />
-              </div>
-              <ul className="sh-steps">
-                {steps.map((step) => (
-                  <li key={step.label} className={step.done ? "is-done" : undefined}>
-                    {step.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}
-                    {step.label}
-                  </li>
-                ))}
-              </ul>
-              <Link to={nextSetup.to} className="sh-btn sh-btn--primary" style={{ width: "100%" }}>
-                {nextSetup.label.replace(/ (verified|created|published)$/, "")} <ArrowRight size={16} />
-              </Link>
-            </section>
-          )}
-
-          <section className="sh-card" aria-labelledby="transactions">
-            <div className="sh-card-head">
-              <h2 id="transactions">Transactions</h2>
-              <Link to="/supplier/transactions" className="sh-btn sh-btn--ghost">
-                View all <ArrowRight size={14} />
-              </Link>
-            </div>
-            {openTx.length === 0 ? (
-              <div className="sh-empty">
-                <span className="sh-empty-icon">
-                  <Truck size={24} aria-hidden="true" />
-                </span>
-                <strong>No transactions in progress</strong>
-              </div>
-            ) : (
-              <ul className="sh-list">
-                {openTx.slice(0, 5).map((tx) => (
-                  <li key={tx.code}>
-                    <Link to={`/supplier/transactions/${tx.code}`} className="sh-link">
-                      <span className="sh-code">
-                        <strong>{tx.code}</strong>
-                        <small>{tx.buyer}</small>
-                      </span>
-                      <span className="sh-code" style={{ alignItems: "flex-end" }}>
-                        <span className="sh-num">{kg(tx.quantity)}</span>
-                        <small>{TRANSACTION_LABEL[status(tx)]}</small>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+        {nextSetup ? (
+          transactions
+        ) : (
+          <DashCard title="Lots by status" icon={ListChecks} action={{ label: "Supply lots", to: "/supplier/lots" }} span={5} photo="fields">
+            <Bars unit="lots" rows={LOT_BARS.map((state) => ({ label: LOT_STATUS_LABEL[state], value: lotList.filter((lot) => lot.status === state).length }))} />
+          </DashCard>
+        )}
       </div>
-    </main>
+    </DashPage>
   );
 }
 

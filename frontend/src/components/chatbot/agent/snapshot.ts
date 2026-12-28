@@ -124,6 +124,7 @@ function labelOf(element: HTMLElement) {
 }
 
 function kindOf(element: HTMLElement) {
+  if (element.dataset.date !== undefined) return "input:date"; // ui/DateField
   const role = element.getAttribute("role");
   if (role) return role;
   const tag = element.tagName.toLowerCase();
@@ -139,14 +140,17 @@ function statesOf(element: HTMLElement) {
   if (aria("aria-selected") === "true") states.push("selected");
   if (aria("aria-pressed") === "true") states.push("pressed");
   if (aria("aria-current") && aria("aria-current") !== "false") states.push("current");
-  if (aria("aria-invalid") === "true") states.push("invalid");
+  if (aria("aria-invalid") === "true" || element.dataset.invalid) states.push("invalid");
   if ((element as HTMLInputElement).required || aria("aria-required") === "true") states.push("required");
   if ((element as HTMLInputElement).readOnly || aria("aria-readonly") === "true") states.push("read-only");
   return states;
 }
 
+/** React Aria dialogs: always modal here, but the library leaves out aria-modal on purpose. */
+const ARIA_DIALOG = "[role=dialog][data-rac]";
+
 function isModal(element: HTMLElement) {
-  if (element.getAttribute("aria-modal") === "true") return true;
+  if (element.getAttribute("aria-modal") === "true" || element.matches(ARIA_DIALOG)) return true;
   try {
     return element.matches(":modal");
   } catch {
@@ -156,7 +160,7 @@ function isModal(element: HTMLElement) {
 
 /** The open modal dialog on top, if any: the page behind it cannot be used. */
 function modalOnTop() {
-  const modals = Array.from(document.querySelectorAll<HTMLElement>("dialog[open], [aria-modal=true]")).filter(
+  const modals = Array.from(document.querySelectorAll<HTMLElement>(`dialog[open], [aria-modal=true], ${ARIA_DIALOG}`)).filter(
     (element) => !element.closest(OWN_UI) && isVisible(element) && isModal(element),
   );
   return modals.at(-1);
@@ -210,6 +214,7 @@ export function takeSnapshot(): Snapshot {
       continue;
     }
 
+    if (node.parentElement?.closest("[data-date]")) continue; // the parts of a ui/DateField
     if (elements.length >= MAX_ELEMENTS) continue;
     if (!isShown(node)) continue;
     // A button inside a link (or similar) is one target, not two.
@@ -221,6 +226,7 @@ export function takeSnapshot(): Snapshot {
       if (node instanceof HTMLInputElement && (node.type === "checkbox" || node.type === "radio")) item.value = node.checked ? "checked" : "unchecked";
       else if (node.type !== "password" && node.value) item.value = clip(node.value);
     }
+    if (node.dataset.date) item.value = node.dataset.date;
     if (node instanceof HTMLSelectElement) {
       item.value = clip(node.selectedOptions[0]?.text ?? "");
       item.options = Array.from(node.options)

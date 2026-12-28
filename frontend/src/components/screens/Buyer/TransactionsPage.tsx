@@ -3,7 +3,7 @@
 // acceptance (B7) and settlement and payment (B8). Farmora records the state of each step; it never
 // takes or moves money (BR-B3-07).
 import { useEffect } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Handshake } from "lucide-react";
 import { ensureFulfilment, nextStep, presetFor, transactionStatus, useFulfilment, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { TransactionLifecycle } from "@/components/lifecycle/TransactionLifecycle";
 import { TransactionHeader } from "@/components/lifecycle/contract/TransactionHeader";
@@ -45,7 +45,7 @@ export function TransactionsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Transactions"
+        icon={Handshake}
         title="Confirmed trades"
         summary={`${inProgress.length} in progress · ${vnd(inProgress.reduce((sum, item) => sum + item.total, 0))}`}
         demo={<TransactionDemo />}

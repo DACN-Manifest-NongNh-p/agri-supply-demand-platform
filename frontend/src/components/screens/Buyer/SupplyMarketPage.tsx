@@ -2,7 +2,7 @@
 // Filters combine and live in the address, so a search can be shared or come back to.
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ImageOff, ListPlus, Megaphone, ShieldCheck } from "lucide-react";
+import { ImageOff, ListPlus, Megaphone, Package, ShieldCheck } from "lucide-react";
 import { LoadFailed, Loading } from "@/components/verification/VerificationKit";
 import { marketApi, useCatalog, useProtectedImage } from "@/lib/supply/api";
 import { cropName, dayRange, DELIVERY_LABEL, options, price, qty } from "@/lib/supply/labels";
@@ -43,7 +43,7 @@ export default function SupplyMarketPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Market · Supply lots"
+        icon={Package}
         title="Supply on offer"
         summary="Lots published by verified suppliers on verified production areas, before their supply deadline."
         help="Every lot here traces back to a production plan and a verified production area. Quality and standards are declared by the supplier with evidence; Farmora does not certify them. To buy, place a buy order or post a demand."

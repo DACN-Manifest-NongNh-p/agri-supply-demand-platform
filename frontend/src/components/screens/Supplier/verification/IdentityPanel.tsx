@@ -1,7 +1,7 @@
 // B0.1–B0.2: who the supplier is, and the papers that prove it, filled next to the details they prove.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, MapPin, ShieldCheck } from "lucide-react";
 import { Field, PageHead } from "../../Buyer/ui/parts";
 import { CoordinatorAsk, FormSection, HeadActions, PaperFields, ServerProblem, Timeline } from "@/components/verification/VerificationKit";
 import { requestedDocuments, useDraft, usePapers } from "@/components/verification/papers";
@@ -148,7 +148,7 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
 
   return (
     <main className="ph-main bf-page vf-page">
-      <PageHead eyebrow="Verification" title="Your identity" actions={actions} />
+      <PageHead icon={ShieldCheck} title="Your identity" actions={actions} />
     <div className="vf-page vf-identity">
       <CoordinatorAsk review={profile.review} decisions={profile.decisions} />
       {(status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW") && (
