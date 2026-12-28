@@ -1,0 +1,300 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * CHUẨN GIAO DIỆN FARMORA: nguồn duy nhất cho màu, chữ, bo góc, đổ bóng và mốc màn hình.
+ *
+ * Các dòng "--xxx-*: initial" tắt bảng mặc định của Tailwind. Nhờ vậy những class ngoài chuẩn như
+ * bg-red-500, text-xl hay shadow-2xl không sinh ra CSS, nên không ai vô tình thêm màu hoặc cỡ chữ mới.
+ */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+
+  /* 7 cỡ chữ cho máy tính. Trên điện thoại, chữ nội dung và nút lớn hơn: xem khối @media bên dưới. */
+  --text-xs: 0.75rem; /* 12px: nhãn trạng thái, đơn vị */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem; /* 13px: chú thích, tiêu đề cột */
+  --text-sm--line-height: 1.125rem;
+  --text-base: 0.875rem; /* 14px: nội dung, nút, ô nhập, bảng */
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1rem; /* 16px: tiêu đề khối */
+  --text-lg--line-height: 1.375rem;
+  --text-2xl: 1.25rem; /* 20px: con số chính của một khối */
+  --text-2xl--line-height: 1.625rem;
+  --text-3xl: 1.5rem; /* 24px: tiêu đề trang */
+  --text-3xl--line-height: 1.875rem;
+  --text-4xl: 1.875rem; /* 30px: tiêu đề trong khối rừng */
+  --text-4xl--line-height: 2.25rem;
+
+  /* Bo góc: nút và ô nhập 8px, thẻ và hộp thoại 14px */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 14px;
+  --radius-4xl: 999px;
+
+  /* Đổ bóng: thẻ, menu, hộp thoại */
+  --shadow-sm: 0 1px 2px rgb(20 41 29 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(20 41 29 / 0.14);
+  --shadow-lg: 0 12px 32px -8px rgb(20 41 29 / 0.24);
+
+  /* 3 mốc màn hình */
+  --breakpoint-sm: 40rem; /* 640px */
+  --breakpoint-md: 48rem; /* 768px: bảng thay cho thẻ, menu trên thay cho menu dưới */
+  --breakpoint-lg: 64rem; /* 1024px: hai cột */
+  --breakpoint-xl: 80rem; /* 1280px: bảng nhiều cột hiện đủ, dưới mức này cột thao tác được ghim */
+
+  /* Chiều cao nút và ô nhập: 36px, trong bảng 30px */
+  --spacing-control: 2.25rem;
+  --spacing-control-sm: 1.875rem;
+
+  --color-black: #000;
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-heading: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-lime: var(--lime);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-sand: var(--sand);
+  --color-sand-foreground: var(--sand-foreground);
+}
+
+/* Điện thoại và màn hình cảm ứng: chữ 16px, nút 44px để đọc ngoài trời và bấm bằng ngón tay. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  :root {
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.25rem;
+    --text-base: 1rem;
+    --text-base--line-height: 1.5rem;
+    --text-lg: 1.0625rem;
+    --spacing-control: 2.75rem;
+    --spacing-control-sm: 2.5rem;
+  }
+}
+
+/* Nền kem, chữ xanh rừng, nhấn xanh chanh (gấp, đang chọn) và vàng cát (có hạn). */
+:root {
+  --background: #f6f4ea;
+  --foreground: #17261d;
+  --card: #ffffff;
+  --card-foreground: #17261d;
+  --popover: #ffffff;
+  --popover-foreground: #17261d;
+
+  --primary: #1f4d33;
+  --primary-foreground: #ffffff;
+  --secondary: #e3ecd6;
+  --secondary-foreground: #1f4d33;
+  --muted: #eef0ea;
+  --muted-foreground: #55614f;
+  --accent: #e9f0e5;
+  --accent-foreground: #1f4d33;
+  --lime: #c4e86b;
+  --lime-foreground: #14291d;
+  --sand: #f2e5c3;
+  --sand-foreground: #5a4310;
+
+  /* 4 màu trạng thái: chữ đậm và nền nhạt đi theo cặp */
+  --success: #1c6b3c;
+  --success-soft: #e0f1dd;
+  --warning: #7d4e00;
+  --warning-soft: #fbeccb;
+  --destructive: #b3261e;
+  --destructive-soft: #fce6e1;
+  --info: #1d5a9e;
+  --info-soft: #e3eef8;
+
+  --border: #e0dfcf;
+  --input: #868c79;
+  --ring: #1f4d33;
+  --radius: 8px;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0f1712;
+  --foreground: #f0f2e6;
+  --card: #18231c;
+  --card-foreground: #f0f2e6;
+  --popover: #1f2c24;
+  --popover-foreground: #f0f2e6;
+
+  --primary: #c4e86b;
+  --primary-foreground: #14291d;
+  --secondary: #28392d;
+  --secondary-foreground: #dfeecb;
+  --muted: #222e26;
+  --muted-foreground: #a9b5a5;
+  --accent: #28392d;
+  --accent-foreground: #dfeecb;
+  --sand: #3b3219;
+  --sand-foreground: #f2dfa8;
+
+  --success: #8bd79f;
+  --success-soft: #1b3524;
+  --warning: #f2c777;
+  --warning-soft: #3a2d13;
+  --destructive: #f5a199;
+  --destructive-soft: #42211d;
+  --info: #9cc7f2;
+  --info-soft: #1b2e42;
+
+  --border: #2f3d33;
+  --input: #78857a;
+  --ring: #c4e86b;
+  color-scheme: dark;
+}
+
+/*
+ * Mở danh sách chọn, menu, hộp thoại: thư viện khóa cuộn bằng cách ẩn thanh cuộn của body và chừa lề bù vào.
+ * Trang này luôn giữ thanh cuộn ở html nên lề đó làm cả trang co lại. Bỏ cả hai; thư viện vẫn chặn cuộn bằng chuột và cảm ứng.
+ */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  overflow: visible !important;
+}
+
+/*
+ * Khối rừng: thanh menu, khối mở đầu trang tổng quan, tiến độ đơn hàng. Lớp này chỉ đổi giá trị token, nên component bên trong tự đổi màu.
+ * Mỗi trang nhiều nhất một khối, ngoài thanh menu và chân trang.
+ */
+.band {
+  --background: #14291d;
+  --foreground: #f6f7ec;
+  --card: #1f3a2a;
+  --card-foreground: #f6f7ec;
+  --primary: #c4e86b;
+  --primary-foreground: #14291d;
+  --secondary: #2a4a37;
+  --secondary-foreground: #e9f4d3;
+  --muted: #1f3a2a;
+  --muted-foreground: #b9cab6;
+  --accent: #2a4a37;
+  --accent-foreground: #ffffff;
+  --destructive: #ffb4a8;
+  --border: #355441;
+  --input: #7f9a85;
+  --ring: #c4e86b;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Thanh menu khi đã cuộn khỏi đầu trang: xanh nhạt hơn, hơi trong. Chữ phụ sáng lên để vẫn đủ tương phản. */
+.band-scrolled {
+  --background: #3b5743;
+  --secondary: #4d6b56;
+  --accent: #4d6b56;
+  --muted-foreground: #dbe5d5;
+  background-color: rgb(38 70 49 / 0.88);
+  backdrop-filter: blur(12px);
+}
+
+/* Thông báo nhanh hiện phía trên nút trợ lý và cửa sổ trò chuyện ở góc dưới bên phải. */
+html [data-sonner-toaster][data-y-position="bottom"] {
+  bottom: calc(var(--offset-bottom) + var(--dock, 0px));
+  @media (width < 48rem) {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom) + var(--dock, 0px)); /* trên menu dưới */
+  }
+}
+
+/* Trang: nội dung nằm giữa, khối có class "full" tràn hết chiều ngang màn hình. */
+@utility page-grid {
+  display: grid;
+  grid-template-columns: [full-start] minmax(1rem, 1fr) [content-start] minmax(0, 76rem) [content-end] minmax(1rem, 1fr) [full-end];
+  align-content: start;
+  & > * {
+    grid-column: content;
+    width: 100%;
+  }
+  & > .full {
+    grid-column: full;
+  }
+}
+
+/* Vé có cuống: khoét hai nửa hình tròn ở đường xé. Dùng cho việc có hạn. */
+@utility ticket {
+  --stub: 5rem;
+  @media (width >= 48rem) {
+    --stub: 6.5rem;
+  }
+  mask:
+    radial-gradient(circle 7px at var(--stub) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle 7px at var(--stub) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    overflow-y: scroll; /* luôn chừa thanh cuộn để trang không xê dịch */
+  }
+  body {
+    @apply bg-background text-base text-foreground antialiased;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-heading); /* chỉ đẹp từ 20px; tiêu đề khối 16px dùng Inter */
+    text-wrap: balance;
+  }
+  h1 {
+    letter-spacing: -0.01em;
+  }
+  /* Số thẳng cột trong bảng và số liệu */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
