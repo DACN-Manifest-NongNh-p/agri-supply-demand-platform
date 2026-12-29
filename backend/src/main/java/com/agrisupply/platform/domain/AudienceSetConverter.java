@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
-/** Stores a set of audiences as {@code "PRODUCER,BUYER"}. */
+/** Stores a set of audiences as {@code "SUPPLIER,BUYER"}. */
 @Converter
 public class AudienceSetConverter implements AttributeConverter<Set<Audience>, String> {
 

@@ -5,11 +5,11 @@ import { AreaSidebar } from "../Coordinator/sections/AreaSidebar";
 import { useStoredTheme } from "../Coordinator/data/theme";
 import { useSite } from "@/lib/site";
 import type { Notice } from "@/components/notifications/NotificationBell";
-// Same shell as the coordinator and logistics areas, with flat surfaces like logistics.
-import "../Producer/styles/ProducerHome.css";
+// Same sidebar shell as the coordinator area, with flat surfaces.
+import "@/styles/workspace.css";
 import "../Buyer/styles/Buyer.css";
 import "../Coordinator/styles/Coordinator.css";
-import "../Logistics/styles/Logistics.css";
+import "@/styles/flat-surfaces.css";
 import "./styles/Admin.css";
 
 /** Shell for /admin: where an administrator changes what the site says and how it behaves, without a release. */

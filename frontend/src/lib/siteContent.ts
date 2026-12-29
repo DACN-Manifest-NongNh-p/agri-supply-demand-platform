@@ -35,7 +35,7 @@ export const CONTENT_FIELDS: ContentField[] = [
     group: "Hero",
     key: "landing.hero.asideText",
     label: "Side note text",
-    defaultValue: "Sellers: farms, cooperatives, producers. Buyers: supermarkets, wholesalers, processors and exporters. Every account is a verified business.",
+    defaultValue: "Suppliers: farms, cooperatives and growers' groups. Buyers: supermarkets, wholesalers, processors and exporters. Every account is a verified business.",
     multiline: true,
     maxLength: 220,
   },

@@ -64,7 +64,7 @@ class UserServiceTest {
 
         UserView view = service.sync(jwt);
 
-        verify(repository).upsert(eq("u-1"), eq("buyer.greenbasket"), eq("buy@example.com"), isNull(), isNull(),
+        verify(repository).upsert(eq("u-1"), eq("buyer.greenbasket"), eq("buy@example.com"), isNull(), isNull(), isNull(),
                 eq(false), isNull(), eq("ADMIN,BUYER"), any(Instant.class));
         assertThat(view.roles()).containsExactly("ADMIN", "BUYER");
     }
@@ -76,7 +76,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> service.sync(noUsername))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
-        verify(repository, never()).upsert(any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any());
+        verify(repository, never()).upsert(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any());
     }
 
     @Test
@@ -88,30 +88,30 @@ class UserServiceTest {
 
         UserView view = service.sync(jwt);
 
-        verify(repository).upsert(eq("u-3"), eq("n".repeat(100)), isNull(), isNull(), isNull(), eq(false), isNull(), eq(""), any());
+        verify(repository).upsert(eq("u-3"), eq("n".repeat(100)), isNull(), isNull(), isNull(), isNull(), eq(false), isNull(), eq(""), any());
         assertThat(view.roles()).as("no Farmora role").isEmpty();
     }
 
     @Test
     void syncCopiesEveryKeycloakAccount() {
         when(directory.allUsers()).thenReturn(List.of(
-                new KeycloakUserDirectory.DirectoryUser("k-1", "producer.hoaphat", "p@example.com", "Hoa", "Phat", true, true,
-                        "PRODUCER", List.of("PRODUCER", "uma_authorization"), Instant.parse("2026-11-01T00:00:00Z")),
-                new KeycloakUserDirectory.DirectoryUser("k-2", "buyer.locked", null, null, null, false, false,
+                new KeycloakUserDirectory.DirectoryUser("k-1", "supplier.hoaphat", "p@example.com", "0901234567", "Hoa", "Phat", true, true,
+                        "SUPPLIER", List.of("SUPPLIER", "uma_authorization"), Instant.parse("2026-11-01T00:00:00Z")),
+                new KeycloakUserDirectory.DirectoryUser("k-2", "buyer.locked", null, null, null, null, false, false,
                         "BUYER", List.of("BUYER"), Instant.parse("2026-11-02T00:00:00Z"))));
 
         SyncResult result = service.syncFromKeycloak();
 
         assertThat(result.fromKeycloak()).isEqualTo(2);
-        verify(repository).upsertFromDirectory(eq("k-1"), eq("producer.hoaphat"), anyString(), anyString(), anyString(),
-                eq(true), eq("PRODUCER"), eq("PRODUCER"), eq(true), any(), any());
-        verify(repository).upsertFromDirectory(eq("k-2"), eq("buyer.locked"), isNull(), isNull(), isNull(),
+        verify(repository).upsertFromDirectory(eq("k-1"), eq("supplier.hoaphat"), anyString(), anyString(), anyString(), anyString(),
+                eq(true), eq("SUPPLIER"), eq("SUPPLIER"), eq(true), any(), any());
+        verify(repository).upsertFromDirectory(eq("k-2"), eq("buyer.locked"), isNull(), isNull(), isNull(), isNull(),
                 eq(false), eq("BUYER"), eq("BUYER"), eq(false), any(), any());
     }
 
     @Test
     void onlyFarmoraRolesAreKeptAndSorted() {
-        assertThat(UserService.appRoles(List.of("PRODUCER", "offline_access", "BUYER", "default-roles-agri-platform")))
-                .containsExactly("BUYER", "PRODUCER");
+        assertThat(UserService.appRoles(List.of("SUPPLIER", "offline_access", "BUYER", "default-roles-agri-platform")))
+                .containsExactly("BUYER", "SUPPLIER");
     }
 }

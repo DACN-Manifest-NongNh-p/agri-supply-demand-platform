@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -88,12 +89,12 @@ public class AdminSiteController {
 
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
-    public ProductView createProduct(@Valid @RequestBody ProductRequest request, Authentication user) {
-        return products.create(request, user.getName());
+    public ProductView createProduct(@Valid @RequestBody ProductRequest request, JwtAuthenticationToken user) {
+        return products.create(request, user.getToken().getSubject());
     }
 
     @PutMapping("/products/{id}")
-    public ProductView updateProduct(@PathVariable long id, @Valid @RequestBody ProductRequest request, Authentication user) {
-        return products.update(id, request, user.getName());
+    public ProductView updateProduct(@PathVariable long id, @Valid @RequestBody ProductRequest request, JwtAuthenticationToken user) {
+        return products.update(id, request, user.getToken().getSubject());
     }
 }

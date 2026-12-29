@@ -86,7 +86,7 @@ export function ProducerCard({ name, region, distanceKm }: { name: string; regio
               <span className={profile.gradeAccuracy < 90 ? "bu-trust-low" : undefined}>{profile.gradeAccuracy}%</span>
             </li>
             <li>
-              <span>Usually confirms a hold in</span>
+              <span>Usually confirms a result in</span>
               <span>{profile.responseHours} h</span>
             </li>
             <li>

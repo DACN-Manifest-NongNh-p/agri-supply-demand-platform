@@ -8,7 +8,7 @@ const TONES: AnnouncementTone[] = ["INFO", "WARNING", "URGENT"];
 const ICON = { INFO: Info, WARNING: Megaphone, URGENT: TriangleAlert };
 const MAX = 280;
 
-const EMPTY: AnnouncementDraft = { message: "", tone: "INFO", audiences: ["PRODUCER", "BUYER"], startsAt: null, endsAt: null, active: true };
+const EMPTY: AnnouncementDraft = { message: "", tone: "INFO", audiences: ["SUPPLIER", "BUYER"], startsAt: null, endsAt: null, active: true };
 
 /** ISO instant → value for <input type="datetime-local"> in local time, and back. */
 function toLocalInput(iso: string | null | undefined) {

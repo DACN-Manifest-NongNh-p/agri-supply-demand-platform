@@ -12,6 +12,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app app
+# The policies come from the repository's docs/ folder, mounted at /knowledge/docs by compose.yml.
+ENV DOCS_DIR=/knowledge/docs
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

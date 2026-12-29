@@ -3,6 +3,11 @@
 // simulated for the demo; a backend takes them over later and the rules stay the same.
 import { useSyncExternalStore } from "react";
 import { RULES } from "@/lib/site";
+import { loadSaved, saveState } from "@/lib/persist";
+import type { Area as ServerArea, SupplierProfile as ServerSupplierProfile } from "@/lib/verification/types";
+import { METHOD_LABEL, OWNERSHIP_LABEL, SEASON_LABEL } from "@/lib/verification/labels";
+import { ensureFulfilment } from "@/lib/fulfilmentStore";
+import { errorsOf, supplierProcurementApi, toMyProposal, toOpenDemand, type DemandView, type ProposalView } from "@/lib/procurement/api";
 import type { Notice } from "@/components/notifications/NotificationBell";
 import { CROPS, zoneForProvince } from "../../Buyer/model/catalog";
 import { addDays, DAY, endOfDay, formatDate, HOUR, MINUTE, nextSlot, todayIso, vnInstant, type SessionSlot } from "../../Buyer/model/time";
@@ -13,7 +18,6 @@ import type {
 } from "../../Buyer/model/types";
 import type {
   Allocation,
-  AreaCrop,
   BuyerBid,
   DeliveryMethod,
   Evidence,
@@ -25,7 +29,6 @@ import type {
   ProductionArea,
   ProductionPlan,
   SellOrder,
-  SupplierDoc,
   SupplierMatch,
   SupplierProfile,
   SupplierTransaction,
@@ -34,7 +37,8 @@ import type {
 } from "./types";
 
 export const SELF = seed.SELF;
-export const confirmHours = () => RULES.holdHours;
+export const confirmHours = () => RULES.confirmationHours;
+const KEY = "farmora.supplier.v2";
 
 export type SupplierData = {
   profile: SupplierProfile;
@@ -54,15 +58,15 @@ export type SupplierData = {
   seq: number;
 };
 
-let state: SupplierData = {
+let state: SupplierData = loadSaved<SupplierData>(KEY, () => ({
   profile: seed.seedProfile,
   areas: seed.seedAreas,
   plans: seed.seedPlans,
   lots: seed.seedLots,
   sellOrders: seed.seedSellOrders,
   matches: seed.seedMatches,
-  demands: seed.seedDemands,
-  proposals: seed.seedProposals,
+  demands: [],
+  proposals: [],
   auctions: seed.seedAuctions,
   bids: seed.seedBids,
   allocations: seed.seedAllocations,
@@ -70,11 +74,12 @@ let state: SupplierData = {
   sessions: [],
   notices: [],
   seq: 200,
-};
+}));
 
 const listeners = new Set<() => void>();
 function set(update: (current: SupplierData) => SupplierData) {
   state = update(state);
+  saveState(KEY, state);
   listeners.forEach((listener) => listener());
 }
 export const getSupplierData = () => state;
@@ -159,118 +164,85 @@ const reserve = (code: string, kg: number) => patchLot(code, (lot) => ({ reserve
 const release = (code: string, kg: number) => patchLot(code, (lot) => ({ reserved: Math.max(0, lot.reserved - kg) }));
 const commit = (code: string, kg: number) => patchLot(code, (lot) => ({ reserved: Math.max(0, lot.reserved - kg), inTransaction: lot.inTransaction + kg }));
 
-function createTransaction(input: Omit<SupplierTransaction, "code" | "status" | "createdAt" | "total">) {
-  const code = nextId("TX");
-  set((current) => ({ ...current, transactions: [{ ...input, code, total: input.quantity * input.price, status: "CONFIRMED", createdAt: Date.now() }, ...current.transactions] }));
-  notify("Transaction created", `${input.quantity.toLocaleString("en-GB")} kg ${input.crop.toLowerCase()} with ${input.buyer}.`, `/producer/transactions/${code}`);
+function createTransaction(input: Omit<SupplierTransaction, "code" | "status" | "createdAt" | "total">, serverCode?: string) {
+  const code = serverCode ?? nextId("TX");
+  const createdAt = Date.now();
+  set((current) => ({ ...current, transactions: [{ ...input, code, total: input.quantity * input.price, status: "PENDING_TERM_SHEET", createdAt }, ...current.transactions] }));
+  // B4: the system drafts the term sheet straight away (FR-B4-01).
+  ensureFulfilment({ code, mechanism: input.mechanism, buyer: input.buyer, supplier: SELF, lotCode: input.lotCode, crop: input.crop, variety: input.variety, quantity: input.quantity, price: input.price, deliveryTerms: input.deliveryTerms, createdAt }, "SUPPLIER");
+  notify("Transaction created", `${input.quantity.toLocaleString("en-GB")} kg ${input.crop.toLowerCase()} with ${input.buyer}. Next: complete the term sheet.`, `/supplier/transactions/${code}`);
   return code;
 }
 
-// ── B0 identity ─────────────────────────────────────────────────────────────
+// ── B0: identity and areas come from the backend ────────────────────────────
 
-export const REQUIRED_DOCS: Record<SupplierProfile["type"], string[]> = {
-  INDIVIDUAL: ["ID card (CCCD)"],
-  HOUSEHOLD_BUSINESS: ["Representative ID"],
-  COOPERATIVE: ["Cooperative registration certificate", "Representative ID"],
-  ENTERPRISE: ["Business registration certificate", "Representative ID"],
+const TYPE_FROM_SERVER: Record<string, SupplierProfile["type"]> = {
+  INDIVIDUAL_FARMER: "INDIVIDUAL_FARMER",
+  HOUSEHOLD_BUSINESS: "HOUSEHOLD_BUSINESS",
+  COOPERATIVE: "COOPERATIVE",
+  ENTERPRISE: "ENTERPRISE",
 };
 
-export function validateIdentity(profile: SupplierProfile): Errors {
-  const errors: Errors = {};
-  if (!profile.name.trim()) errors.name = "Enter the name.";
-  if (!/^[0-9 +]{9,14}$/.test(profile.phone.trim())) errors.phone = "Enter a valid phone number.";
-  if (!/^\S+@\S+\.\S+$/.test(profile.email.trim())) errors.email = "Enter a valid email.";
-  if (!profile.address.trim()) errors.address = "Enter the address.";
-  if (profile.type === "INDIVIDUAL" && !/^\d{12}$/.test(profile.idNumber ?? "")) errors.idNumber = "Enter the 12-digit ID number.";
-  if (profile.type !== "INDIVIDUAL" && !profile.representative?.trim()) errors.representative = "Name the representative.";
-  if ((profile.type === "COOPERATIVE" || profile.type === "ENTERPRISE") && !/^\d{10}(\d{3})?$/.test(profile.taxCode ?? "")) errors.taxCode = "Enter the 10- or 13-digit tax code.";
-  if (profile.type === "ENTERPRISE" && !profile.registrationNumber?.trim()) errors.registrationNumber = "Enter the enterprise registration number.";
-  const missing = REQUIRED_DOCS[profile.type].filter((type) => !profile.documents.some((doc) => doc.type === type));
-  if (missing.length) errors.documents = `Upload: ${missing.join(", ")}.`;
-  return errors;
-}
-
-export function saveIdentity(profile: SupplierProfile): Result {
-  if (state.profile.status === "PENDING_VERIFICATION") return fail({ form: "Your profile is being reviewed; you can edit it once the coordinator answers." });
-  set((current) => ({ ...current, profile: { ...profile, history: current.profile.history } }));
-  return ok(undefined);
-}
-
-export function submitIdentity(profile: SupplierProfile): Result {
-  const errors = validateIdentity(profile);
-  const blocked = failIf(errors);
-  if (blocked) return blocked;
-  const resent = state.profile.status === "NEEDS_ADDITIONAL_INFORMATION";
-  set((current) => ({ ...current, profile: { ...profile, status: "PENDING_VERIFICATION", coordinatorNote: undefined, history: [...current.profile.history, log("SUPPLIER", resent ? "Sent again" : "Submitted for verification")] } }));
-  return ok(undefined);
-}
-
-export function addDoc(target: "profile" | string, type: string, name: string) {
-  const doc: SupplierDoc = { id: nextId("D"), type, name, uploadedAt: Date.now() };
-  set((current) =>
-    target === "profile"
-      ? { ...current, profile: { ...current.profile, documents: [...current.profile.documents, doc] } }
-      : { ...current, areas: current.areas.map((area) => (area.code === target ? { ...area, documents: [...area.documents, doc] } : area)) },
-  );
-  return doc;
-}
-
-/** Demo only: the coordinator's decision. */
-export function demoDecideIdentity(status: "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED", note?: string) {
-  set((current) => ({ ...current, profile: { ...current.profile, status, coordinatorNote: note, history: [...current.profile.history, log("COORDINATOR", status === "VERIFIED" ? "Verified" : status === "REJECTED" ? "Rejected" : "Needs more information", note)] } }));
-  notify("Identity verification", status === "VERIFIED" ? "Your identity is verified. You can declare production areas." : note ?? "The coordinator answered.", "/producer/verification", status === "VERIFIED" ? "info" : "warning");
-}
-
-// ── B0 production areas ─────────────────────────────────────────────────────
-
-export type AreaDraft = Omit<ProductionArea, "code" | "status" | "history" | "createdAt" | "zone" | "pucVerified" | "coordinatorNote" | "fieldCheck">;
-
-export function validateArea(draft: AreaDraft): Errors {
-  const errors: Errors = {};
-  if (!draft.name.trim()) errors.name = "Name the area.";
-  if (!draft.province) errors.province = "Choose the province.";
-  if (!draft.commune.trim()) errors.commune = "Enter the commune or ward.";
-  if (!draft.address.trim()) errors.address = "Enter the address.";
-  if (!(draft.lat >= 8 && draft.lat <= 24 && draft.lng >= 102 && draft.lng <= 110)) errors.location = "Pick the location in Vietnam (latitude 8–24, longitude 102–110).";
-  if (!(draft.hectares > 0)) errors.hectares = "Enter the total area.";
-  if (!draft.ownership.trim()) errors.ownership = "Say who owns or manages it.";
-  if (draft.crops.length === 0) errors.crops = "Add at least one crop.";
-  draft.crops.forEach((crop, index) => {
-    if (!crop.crop || !crop.variety || !(crop.hectares > 0) || !crop.season || !crop.plantingFrom || !crop.harvestFrom || !(crop.expectedYield > 0)) errors[`crop${index}`] = "Fill in every field of this crop.";
+/**
+ * Copies what the backend says about the supplier's identity and production areas into this store, so
+ * the selling gate, plans and lots work on the real verification state.
+ */
+export function syncVerification(profile: ServerSupplierProfile | null, areas: ServerArea[] | null) {
+  set((current) => {
+    const next = { ...current };
+    if (profile) {
+      next.profile = {
+        ...current.profile,
+        type: TYPE_FROM_SERVER[profile.supplierType ?? ""] ?? current.profile.type,
+        name: profile.legalName ?? current.profile.name,
+        contactName: profile.contactName ?? current.profile.contactName,
+        phone: profile.contactPhone ?? current.profile.phone,
+        email: profile.contactEmail ?? current.profile.email,
+        address: profile.address ?? current.profile.address,
+        representative: profile.representative ?? undefined,
+        idNumber: profile.identityDocNo ?? undefined,
+        taxCode: profile.taxCode ?? undefined,
+        registrationNumber: profile.businessRegNo ?? undefined,
+        status: profile.review.status,
+        coordinatorNote: profile.review.note ?? undefined,
+      };
+    }
+    if (areas) {
+      next.areas = areas.map((area) => ({
+        code: area.areaCode,
+        name: area.areaName,
+        province: area.province,
+        commune: area.ward,
+        address: area.detailAddress,
+        lat: area.latitude ?? 0,
+        lng: area.longitude ?? 0,
+        hectares: Number(area.totalAreaHa),
+        ownership: OWNERSHIP_LABEL[area.ownershipType] ?? area.ownershipType,
+        crops: area.crops.map((crop) => ({
+          id: `${area.areaCode}-${crop.cropNo}`,
+          crop: crop.productName,
+          variety: crop.varietyName,
+          hectares: Number(crop.cultivationAreaHa),
+          method: crop.cultivationMethod ? METHOD_LABEL[crop.cultivationMethod] : "",
+          season: crop.season ? SEASON_LABEL[crop.season] : "",
+          plantingFrom: crop.plantingDate ?? "",
+          harvestFrom: crop.harvestDate ?? "",
+          expectedYield: Number(crop.expectedYieldKg ?? 0),
+        })),
+        puc: area.puc ?? undefined,
+        pucVerified: area.pucVerified,
+        documents: [],
+        status: area.review.status,
+        coordinatorNote: area.review.note ?? undefined,
+        fieldCheck: area.inspection.requested,
+        zone: zoneForProvince(area.province),
+        createdAt: area.review.submittedAt ? Date.parse(area.review.submittedAt) : Date.now(),
+        history: [],
+      }));
+    }
+    return next;
   });
-  const used = draft.crops.reduce((sum, crop) => sum + (crop.hectares || 0), 0);
-  if (used > draft.hectares) errors.crops = `The crops use ${used} ha, more than the ${draft.hectares} ha area (BR-B0-13).`;
-  if (draft.puc?.trim() && !draft.documents.some((doc) => doc.type === "PUC certificate")) errors.puc = "Upload the PUC certificate, or leave the PUC empty.";
-  if (draft.documents.length === 0) errors.documents = "Upload at least one document or photo.";
-  return errors;
 }
-
-export function declareArea(draft: AreaDraft): Result<string> {
-  if (state.profile.status !== "VERIFIED") return fail({ gate: "Verify your identity first; then you can declare production areas (BR-B0-14)." });
-  const blocked = failIf(validateArea(draft));
-  if (blocked) return blocked;
-  const code = nextId("PA");
-  const area: ProductionArea = { ...draft, code, pucVerified: false, status: "PENDING_VERIFICATION", zone: zoneForProvince(draft.province), createdAt: Date.now(), history: [log("SUPPLIER", "Declared")] };
-  set((current) => ({ ...current, areas: [area, ...current.areas] }));
-  return ok(code);
-}
-
-export function resubmitArea(code: string, draft: AreaDraft): Result {
-  const blocked = failIf(validateArea(draft));
-  if (blocked) return blocked;
-  set((current) => ({ ...current, areas: current.areas.map((area) => (area.code === code ? { ...area, ...draft, status: "PENDING_VERIFICATION", coordinatorNote: undefined, history: [...area.history, log("SUPPLIER", "Sent again")] } : area)) }));
-  return ok(undefined);
-}
-
-export function demoDecideArea(code: string, status: "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED", note?: string) {
-  set((current) => ({
-    ...current,
-    areas: current.areas.map((area) => (area.code === code ? { ...area, status, coordinatorNote: note, pucVerified: status === "VERIFIED" && !!area.puc, history: [...area.history, log("COORDINATOR", status === "VERIFIED" ? "Verified" : status === "REJECTED" ? "Rejected" : "Needs more information", note)] } : area)),
-  }));
-  notify("Production area", status === "VERIFIED" ? `${code} is verified.` : note ?? `${code}: the coordinator answered.`, "/producer/verification", status === "VERIFIED" ? "info" : "warning");
-}
-
-export const emptyCrop = (): AreaCrop => ({ id: `C-${Math.random().toString(36).slice(2, 7)}`, crop: "", variety: "", hectares: 0, method: "", season: "", plantingFrom: "", harvestFrom: "", expectedYield: 0 });
 
 // ── B1 production plans ─────────────────────────────────────────────────────
 
@@ -340,9 +312,9 @@ export const QUALITY_ATTRIBUTES: { name: string; required: boolean; hint: string
 ];
 export const STANDARDS = ["VietGAP", "GlobalG.A.P.", "Organic"];
 export const DELIVERY_METHODS: { value: DeliveryMethod; label: string }[] = [
-  { value: "SUPPLIER_DELIVERS", label: "I deliver" },
-  { value: "BUYER_PICKS_UP", label: "Buyer picks up" },
-  { value: "AGREED_CARRIER", label: "Carrier agreed by both" },
+  { value: "SUPPLIER_DELIVERY", label: "I deliver" },
+  { value: "BUYER_PICKUP", label: "Buyer picks up" },
+  { value: "THIRD_PARTY_LOGISTICS", label: "Carrier agreed by both" },
 ];
 
 export type LotDraft = Omit<SupplyLot, "code" | "areaCode" | "crop" | "variety" | "reserved" | "inTransaction" | "status" | "createdAt" | "publishedAt" | "versions">;
@@ -583,7 +555,7 @@ export function runSupplierSession(slot: SessionSlot) {
       matches: [match, ...current.matches],
       sellOrders: current.sellOrders.map((item) => (item.code === order.code ? { ...item, remaining, status: remaining === 0 ? "FILLED" : "PARTIALLY_FILLED", history: [...item.history, log("SYSTEM", `Matched ${quantity.toLocaleString("en-GB")} kg`, `${slot.code} · ${price.toLocaleString("en-GB")} ₫/kg`)] } : item)),
     }));
-    notify("New match result", `${quantity.toLocaleString("en-GB")} kg ${order.crop.toLowerCase()} to ${buyer} at ${price.toLocaleString("en-GB")} ₫/kg. Confirm it.`, "/producer/sell-orders?tab=results", "warning");
+    notify("New match result", `${quantity.toLocaleString("en-GB")} kg ${order.crop.toLowerCase()} to ${buyer} at ${price.toLocaleString("en-GB")} ₫/kg. Confirm it.`, "/supplier/sell-orders?tab=results", "warning");
     later(6000, () => {
       const current = state.matches.find((item) => item.code === code);
       if (!current || current.buyerSide !== "PENDING") return;
@@ -600,104 +572,93 @@ export function demoMatchNow() {
   runSupplierSession({ ...slot, code: `${slot.code}-DEMO-${state.seq}`, cutoff: Date.now() + 1, scheduled: Date.now() });
 }
 
-// ── B3.1 demands and proposals ──────────────────────────────────────────────
+// ── B3.1 demands and proposals (backend: /api/supplier/demands, /api/supplier/proposals) ────────
 
-export type ProposalDraft = { lotCode: string; quantity: number; price: number; deliveryDate: string; deliveryMethod: DeliveryMethod; terms?: string };
+export type ProposalDraft = { lotId: string; quantity: number; price: number; deliveryDate: string; deliveryMethod: DeliveryMethod; terms?: string };
 
-export function validateProposal(demand: OpenDemand, draft: ProposalDraft): Errors {
-  const errors: Errors = {};
-  const lot = state.lots.find((item) => item.code === draft.lotCode);
-  if (!lot || !lotTradable(lot) || lot.crop !== demand.crop) errors.lotCode = `Choose a published ${demand.crop.toLowerCase()} lot.`;
-  if (!(draft.quantity > 0)) errors.quantity = "Enter the quantity you commit.";
-  else if (draft.quantity > demand.quantity) errors.quantity = `At most the ${demand.quantity.toLocaleString("en-GB")} kg asked (B3.1.3-E1).`;
-  else if (lot && draft.quantity > lotAvailable(lot)) errors.quantity = `Only ${lotAvailable(lot).toLocaleString("en-GB")} kg of this lot is free.`;
-  if (!(draft.price > 0)) errors.price = "Enter your price.";
-  if (!draft.deliveryDate || draft.deliveryDate < demand.deliveryFrom || draft.deliveryDate > demand.deliveryTo) errors.deliveryDate = `Between ${formatDate(demand.deliveryFrom, false)} and ${formatDate(demand.deliveryTo, false)}.`;
-  return errors;
-}
+let lastProcurementSync = 0;
 
-export function submitProposal(demandCode: string, draft: ProposalDraft): Result<string> {
-  const blocked = gate();
-  if (blocked) return fail(blocked);
-  const demand = state.demands.find((item) => item.code === demandCode);
-  if (!demand || demand.status !== "PUBLISHED" || Date.now() > demand.deadline) return fail({ form: "This demand no longer takes proposals." });
-  const existing = state.proposals.find((item) => item.demandCode === demandCode && item.status === "SUBMITTED");
-  const failed = failIf(validateProposal(demand, draft));
-  if (failed) return failed;
-  if (existing) {
-    set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === existing.code ? { ...item, ...draft, history: [...item.history, log("SUPPLIER", "Edited", `${draft.quantity.toLocaleString("en-GB")} kg · ${draft.price.toLocaleString("en-GB")} ₫/kg`)] } : item)) }));
-    return ok(existing.code);
+/** An award the supplier confirmed formed a transaction on the server; the fulfilment demo starts from it here. */
+function formTransactions(proposals: ProposalView[], demands: DemandView[]) {
+  for (const proposal of proposals) {
+    const code = proposal.award?.transactionCode;
+    if (proposal.award?.status !== "CONFIRMED" || !code || state.transactions.some((item) => item.code === code)) continue;
+    const demand = demands.find((item) => item.code === proposal.demandCode);
+    if (!demand) continue;
+    createTransaction(
+      {
+        mechanism: "BUYER_LED_PROCUREMENT",
+        sourceRef: proposal.code,
+        sourceParent: proposal.demandCode,
+        buyer: demand.buyerName,
+        lotCode: proposal.lotCode,
+        crop: demand.productName,
+        variety: demand.varietyName ?? "",
+        quantity: Number(proposal.award.quantity),
+        price: Number(proposal.award.price),
+        deliveryTerms: `To ${proposal.deliveryLocation} on ${formatDate(proposal.deliveryDate)}`,
+      },
+      code,
+    );
   }
-  const code = nextId("SP");
-  set((current) => ({ ...current, proposals: [{ ...draft, code, demandCode, status: "SUBMITTED", submittedAt: Date.now(), rounds: [], history: [log("SUPPLIER", "Submitted")] }, ...current.proposals] }));
-  return ok(code);
 }
 
-export function withdrawProposal(code: string): Result {
-  const proposal = state.proposals.find((item) => item.code === code);
-  const demand = proposal && state.demands.find((item) => item.code === proposal.demandCode);
-  if (!proposal || proposal.status !== "SUBMITTED" || !demand || Date.now() > demand.deadline) return fail({ form: "It can only be withdrawn before the deadline." });
-  set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? { ...item, status: "WITHDRAWN", history: [...item.history, log("SUPPLIER", "Withdrawn")] } : item)) }));
-  return ok(undefined);
+/** Loads the demands the supplier may answer and its own proposals from the server. */
+export async function syncProcurement() {
+  lastProcurementSync = Date.now();
+  const bundle = await supplierProcurementApi.bundle();
+  set((current) => ({ ...current, demands: bundle.demands.map(toOpenDemand), proposals: bundle.proposals.map(toMyProposal) }));
+  formTransactions(bundle.proposals, bundle.demands);
 }
 
-/** The buyer then confirms the award with the agreed terms (simulated), which holds the kilograms. */
-function simulateAward(code: string, quantity: number, price: number) {
-  later(5000, () => {
-    const proposal = state.proposals.find((item) => item.code === code);
-    if (!proposal || proposal.award) return;
-    const lot = state.lots.find((item) => item.code === proposal.lotCode);
-    if (!lot || lotAvailable(lot) < quantity) {
-      set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? { ...item, status: "INVALID", history: [...item.history, log("SYSTEM", "Invalid", "Not enough free quantity on the lot")] } : item)) }));
-      return;
-    }
-    reserve(lot.code, quantity);
-    set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? { ...item, award: { quantity, price, deadline: Date.now() + confirmHours() * HOUR, status: "PENDING_SUPPLIER_CONFIRMATION" }, history: [...item.history, log("BUYER", "Confirmed the award", `${quantity.toLocaleString("en-GB")} kg · ${price.toLocaleString("en-GB")} ₫/kg`)] } : item)) }));
-    notify("You were awarded", `${quantity.toLocaleString("en-GB")} kg at ${price.toLocaleString("en-GB")} ₫/kg. Confirm it.`, `/producer/demands/${proposal.demandCode}`, "warning");
-  });
+/** Runs a call on one proposal, puts the answer into the store and reloads the demands it touches. */
+async function proposalCall(call: () => Promise<ProposalView>): Promise<Result<string>> {
+  try {
+    const view = await call();
+    const proposal = toMyProposal(view);
+    set((current) => ({
+      ...current,
+      proposals: current.proposals.some((item) => item.code === proposal.code) ? current.proposals.map((item) => (item.code === proposal.code ? proposal : item)) : [proposal, ...current.proposals],
+    }));
+    if (view.award?.transactionCode) await syncProcurement();
+    return ok(proposal.code);
+  } catch (error) {
+    return fail(errorsOf(error));
+  }
 }
 
-export function answerRound(code: string, answer: "ACCEPT" | "REJECT"): Result {
-  const proposal = state.proposals.find((item) => item.code === code);
-  const round = proposal?.rounds.at(-1);
-  if (!proposal || !round || round.by !== "BUYER" || round.status !== "PENDING") return fail({ form: "Nothing waits for your answer." });
-  const status = answer === "ACCEPT" ? "ACCEPTED" : "REJECTED";
-  set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? { ...item, rounds: item.rounds.map((r) => (r === round ? { ...r, status } : r)), history: [...item.history, log("SUPPLIER", answer === "ACCEPT" ? "Accepted the buyer's terms" : "Rejected the buyer's terms")] } : item)) }));
-  simulateAward(code, round.quantity ?? proposal.quantity, answer === "ACCEPT" ? round.price ?? proposal.price : proposal.price);
-  return ok(undefined);
+export function submitProposal(demandCode: string, draft: ProposalDraft): Promise<Result<string>> {
+  const blocked = gate();
+  if (blocked) return Promise.resolve(fail(blocked));
+  if (!draft.lotId) return Promise.resolve(fail({ lotCode: "Choose one of your published lots." }));
+  return proposalCall(() => supplierProcurementApi.submit(demandCode, { ...draft, terms: draft.terms?.trim() || undefined }));
 }
 
-export function counterRound(code: string, input: { price?: number; quantity?: number; note?: string }): Result {
-  const proposal = state.proposals.find((item) => item.code === code);
-  const round = proposal?.rounds.at(-1);
-  if (!proposal || !round || round.status !== "PENDING" || round.by !== "BUYER") return fail({ form: "Nothing waits for your answer." });
-  if (!input.price && !input.quantity) return fail({ price: "Propose a price or a quantity." });
-  if (input.price !== undefined && !(input.price > 0)) return fail({ price: "Above 0." });
-  set((current) => ({
-    ...current,
-    proposals: current.proposals.map((item) => (item.code === code ? { ...item, rounds: [...item.rounds.map((r) => (r === round ? { ...r, status: "COUNTERED" as const } : r)), { round: round.round + 1, by: "SUPPLIER", ...input, status: "PENDING", at: Date.now() }], history: [...item.history, log("SUPPLIER", "Proposed other terms", input.price ? `${input.price.toLocaleString("en-GB")} ₫/kg` : undefined)] } : item)),
-  }));
-  // The buyer accepts the counter-offer a moment later.
-  later(5000, () => {
-    set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? { ...item, rounds: item.rounds.map((r, i) => (i === item.rounds.length - 1 && r.status === "PENDING" ? { ...r, status: "ACCEPTED" as const } : r)), history: [...item.history, log("BUYER", "Accepted your terms")] } : item)) }));
-    simulateAward(code, input.quantity ?? proposal.quantity, input.price ?? proposal.price);
-  });
-  return ok(undefined);
+export function withdrawProposal(code: string): Promise<Result<string>> {
+  return proposalCall(() => supplierProcurementApi.withdraw(code));
 }
 
-export function answerAward(code: string, answer: "CONFIRM" | "DECLINE", reason?: string): Result {
-  const proposal = state.proposals.find((item) => item.code === code);
-  const award = proposal?.award;
-  if (!proposal || !award || award.status !== "PENDING_SUPPLIER_CONFIRMATION") return fail({ form: "No award waits for you." });
-  if (answer === "DECLINE" && !reason?.trim()) return fail({ reason: "Give a reason; the buyer sees it." });
-  const demand = state.demands.find((item) => item.code === proposal.demandCode)!;
+export function answerRound(code: string, answer: "ACCEPT" | "REJECT"): Promise<Result<string>> {
+  return proposalCall(() => supplierProcurementApi.answerRound(code, answer));
+}
+
+export function counterRound(code: string, input: { price?: number; quantity?: number; note?: string }): Promise<Result<string>> {
+  return proposalCall(() => supplierProcurementApi.counter(code, input));
+}
+
+/** Confirm (the server commits the lot quantity and forms the transaction) or decline (it is released). */
+export function answerAward(code: string, answer: "CONFIRM" | "DECLINE", reason?: string): Promise<Result<string>> {
   if (answer === "CONFIRM") {
-    commit(proposal.lotCode, award.quantity);
-    const lot = state.lots.find((item) => item.code === proposal.lotCode)!;
-    createTransaction({ mechanism: "BUYER_LED_PROCUREMENT", sourceRef: code, sourceParent: demand.code, buyer: demand.buyer, lotCode: lot.code, crop: lot.crop, variety: lot.variety, quantity: award.quantity, price: award.price, deliveryTerms: `To ${demand.deliveryLocation} on ${formatDate(proposal.deliveryDate)}` });
-  } else release(proposal.lotCode, award.quantity);
-  set((current) => ({ ...current, proposals: current.proposals.map((item) => (item.code === code ? { ...item, award: { ...award, status: answer === "CONFIRM" ? "CONFIRMED" : "DECLINED", reason }, history: [...item.history, log("SUPPLIER", answer === "CONFIRM" ? "Confirmed the award" : "Declined the award", reason)] } : item)) }));
-  return ok(undefined);
+    const blocked = gate();
+    if (blocked) return Promise.resolve(fail(blocked));
+  }
+  return proposalCall(() => supplierProcurementApi.answerAward(code, answer, reason));
+}
+
+/** While the other side may answer, reload every 30 s (called from the clock). */
+function refreshProcurement(now: number) {
+  const waiting = state.proposals.some((item) => ["SUBMITTED", "UNDER_REVIEW", "SELECTED"].includes(item.status) && (!item.award || item.award.status === "PENDING_SUPPLIER_CONFIRMATION"));
+  if (waiting && now - lastProcurementSync > 30_000) void syncProcurement().catch(() => undefined);
 }
 
 // ── B3.2 auctions ───────────────────────────────────────────────────────────
@@ -772,7 +733,7 @@ function endAuction(code: string, reason: string, by: Actor) {
   const bids = state.bids.filter((bid) => bid.auctionCode === code && bid.status === "SUBMITTED");
   set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status: "ENDED", endedAt: Date.now(), endReason: reason, history: [...item.history, log(by, reason)] } : item)) }));
   if (bids.length === 0) closeAuction(code, "NO_WINNER", "No bids");
-  else notify("Auction ended", `${code} has ${bids.length} bid${bids.length === 1 ? "" : "s"}. Choose who gets how much.`, `/producer/auctions/${code}`, "warning");
+  else notify("Auction ended", `${code} has ${bids.length} bid${bids.length === 1 ? "" : "s"}. Choose who gets how much.`, `/supplier/auctions/${code}`, "warning");
 }
 
 export function endEarly(code: string, reason: string): Result {
@@ -824,7 +785,7 @@ function answerAllocation(id: string, status: "CONFIRMED" | "DECLINED" | "EXPIRE
   if (status === "CONFIRMED") {
     commit(auction.lotCode, allocation.quantity);
     createTransaction({ mechanism: "SUPPLIER_LED_AUCTION", sourceRef: id, sourceParent: auction.code, buyer: allocation.buyer, lotCode: auction.lotCode, crop: auction.crop, variety: auction.variety, quantity: allocation.quantity, price: allocation.price, deliveryTerms: `${auction.deliveryLocation}${auction.deliveryTerms ? ` · ${auction.deliveryTerms}` : ""}` });
-  } else notify(status === "DECLINED" ? "A buyer declined" : "A result expired", `${allocation.buyer} ${status === "DECLINED" ? "declined" : "did not confirm"} ${allocation.quantity.toLocaleString("en-GB")} kg. You can choose a replacement bid.`, `/producer/auctions/${auction.code}`, "warning");
+  } else notify(status === "DECLINED" ? "A buyer declined" : "A result expired", `${allocation.buyer} ${status === "DECLINED" ? "declined" : "did not confirm"} ${allocation.quantity.toLocaleString("en-GB")} kg. You can choose a replacement bid.`, `/supplier/auctions/${auction.code}`, "warning");
   set((current) => ({
     ...current,
     allocations: current.allocations.map((item) => (item.id === id ? { ...item, status } : item)),
@@ -863,6 +824,7 @@ export function startSupplierClock() {
   window.setInterval(() => {
     const now = Date.now();
     tick += 1;
+    refreshProcurement(now);
     state.auctions.forEach((auction) => {
       if (auction.status === "SCHEDULED" && now >= auction.startTime) set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === auction.code ? { ...item, status: "ACTIVE", history: [...item.history, log("SYSTEM", "Opened")] } : item)) }));
       if (auction.status === "ACTIVE" && now >= auction.endTime) endAuction(auction.code, "Ended on time", "SYSTEM");
@@ -890,7 +852,7 @@ export function startSupplierClock() {
         if (buyer) {
           const bid: BuyerBid = { code: nextId("BD"), auctionCode: auction.code, buyer, price: auction.startingPrice + 100 * ((tick / 45) % 15), quantity: Math.max(auction.minBid, Math.round(auction.quantity / 3 / 50) * 50), submittedAt: now, status: "SUBMITTED" };
           set((current) => ({ ...current, bids: [...current.bids, bid] }));
-          notify("New bid", `${buyer} bid on ${auction.code}.`, `/producer/auctions/${auction.code}`);
+          notify("New bid", `${buyer} bid on ${auction.code}.`, `/supplier/auctions/${auction.code}`);
         }
       }
     }

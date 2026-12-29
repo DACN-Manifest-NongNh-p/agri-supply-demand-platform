@@ -7,21 +7,22 @@ import { SaveBar } from "./sections/SaveBar";
 
 /** Where each rule takes effect, so the admin knows what a change does. */
 const WHERE: Record<Rule["key"], string> = {
-  autoMatchMinScore: "Coordinator matching",
-  lockMinutes: "Buyer checkout (lock countdown)",
-  depositPercent: "Buyer checkout (deposit to confirm)",
-  signOffKg: "Coordinator matching",
-  holdHours: "Holds (buyer, producer, coordinator)",
-  holdWarningHours: "Alerts and Needs action",
-  dueSoonDays: "Alerts and Needs action",
-  sellSoonDays: "Coordinator: unsold supply",
-  coldChainMin: "Deliveries: cold chain",
-  coldChainMax: "Deliveries: cold chain",
+  confirmationHours: "B3: confirming a match, award or allocation",
+  sessionCutoffMinutes: "B3.3: order matching sessions",
+  termSheetReviewHours: "B4: term sheet review",
+  contractSigningDays: "B4: contract confirmation",
+  transportPlanConfirmHours: "B5: transportation plan",
+  acceptanceWindowHours: "B7: delivery acceptance",
+  quantityTolerancePercent: "B7: delivery acceptance",
+  discrepancyResponseHours: "B7: discrepancies",
+  settlementConfirmHours: "B8: settlement",
+  paymentReminderDays: "B8: payment obligations",
+  maxEvidenceFileSizeMb: "B6–B8: evidence uploads",
 };
 
 const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 
-/** Thresholds the matching engine, holds and alerts use; changed here, applied on everyone's next visit. */
+/** Deadlines and limits the business flows use; changed here, applied on everyone's next visit. */
 export default function RulesPage() {
   const { rules, source } = useSite();
   const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(rules.map((rule) => [rule.key, format(rule.value)])));

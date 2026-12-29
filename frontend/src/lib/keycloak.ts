@@ -66,7 +66,7 @@ export function isKeycloakAuthenticated() {
   return Boolean(keycloak.authenticated);
 }
 
-export type AppRole = "BUYER" | "PRODUCER" | "LOGISTICS" | "COORDINATOR" | "ADMIN";
+export type AppRole = "BUYER" | "SUPPLIER" | "COORDINATOR" | "ADMIN";
 
 // UI-only check; the backend enforces the same roles from the access token.
 export function hasRole(role: AppRole) {
@@ -77,18 +77,22 @@ export function getKeycloakUsername() {
   return keycloak.tokenParsed?.preferred_username ?? keycloak.tokenParsed?.email ?? "";
 }
 
+/** The signed-in user's id (token subject), as the backend stores it. */
+export function getKeycloakSubject() {
+  return keycloak.tokenParsed?.sub ?? "";
+}
+
 /** Full name and email from the token, empty when not signed in or not set in Keycloak. */
 export function getKeycloakIdentity() {
-  const token = keycloak.tokenParsed as { name?: string; email?: string } | undefined;
-  return { name: token?.name ?? "", email: token?.email ?? "" };
+  const token = keycloak.tokenParsed as { name?: string; email?: string; phone?: string } | undefined;
+  return { name: token?.name ?? "", email: token?.email ?? "", phone: token?.phone ?? "" };
 }
 
 /** Roles that have their own area in the app, in priority order, with the area's home path. */
 const ROLE_HOMES: { role: AppRole; path: string }[] = [
-  { role: "PRODUCER", path: "/producer" },
+  { role: "SUPPLIER", path: "/supplier" },
   { role: "BUYER", path: "/buyer" },
   { role: "COORDINATOR", path: "/coordinator" },
-  { role: "LOGISTICS", path: "/logistics" },
   { role: "ADMIN", path: "/admin" },
 ];
 

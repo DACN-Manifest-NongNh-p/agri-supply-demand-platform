@@ -36,29 +36,29 @@ class PlatformRuleServiceTest {
     @Test
     void rulesWithoutAStoredValueUseTheirDefault() {
         assertThat(service.rules())
-                .filteredOn(rule -> rule.key().equals("autoMatchMinScore"))
+                .filteredOn(rule -> rule.key().equals("confirmationHours"))
                 .singleElement()
-                .satisfies(rule -> assertThat(rule.value()).isEqualByComparingTo("75"));
+                .satisfies(rule -> assertThat(rule.value()).isEqualByComparingTo("24"));
     }
 
     @Test
     void storesAChangedValue() {
-        service.update(Map.of("signOffKg", new BigDecimal("5000")), "farmora.admin");
+        service.update(Map.of("acceptanceWindowHours", new BigDecimal("36")), "farmora.admin");
         verify(repository).save(any(PlatformSetting.class));
     }
 
     @Test
     void settingTheDefaultRemovesTheOverride() {
-        service.update(Map.of("holdHours", new BigDecimal("24")), "farmora.admin");
-        verify(repository).deleteById("holdHours");
+        service.update(Map.of("settlementConfirmHours", new BigDecimal("72")), "farmora.admin");
+        verify(repository).deleteById("settlementConfirmHours");
         verify(repository, never()).save(any());
     }
 
     @Test
     void rejectsValuesOutsideTheRange() {
-        assertThatThrownBy(() -> service.update(Map.of("autoMatchMinScore", new BigDecimal("120")), "farmora.admin"))
+        assertThatThrownBy(() -> service.update(Map.of("quantityTolerancePercent", new BigDecimal("25")), "farmora.admin"))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("between 50 and 100");
+                .hasMessageContaining("between 0 and 20");
     }
 
     @Test
@@ -68,17 +68,7 @@ class PlatformRuleServiceTest {
     }
 
     @Test
-    void rejectsAColdChainMinimumAboveTheMaximum() {
-        assertThatThrownBy(() -> service.update(Map.of("coldChainMin", new BigDecimal("9")), "farmora.admin"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("cold chain");
-        verify(repository, never()).save(any());
-    }
-
-    @Test
-    void rejectsAHoldWarningLongerThanTheHold() {
-        assertThatThrownBy(() -> service.update(Map.of("holdHours", new BigDecimal("4")), "farmora.admin"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("hold warning");
+    void everyRuleKeyIsUnique() {
+        assertThat(service.rules()).extracting(rule -> rule.key()).doesNotHaveDuplicates();
     }
 }

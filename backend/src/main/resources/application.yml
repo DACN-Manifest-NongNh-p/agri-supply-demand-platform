@@ -16,15 +16,21 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+    # db/seed holds local sample data (R__demo_data.sql). In production set
+    # FLYWAY_LOCATIONS=classpath:db/migration so only the schema is applied.
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
+    # A database seeded earlier still validates when the seed location is left out.
+    ignore-migration-patterns: "*:future,repeatable:missing"
   # Errors (validation, 404, 409) come back as RFC 9457 problem details with a readable "detail".
   mvc:
     problemdetails:
       enabled: true
-  # Voice input: one recorded utterance per request (a 30 s 16 kHz mono WAV is about 1 MB).
+  # Evidence files: the admin's limit (maxEvidenceFileSizeMb, at most 100 MB) is checked by DocumentStorage.
+  # Voice input stays far below it: AssistantService refuses a recording over 2 MB.
   servlet:
     multipart:
-      max-file-size: 2MB
-      max-request-size: 2MB
+      max-file-size: 100MB
+      max-request-size: 101MB
   security:
     oauth2:
       resourceserver:
@@ -46,4 +52,12 @@ app:
   assistant:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     messages-per-minute: ${ASSISTANT_MESSAGES_PER_MINUTE:10}
+    # Voice input: one recorded question per request, transcribed by the AI service (local Whisper).
     transcriptions-per-minute: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:20}
+  # Evidence files of entity verification, on the local disk (kept outside the database).
+  storage:
+    dir: ${APP_STORAGE_DIR:./data/uploads}
+  # Address suggestions (Goong Places API). Without a key the forms take a typed address only.
+  geo:
+    goong-url: ${GOONG_API_URL:https://rsapi.goong.io}
+    goong-api-key: ${GOONG_API_KEY:}

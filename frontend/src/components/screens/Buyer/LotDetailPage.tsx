@@ -49,7 +49,7 @@ export default function LotDetailPage() {
         title={`${lot.crop} · ${lot.variety}`}
         summary={
           <>
-            <PartyLink name={lot.supplier} role="producer" /> · {lot.region}
+            <PartyLink name={lot.supplier} role="supplier" /> · {lot.region}
           </>
         }
         actions={<Pill tone={lot.status === "FULLY_RESERVED" || lot.status === "EXPIRED" ? "muted" : "info"}>{LOT_STATUS[lot.status]}</Pill>}

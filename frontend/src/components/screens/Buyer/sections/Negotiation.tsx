@@ -9,7 +9,7 @@ import type { Errors } from "../model/validation";
 import { Field, FormError, Pill } from "../ui/parts";
 import { kg, perKg } from "../ui/format";
 
-function TermsForm({ proposal, label, onSubmit }: { proposal: Proposal; label: string; onSubmit: (input: { price?: number; quantity?: number; terms?: string; note?: string }) => Errors | null }) {
+function TermsForm({ proposal, label, onSubmit }: { proposal: Proposal; label: string; onSubmit: (input: { price?: number; quantity?: number; terms?: string; note?: string }) => Promise<Errors | null> }) {
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState("");
   const [terms, setTerms] = useState("");
@@ -20,15 +20,16 @@ function TermsForm({ proposal, label, onSubmit }: { proposal: Proposal; label: s
       className="bf-terms-form"
       onSubmit={(event) => {
         event.preventDefault();
-        const result = onSubmit({ price: price ? Number(price) : undefined, quantity: quantity ? Number(quantity) : undefined, terms: terms.trim() || undefined, note: note.trim() || undefined });
-        if (result) setErrors(result);
-        else {
-          setErrors({});
-          setPrice("");
-          setQuantity("");
-          setTerms("");
-          setNote("");
-        }
+        void onSubmit({ price: price ? Number(price) : undefined, quantity: quantity ? Number(quantity) : undefined, terms: terms.trim() || undefined, note: note.trim() || undefined }).then((result) => {
+          if (result) setErrors(result);
+          else {
+            setErrors({});
+            setPrice("");
+            setQuantity("");
+            setTerms("");
+            setNote("");
+          }
+        });
       }}
     >
       <div className="bf-grid bf-grid--3">
@@ -84,7 +85,7 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
       {canNegotiate && pending?.by === "BUYER" && (
         <p className="bf-actions">
           <span className="ph-muted">Waiting for {proposal.supplier}. The award cannot include this proposal until they answer or you withdraw.</span>
-          <button type="button" className="ph-btn" onClick={() => withdrawTerms(proposal.code)}>
+          <button type="button" className="ph-btn" onClick={() => void withdrawTerms(proposal.code).then((result) => setErrors(result.ok ? {} : result.errors))}>
             Withdraw offer
           </button>
         </p>
@@ -99,20 +100,14 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
             <button
               type="button"
               className="ph-btn"
-              onClick={() => {
-                const result = answerCounter(proposal.code, "REJECT");
-                setErrors(result.ok ? {} : result.errors);
-              }}
+              onClick={() => void answerCounter(proposal.code, "REJECT").then((result) => setErrors(result.ok ? {} : result.errors))}
             >
               Reject
             </button>
             <button
               type="button"
               className="ph-btn ph-btn--primary"
-              onClick={() => {
-                const result = answerCounter(proposal.code, "ACCEPT");
-                setErrors(result.ok ? {} : result.errors);
-              }}
+              onClick={() => void answerCounter(proposal.code, "ACCEPT").then((result) => setErrors(result.ok ? {} : result.errors))}
             >
               Accept
             </button>
@@ -121,8 +116,8 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
             <TermsForm
               proposal={proposal}
               label="Send counter"
-              onSubmit={(input) => {
-                const result = counterSupplier(proposal.code, input);
+              onSubmit={async (input) => {
+                const result = await counterSupplier(proposal.code, input);
                 if (result.ok) setCountering(false);
                 return result.ok ? null : result.errors;
               }}
@@ -134,8 +129,8 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
         <TermsForm
           proposal={proposal}
           label="Propose new terms"
-          onSubmit={(input) => {
-            const result = proposeTerms(proposal.code, input);
+          onSubmit={async (input) => {
+            const result = await proposeTerms(proposal.code, input);
             return result.ok ? null : result.errors;
           }}
         />

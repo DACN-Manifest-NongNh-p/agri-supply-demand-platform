@@ -11,7 +11,7 @@ function storedTheme(key: string): Theme {
   }
 }
 
-/** Light/dark switch for the sidebar areas (coordinator, logistics), remembered per browser under `key`. */
+/** Light/dark switch for the sidebar areas (coordinator, admin), remembered per browser under `key`. */
 export function useStoredTheme(key: string) {
   const [theme, setTheme] = useState<Theme>(() => storedTheme(key));
 

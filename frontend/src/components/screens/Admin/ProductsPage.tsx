@@ -1,17 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Snowflake } from "lucide-react";
-import { useSite, type CatalogProduct, type ProductCategory } from "@/lib/site";
+import { Plus } from "lucide-react";
+import { useSite, type CatalogProduct } from "@/lib/site";
 import { listProducts, saveProduct } from "./data/adminApi";
 
-const CATEGORIES: { id: ProductCategory; label: string }[] = [
-  { id: "FRUIT", label: "Fruit" },
-  { id: "VEGETABLE", label: "Vegetable" },
-  { id: "OTHER", label: "Other" },
-];
-
-const blank = (sortOrder: number): CatalogProduct => ({ name: "", nameVi: "", category: "FRUIT", coldChain: false, active: true, sortOrder });
+const blank = (sortOrder: number, cropCategoryId: number): CatalogProduct => ({ name: "", nameVi: "", cropCategoryId, active: true, sortOrder });
 
 function ProductForm({ initial, onSave, onCancel, busy }: { initial: CatalogProduct; onSave: (product: CatalogProduct) => void; onCancel: () => void; busy: boolean }) {
+  const { cropCategories } = useSite();
   const [product, setProduct] = useState(initial);
   const set = <K extends keyof CatalogProduct>(key: K, value: CatalogProduct[K]) => setProduct((current) => ({ ...current, [key]: value }));
   return (
@@ -32,10 +27,10 @@ function ProductForm({ initial, onSave, onCancel, busy }: { initial: CatalogProd
       </label>
       <label className="ad-field">
         <span className="ad-label">Category</span>
-        <select className="ad-input" value={product.category} onChange={(event) => set("category", event.target.value as ProductCategory)}>
-          {CATEGORIES.map((category) => (
+        <select className="ad-input" value={product.cropCategoryId} onChange={(event) => set("cropCategoryId", Number(event.target.value))}>
+          {cropCategories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.label}
+              {category.name}
             </option>
           ))}
         </select>
@@ -43,10 +38,6 @@ function ProductForm({ initial, onSave, onCancel, busy }: { initial: CatalogProd
       <label className="ad-field ad-field--narrow">
         <span className="ad-label">Order</span>
         <input className="ad-input" type="number" min={0} value={product.sortOrder} onChange={(event) => set("sortOrder", Number(event.target.value) || 0)} />
-      </label>
-      <label className="ad-switch">
-        <input type="checkbox" checked={product.coldChain} onChange={(event) => set("coldChain", event.target.checked)} />
-        Needs cold chain
       </label>
       <label className="ad-switch">
         <input type="checkbox" checked={product.active} onChange={(event) => set("active", event.target.checked)} />
@@ -66,7 +57,7 @@ function ProductForm({ initial, onSave, onCancel, busy }: { initial: CatalogProd
 
 /** What producers can declare and buyers can ask for. Switching a product off hides it from new batches and demands. */
 export default function ProductsPage() {
-  const { source } = useSite();
+  const { source, cropCategories } = useSite();
   const [items, setItems] = useState<CatalogProduct[] | null>(null);
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [error, setError] = useState("");
@@ -114,7 +105,7 @@ export default function ProductsPage() {
       {error && <p className="ad-offline">{error}</p>}
 
       <section className="ph-card ad-panel">
-        {editing === "new" && <ProductForm initial={blank(nextOrder)} onSave={(product) => void save(product)} onCancel={() => setEditing(null)} busy={busy} />}
+        {editing === "new" && <ProductForm initial={blank(nextOrder, cropCategories[0]?.id ?? 1)} onSave={(product) => void save(product)} onCancel={() => setEditing(null)} busy={busy} />}
         {items === null ? (
           <p className="ad-muted">Loading…</p>
         ) : (
@@ -130,8 +121,8 @@ export default function ProductsPage() {
                     <strong>{item.name}</strong>
                     {item.nameVi && <span>{item.nameVi}</span>}
                   </span>
-                  <span className="ad-muted">{CATEGORIES.find((category) => category.id === item.category)?.label}</span>
-                  <span className="ad-muted">{item.coldChain && <><Snowflake size={13} aria-hidden="true" /> Cold chain</>}</span>
+                  <span className="ad-muted">{cropCategories.find((category) => category.id === item.cropCategoryId)?.name}</span>
+                  <span className="ad-muted" />
                   <span className={item.active ? "ad-state ad-state--live" : "ad-state ad-state--off"}>{item.active ? "Available" : "Off"}</span>
                   <span className="ad-row-actions">
                     <button type="button" className="ph-btn" onClick={() => setEditing(item.id!)} disabled={busy || editing !== null}>

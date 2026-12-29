@@ -215,7 +215,7 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                         </td>
                       )}
                       <td>
-                        <PartyLink name={proposal.supplier} role="producer" />
+                        <PartyLink name={proposal.supplier} role="supplier" />
                         <small className="bf-block">{proposal.code}</small>
                       </td>
                       <td className="bf-num">
@@ -310,8 +310,8 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
             />
           }
           onClose={() => setConfirming(false)}
-          onConfirm={() => {
-            const result = confirmAward(demand.code, selected);
+          onConfirm={async () => {
+            const result = await confirmAward(demand.code, selected);
             setErrors(result.ok ? {} : result.errors);
             return result.ok ? null : result.errors;
           }}

@@ -51,7 +51,7 @@ import com.agrisupply.platform.dto.AssistantDtos.TranscriptReply;
 public class AssistantService {
 
     /** Highest-privilege role first: a user with several roles is answered as the first one they have. */
-    private static final List<String> ROLE_ORDER = List.of("ADMIN", "COORDINATOR", "LOGISTICS", "PRODUCER", "BUYER");
+    private static final List<String> ROLE_ORDER = List.of("ADMIN", "COORDINATOR", "SUPPLIER", "BUYER");
     private static final Duration WINDOW = Duration.ofMinutes(1);
     /** One utterance of at most 30 s; a 16 kHz mono WAV of that length is about 1 MB. */
     static final long MAX_AUDIO_BYTES = 2L * 1024 * 1024;

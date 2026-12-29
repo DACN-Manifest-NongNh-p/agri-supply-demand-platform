@@ -3,7 +3,7 @@
 // matching session (B3.3), where a bid at or above the ask can match.
 import { useMemo } from "react";
 import { OverviewDemo } from "../LandingPage/sections/Overview";
-import { ListPlus, Megaphone } from "lucide-react";
+import { ChartLine, ListPlus, Megaphone } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBuyerData } from "./model/store";
 import type { SupplyLot } from "./model/types";
@@ -41,7 +41,7 @@ export default function MarketPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Market"
+        icon={ChartLine}
         title="Supply on Farmora"
         summary="What sellers offer, at what price, and how the market is moving."
         demo={<OverviewDemo />}

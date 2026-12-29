@@ -25,7 +25,7 @@ export type ProducerProfile = {
   fulfilmentRate: number;
   /** Share of batches whose grade was confirmed on arrival. */
   gradeAccuracy: number;
-  /** Median time to confirm or decline a hold. */
+  /** Median time to confirm a result or answer a negotiation round. */
   responseHours: number;
   /** Problems reported on this producer's batches in the last 90 days. */
   recentIssues: number;
@@ -48,7 +48,7 @@ const PROFILES: ProducerProfile[] = [
     recentIssues: 0,
     reviews: [
       { buyer: "FreshWay Markets", rating: 5, daysAgo: 6, text: "Crates packed exactly as declared, fruit firm and cold on arrival." },
-      { buyer: "Saigon Fresh DC", rating: 5, daysAgo: 19, text: "Confirmed our hold within the hour and shipped a day early." },
+      { buyer: "Saigon Fresh DC", rating: 5, daysAgo: 19, text: "Confirmed our match within the hour and shipped a day early." },
     ],
   },
   {

@@ -13,9 +13,9 @@ export type { HistoryEntry, QualityGrade, Mechanism, TransactionStatus, SessionT
 // ── B0 ──────────────────────────────────────────────────────────────────────
 
 /** Identity and each production area are verified separately (BR-B0-10). */
-export type VerifyStatus = "NOT_SUBMITTED" | "PENDING_VERIFICATION" | "NEEDS_ADDITIONAL_INFORMATION" | "VERIFIED" | "REJECTED";
+export type VerifyStatus = "NOT_SUBMITTED" | "PENDING_VERIFICATION" | "UNDER_REVIEW" | "NEEDS_ADDITIONAL_INFORMATION" | "VERIFIED" | "REJECTED";
 
-export type SupplierType = "INDIVIDUAL" | "HOUSEHOLD_BUSINESS" | "COOPERATIVE" | "ENTERPRISE";
+export type SupplierType = "INDIVIDUAL_FARMER" | "HOUSEHOLD_BUSINESS" | "COOPERATIVE" | "ENTERPRISE";
 
 export type SupplierDoc = { id: string; type: string; name: string; uploadedAt: number };
 
@@ -101,7 +101,7 @@ export type ProductionPlan = {
 
 export type LotStatus = "DRAFT" | "PUBLISHED" | "PARTIALLY_RESERVED" | "FULLY_RESERVED" | "IN_TRANSACTION" | "COMPLETED" | "CANCELLED" | "EXPIRED";
 
-export type DeliveryMethod = "SUPPLIER_DELIVERS" | "BUYER_PICKS_UP" | "AGREED_CARRIER";
+export type DeliveryMethod = "SUPPLIER_DELIVERY" | "BUYER_PICKUP" | "THIRD_PARTY_LOGISTICS";
 
 export type Evidence = { id: string; type: "PRODUCE_PHOTO" | "HARVEST_VIDEO" | "LAB_RESULT" | "CERTIFICATE" | "OTHER"; name: string; uploadedAt: number };
 
@@ -220,6 +220,8 @@ export type MyProposal = {
   code: string;
   demandCode: string;
   lotCode: string;
+  /** The lot's id on the backend (sent with the proposal). */
+  lotId?: string;
   quantity: number;
   price: number;
   deliveryDate: string;
@@ -230,7 +232,7 @@ export type MyProposal = {
   rounds: Round[];
   history: HistoryEntry[];
   /** Set when the buyer confirmed an award with this proposal (FR-B3.1-34). */
-  award?: { quantity: number; price: number; deadline: number; status: "PENDING_SUPPLIER_CONFIRMATION" | "CONFIRMED" | "DECLINED"; reason?: string };
+  award?: { quantity: number; price: number; deadline: number; status: "PENDING_SUPPLIER_CONFIRMATION" | "CONFIRMED" | "DECLINED"; reason?: string; transactionCode?: string };
 };
 
 // ── B3.2 ────────────────────────────────────────────────────────────────────
@@ -300,5 +302,4 @@ export type SupplierTransaction = {
   deliveryTerms: string;
   status: TransactionStatus;
   createdAt: number;
-  deliveryId?: string;
 };

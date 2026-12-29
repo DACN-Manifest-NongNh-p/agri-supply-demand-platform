@@ -48,7 +48,7 @@ class AnnouncementServiceTest {
     }
 
     private static AnnouncementRequest request(String message, Instant startsAt, Instant endsAt) {
-        return new AnnouncementRequest(message, AnnouncementTone.WARNING, Set.of(Audience.PRODUCER, Audience.BUYER), startsAt, endsAt, true);
+        return new AnnouncementRequest(message, AnnouncementTone.WARNING, Set.of(Audience.SUPPLIER, Audience.BUYER), startsAt, endsAt, true);
     }
 
     @Test
@@ -73,7 +73,7 @@ class AnnouncementServiceTest {
 
         assertThat(view.message()).isEqualTo("Chợ mở cửa sớm");
         assertThat(view.updatedBy()).isEqualTo("farmora.admin");
-        assertThat(view.audiences()).containsExactlyInAnyOrder(Audience.PRODUCER, Audience.BUYER);
+        assertThat(view.audiences()).containsExactlyInAnyOrder(Audience.SUPPLIER, Audience.BUYER);
         assertThat(view.live()).isTrue();
     }
 

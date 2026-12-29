@@ -4,14 +4,16 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
+
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A product producers can declare and buyers can ask for. Inactive products are kept for history. */
+/**
+ * A crop type of the M02 catalog (table {@code product}): what suppliers declare and buyers ask for.
+ * Inactive products are kept for history. Each belongs to a {@code crop_category}.
+ */
 @Entity
 @Table(name = "product")
 public class Product {
@@ -26,14 +28,10 @@ public class Product {
     @Column(name = "name_vi", length = 80)
     private String nameVi;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private ProductCategory category;
+    @Column(name = "crop_category_id", nullable = false)
+    private Long cropCategoryId;
 
-    @Column(name = "cold_chain", nullable = false)
-    private boolean coldChain;
-
-    @Column(nullable = false)
+    @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
     @Column(name = "sort_order", nullable = false)
@@ -42,14 +40,21 @@ public class Product {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
-    @Column(name = "updated_by", length = 100)
+    /** Keycloak id of the admin who added the product (null for the seeded catalog). */
+    @Column(name = "created_by", length = 36, updatable = false)
+    private String createdBy;
+
+    /** Keycloak id of the admin who last changed it. */
+    @Column(name = "updated_by", length = 36)
     private String updatedBy;
 
-    public void update(String name, String nameVi, ProductCategory category, boolean coldChain, boolean active, int sortOrder, String updatedBy) {
+    public void update(String name, String nameVi, Long cropCategoryId, boolean active, int sortOrder, String updatedBy) {
+        if (id == null) {
+            this.createdBy = updatedBy;
+        }
         this.name = name;
         this.nameVi = nameVi;
-        this.category = category;
-        this.coldChain = coldChain;
+        this.cropCategoryId = cropCategoryId;
         this.active = active;
         this.sortOrder = sortOrder;
         this.updatedBy = updatedBy;
@@ -68,12 +73,8 @@ public class Product {
         return nameVi;
     }
 
-    public ProductCategory getCategory() {
-        return category;
-    }
-
-    public boolean isColdChain() {
-        return coldChain;
+    public Long getCropCategoryId() {
+        return cropCategoryId;
     }
 
     public boolean isActive() {

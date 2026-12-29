@@ -6,6 +6,12 @@ Run it after every change to chunking, retrieval or prompts and compare:
 - **Retrieval:** is the right chunk in the top 5?
 - **Answer:** correct, and supported by the retrieved text?
 
+> **Out of date.** `questions.jsonl` was written for the earlier policies (auction rules, holds and
+> cancellation, freshness, delivery responsibility, producer FAQ; now in `docs/policy/_original/`) and the
+> producer and logistics roles. About 170 of the 200 questions point at documents that are no longer indexed.
+> Rewrite them for the BRD-based policies (verification, trading mechanisms, contract and transport,
+> acceptance and settlement, supplier and buyer FAQ) before trusting the scores. `agent_tasks.py` is current.
+
 ## Layout
 
 | File | Purpose |
@@ -20,7 +26,7 @@ Run it after every change to chunking, retrieval or prompts and compare:
 ```jsonc
 {
   "id": "auc-003",                           // unique, prefix groups the policy file
-  "role": "buyer",                           // public | producer | buyer | coordinator | logistics | admin
+  "role": "buyer",                           // public | supplier | buyer | coordinator | admin
   "question": "Người thắng đấu giá từ chối ký hợp đồng thì bị xử lý thế nào?",
   "expected_chunks": [
     { "doc_id": "auction-rules", "heading_keywords": ["từ chối", "ký hợp đồng"] }

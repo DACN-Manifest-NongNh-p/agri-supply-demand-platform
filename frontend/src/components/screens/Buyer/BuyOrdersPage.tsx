@@ -1,6 +1,6 @@
 // B3.3 Agricultural Order Matching, the main channel: the buyer's buy orders, the sessions they join,
 // and the match results waiting for confirmation.
-import { CalendarClock, Check, Inbox, Lock, Plus, Zap } from "lucide-react";
+import { CalendarClock, Check, Inbox, ListOrdered, Lock, Plus, Zap } from "lucide-react";
 import { MatchingDemo } from "../LandingPage/sections/Demos";
 import { Link, useSearchParams } from "react-router-dom";
 import { useNow } from "@/components/orders/useNow";
@@ -148,7 +148,7 @@ export default function BuyOrdersPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Order matching"
+        icon={ListOrdered}
         title="Buy orders"
         demo={<MatchingDemo />}
         help="You set the most you will pay. At 08:00, 11:00 and 14:00 Farmora matches buy and sell orders, at one price for each product group, which can be lower than your maximum. Each match waits for you and the supplier to confirm; then it becomes a transaction. Unmatched quantity carries over to the next session while the order is valid."

@@ -211,10 +211,6 @@
   padding: 0 8px;
 }
 
-.co-match .ph-featured-criteria {
-  margin: 0;
-}
-
 .co-match-warn {
   display: flex;
   align-items: flex-start;
@@ -2683,5 +2679,99 @@
     top: auto;
     right: 12px;
     bottom: 12px;
+  }
+}
+
+/* ===== Coordinator overview tiles (BRD rework) ===== */
+.co-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.co-tile {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.co-tile strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.co-tile span {
+  color: var(--ph-muted, #6b7280);
+  font-size: 0.86rem;
+}
+.co-tile:hover {
+  border-color: var(--ph-accent, #2f7d4f);
+}
+.coordinator-area .at-table tr.is-selected td {
+  background: color-mix(in srgb, var(--ph-accent, #2f7d4f) 9%, transparent);
+}
+
+/* The coordinator area uses the workspace top bar; only the selected row of the transactions table is its own. */
+.co-area .at-table tr.is-selected td {
+  background: color-mix(in srgb, var(--ph-accent, #2f7d4f) 9%, transparent);
+}
+
+/* Matching sessions: today's three sessions and the order book in one strip, then the two tables. */
+.co-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.co-strip-item {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px dashed #c9d6c3;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.co-strip-item.is-done {
+  border-style: solid;
+  border-color: #d5e5cd;
+  background: #eef5ea;
+}
+
+.co-strip-item--book {
+  border-style: solid;
+  border-color: #cfe0f6;
+  background: #eef4fc;
+}
+
+.co-strip-item small {
+  color: var(--ph-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.co-strip-item strong {
+  font-size: 22px;
+}
+
+.co-strip-item span {
+  color: var(--ph-muted);
+  font-size: 12.5px;
+}
+
+.co-block {
+  margin-bottom: 26px;
+  scroll-margin-top: 90px;
+}
+
+.co-block h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+@media (max-width: 760px) {
+  .co-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

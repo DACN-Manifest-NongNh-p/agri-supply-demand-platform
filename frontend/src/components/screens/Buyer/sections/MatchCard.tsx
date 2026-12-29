@@ -49,7 +49,7 @@ export function MatchCard({ match, showOrder = true }: { match: MatchResult; sho
             {kg(match.quantity)} {match.crop.toLowerCase()} · {match.variety}, {GRADE_LABEL[match.grade]}
           </h3>
           <p className="bf-sub">
-            From <PartyLink name={match.supplier} role="producer" />, lot <Link to={`/buyer/market/${match.lotCode}`}>{match.lotCode}</Link>
+            From <PartyLink name={match.supplier} role="supplier" />, lot <Link to={`/buyer/market/${match.lotCode}`}>{match.lotCode}</Link>
           </p>
         </div>
         <Pill tone={MATCH_TONE[match.status]}>{MATCH_LABEL[match.status]}</Pill>

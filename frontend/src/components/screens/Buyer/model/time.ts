@@ -1,5 +1,6 @@
 // Time rules. Deadlines, cut-offs and session times follow the server clock in Asia/Ho_Chi_Minh
 // (NFR-B3-02); this demo uses the browser clock shifted to UTC+7.
+import { RULES } from "@/lib/site";
 import type { SessionType } from "./types";
 
 const VN_OFFSET = 7 * 3_600_000;
@@ -26,13 +27,12 @@ export function addDays(date: string, days: number) {
 /** End of a Vietnam calendar day (DAY orders end with the trading day, A-06). */
 export const endOfDay = (date: string) => vnInstant(date, 23, 59);
 
-/** Three sessions a day; the book closes 10 minutes before each (B3.3 §6.2). */
+/** Three sessions a day; the book closes sessionCutoffMinutes (admin rule) before each (B3.3 §6.2). */
 export const SESSION_TIMES: { type: SessionType; hour: number }[] = [
   { type: "MORNING", hour: 8 },
   { type: "MIDDAY", hour: 11 },
   { type: "AFTERNOON", hour: 14 },
 ];
-export const CUTOFF_MINUTES = 10;
 
 /** Distinct per session (MORNING and MIDDAY share a first letter). */
 const SESSION_CODE: Record<SessionType, string> = { MORNING: "AM", MIDDAY: "MD", AFTERNOON: "PM" };
@@ -42,7 +42,7 @@ export type SessionSlot = { code: string; date: string; type: SessionType; cutof
 export function slotsOn(date: string): SessionSlot[] {
   return SESSION_TIMES.map(({ type, hour }) => {
     const scheduled = vnInstant(date, hour);
-    return { code: `MS-${date.replaceAll("-", "")}-${SESSION_CODE[type]}`, date, type, scheduled, cutoff: scheduled - CUTOFF_MINUTES * MINUTE };
+    return { code: `MS-${date.replaceAll("-", "")}-${SESSION_CODE[type]}`, date, type, scheduled, cutoff: scheduled - RULES.sessionCutoffMinutes * MINUTE };
   });
 }
 

@@ -1,284 +1,126 @@
-import { useEffect, useState } from "react";
+// The coordinator's area: verify suppliers, production areas and buyers (B0, B0-Buyer) and watch trading and
+// operations. Same shell as the supplier and buyer areas: the workspace top bar with a panel per section.
+import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { CoordinatorSidebar } from "./sections/CoordinatorSidebar";
-import { DetailDrawer } from "./sections/DetailDrawer";
-import { deliveryStatus } from "../Producer/data/deliveries";
-import { allocations as initialAllocations, deliveries, demands, market as initialMarket, requests } from "./data/mockCoordinator";
-import { UNAVAILABLE, addHold, autoMatch, matchBoard, needsDecision, pairKey, type Book, type MatchOptions } from "./data/market";
-import { openOf } from "../Buyer/data/demands";
-import { getSite } from "@/lib/site";
-import { RiskToasts } from "@/components/freshness/RiskToasts";
-import { useSpoilageAlerts, type SpoilageItem } from "@/components/freshness/useSpoilageAlerts";
-import { useNow } from "@/components/orders/useNow";
-import { formatVnd } from "../Producer/data/format";
-import { PARTNERS, partnerPrice, rescueProposals, type RescueDecision } from "./data/rescue";
-import { buildQueue } from "./data/queue";
-import type { CoordinatorState, DeliveryUpdate, GapEntry, Resolution } from "./data/coordinatorContext";
-// Same look as the producer and buyer areas: their styles first, then the coordinator's own.
-import "../Producer/styles/ProducerHome.css";
-import "../Buyer/styles/Buyer.css";
-import "./styles/Coordinator.css";
-import { useStoredTheme } from "./data/theme";
-import { acceptedKg, isOpen, useOfferSimulation, useOffers } from "@/lib/offerStore";
-import type { MarketAllocation } from "./data/mockCoordinator";
+import { AlarmClock, BadgeCheck, Banknote, CalendarClock, ChartLine, ClipboardCheck, FileClock, Handshake, LayoutDashboard, ListChecks, MapPin, TriangleAlert, Truck, Undo2, UserCheck } from "lucide-react";
+import { AreaTopBar, type NavItem } from "@/components/workspace/AreaTopBar";
+import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
+import { PATH_OF } from "@/lib/verification/api";
+import { SUBJECT_LABEL } from "@/lib/verification/labels";
+import { getKeycloakSubject } from "@/lib/keycloak";
+import { isOverdue, stageOf, useFulfilmentState } from "@/lib/fulfilmentStore";
+import { useBuyerData } from "../Buyer/model/store";
+import { useOpenQueue } from "./verification/openQueue";
+import { inGroup } from "./verification/queueGroups";
+import type { Notice } from "@/components/notifications/NotificationBell";
+import "@/styles/workspace.css";
+import "../Buyer/styles/Buyer.css";
+import "../Buyer/styles/BuyerFlow.css";
+import "../Buyer/styles/BuyOrders.css";
+import "./styles/Coordinator.css";
+import "@/components/datagrid/datagrid.css";
+import "@/styles/scenes.css";
+import { sceneOf } from "@/lib/scenes";
 
-/** When a decision was made (called from event handlers only). */
-const stamp = () => Date.now();
-let transportSeq = 4820;
-/** A transport request id for the carrier, e.g. TO-4821. */
-const nextTransportId = () => `TO-${(transportSeq += 1)}`;
+export const COORDINATOR_NAME = "Coordinator";
 
-/** Shell for all coordinator pages: sidebar plus the demo state shared between them. */
+
 export default function CoordinatorLayout() {
-  const { theme, toggleTheme } = useStoredTheme("coordinator-theme");
-  const [blocked, setBlocked] = useState<string[]>([]);
-  const [verified, setVerified] = useState<string[]>([]);
-  // The matching engine has already run over the demo market: clean proposals start out as holds.
-  const [book, setBook] = useState<Book>(() => autoMatch(demands, { market: initialMarket, allocations: initialAllocations }));
-  const [notified, setNotified] = useState<Record<string, boolean>>({});
-  const [gapLog, setGapLog] = useState<Record<string, GapEntry[]>>({});
-  const logGap: CoordinatorState["logGap"] = (key, entry) => setGapLog((current) => ({ ...current, [key]: [...(current[key] ?? []), { ...entry, at: stamp() }] }));
-  // Demo: buyers and producers answer the offers a coordinator sends on a producer's behalf.
-  useOfferSimulation();
-  const [resolved, setResolved] = useState<Record<string, Resolution>>({});
-  const [deliveryUpdates, setDeliveryUpdates] = useState<Record<string, DeliveryUpdate[]>>({});
   const location = useLocation();
-  const { market: bookMarket, allocations: bookAllocations } = book;
-  // Offers between producers and buyers live in the shared store (lib/offerStore): accepted ones count
-  // as confirmed orders, open ones as offers, so the coordinator sees the same picture as both sides.
-  const storeOffers = useOffers();
-  const offerAllocations: MarketAllocation[] = storeOffers
-    .filter((offer) => offer.demandId)
-    .map((offer) => ({
-      id: offer.id,
-      demandId: offer.demandId!,
-      batchCode: offer.batchCode,
-      producer: offer.producer,
-      kg: offer.kg,
-      stage: offer.status === "accepted" ? "confirmed" : isOpen(offer) ? "offered" : "declined",
-      origin: "offered",
-      pricePerKg: offer.pricePerKg,
-      note: offer.note,
-      matchedBy: offer.origin === "coordinator" ? "coordinator" : undefined,
-    }));
-  const market = bookMarket.map((batch) => {
-    const taken = acceptedKg(batch.code);
-    return taken ? { ...batch, allocatedKg: Math.min(batch.quantityKg, batch.allocatedKg + taken) } : batch;
-  });
-  const allocations = [...bookAllocations, ...offerAllocations];
-  const [hiddenToasts, setHiddenToasts] = useState<Record<string, boolean>>({});
+  const me = getKeycloakSubject();
+  const open = useOpenQueue();
+  const { records, cases } = useFulfilmentState();
+  const { sessions, matches } = useBuyerData();
 
-  // Unsold batches still on the market, watched for spoilage risk; alerts pop up without a reload.
-  const watched: SpoilageItem[] = market
-    .filter((batch) => !UNAVAILABLE.includes(batch.status) && openOf(batch) > 0)
-    .map((batch) => ({
-      code: batch.code,
-      product: batch.product,
-      producer: batch.producer,
-      harvestDay: batch.harvestDay,
-      sellByDay: batch.sellByDay,
-      quantityKg: batch.quantityKg,
-      openKg: openOf(batch),
-      to: `/coordinator/rescue#proposal-rescue-${batch.code}`,
-    }));
-  const coldChain = new Set(getSite().products.filter((product) => product.coldChain).map((product) => product.name));
-  // Demo sensor event target: the unsold cold-chain batch closest to its sell-by date (a day or more left).
-  const excursionCode = watched
-    .filter((item) => coldChain.has(item.product) && item.sellByDay >= 1)
-    .sort((a, b) => a.sellByDay - b.sellByDay)[0]?.code;
-  const spoilage = useSpoilageAlerts(watched, excursionCode);
-  const [rescueDecisions, setRescueDecisions] = useState<Record<string, RescueDecision>>({});
-  const now = useNow(30_000);
+  const waiting = open.filter((item) => item.status === "PENDING_VERIFICATION");
+  const profiles = waiting.filter(inGroup("profiles")).length;
+  const areas = waiting.filter(inGroup("areas")).length;
+  const mine = open.filter((item) => item.status === "UNDER_REVIEW" && item.assignedCoordinatorId === me).length;
+  const openCases = cases.filter((item) => item.status === "OPEN").length;
+  const liveSessions = sessions.filter((session) => session.status === "COLLECTING" || session.status === "PROCESSING").length;
+  const overdue = open.filter((item) => item.overdue).length;
+  const pendingResults = matches.filter((match) => ["PENDING_CONFIRMATION", "PARTIALLY_CONFIRMED"].includes(match.status)).length;
+  const inFlight = Object.values(records).filter((record) => stageOf(record) !== "COMPLETED" && !record.cancelled).length;
+  const overduePayments = Object.values(records).filter((record) => record.obligations.some((item) => isOverdue(item))).length;
 
-  // Router navigation does not scroll on its own: jump to #section links, otherwise to the top.
   useEffect(() => {
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
     else window.scrollTo({ top: 0 });
   }, [location.pathname, location.hash]);
 
-  const options = (blockedPairs = blocked, verifiedProducers = verified): MatchOptions => ({
-    blocked: new Set(blockedPairs),
-    verified: new Set(verifiedProducers),
-  });
+  const notices: Notice[] = waiting.map((item) => ({
+    id: `vr-${item.subjectType}-${item.subjectId}`,
+    tone: "info" as const,
+    title: `Verify: ${item.title}`,
+    detail: SUBJECT_LABEL[item.subjectType],
+    link: { label: "Open", to: `/coordinator/verification/${PATH_OF[item.subjectType]}/${encodeURIComponent(item.subjectId)}` },
+  }));
 
-  /** Applies a change, then lets the matching engine hold whatever became cleanly matchable. */
-  const settle = (next: Book, matchOptions = options()) => setBook(autoMatch(demands, next, matchOptions));
-
-  const approve: CoordinatorState["approve"] = (demandId, batchCode, kg) => {
-    const batch = bookMarket.find((item) => item.code === batchCode);
-    if (!batch || kg <= 0) return;
-    settle(addHold(book, { demandId, batchCode, producer: batch.producer, kg, matchedBy: "coordinator" }));
-  };
-
-  const release: CoordinatorState["release"] = (allocationId) => {
-    const allocation = bookAllocations.find((item) => item.id === allocationId);
-    if (!allocation || allocation.stage !== "held") return;
-    // A released pair is not proposed again, so the demand moves on to its next batch.
-    const nextBlocked = [...blocked, pairKey(allocation.demandId, allocation.batchCode)];
-    setBlocked(nextBlocked);
-    settle(
-      {
-        allocations: bookAllocations.filter((item) => item.id !== allocationId),
-        market: bookMarket.map((batch) => (batch.code === allocation.batchCode ? { ...batch, allocatedKg: Math.max(0, batch.allocatedKg - allocation.kg) } : batch)),
+  const nav: NavItem[] = [
+    { label: "Overview", to: "/coordinator", end: true, icon: LayoutDashboard },
+    {
+      label: "Verification",
+      summary: {
+        text: "Check who trades on Farmora: supplier identities, buyer businesses and each production area, longest waiting first.",
+        stats: [
+          { label: "Waiting", value: waiting.length, alert: waiting.length > 0 },
+          { label: "In review by you", value: mine },
+        ],
+        action: { label: "Open the queue", to: "/coordinator/verification/profiles" },
       },
-      options(nextBlocked),
-    );
-  };
-
-  const extendHold: CoordinatorState["extendHold"] = (allocationId, hours) =>
-    setBook((current) => ({
-      ...current,
-      allocations: current.allocations.map((item) => (item.id === allocationId ? { ...item, holdHoursLeft: (item.holdHoursLeft ?? 0) + hours } : item)),
-    }));
-
-  const verifyProducer: CoordinatorState["verifyProducer"] = (producer) => {
-    const nextVerified = [...verified, producer];
-    setVerified(nextVerified);
-    settle(book, options(blocked, nextVerified));
-  };
-
-  const recordShortfall: CoordinatorState["recordShortfall"] = (allocationId, kg) => {
-    const allocation = bookAllocations.find((item) => item.id === allocationId);
-    if (!allocation) return;
-    const cut = Math.min(kg, allocation.kg);
-    // The batch is smaller than declared; the demand gets the missing kilograms back to match.
-    settle({
-      allocations: bookAllocations.map((item) => (item.id === allocationId ? { ...item, kg: item.kg - cut } : item)),
-      market: bookMarket.map((batch) =>
-        batch.code === allocation.batchCode
-          ? { ...batch, quantityKg: batch.quantityKg - cut, allocatedKg: Math.max(0, batch.allocatedKg - cut), issue: undefined }
-          : batch,
-      ),
-    });
-  };
-
-  const board = matchBoard(demands, allocations, market, options());
-  const queue = buildQueue({ rows: board, demands, allocations, requests, resolved, deliveries, deliveryUpdates });
-
-  // Proposals are rebuilt from the data; decided ones leave the list but keep their record.
-  const proposals = rescueProposals(board, market, spoilage.excursions, now).filter((proposal) => !rescueDecisions[proposal.id]);
-
-  const approveRescue: CoordinatorState["approveRescue"] = (proposal, edit) => {
-    const parts = edit.parts.filter((part) => part.kg > 0);
-    const total = parts.reduce((sum, part) => sum + part.kg, 0);
-    if (total <= 0) return;
-    const decided = { kind: proposal.kind, title: proposal.title, at: stamp(), status: "approved" as const };
-
-    if (proposal.kind === "combine" && proposal.demandId) {
-      // One hold per farm; each producer confirms its part as usual.
-      const next = parts.reduce((current, part) => {
-        const batch = current.market.find((item) => item.code === part.batchCode);
-        return batch
-          ? addHold(current, { demandId: proposal.demandId!, batchCode: part.batchCode, producer: batch.producer, kg: Math.min(part.kg, openOf(batch)), matchedBy: "coordinator" })
-          : current;
-      }, book);
-      settle(next);
-      setRescueDecisions((current) => ({
-        ...current,
-        [proposal.id]: { ...decided, summary: `Held ${total.toLocaleString("en-GB")} kg from ${parts.length} batches for ${proposal.demandId}; each farm confirms its part.` },
-      }));
-      return;
-    }
-
-    const partner = PARTNERS.find((item) => item.id === (edit.partnerId ?? proposal.partnerId));
-    const part = parts[0];
-    if (!partner || !part) return;
-    const batch = bookMarket.find((item) => item.code === part.batchCode);
-    if (!batch) return;
-    const kg = Math.min(part.kg, openOf(batch));
-    settle({ ...book, market: bookMarket.map((item) => (item.code === batch.code ? { ...item, allocatedKg: item.allocatedKg + kg } : item)) });
-    const transportId = nextTransportId();
-    const carrier = coldChain.has(batch.product) ? "Delta Cold Chain (refrigerated)" : "SouthLine Logistics";
-    setRescueDecisions((current) => ({
-      ...current,
-      [proposal.id]: {
-        ...decided,
-        summary: `${kg.toLocaleString("en-GB")} kg ${batch.code} sold to ${partner.name} at ${formatVnd(partnerPrice(partner, batch.product))}/kg. Transport request ${transportId} sent to ${carrier}, pickup ${partner.pickupDays <= 1 ? "tomorrow" : `within ${partner.pickupDays} days`}.`,
-        transportId,
-      },
-    }));
-  };
-
-  const rejectRescue: CoordinatorState["rejectRescue"] = (proposal, reason) =>
-    setRescueDecisions((current) => ({ ...current, [proposal.id]: { kind: proposal.kind, title: proposal.title, at: stamp(), status: "rejected", reason } }));
-
-  const state: CoordinatorState = {
-    proposals,
-    rescueDecisions,
-    approveRescue,
-    rejectRescue,
-    excursions: spoilage.excursions,
-    spoilageItems: watched,
-    demands,
-    market,
-    allocations,
-    board,
-    approve,
-    release,
-    extendHold,
-    verifiedProducers: verified,
-    verifyProducer,
-    recordShortfall,
-    notified,
-    notifyProducers: (demandId) => {
-      setNotified((current) => ({ ...current, [demandId]: true }));
-      logGap(`demand:${demandId}`, { action: "invited", text: "Asked every producer of this product to declare supply" });
+      pages: [
+        { label: "Profiles", hint: "Supplier identities and buyer businesses", to: "/coordinator/verification/profiles", icon: UserCheck, count: profiles, match: ["/coordinator/verification/suppliers", "/coordinator/verification/buyers"] },
+        { label: "Production areas", hint: "Each area checked on its own, with its PUC", to: "/coordinator/verification/areas", icon: MapPin, count: areas },
+        { label: "In review by me", hint: "Requests you took and have not decided", to: "/coordinator/verification/profiles?status=mine", icon: ClipboardCheck, count: mine },
+        { label: "Past the deadline", hint: "Open longer than the review rule allows", to: "/coordinator/verification/profiles?wait=overdue", icon: AlarmClock, count: overdue },
+        { label: "Sent back to the party", hint: "Waiting for more information or papers", to: "/coordinator/verification/profiles?status=NEEDS_ADDITIONAL_INFORMATION", icon: Undo2 },
+        { label: "Verified", hint: "Requests a coordinator verified", to: "/coordinator/verification/profiles?status=VERIFIED", icon: BadgeCheck },
+      ],
     },
-    gapLog,
-    logGap,
-    requests,
-    resolved,
-    resolve: (requestId, note) => setResolved((current) => ({ ...current, [requestId]: { note } })),
-    queue,
-    deliveryUpdates,
-    postDeliveryUpdate: (deliveryId, text) =>
-      setDeliveryUpdates((current) => ({
-        ...current,
-        [deliveryId]: [...(current[deliveryId] ?? []), { text, time: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) }],
-      })),
-  };
+    {
+      label: "Market",
+      summary: {
+        text: "Three order-matching sessions a day. Watch the book, the clearing prices and the results waiting for both sides.",
+        stats: [
+          { label: "Sessions running", value: liveSessions },
+          { label: "Results to confirm", value: pendingResults, alert: pendingResults > 0 },
+        ],
+        action: { label: "Today's sessions", to: "/coordinator/sessions" },
+      },
+      pages: [
+        { label: "Matching sessions", hint: "Today's three sessions and the order book", to: "/coordinator/sessions", icon: CalendarClock },
+        { label: "Match results", hint: "Results and their confirmation deadline", to: "/coordinator/sessions#results", icon: ListChecks, count: pendingResults },
+        { label: "Clearing prices", hint: "Prices the sessions cleared at, by zone", to: "/coordinator/sessions#prices", icon: ChartLine },
+      ],
+    },
+    {
+      label: "Fulfilment",
+      summary: {
+        text: "Every confirmed trade, from the term sheet and contract to transport, acceptance and payment.",
+        stats: [
+          { label: "In fulfilment", value: inFlight },
+          { label: "Payments overdue", value: overduePayments, alert: overduePayments > 0 },
+        ],
+        action: { label: "All transactions", to: "/coordinator/transactions" },
+      },
+      pages: [
+        { label: "Transactions", hint: "Every trade and the stage it is at", to: "/coordinator/transactions", icon: Handshake },
+        { label: "Term sheets and contracts late", hint: "Past the review or signing time", to: "/coordinator/transactions?attention=sla", icon: FileClock },
+        { label: "Payments overdue", hint: "A payment past its due date", to: "/coordinator/transactions?attention=overdue", icon: Banknote, count: overduePayments },
+      ],
+    },
+    { label: "Cases", to: "/coordinator/cases", icon: TriangleAlert, count: openCases },
+    { label: "Logistics", to: "/coordinator/logistics", icon: Truck },
+  ];
 
   return (
-    <div className="producer-home coordinator-area" id="top" data-theme={theme}>
-      <CoordinatorSidebar
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        // The Needs action list, also under the bell so it is reachable from every page.
-        notifications={[
-          ...spoilage.alerts.map((alert) => ({
-            id: alert.id,
-            tone: "urgent" as const,
-            title: alert.title,
-            detail: alert.detail,
-            link: { label: "See rescue options", to: alert.to },
-          })),
-          ...queue.map((item) => ({
-            id: item.id,
-            tone: item.tone,
-            title: `${item.label}: ${item.title}`,
-            detail: item.caption,
-            link: item.link,
-          })),
-        ]}
-        counts={{
-          matching: needsDecision(board).length,
-          requests: requests.filter((request) => !resolved[request.id]).length,
-          deliveries: deliveries.filter((delivery) => delivery.step < 3 && deliveryStatus(delivery) === "issue").length,
-          rescue: proposals.length,
-        }}
-      />
-      <div className="co-content">
-        <Outlet context={state} />
-        <DetailDrawer demands={demands} market={market} allocations={allocations} board={board} excursions={spoilage.excursions} />
-        <PartyDrawer viewer={{ area: "coordinator" }} />
-      </div>
-      <RiskToasts
-        actionLabel="See rescue options"
-        alerts={spoilage.alerts.filter((alert) => !hiddenToasts[alert.id])}
-        onDismiss={(id) => setHiddenToasts((current) => ({ ...current, [id]: true }))}
-      />
+    <div className="producer-home buyer-area co-area ws-scene" id="top" data-scene={sceneOf(location.pathname)}>
+      <AreaTopBar area="coordinator" audience="COORDINATOR" roleLabel="Coordinator" nav={nav} menu={[]} notices={notices} />
+      <AnnouncementBanner audience="COORDINATOR" />
+      <Outlet />
+      <PartyDrawer viewer={{ area: "coordinator" }} />
     </div>
   );
 }

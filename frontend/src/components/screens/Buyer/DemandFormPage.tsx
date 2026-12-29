@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { CERTIFICATIONS, GRADE_LABEL, GRADES, varietiesOf } from "./model/catalog";
+import { GRADE_LABEL, GRADES } from "./model/catalog";
+import { useCatalog } from "@/lib/supply/api";
 import { ProductPicker } from "./sections/ProductPicker";
 import { saveDemand, useBuyerData } from "./model/store";
 import { addDays, formatDateRange, todayIso } from "./model/time";
@@ -19,6 +20,7 @@ export default function DemandFormPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const data = useBuyerData();
+  const catalog = useCatalog();
   const editing = code ? data.demands.find((item) => item.code === code) : undefined;
   const home = data.addresses[0];
   const [draft, setDraft] = useState<DemandDraft>(() =>
@@ -37,6 +39,8 @@ export default function DemandFormPage() {
         },
   );
   const [errors, setErrors] = useState<Errors>({});
+  const varieties = catalog.varieties.filter((item) => item.crop === draft.crop).map((item) => item.name);
+  const standards = catalog.standards.filter((item) => item.crops.length === 0 || !draft.crop || item.crops.includes(draft.crop));
 
   if (code && (!editing || editing.status !== "DRAFT")) {
     return (
@@ -54,9 +58,9 @@ export default function DemandFormPage() {
     setErrors((current) => (current[key as string] ? { ...current, [key]: "" } : current));
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = saveDemand(draft, editing?.code);
+    const result = await saveDemand(draft, editing?.code);
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -94,7 +98,7 @@ export default function DemandFormPage() {
               <Field label="Variety (optional)" error={errors.variety}>
                 <select value={draft.variety ?? ""} onChange={(event) => set("variety", event.target.value || undefined)} disabled={!draft.crop}>
                   <option value="">Any variety</option>
-                  {varietiesOf(draft.crop).map((variety) => (
+                  {varieties.map((variety) => (
                     <option key={variety}>{variety}</option>
                   ))}
                 </select>
@@ -168,14 +172,14 @@ export default function DemandFormPage() {
             <div className="bf-grid">
               <Field group label="Certificates proposals must include" wide>
                 <div className="bf-checks">
-                  {CERTIFICATIONS.map((cert) => (
-                    <label key={cert}>
+                  {standards.map(({ code: cert, name }) => (
+                    <label key={cert} title={name}>
                       <input
                         type="checkbox"
                         checked={draft.requiredCertifications.includes(cert)}
                         onChange={() => set("requiredCertifications", draft.requiredCertifications.includes(cert) ? draft.requiredCertifications.filter((item) => item !== cert) : [...draft.requiredCertifications, cert])}
                       />
-                      {cert}
+                      {name}
                     </label>
                   ))}
                 </div>
