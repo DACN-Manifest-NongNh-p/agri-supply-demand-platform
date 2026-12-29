@@ -19,7 +19,7 @@ import { CellPair, DataTable, type Column } from "@/components/farmora/data-tabl
 import { DetailList, EmptyState, Notice, SectionCard } from "@/components/farmora/display"
 import { FilterBar, optionsOf, useFilters, type Filter } from "@/components/farmora/filter-bar"
 import { FormField } from "@/components/farmora/form"
-import { PageHeader } from "@/components/farmora/page-header"
+import { PageHeader, TwoTone } from "@/components/farmora/page-header"
 import { SamplePaper } from "@/components/farmora/sample-paper"
 import { StatusBadge, ToneBadge } from "@/components/farmora/status-badge"
 import { orderColumns } from "./orders"
@@ -48,7 +48,7 @@ export function CoordinatorHome() {
   const { rows, bar } = useFilters(CASES, (row) => `${row.name} ${row.id} ${row.place}`, CASE_FILTERS)
   return (
     <>
-      <Hero title="3 hồ sơ đang chờ duyệt" lead="1 hồ sơ đã quá hạn 24 giờ. Người bán chưa được duyệt thì chưa đăng hàng được." actions={<Button asChild><Link to="/mau/coordinator/review">Duyệt hồ sơ chờ lâu nhất</Link></Button>}>
+      <Hero title="3 hồ sơ đang chờ duyệt" accent="đang chờ duyệt" lead="1 hồ sơ đã quá hạn 24 giờ. Người bán chưa được duyệt thì chưa đăng hàng được." actions={<Button asChild><Link to="/mau/coordinator/review">Duyệt hồ sơ chờ lâu nhất</Link></Button>}>
         <ProcessBar queues label="Hàng việc của điều phối viên" stages={[
           { label: "Chờ duyệt", count: `${CASES.length} hồ sơ`, detail: "2 người bán, 1 người mua", todo: "1 hồ sơ quá 24 giờ", to: "/mau/coordinator/review", action: "Duyệt" },
           { label: "Chờ bổ sung", count: "5 hồ sơ", detail: "Đã báo người dùng", to: "/mau/coordinator", action: "Xem danh sách" },
@@ -85,7 +85,7 @@ export function ReviewPage() {
   }
   return (
     <>
-      <PageHeader title="Lê Minh Tâm" badge={<StatusBadge group="verification" code={result ?? "SUBMITTED"} />} description={`Mã HS-0412, người bán, gửi lúc ${formatDateTime(CASES[0].sent)}`} crumbs={[{ label: "Hồ sơ chờ duyệt", to: "/mau/coordinator" }]} />
+      <PageHeader title="Lê Minh Tâm" accent="Minh Tâm" badge={<StatusBadge group="verification" code={result ?? "SUBMITTED"} />} description={`Mã HS-0412, người bán, gửi lúc ${formatDateTime(CASES[0].sent)}`} crumbs={[{ label: "Hồ sơ chờ duyệt", to: "/mau/coordinator" }]} />
       <div className="flex flex-col gap-4">
         <Notice tone="warning" title="Số điện thoại này đã có ở hồ sơ khác">Trùng với hồ sơ “Lê Văn Tâm”, xác minh ngày {formatDate("2026-11-02")}. Đây chỉ là gợi ý, hãy kiểm tra trước khi quyết định.</Notice>
         <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -165,7 +165,7 @@ export function AdminUsers() {
   ]
   return (
     <>
-      <PageHeader title="Người dùng" description="Tìm, khóa hoặc mở lại tài khoản." />
+      <PageHeader title="Người dùng" accent="dùng" description="Tìm, khóa hoặc mở lại tài khoản." />
       <FilterBar {...bar} placeholder="Tên hoặc email" noun="tài khoản" />
       {rows.length ? <DataTable caption="Danh sách người dùng" columns={columns} rows={rows} rowKey={(user) => user.id} /> : <EmptyState title="Không tìm thấy người dùng" description="Thử tên khác hoặc xóa bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
     </>
@@ -181,7 +181,7 @@ export function LoginPage() {
         <span aria-hidden className="absolute inset-0 bg-linear-to-t from-background via-background/45 to-background/20" />
         <span className="relative flex items-center gap-2 text-lg font-semibold"><img src={logo} alt="" className="size-9" /> Farmora</span>
         <div className="relative max-w-lg">
-          <p className="font-heading text-4xl font-bold">Độ tươi có hạn chót.</p>
+          <p className="title text-4xl md:text-5xl"><TwoTone text="Độ tươi có hạn chót" accent="có hạn chót" /></p>
           <ul className="mt-4 flex flex-col gap-1.5">
             {["Người bán và người mua đều được xác minh danh tính", "Báo giá và điều kiện giao hàng rõ ràng trước khi chốt", "Mỗi đơn hàng ghi lại đầy đủ nghĩa vụ của hai bên"].map((text) => <li key={text} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /> {text}</li>)}
           </ul>
@@ -189,7 +189,7 @@ export function LoginPage() {
       </div>
       <div className="flex flex-col justify-center px-4 py-10">
         <div className="mx-auto w-full max-w-sm">
-          <h1 className="mb-5 text-3xl font-bold">Đăng nhập</h1>
+          <h1 className="title mb-5 text-3xl"><TwoTone text="Đăng nhập" accent="nhập" /></h1>
           <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); toast.info("Trang mẫu không đăng nhập thật") }}>
             <FormField label="Email hoặc số điện thoại">{(control) => <Input {...control} autoComplete="username" />}</FormField>
             <FormField label="Mật khẩu">

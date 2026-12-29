@@ -5,36 +5,37 @@ import { cn } from "@/lib/utils"
 import { formatDate, formatDay, formatKg, formatMoney, formatNumber } from "@/lib/format"
 import { addDays, dueText, daysBetween } from "@/lib/time"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { DataTable, type Column } from "./data-table"
-import { ProductCell } from "./crop-art"
+import { ProductCell, Sprig } from "./crop-art"
 
 export type Stage = { label: string; count: string; detail: string; todo?: string; to: string; /** Chức năng mở ra từ bước này. */ action: string }
 
-/** Quy trình mua hoặc bán, vẽ như một tuyến đường. Mỗi bước cho biết đang có gì, vướng gì và làm được gì tiếp. */
+/** Số lượng viết lớn, đơn vị viết nhỏ theo sau: "3 báo giá". */
+function Count({ children, className }: { children: string; className?: string }) {
+  const [, number, unit] = children.match(/^([\d.,]+)\s*(.*)$/) ?? [, children, ""]
+  return <span className={cn("flex items-baseline gap-1.5", className)}><span className="font-heading text-3xl">{number}</span> <span className="font-semibold">{unit}</span></span>
+}
+
+/** Quy trình mua hoặc bán, mỗi bước một ô màu. Ô xanh nhạt là bước đang chờ người dùng, ô trắng là bước chỉ cần theo dõi. */
 export function ProcessBar({ label, stages, queues }: { label: string; stages: Stage[]; /** Các hàng việc song song, không phải bước nối tiếp: bỏ số và đường nối. */ queues?: boolean }) {
   return (
-    <Card className="py-0 shadow-md">
-      <ol aria-label={label} className="flex max-lg:flex-col max-lg:divide-y">
+    <ol aria-label={label} className="flex gap-2.5 max-lg:flex-col">
         {stages.map((stage, index) => (
           <li key={stage.label} className="flex-1">
-            <Link to={stage.to} className="group/stage flex h-full gap-3 p-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset lg:flex-col lg:gap-2.5">
-              {!queues && <span aria-hidden className="relative">
-                <span className={cn("relative z-10 grid size-7 place-items-center rounded-full font-heading font-bold", stage.todo ? "bg-lime text-lime-foreground" : "bg-secondary text-secondary-foreground")}>{index + 1}</span>
-                {index < stages.length - 1 && <span className="absolute top-1/2 left-9 -right-3 border-t-2 border-dashed border-input/50 max-lg:hidden" />}
-              </span>}
-              <span className="flex flex-1 flex-col max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-x-3">
-                <span className="text-sm text-muted-foreground max-lg:col-start-1">{stage.label}</span>
-                <span className="font-heading text-2xl font-bold max-lg:col-start-1">{stage.count}</span>
+            <Link to={stage.to} className={cn("group/stage relative flex h-full gap-3 overflow-hidden rounded-xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset lg:flex-col lg:gap-2", stage.todo ? "leaf" : "bg-card ring-1 ring-border")}>
+              <Sprig className={cn("absolute -right-3 -bottom-4 size-20 max-lg:hidden", "text-primary/6")} />
+              {!queues && <span aria-hidden className="relative grid size-7 shrink-0 place-items-center rounded-md bg-secondary font-heading text-primary lg:hidden">{index + 1}</span>}
+              <span className="relative flex flex-1 flex-col max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-x-3">
+                <span className="flex items-center gap-2 text-sm font-semibold max-lg:col-start-1">{!queues && <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-secondary font-heading font-normal text-primary max-lg:hidden">{index + 1}</span>}{stage.label}</span>
+                <Count className="max-lg:col-start-1 lg:mt-1">{stage.count}</Count>
                 <span className="text-sm max-lg:col-start-1">{stage.detail}</span>
-                {stage.todo && <span className="text-sm font-medium text-warning max-lg:col-start-1">{stage.todo}</span>}
-                <span className="mt-auto inline-flex items-center gap-1 pt-2 font-medium text-primary max-lg:col-start-2 max-lg:row-span-3 max-lg:row-start-1 max-lg:my-auto max-lg:pt-0">{stage.action} <ArrowRight className="size-4 transition-transform group-hover/stage:translate-x-0.5" /></span>
+                {stage.todo && <span className="text-sm font-semibold max-lg:col-start-1">{stage.todo}</span>}
+                <span className="mt-auto inline-flex items-center gap-1 pt-3 font-semibold text-primary max-lg:col-start-2 max-lg:row-span-3 max-lg:row-start-1 max-lg:my-auto max-lg:pt-0">{stage.action} <ArrowRight className="size-4 transition-transform group-hover/stage:translate-x-0.5" /></span>
               </span>
             </Link>
           </li>
         ))}
-      </ol>
-    </Card>
+    </ol>
   )
 }
 
@@ -52,14 +53,14 @@ export function WorkList({ items, today }: { items: Work[]; today: string }) {
         {items.map((item) => {
           const due = item.due ? dueText(item.due, today) : undefined
           return (
-            <li key={item.id} className="drop-shadow-sm">
-              <div className="ticket flex rounded-xl bg-card">
-                <div className={cn("flex w-(--stub) shrink-0 flex-col items-center justify-center rounded-l-xl px-2 py-3 text-center", !due ? "bg-secondary text-secondary-foreground" : due.late ? "bg-destructive-soft text-destructive" : due.text === "Hôm nay" ? "bg-lime text-lime-foreground" : "bg-sand text-sand-foreground")}>
+            <li key={item.id}>
+              <div className="ticket soft flex rounded-xl">
+                <div className={cn("flex w-(--stub) shrink-0 flex-col items-center justify-center rounded-l-xl px-2 py-3 text-center", !due ? "bg-accent" : due.late ? "bg-destructive-soft text-destructive" : due.text === "Hôm nay" ? "bg-mango text-mango-foreground" : "bg-lime text-lime-foreground")}>
                   <span className="text-sm">{due ? "Hạn" : "Không có"}</span>
-                  <span className="font-heading text-lg leading-tight font-bold">{due ? formatDay(item.due!) : "hạn"}</span>
+                  <span className="font-heading text-2xl">{due ? formatDay(item.due!) : "hạn"}</span>
                   {due && <span className="text-sm">{due.text}</span>}
                 </div>
-                <div className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-2.5 border-l-2 border-dashed border-border py-3 pr-4 pl-4 md:pl-5 lg:grid-cols-[1fr_7rem_12rem_8rem_8.5rem]">
+                <div className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-2.5 border-l-2 border-dashed border-background py-3 pr-4 pl-4 md:pl-5 lg:grid-cols-[1fr_7rem_12rem_8rem_8.5rem]">
                   <div><h3 className="font-semibold">{item.task}</h3><p className="text-sm text-muted-foreground">{item.reason}</p></div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 lg:contents">
                     {[["Mã", item.ref], ["Đối tác", item.partner], ["Giá trị", item.value ? formatMoney(item.value) : "Chưa có"]].map(([name, value]) => <div key={name}><dt className="text-sm text-muted-foreground">{name}</dt><dd className="tabular font-medium max-md:text-sm">{value}</dd></div>)}
@@ -84,12 +85,12 @@ export function TermsCompare({ needLabel, haveLabel, terms }: { needLabel: strin
     { key: "need", header: needLabel, cell: (term) => term.need },
     { key: "have", header: haveLabel, cell: (term) => <span className="font-medium">{term.have}</span> },
     { key: "result", header: "Kết quả", mobile: "corner", cell: (term) => (
-      <span className={cn("inline-flex items-center gap-1", term.ok ? "text-success" : "font-medium text-warning")}>{term.ok ? <Check className="size-4 shrink-0" /> : <X className="size-4 shrink-0" />}{term.ok ? "Đạt" : (term.note ?? "Không đạt")}</span>
+      <span className={cn("flex items-center gap-1", term.ok ? "text-success" : "font-medium text-warning")}>{term.ok ? <Check className="size-4 shrink-0" /> : <X className="size-4 shrink-0" />}{term.ok ? "Đạt" : (term.note ?? "Không đạt")}</span>
     ) },
   ]
   return (
-    <div className="overflow-hidden rounded-lg border [&>ul]:border-t-0">
-      <DataTable bare caption="Đối chiếu điều kiện" columns={columns} rows={terms} rowKey={(term) => term.label} rowClass={(term) => !term.ok && "bg-warning-soft hover:bg-warning-soft"} />
+    <div className="max-md:overflow-hidden max-md:rounded-lg max-md:border [&>ul]:border-t-0">
+      <DataTable bare caption="Đối chiếu điều kiện" columns={columns} rows={terms} rowKey={(term) => term.label} rowClass={(term) => !term.ok && "max-md:bg-warning-soft md:[--row:var(--warning-soft)] md:hover:[--row:var(--warning-soft)]"} />
     </div>
   )
 }
@@ -105,7 +106,7 @@ export function DutyTable({ duties }: { duties: Duty[] }) {
     { key: "done", header: "Thực hiện lúc", cell: (duty) => duty.doneAt ?? "Chưa" },
     { key: "proof", header: "Căn cứ", cell: (duty) => duty.proof ?? "Chưa có" },
     { key: "state", header: "Tình trạng", mobile: "corner", cell: (duty) => (
-      <span className={cn("inline-flex items-center gap-1 font-medium", duty.state === "done" ? "text-success" : duty.state === "now" ? "text-warning" : "text-muted-foreground")}>
+      <span className={cn("flex items-center gap-1 font-medium", duty.state === "done" ? "text-success" : duty.state === "now" ? "text-warning" : "text-muted-foreground")}>
         {duty.state === "done" ? <Check className="size-4" /> : duty.state === "now" ? <ChevronRight className="size-4" /> : <Minus className="size-4" />}
         {duty.state === "done" ? "Đã xong" : duty.state === "now" ? "Đang chờ" : "Chưa tới"}
       </span>
@@ -124,13 +125,13 @@ export function DeliverySchedule({ rows, today, days = 28, back = 3 }: { rows: S
   return (
     <div>
       <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-        {[["bg-primary", "Đã có đơn đặt"], ["bg-lime", "Còn bán được"], ["border border-dashed border-input", "Bản nháp, chưa đăng"], ["w-0.5! bg-destructive", "Hôm nay"]].map(([className, label]) => <li key={label} className="flex items-center gap-1.5"><span aria-hidden className={cn("h-3 w-5 rounded-sm", className)} />{label}</li>)}
+        {[["bg-bar", "Đã có đơn đặt"], ["bg-rest", "Còn bán được"], ["border border-dashed border-input", "Bản nháp, chưa đăng"], ["w-0.5! bg-destructive", "Hôm nay"]].map(([className, label]) => <li key={label} className="flex items-center gap-1.5"><span aria-hidden className={cn("h-3 w-5 rounded-sm", className)} />{label}</li>)}
       </ul>
       <div className="overflow-hidden rounded-lg border">
-        <div aria-hidden className="grid h-9 items-center border-b bg-muted/70 text-sm font-medium text-muted-foreground md:grid-cols-[17rem_1fr]">
+        <div aria-hidden className="grid h-9 items-center bg-(--head) text-sm font-semibold text-(--head-foreground) md:grid-cols-[17rem_1fr]">
           <span className="px-3 max-md:hidden">Nguồn hàng</span>
           <span className="relative h-full">
-            {dates.map((date, index) => (index - back) % 7 === 0 && index < days - 1 && <span key={index} className={cn("absolute inset-y-0 flex items-center whitespace-nowrap", index === back ? "font-semibold text-destructive" : "")} style={{ left: `calc(${place(index + 0.5)}% + 4px)` }}>{formatDay(date)}</span>)}
+            {dates.map((date, index) => (index - back) % 7 === 0 && index < days - 1 && <span key={index} className={cn("absolute inset-y-0 flex items-center whitespace-nowrap", index === back && "text-destructive")} style={{ left: `calc(${place(index + 0.5)}% + 4px)` }}>{formatDay(date)}</span>)}
           </span>
         </div>
         <ol className="divide-y">
@@ -147,8 +148,8 @@ export function DeliverySchedule({ rows, today, days = 28, back = 3 }: { rows: S
                 </div>
                 <div className="relative h-8 md:h-auto md:border-l">
                   {dates.map((_, index) => (index - back) % 7 === 0 && index !== back && <span key={index} aria-hidden className="absolute inset-y-0 border-l border-border" style={{ left: `${place(index + 0.5)}%` }} />)}
-                  <span aria-hidden className={cn("absolute top-1/2 h-5 -translate-y-1/2 overflow-hidden rounded-md", row.draft ? "border border-dashed border-input" : "bg-lime")} style={{ left: `${from}%`, width: `${to - from}%` }}>
-                    <span className="block h-full bg-primary" style={{ width: `${(row.sold / row.total) * 100}%` }} />
+                  <span aria-hidden className={cn("absolute top-1/2 h-5 -translate-y-1/2 overflow-hidden rounded-md", row.draft ? "border border-dashed border-input" : "bg-rest")} style={{ left: `${from}%`, width: `${to - from}%` }}>
+                    <span className="block h-full bg-bar" style={{ width: `${(row.sold / row.total) * 100}%` }} />
                   </span>
                   <span aria-hidden className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-destructive" style={{ left: `${now}%` }} />
                   <span className="sr-only">Giao từ {formatDate(row.from)} đến {formatDate(row.to)}</span>

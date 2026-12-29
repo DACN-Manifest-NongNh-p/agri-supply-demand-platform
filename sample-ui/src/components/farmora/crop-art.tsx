@@ -77,9 +77,9 @@ const CROPS: Record<Crop, { tint: string; draw: ReactNode }> = {
     tint: "#7fa65a",
     draw: (
       <>
-        <path d="M18 82C12 42 38 12 86 14c4 46-24 76-68 68Z" fill="#4f8a4a" />
-        <path d="M18 82C22 56 44 30 86 14 60 46 44 64 18 82Z" fill="#c4e86b" />
-        <path d="M14 90C30 62 50 40 74 25" stroke="#1f4d33" strokeWidth="3" strokeLinecap="round" fill="none" />
+        <path d="M18 82C12 42 38 12 86 14c4 46-24 76-68 68Z" fill="#4f8a2b" />
+        <path d="M18 82C22 56 44 30 86 14 60 46 44 64 18 82Z" fill="#a3c34b" />
+        <path d="M14 90C30 62 50 40 74 25" stroke="#24441a" strokeWidth="3" strokeLinecap="round" fill="none" />
       </>
     ),
   },
@@ -92,6 +92,17 @@ export function CropArt({ crop, className }: { crop: Crop; className?: string })
   return (
     <svg viewBox="0 0 100 100" aria-hidden className={cn("size-10 shrink-0", className)}>
       {CROPS[crop].draw}
+    </svg>
+  )
+}
+
+/** Nhánh ba lá, hình nền của khối màu. Lấy màu từ lớp text-…, đặt ở góc và luôn nằm dưới nội dung. */
+export function Sprig({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden className={cn("pointer-events-none", className)} fill="currentColor">
+      <path d="M50 92C30 72 30 34 52 8c18 28 18 62-2 84Z" />
+      <path d="M46 94C22 92 6 74 4 46c24 4 40 22 42 48Z" />
+      <path d="M54 94c2-24 16-42 42-46-2 28-18 44-42 46Z" />
     </svg>
   )
 }

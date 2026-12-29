@@ -41,7 +41,7 @@ export function IconLabel({ tone, icon, label, note }: { tone: Tone; icon?: Luci
           event.preventDefault()
           setOpen(true)
         }}
-        className={cn("relative inline-grid size-6 shrink-0 cursor-help place-items-center rounded-md outline-none after:absolute after:-inset-2 focus-visible:ring-3 focus-visible:ring-ring/50", TONE_CLASS[tone])}
+        className={cn("relative inline-grid size-6 shrink-0 cursor-help place-items-center rounded-full outline-none after:absolute after:-inset-2 focus-visible:ring-3 focus-visible:ring-ring/50", TONE_CLASS[tone])}
       >
         <Icon aria-hidden className="size-4" />
       </TooltipTrigger>

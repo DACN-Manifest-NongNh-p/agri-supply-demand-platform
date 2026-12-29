@@ -61,7 +61,7 @@ export function GalleryLayout() {
 export function Intro({ title, children }: { title: string; children: ReactNode }) {
   return (
     <header className="mb-6">
-      <h1 className="text-3xl font-semibold">{title}</h1>
+      <h1 className="title text-3xl">{title}</h1>
       <p className="mt-1 max-w-3xl text-muted-foreground">{children}</p>
     </header>
   )
@@ -79,7 +79,7 @@ export function Demo({ title, use, code, children, plain }: { title: string; use
         </div>
         {code && <Button variant="ghost" size="sm" aria-expanded={show} onClick={() => setShow(!show)}><Code /> {show ? "Ẩn mã" : "Xem mã"}</Button>}
       </div>
-      <div className={cn(!plain && "rounded-xl bg-card shadow-sm ring-1 ring-border p-4")}>{children}</div>
+      <div className={cn(!plain && "rounded-xl bg-card ring-1 ring-border p-4")}>{children}</div>
       {show && <pre className="mt-3 overflow-x-auto rounded-xl border bg-muted p-4 text-sm"><code>{code}</code></pre>}
     </section>
   )
@@ -89,7 +89,7 @@ export function Rules({ yes, no }: { yes: string[]; no: string[] }) {
   return (
     <div className="mb-8 grid gap-4 sm:grid-cols-2">
       {[["Nên", yes, "text-success"], ["Không nên", no, "text-destructive"]].map(([title, items, color]) => (
-        <section key={title as string} className="rounded-xl bg-card shadow-sm ring-1 ring-border p-4">
+        <section key={title as string} className="rounded-xl bg-card ring-1 ring-border p-4">
           <h2 className={cn("mb-2 font-semibold", color as string)}>{title as string}</h2>
           <ul className="flex list-disc flex-col gap-1.5 pl-5">{(items as string[]).map((item) => <li key={item}>{item}</li>)}</ul>
         </section>

@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, formatKg, formatMoney, formatPrice, type La
 import { useTheme } from "@/lib/theme"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { QuantityMeter, SectionCard } from "@/components/farmora/display"
 import { Demo, Intro, Rules } from "./layout"
 
 const TEMPLATE_GROUPS: [string, [string, string, string][]][] = [
@@ -19,14 +20,14 @@ export function Overview() {
       <Intro title="Thư viện giao diện Farmora">Chuẩn chung, component và trang mẫu cho nền tảng giao dịch nông sản. Chạy bằng dữ liệu giả, tách khỏi frontend hiện tại.</Intro>
       <div className="mb-8 grid gap-3 sm:grid-cols-2">
         {[["/mau-sac", "Chuẩn chung", "Màu, chữ, khoảng cách, biểu tượng và cách viết số."], ["/nut", "Component", "Từng component với các trạng thái và đoạn mã."], ["/nghiep-vu", "Khung nghiệp vụ", "Quy trình, việc cần xử lý, đối chiếu điều kiện, nghĩa vụ."], ["/trang-mau", "Trang mẫu", "15 trang ghép từ component, bấm được."]].map(([to, title, text]) => (
-          <Link key={to} to={to} className="rounded-xl bg-card p-4 shadow-sm ring-1 ring-border hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+          <Link key={to} to={to} className="rounded-xl bg-card p-4 ring-1 ring-border hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
             <h2 className="font-semibold">{title}</h2>
             <p className="mt-0.5 text-muted-foreground">{text}</p>
           </Link>
         ))}
       </div>
       <Demo title="Sáu nguyên tắc" plain>
-        <ol className="flex flex-col divide-y rounded-xl bg-card px-4 shadow-sm ring-1 ring-border">
+        <ol className="flex flex-col divide-y rounded-xl bg-card px-4 ring-1 ring-border">
           {[["Hình ảnh phải mang thông tin", "Màu cuống vé là độ gấp, hình quả là loại hàng, vị trí trên trục là mức giá. Bỏ đi mà không mất thông tin thì đừng vẽ."], ["Mỗi khối trả lời một câu hỏi", "Đang ở bước nào, tới lượt ai, điều kiện nào lệch, hạn ngày nào."], ["Chức năng nằm ngay trên màn hình", "Mỗi bước, mỗi vé, mỗi thẻ hàng đều ghi rõ người dùng làm được gì tiếp, không giấu trong menu."], ["Cho xem và cho so sánh", "Thẻ hàng để xem nhanh, bảng để so số. Trang nhiều hàng có cả hai."], ["Giải thích ngay tại chỗ", "Mỗi khối có một câu mô tả. Nhãn nói đủ nghĩa, không cần đoán."], ["Dùng lại, không vẽ lại", "Thiếu component thì thêm vào thư viện trước, rồi mới ghép vào trang."]].map(([title, text]) => (
             <li key={title} className="py-3"><p className="font-semibold">{title}</p><p className="text-muted-foreground">{text}</p></li>
           ))}
@@ -38,7 +39,7 @@ export function Overview() {
 
 const COLORS: [string, [string, string, string][]][] = [
   ["Nền và chữ", [["background", "foreground", "Nền trang và chữ chính"], ["card", "foreground", "Nền thẻ, ô nhập, menu"], ["muted", "muted-foreground", "Nền phụ và chữ phụ"], ["accent", "accent-foreground", "Khi rê chuột hoặc đang chọn"]]],
-  ["Thương hiệu", [["primary", "primary-foreground", "Nút chính, liên kết, tiến độ"], ["lime", "lime-foreground", "Việc gấp hôm nay, phần còn bán được, điểm nhấn trên nền rừng"], ["sand", "sand-foreground", "Việc còn hạn"], ["secondary", "secondary-foreground", "Bộ lọc đang bật, nút phụ"]]],
+  ["Thương hiệu", [["primary", "primary-foreground", "Nút chính, liên kết, tiến độ"], ["lime", "lime-foreground", "Việc còn hạn, mục đang mở trên thanh menu"], ["mango", "mango-foreground", "Việc gấp hôm nay, bước đang làm"], ["secondary", "secondary-foreground", "Khối phụ, dòng trong bảng, bộ lọc đang bật"]]],
   ["Trạng thái", [["success-soft", "success", "Đạt, đang hoạt động"], ["warning-soft", "warning", "Cần người dùng xử lý"], ["destructive-soft", "destructive", "Lỗi, từ chối, xóa"], ["info-soft", "info", "Đang diễn ra, để biết"]]],
 ]
 
@@ -72,7 +73,7 @@ export function Colors() {
             {rows.map(([bg, fg, use]) => {
               const ratio = values[bg] && values[fg] ? contrast(values[bg], values[fg]) : 0
               return (
-                <div key={bg} className="overflow-hidden rounded-xl bg-card shadow-sm ring-1 ring-border">
+                <div key={bg} className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
                   <div className="flex h-14 items-center justify-between px-4 font-semibold" style={{ background: `var(--${bg})`, color: `var(--${fg})` }}>
                     Xoài Cát Hòa Lộc <span className="tabular text-sm font-medium">{ratio.toFixed(1)} : 1</span>
                   </div>
@@ -83,15 +84,23 @@ export function Colors() {
           </div>
         </Demo>
       ))}
-      <Rules yes={["Dùng nền trơn cho trang và thẻ.", "Đi kèm màu trạng thái luôn có biểu tượng, và có chữ hoặc chú thích khi chạm vào.", "Giữ tương phản chữ từ 4,5 : 1 trở lên."]} no={["Đặt ảnh mờ hoặc chuyển màu sau nội dung.", "Mỗi ô số liệu một màu.", "Dùng xanh chanh cho nút trên nền sáng."]} />
+      <Demo title="Ba nền của khối" use="Component bên trong tự đổi màu theo nền. Chọn nền theo vai trò của khối." code={`<SectionCard tone="leaf" title="Đặt mua">...</SectionCard>`} plain>
+        <div className="grid gap-4 md:grid-cols-3">
+          {([[undefined, "Mặc định", "Khối đọc và form"], ["soft", "soft", "Khối phụ đi kèm: tóm tắt, lịch sử"], ["leaf", "leaf", "Khối cần làm ngay, mỗi trang một khối"]] as const).map(([tone, name, use]) => (
+            <SectionCard key={name} tone={tone} title={name} description={use}><QuantityMeter sold={1000} total={3500} /><Button size="sm" className="mt-3">Nút chính</Button></SectionCard>
+          ))}
+        </div>
+      </Demo>
+      <Rules yes={["Dùng nền trơn cho trang và thẻ.", "Đi kèm màu trạng thái luôn có biểu tượng, và có chữ hoặc chú thích khi chạm vào.", "Giữ tương phản chữ từ 4,5 : 1 trở lên."]} no={["Đặt ảnh sau nội dung, trừ khối mở đầu có phủ xanh.", "Đặt hai màu mạnh cạnh nhau, ví dụ nút xanh đậm trên khối xanh lá tươi.", "Dùng nền xanh rừng ngoài thanh menu, khối mở đầu, tiến độ đơn hàng và trang đăng nhập. Mỗi khối chỉ có một điểm đậm là nút chính."]} />
     </>
   )
 }
 
 const SIZES: [string, string, string, string][] = [
-  ["font-heading text-4xl font-bold", "text-4xl", "30px", "Tiêu đề trong khối rừng"],
-  ["font-heading text-3xl font-bold", "text-3xl", "24px", "Tiêu đề trang"],
-  ["font-heading text-2xl font-bold", "text-2xl", "20px", "Con số chính của khối, tiêu đề nhóm"],
+  ["title text-5xl", "title text-5xl", "56px", "Chỉ ở trang đăng nhập"],
+  ["title text-4xl", "title text-4xl", "40px", "Tiêu đề trong khối mở đầu"],
+  ["title text-3xl", "title text-3xl", "30px", "Tiêu đề trang. Con số chính dùng font-heading, không in hoa"],
+  ["text-2xl font-bold", "text-2xl", "20px", "Tiêu đề nhóm"],
   ["text-lg font-semibold", "text-lg", "16px", "Tiêu đề khối, tổng tiền"],
   ["text-base", "text-base", "14px", "Nội dung, nút, ô nhập, bảng"],
   ["text-sm", "text-sm", "13px", "Mô tả phụ, tiêu đề cột"],
@@ -101,9 +110,9 @@ const SIZES: [string, string, string, string][] = [
 export function Typography() {
   return (
     <>
-      <Intro title="Chữ">Bricolage Grotesque cho tiêu đề trang và con số chính, từ 20px trở lên. Inter cho mọi thứ còn lại. Có bảy cỡ; các cỡ khác đã bị tắt nên không dùng được. Trên điện thoại, chữ nội dung tự tăng lên 16px để đọc được ngoài trời.</Intro>
-      <Demo title="Bảy cỡ chữ"><div className="flex flex-col divide-y">{SIZES.map(([className, name, px, use]) => (<div key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"><span className={className}>Nông sản sạch từ vườn</span><span className="text-sm text-muted-foreground">{name}, {px}. {use}</span></div>))}</div></Demo>
-      <Rules yes={["Viết hoa chữ cái đầu câu: “Đăng nguồn hàng”.", "Để số căn phải và thẳng cột trong bảng."]} no={["Viết HOA TOÀN BỘ tiêu đề hoặc nút.", "Dùng cỡ 12px cho thông tin người dùng cần để quyết định."]} />
+      <Intro title="Chữ">Anton in hoa cho tiêu đề trang, phần cuối tô xanh để nhấn điều cần nhớ; Anton cũng dùng cho con số chính. Montserrat cho mọi thứ còn lại: nét gần giống Poppins trong slide và có đủ dấu tiếng Việt. Có tám cỡ; các cỡ khác đã bị tắt nên không dùng được. Trên điện thoại, chữ nội dung tự tăng lên 16px để đọc được ngoài trời.</Intro>
+      <Demo title="Tám cỡ chữ"><div className="flex flex-col divide-y">{SIZES.map(([className, name, px, use]) => (<div key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"><span className={className}>Nông sản sạch từ vườn</span><span className="text-sm text-muted-foreground">{name}, {px}. {use}</span></div>))}</div></Demo>
+      <Rules yes={["Viết hoa chữ cái đầu câu: “Đăng nguồn hàng”.", "Để số căn phải và thẳng cột trong bảng."]} no={["Viết HOA nút, nhãn hoặc tiêu đề khối. Chỉ tiêu đề trang in hoa.", "Dùng cỡ 12px cho thông tin người dùng cần để quyết định."]} />
     </>
   )
 }
@@ -119,9 +128,9 @@ export function Spacing() {
           ))}
         </div>
       </Demo>
-      <Demo title="Bo góc"><div className="grid gap-4 sm:grid-cols-3">{[["rounded-md", "6px", "Nhãn trạng thái, thanh trong lịch"], ["rounded-lg", "8px", "Nút, ô nhập, thông báo"], ["rounded-xl", "14px", "Thẻ, vé, hộp thoại"]].map(([className, px, use]) => (<div key={className} className={`border border-input p-4 ${className}`}><p className="font-medium">{className}, {px}</p><p className="text-muted-foreground">{use}</p></div>))}</div></Demo>
+      <Demo title="Bo góc"><div className="grid gap-4 sm:grid-cols-3">{[["rounded-full", "tròn hai đầu", "Nút, nhãn trạng thái, tab"], ["rounded-lg", "10px", "Ô nhập, dòng trong bảng, thông báo"], ["rounded-xl", "16px", "Thẻ, vé, hộp thoại"]].map(([className, px, use]) => (<div key={className} className={`border border-input p-4 ${className}`}><p className="font-medium">{className}, {px}</p><p className="text-muted-foreground">{use}</p></div>))}</div></Demo>
       <Demo title="Đổ bóng" use="Bóng đậm dành cho thứ đang nổi lên trên.">
-        <div className="grid gap-6 sm:grid-cols-3">{[["border", "Chỉ viền", "Thẻ thường"], ["border shadow-sm", "shadow-sm", "Thẻ đứng yên"], ["border shadow-md", "shadow-md", "Menu, danh sách thả xuống"]].map(([className, name, use]) => (<div key={name} className={`rounded-xl bg-card p-4 ${className}`}><p className="font-medium">{name}</p><p className="text-muted-foreground">{use}</p></div>))}</div>
+        <div className="grid gap-6 sm:grid-cols-3">{[["border", "Chỉ viền", "Thẻ thường, không đổ bóng"], ["border shadow-md", "shadow-md", "Menu, danh sách thả xuống"], ["border shadow-lg", "shadow-lg", "Cửa sổ trò chuyện"]].map(([className, name, use]) => (<div key={name} className={`rounded-xl bg-card p-4 ${className}`}><p className="font-medium">{name}</p><p className="text-muted-foreground">{use}</p></div>))}</div>
       </Demo>
       <Demo title="Ba mốc màn hình">
         <Table><TableHeader><TableRow><TableHead>Mốc</TableHead><TableHead>Từ</TableHead><TableHead>Thay đổi</TableHead></TableRow></TableHeader><TableBody>{[["sm", "640px", "Form hai cột"], ["md", "768px", "Thẻ thành bảng, menu dưới thành menu trên"], ["lg", "1024px", "Trang hai cột, có khối tóm tắt bên phải"], ["xl", "1280px", "Bảng nhiều cột hiện đủ, không cần ghim cột thao tác"]].map((row) => (<TableRow key={row[0]}>{row.map((cell) => <TableCell key={cell} className="whitespace-normal">{cell}</TableCell>)}</TableRow>))}</TableBody></Table>
@@ -162,7 +171,7 @@ export function Templates() {
   return (
     <>
       <Intro title="Trang mẫu">Các trang chạy được, ghép hoàn toàn từ component trong thư viện. Hãy thử thu nhỏ cửa sổ để xem bản điện thoại, và gửi form trống để xem báo lỗi.</Intro>
-      {TEMPLATE_GROUPS.map(([group, rows]) => (<Demo key={group} title={group} plain><div className="grid gap-3 sm:grid-cols-2">{rows.map(([name, to, note]) => (<Link key={to} to={to} className="rounded-xl bg-card shadow-sm ring-1 ring-border p-4 transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"><p className="font-semibold">{name}</p><p className="text-muted-foreground">{note}</p></Link>))}</div></Demo>))}
+      {TEMPLATE_GROUPS.map(([group, rows]) => (<Demo key={group} title={group} plain><div className="grid gap-3 sm:grid-cols-2">{rows.map(([name, to, note]) => (<Link key={to} to={to} className="rounded-xl bg-card ring-1 ring-border p-4 transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"><p className="font-semibold">{name}</p><p className="text-muted-foreground">{note}</p></Link>))}</div></Demo>))}
     </>
   )
 }
@@ -178,7 +187,7 @@ export function Mapping() {
   return (
     <>
       <Intro title="Bảng thay thế">Component hiện tại bên trái, component mẫu thay cho nó bên phải. Khi chuyển một trang, thay hết theo bảng này rồi xóa CSS cũ của trang đó.</Intro>
-      {MAPPING.map(([group, rows]) => (<Demo key={group} title={group} plain><div className="rounded-xl bg-card shadow-sm ring-1 ring-border"><Table><TableHeader><TableRow><TableHead className="w-3/5">Trong frontend hiện tại</TableHead><TableHead>Thay bằng</TableHead></TableRow></TableHeader><TableBody>{rows.map(([old, now]) => (<TableRow key={old}><TableCell className="wrap-anywhere whitespace-normal text-muted-foreground">{old}</TableCell><TableCell className="font-medium whitespace-normal">{now}</TableCell></TableRow>))}</TableBody></Table></div></Demo>))}
+      {MAPPING.map(([group, rows]) => (<Demo key={group} title={group} plain><div className="rounded-xl bg-card ring-1 ring-border"><Table><TableHeader><TableRow><TableHead className="w-3/5">Trong frontend hiện tại</TableHead><TableHead>Thay bằng</TableHead></TableRow></TableHeader><TableBody>{rows.map(([old, now]) => (<TableRow key={old}><TableCell className="wrap-anywhere whitespace-normal text-muted-foreground">{old}</TableCell><TableCell className="font-medium whitespace-normal">{now}</TableCell></TableRow>))}</TableBody></Table></div></Demo>))}
       <Demo title="Chưa đưa vào mẫu"><p>Đấu giá, khớp lệnh theo phiên, bảng giá, phụ lục hợp đồng và danh bạ vận chuyển chưa có mẫu, vì đã được đề xuất tạm ẩn khỏi MVP. Trang giới thiệu ngoài hệ thống cũng chưa làm.</p></Demo>
       <Demo title="Các bước chuyển một trang"><ol className="flex list-decimal flex-col gap-2 pl-5"><li>Chọn khung gần nhất: danh sách, chi tiết hoặc form.</li><li>Ghép component, nối dữ liệu thật.</li><li>Kiểm tra đủ bốn trạng thái: có dữ liệu, trống, đang tải, lỗi.</li><li>Kiểm tra ở khổ 375px và chỉ dùng bàn phím.</li><li>Xóa CSS cũ không còn trang nào dùng.</li></ol></Demo>
     </>

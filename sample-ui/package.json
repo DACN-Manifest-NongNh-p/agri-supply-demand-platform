@@ -10,8 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
-    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/montserrat": "^6.0.1",
+    "@fontsource/anton": "^6.0.1",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",

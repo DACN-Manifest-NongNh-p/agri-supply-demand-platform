@@ -10,7 +10,7 @@ import { OriginIcon } from "./trust-labels"
 export function LotPicture({ name, image, className, whole, children }: { name: string; image?: string; className?: string; /** Hiện trọn quả ở giữa khung. */ whole?: boolean; children?: ReactNode }) {
   const crop = cropOf(name)
   return (
-    <div className={`relative overflow-hidden ${className ?? ""}`} style={cropTint(crop, 34)}>
+    <div className={`relative overflow-hidden ${className ?? ""}`} style={cropTint(crop, 24)}>
       {image ? <img src={image} alt={`Ảnh hàng: ${name}`} className="size-full object-cover" /> : <CropArt crop={crop} className={whole ? "absolute inset-0 m-auto h-4/5 w-4/5" : "absolute -right-3 -bottom-6 h-[125%] w-auto"} />}
       {children}
     </div>
@@ -20,10 +20,10 @@ export function LotPicture({ name, image, className, whole, children }: { name: 
 /** Thẻ hàng trên chợ: đủ mọi điều kiện cần để quyết định, và nút thao tác ở chân thẻ. */
 export function LotCard({ lot, today, actions }: { lot: Lot; today: string; actions: ReactNode }) {
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl bg-card shadow-sm ring-1 ring-border">
+    <article className="flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
       <LotPicture name={lot.product} className="flex h-24 flex-col justify-between p-4 pr-28">
-        <span className="w-fit rounded-md bg-card px-2 py-0.5 text-sm font-medium">{lot.grade}</span>
-        <p className="font-heading text-2xl leading-none font-bold whitespace-nowrap">{formatNumber(lot.price)} <span className="text-sm font-medium">₫/kg</span></p>
+        <span className="w-fit rounded-full bg-card/80 px-2.5 py-0.5 text-xs font-semibold text-foreground">{lot.grade}</span>
+        <p className="font-heading text-3xl leading-none whitespace-nowrap">{formatNumber(lot.price)} <span className="font-sans text-sm font-semibold">₫/kg</span></p>
       </LotPicture>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>

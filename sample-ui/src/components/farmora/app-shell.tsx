@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Sprig } from "@/components/farmora/crop-art"
 import { ChatDock, MessagesButton, MessengerProvider } from "@/components/farmora/messenger"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
@@ -106,11 +107,11 @@ export function AppShell() {
         <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-6 px-4 md:max-lg:gap-2">
           <Link to={`/mau/${area}`} className="flex items-center gap-2 text-lg font-semibold">
             <img src={logo} alt="" className="size-8" />
-            <span className="font-heading">Farmora</span>
+            <span className="font-bold">Farmora</span>
           </Link>
-          <nav aria-label="Menu chính" className="flex flex-1 self-stretch max-md:hidden">
+          <nav aria-label="Menu chính" className="flex flex-1 items-center gap-1 max-md:hidden">
             {role.items.map((item) => (
-              <NavLink key={item.label} to={link(item)} end={!item.path} className={({ isActive }) => cn("flex items-center gap-2 border-y-2 border-transparent px-3.5 font-medium whitespace-nowrap md:max-lg:gap-1.5 md:max-lg:px-2.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-inset", isActive && "border-b-primary text-foreground")}>
+              <NavLink key={item.label} to={link(item)} end={!item.path} className={({ isActive }) => cn("flex h-control items-center gap-2 rounded-full px-3.5 font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none md:max-lg:gap-1.5 md:max-lg:px-2.5", isActive && "bg-accent font-semibold text-foreground")}>
                 <item.icon aria-hidden className="size-4.5 shrink-0" />
                 {item.label}
               </NavLink>
@@ -130,7 +131,7 @@ export function AppShell() {
       <nav aria-label="Menu chính" className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         {role.items.map((item) => (
           <NavLink key={item.label} to={link(item)} end={!item.path} className={({ isActive }) => cn("flex flex-1 flex-col items-center gap-1 px-1 py-2 text-xs font-medium text-muted-foreground", isActive && "font-semibold text-foreground")}>
-            <span className={cn("rounded-lg px-4 py-1", isActiveOf(link(item), !item.path) && "bg-secondary text-secondary-foreground")}>
+            <span className={cn("rounded-full px-4 py-1", isActiveOf(link(item), !item.path) && "bg-lime text-lime-foreground")}>
               <item.icon className="size-6" />
             </span>
             {item.short ?? item.label}
@@ -146,13 +147,14 @@ export function AppShell() {
 /** Chân trang, cùng bố cục với trang chủ. Trên điện thoại chừa chỗ cho menu dưới. */
 export function Footer({ area, links }: { area: string; links: [label: string, to: string][] }) {
   return (
-    <footer className="band pt-10 pb-36 md:pt-12 md:pb-6 md:max-[88rem]:pr-16">
-      <div className="mx-auto max-w-[78rem] px-4">
+    <footer className="soft relative overflow-hidden border-t pt-10 pb-36 md:pt-12 md:pb-6">
+      <Sprig className="absolute -bottom-10 left-[38%] size-60 text-primary/5 max-md:hidden" />
+      <div className="relative mx-auto max-w-[78rem] px-4 md:max-[86rem]:pr-20">
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:gap-16">
           <div className="max-w-sm">
             <Link to={`/mau/${area}`} className="inline-flex items-center gap-2 text-lg font-semibold">
               <img src={logo} alt="" className="size-8" />
-              <span className="font-heading">Farmora</span>
+              <span className="font-bold">Farmora</span>
             </Link>
             <p className="mt-3 text-muted-foreground">Chợ nông sản nơi người mua và người bán đã xác minh giao dịch nguồn hàng thật và xác nhận từng đơn.</p>
           </div>
@@ -226,11 +228,11 @@ export function UserMenu({ name, org, initials, area }: { name: string; org: str
   const [lang, setLang] = useState("vi")
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-lg p-1 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60" aria-label={`Tài khoản ${name}`}>
+      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-1 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60" aria-label={`Tài khoản ${name}`}>
         <Avatar className="size-8">
           <AvatarFallback className="bg-secondary text-sm font-semibold text-secondary-foreground">{initials}</AvatarFallback>
         </Avatar>
-        <span className="leading-tight max-lg:hidden"><span className="block text-sm font-medium">{org}</span><span className="block text-xs text-muted-foreground">{name}</span></span>
+        <span className="max-lg:hidden"><span className="block text-sm font-medium">{org}</span><span className="block text-xs text-muted-foreground">{name}</span></span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <div className="px-2 py-2">

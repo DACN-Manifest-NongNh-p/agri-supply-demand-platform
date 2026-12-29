@@ -4,8 +4,14 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 
 type Crumb = { label: string; to: string }
 
+/** Tiêu đề hai màu: phần nhấn nằm ở cuối câu và nói điều cần nhớ nhất. */
+export function TwoTone({ text, accent }: { text: string; accent?: string }) {
+  if (!accent || !text.endsWith(accent)) return text
+  return <>{text.slice(0, -accent.length)}<span className="text-title-accent">{accent}</span></>
+}
+
 /** Đầu trang dùng chung: đường dẫn, tiêu đề, trạng thái, một câu mô tả và tối đa một nút chính. */
-export function PageHeader({ title, description, badge, actions, crumbs }: { title: string; description?: ReactNode; badge?: ReactNode; actions?: ReactNode; crumbs?: Crumb[] }) {
+export function PageHeader({ title, accent, description, badge, actions, crumbs }: { title: string; /** Phần cuối tiêu đề, hiện bằng màu xanh lá. */ accent?: string; description?: ReactNode; badge?: ReactNode; actions?: ReactNode; crumbs?: Crumb[] }) {
   return (
     <header className="mb-5 flex flex-col gap-2 pt-6">
       {crumbs && (
@@ -30,7 +36,7 @@ export function PageHeader({ title, description, badge, actions, crumbs }: { tit
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-3xl font-bold">{title}</h1>
+            <h1 className="title text-3xl"><TwoTone text={title} accent={accent} /></h1>
             {badge}
           </div>
           {description && <p className="mt-1 max-w-3xl text-muted-foreground">{description}</p>}

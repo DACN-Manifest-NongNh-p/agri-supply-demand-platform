@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 export type Column<Row> = {
@@ -36,15 +35,15 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, bare, rowClass 
     <Table>
       <caption className="sr-only">{caption}</caption>
       <TableHeader>
-        <TableRow className="hover:bg-transparent">
+        <TableRow className="hover:[--row:var(--head)]">
           {columns.map((column) => {
             const active = order?.key === column.key
             const Icon = !active ? ChevronsUpDown : order.down ? ArrowDown : ArrowUp
             const unit = column.unit && <span className="font-normal">({column.unit})</span>
             return (
-              <TableHead key={column.key} className={cn(column.align === "right" && "text-right", bare && "first:pl-4 last:pr-4")} aria-sort={active ? (order.down ? "descending" : "ascending") : undefined}>
+              <TableHead key={column.key} className={cn(column.align === "right" && "text-right")} aria-sort={active ? (order.down ? "descending" : "ascending") : undefined}>
                 {column.sort ? (
-                  <button type="button" className={cn("inline-flex items-center gap-1 rounded-md hover:text-foreground", active && "text-foreground")} onClick={() => setOrder({ key: column.key, down: active ? !order.down : false })}>
+                  <button type="button" className={cn("inline-flex items-center gap-1 rounded-md hover:text-primary", active && "underline underline-offset-4")} onClick={() => setOrder({ key: column.key, down: active ? !order.down : false })}>
                     {column.header} {unit}
                     <Icon className="size-3.5" />
                   </button>
@@ -62,7 +61,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, bare, rowClass 
         {sorted.map((row) => (
           <TableRow key={rowKey(row)} className={cn(rowClass?.(row))}>
             {columns.map((column) => (
-              <TableCell key={column.key} className={cn(column.align === "right" && "text-right", bare && "first:pl-4 last:pr-4", column.mobile === "action" && "max-xl:sticky max-xl:right-0 max-xl:bg-card")}>{column.cell(row)}</TableCell>
+              <TableCell key={column.key} className={cn(column.align === "right" && "text-right", column.mobile === "action" && "sticky right-0")}>{column.cell(row)}</TableCell>
             ))}
           </TableRow>
         ))}
@@ -71,7 +70,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, bare, rowClass 
         <TableFooter>
           <TableRow>
             {columns.map((column, index) => (
-              <TableCell key={column.key} className={cn("font-semibold", column.align === "right" && "text-right", bare && "first:pl-4 last:pr-4")}>{index === 0 ? "Tổng cộng" : column.total?.(rows)}</TableCell>
+              <TableCell key={column.key} className={cn("font-semibold", column.align === "right" && "text-right")}>{index === 0 ? "Tổng cộng" : column.total?.(rows)}</TableCell>
             ))}
           </TableRow>
         </TableFooter>
@@ -91,10 +90,10 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, bare, rowClass 
 
   return (
     <>
-      {bare ? <div className="max-md:hidden">{table}</div> : <Card className="py-0 max-md:hidden">{table}</Card>}
+      {bare ? <div className="max-md:hidden">{table}</div> : <div className="max-md:hidden">{table}</div>}
       <ul className={cn("flex flex-col md:hidden", bare ? "divide-y border-t" : "gap-3")} aria-label={caption}>
         {sorted.map((row) => (
-          <li key={rowKey(row)} className={cn("flex flex-col gap-3 bg-card p-4", !bare && "rounded-xl shadow-sm ring-1 ring-border", rowClass?.(row))}>
+          <li key={rowKey(row)} className={cn("flex flex-col gap-3 p-4", !bare && "rounded-xl bg-secondary", rowClass?.(row))}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">{slot(row, "title")}</div>
               <div className="shrink-0">{slot(row, "corner")}</div>
@@ -104,7 +103,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, bare, rowClass 
           </li>
         ))}
         {totals.length > 0 && (
-          <li className={cn("bg-muted p-4 font-semibold", !bare && "rounded-xl")}>
+          <li className={cn("bg-accent p-4 font-semibold", !bare && "rounded-xl")}>
             <p className="mb-2">Tổng cộng</p>
             {lines(totals.map((column) => [column, column.total!(rows)]))}
           </li>

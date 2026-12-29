@@ -40,7 +40,7 @@ const schedule = (lots: Lot[]): ScheduleRow[] => lots.map((lot) => ({ id: lot.co
 /** Lô phù hợp nhất với một yêu cầu, và từng điều kiện khớp hay lệch. */
 function fit(demand: Demand): { lot?: Lot; terms: Term[]; result: string; tone: "success" | "warning" | "neutral" } {
   const lot = MY_LOTS.filter((item) => item.product === demand.product && left(item) > 0).sort((a, b) => Number(b.grade === demand.grade) - Number(a.grade === demand.grade) || left(b) - left(a))[0]
-  if (!lot) return { terms: [], result: "Bạn chưa có hàng này", tone: "neutral" }
+  if (!lot) return { terms: [], result: "Chưa có hàng này", tone: "neutral" }
   const short = demand.kg - left(lot)
   const terms: Term[] = [
     { label: "Phẩm cấp", need: demand.grade, have: lot.grade, ok: lot.grade === demand.grade, note: "Khác phẩm cấp" },
@@ -64,6 +64,7 @@ export function SupplierHome() {
     <>
       <Hero
         title="Chào anh Hòa, GreenBasket đang tìm 2.000 kg xoài"
+        accent="2.000 kg xoài"
         lead={`Bạn có đủ hàng và đúng giá. Yêu cầu đóng lúc ${formatDateTime(best.closes)}.`}
         photo={harvest}
         position="60% 30%"
@@ -100,7 +101,7 @@ export function SupplierHome() {
             />
           </SectionCard>
           <div className="flex flex-col gap-4">
-            <SectionCard title="Chuyến hàng đang đi" description={`${at(1)[0].code}, ${formatKg(at(1)[0].kg)} ${at(1)[0].product}`}>
+            <SectionCard tone="soft" title="Chuyến hàng đang đi" description={`${at(1)[0].code}, ${formatKg(at(1)[0].kg)} ${at(1)[0].product}`}>
               <Route from="Đồng Tháp" to="TP. Hồ Chí Minh" percent={64} />
               <div className="mt-3"><DetailList columns={1} items={[["Dự kiến tới", "16:30 hôm nay"], ["Người nhận", at(1)[0].buyer]]} /></div>
               <Button asChild variant="outline" size="sm" className="mt-3"><Link to="/mau/supplier/orders/DH-1045">Mở đơn</Link></Button>
@@ -145,7 +146,7 @@ export function SupplierLots() {
   const { rows, bar } = useFilters(MY_LOTS, (lot) => `${lot.product} ${lot.code}`, LOT_FILTERS)
   return (
     <>
-      <PageHeader title="Nguồn hàng" description="Hàng bạn đăng bán, khối lượng đã có đơn đặt và khối lượng còn bán được." actions={<Button asChild><Link to="/mau/supplier/lots/new"><Plus /> Đăng nguồn hàng</Link></Button>} />
+      <PageHeader title="Nguồn hàng" accent="hàng" description="Hàng bạn đăng bán, khối lượng đã có đơn đặt và khối lượng còn bán được." actions={<Button asChild><Link to="/mau/supplier/lots/new"><Plus /> Đăng nguồn hàng</Link></Button>} />
       <FilterBar {...bar} placeholder="Tên hoặc mã nguồn hàng" noun="nguồn hàng" />
       {rows.length ? (
         <Tabs defaultValue="list">
@@ -185,7 +186,7 @@ export function SupplierDemands() {
   ]
   return (
     <>
-      <PageHeader title="Yêu cầu mua" description="Người mua đăng nhu cầu, bạn gửi báo giá. Mỗi yêu cầu đã được đối chiếu với nguồn hàng của bạn." />
+      <PageHeader title="Yêu cầu mua" accent="mua" description="Người mua đăng nhu cầu, bạn gửi báo giá. Mỗi yêu cầu đã được đối chiếu với nguồn hàng của bạn." />
       <FilterBar {...bar} placeholder="Nông sản, người mua hoặc mã" noun="yêu cầu" />
       {rows.length ? <DataTable caption="Yêu cầu mua" columns={columns} rows={rows} rowKey={(row) => row.code} /> : <EmptyState title="Không có yêu cầu phù hợp" description="Thử từ khóa khác hoặc bỏ bớt bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
     </>
@@ -270,7 +271,7 @@ export function LotForm() {
         navigate("/mau/supplier/lots")
       }}
     >
-      <PageHeader title="Đăng nguồn hàng" description="Sau khi đăng, người mua đặt trực tiếp hoặc bạn dùng nguồn hàng này để báo giá cho các yêu cầu mua." crumbs={[{ label: "Nguồn hàng", to: "/mau/supplier/lots" }]} />
+      <PageHeader title="Đăng nguồn hàng" accent="nguồn hàng" description="Sau khi đăng, người mua đặt trực tiếp hoặc bạn dùng nguồn hàng này để báo giá cho các yêu cầu mua." crumbs={[{ label: "Nguồn hàng", to: "/mau/supplier/lots" }]} />
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           {checked && count > 0 && <Notice tone="danger" title={`Còn ${count} thông tin cần sửa`}>Xem các ô có dòng chữ đỏ bên dưới.</Notice>}
@@ -316,7 +317,7 @@ export function LotForm() {
             </FormField>
           </FormSection>
         </div>
-        <SectionCard title="Tóm tắt tin bán" description="Người mua sẽ thấy đúng những thông tin này." className="lg:sticky lg:top-20">
+        <SectionCard tone="soft" title="Tóm tắt tin bán" description="Người mua sẽ thấy đúng những thông tin này." className="lg:sticky lg:top-20">
           <div className="flex flex-col gap-4">
             <LotPicture name={label ?? ""} image={preview} className="h-28 rounded-lg" />
             <DetailList columns={1} items={[
@@ -348,7 +349,7 @@ export function SupplierLotDetail() {
   const orders = ordersOf("supplier").filter((order) => order.product === lot.product && order.price === lot.price)
   return (
     <>
-      <PageHeader title={lot.product} badge={<StatusIcon group="lot" code={lot.status} />} description={`Mã ${lot.code}, ${lot.grade}. ${deliveryText(lot.from, lot.to, TODAY).text}.`} crumbs={[{ label: "Nguồn hàng", to: "/mau/supplier/lots" }]} actions={<Button variant="outline" onClick={() => toast.warning("Đã tạm ngừng bán")}>Tạm ngừng bán</Button>} />
+      <PageHeader title={lot.product} accent={lot.product.replace(/^\S+ /, "")} badge={<StatusIcon group="lot" code={lot.status} />} description={`Mã ${lot.code}, ${lot.grade}. ${deliveryText(lot.from, lot.to, TODAY).text}.`} crumbs={[{ label: "Nguồn hàng", to: "/mau/supplier/lots" }]} actions={<Button variant="outline" onClick={() => toast.warning("Đã tạm ngừng bán")}>Tạm ngừng bán</Button>} />
       <div className="flex flex-col gap-4">
         <div className="grid items-start gap-4 lg:grid-cols-3">
           <SectionCard title="Điều kiện chào bán" className="lg:col-span-2">
@@ -394,7 +395,7 @@ export function VerificationForm() {
   if (sent)
     return (
       <>
-        <PageHeader title="Hồ sơ xác minh" badge={<StatusBadge group="verification" code="SUBMITTED" />} />
+        <PageHeader title="Hồ sơ xác minh" accent="xác minh" badge={<StatusBadge group="verification" code="SUBMITTED" />} />
         <EmptyState title="Đã gửi hồ sơ" description="Điều phối viên đang kiểm tra. Bạn sẽ nhận thông báo khi có kết quả và vẫn xem được chợ trong lúc chờ." action={<Button variant="outline" onClick={() => setSent(false)}>Xem lại hồ sơ</Button>} />
       </>
     )
@@ -410,7 +411,7 @@ export function VerificationForm() {
         requestAnimationFrame(() => document.querySelector<HTMLElement>("main [aria-invalid=true]")?.focus())
       }}
     >
-      <PageHeader title="Xác minh để bán hàng" badge={<StatusBadge group="verification" code="NOT_SUBMITTED" />} description="Gửi một lần. Chuẩn bị sẵn CCCD; giấy tờ đất có thể bổ sung sau." />
+      <PageHeader title="Xác minh để bán hàng" accent="bán hàng" badge={<StatusBadge group="verification" code="NOT_SUBMITTED" />} description="Gửi một lần. Chuẩn bị sẵn CCCD; giấy tờ đất có thể bổ sung sau." />
       <div className="flex flex-col gap-4">
         {checked && count > 0 && <Notice tone="danger" title={`Còn ${count} thông tin cần sửa`}>Xem các ô có dòng chữ đỏ bên dưới.</Notice>}
         <FormSection title="Danh tính người bán" description="Điều phối viên đối chiếu các ô này với ảnh CCCD.">

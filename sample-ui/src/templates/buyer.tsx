@@ -39,6 +39,7 @@ export function BuyerHome() {
     <>
       <Hero
         title="Chào chị Minh Anh, 3 nhà vườn vừa báo giá xoài"
+        accent="3 nhà vườn vừa báo giá xoài"
         lead={`Báo giá thấp nhất ${formatPrice(35000)}. Chọn trước 17:00 hôm nay để kịp giao ngày 04/01.`}
         photo={transport}
         position="50% 45%"
@@ -80,7 +81,7 @@ export function BuyerHome() {
             </ul>
             <Button asChild className="mt-4"><Link to="/mau/buyer/demands">So sánh và chọn</Link></Button>
           </SectionCard>
-          <SectionCard title="Chuyến hàng đang tới" description="DH-1040, 600 kg Bưởi da xanh">
+          <SectionCard tone="soft" title="Chuyến hàng đang tới" description="DH-1040, 600 kg Bưởi da xanh">
             <Route from="Bến Tre" to="Quận 7" percent={64} />
             <div className="mt-3"><DetailList columns={1} items={[["Dự kiến tới", "09:00, 29/12"], ["Người bán", "HTX Bưởi Mỹ Thạnh"], ["Phải trả", formatMoney(25200000)]]} /></div>
             <Button asChild variant="outline" size="sm" className="mt-3"><Link to="/mau/buyer/orders/DH-1040">Mở đơn</Link></Button>
@@ -131,7 +132,7 @@ function OrderPanel({ lot, onSent }: { lot: Lot; onSent?: () => void }) {
   const total = formatMoney((kg ?? 0) * lot.price)
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-heading text-3xl font-bold">{formatPrice(lot.price)}</p>
+      <p className="font-heading text-3xl">{formatPrice(lot.price)}</p>
       <QuantityMeter sold={lot.sold} total={lot.total} />
       <FormField label="Khối lượng muốn mua" hint={`Từ ${formatKg(lot.min)} đến ${formatKg(left(lot))}.`} error={error}>{(control) => <NumberInput {...control} unit="kg" value={kg} onChange={setKg} />}</FormField>
       <DetailList columns={1} items={[["Tạm tính", total]]} />
@@ -156,7 +157,7 @@ export function Market() {
   const { rows, bar } = useFilters(ON_SALE, (lot) => `${lot.product} ${lot.seller} ${lot.code}`, MARKET_FILTERS)
   return (
     <>
-      <PageHeader title="Chợ nông sản" description="Hàng đang bán từ người bán đã xác minh danh tính. Đặt trực tiếp theo giá niêm yết." actions={<Button asChild variant="outline"><Link to="/mau/buyer/demands/new">Không thấy hàng? Tạo yêu cầu mua</Link></Button>} />
+      <PageHeader title="Chợ nông sản" accent="nông sản" description="Hàng đang bán từ người bán đã xác minh danh tính. Đặt trực tiếp theo giá niêm yết." actions={<Button asChild variant="outline"><Link to="/mau/buyer/demands/new">Không thấy hàng? Tạo yêu cầu mua</Link></Button>} />
       <FilterBar {...bar} placeholder="Nông sản, người bán hoặc mã" noun="nguồn hàng" />
       {rows.length ? (
         <Tabs defaultValue="cards">
@@ -176,7 +177,7 @@ export function LotDetail() {
   const lot = LOTS[0]
   return (
     <>
-      <PageHeader title={lot.product} badge={<StatusIcon group="lot" code={lot.status} />} description={`Mã ${lot.code}, ${lot.grade}. ${deliveryText(lot.from, lot.to, TODAY).text}.`} crumbs={[{ label: "Chợ nông sản", to: "/mau/buyer/market" }]} />
+      <PageHeader title={lot.product} accent={lot.product.replace(/^\S+ /, "")} badge={<StatusIcon group="lot" code={lot.status} />} description={`Mã ${lot.code}, ${lot.grade}. ${deliveryText(lot.from, lot.to, TODAY).text}.`} crumbs={[{ label: "Chợ nông sản", to: "/mau/buyer/market" }]} />
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           <SectionCard title="Điều kiện chào bán">
@@ -192,7 +193,7 @@ export function LotDetail() {
             <ol className="flex list-decimal flex-col gap-1 pl-5">{AFTER_ORDER.map((step) => <li key={step}>{step}</li>)}</ol>
           </SectionCard>
         </div>
-        <SectionCard title="Đặt mua" className="lg:sticky lg:top-20">
+        <SectionCard tone="leaf" title="Đặt mua" className="lg:sticky lg:top-20">
           <OrderPanel lot={lot} />
         </SectionCard>
       </div>
@@ -231,12 +232,13 @@ export function DemandDetail() {
     <>
       <PageHeader
         title={`Yêu cầu mua ${DEMAND.code}`}
+        accent={DEMAND.code}
         badge={<><StatusBadge group="demand" code={winner ? "AWARDED" : "OPEN"} />{!winner && <Countdown until={TODAY_END} />}</>}
         description={`${formatKg(DEMAND.kg)} ${DEMAND.product}. Nhận báo giá tới ${formatDateTime(DEMAND.closes)}.`}
         actions={!winner && <ReasonDialog trigger={<Button variant="outline">Dừng yêu cầu</Button>} title="Dừng yêu cầu mua này?" description="Mọi báo giá đang chờ sẽ đóng và không mở lại được." confirmLabel="Dừng yêu cầu" danger reader="Người bán đã báo giá" onConfirm={() => toast.warning("Đã dừng yêu cầu mua")} />}
       />
       <div className="flex flex-col gap-4">
-        <SectionCard title="Điều kiện bạn đưa ra">
+        <SectionCard tone="soft" title="Điều kiện bạn đưa ra">
           <DetailList columns={4} items={[["Phẩm cấp", DEMAND.grade], ["Khối lượng", formatKg(DEMAND.kg)], ["Giá tối đa", formatPrice(DEMAND.max)], ["Ngân sách tối đa", formatMoney(DEMAND.max * DEMAND.kg)], ["Cần giao trước", formatDate(DEMAND.by)], ["Nơi nhận", DEMAND.place]]} />
         </SectionCard>
         <SectionCard flush title={`Báo giá nhận được (${PROPOSALS.length})`} description="Dòng chữ nhỏ cho biết báo giá lệch bao nhiêu so với điều kiện của bạn. Bấm tên cột để sắp xếp.">

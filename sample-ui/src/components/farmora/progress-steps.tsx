@@ -20,9 +20,9 @@ export function Steps({ steps, current, label }: { steps: Step[]; current: numbe
             {!last && <span aria-hidden className={cn("absolute top-3.5 right-0 left-7 -translate-y-1/2 border-t-2 max-md:hidden", done ? "border-primary" : "border-border")} />}
             <span
               className={cn(
-                "relative z-10 grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold",
+                "relative z-10 grid size-7 shrink-0 place-items-center rounded-full font-heading text-sm",
                 done && "bg-primary text-primary-foreground",
-                active && "border-2 border-primary bg-card text-primary",
+                active && "bg-mango text-mango-foreground",
                 !done && !active && "border-2 border-input bg-card text-muted-foreground"
               )}
             >

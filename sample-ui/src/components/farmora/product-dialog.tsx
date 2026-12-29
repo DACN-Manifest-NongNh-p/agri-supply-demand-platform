@@ -27,17 +27,17 @@ export function ProductDialog({ lot, today, trigger, order, open, onOpenChange }
       >
         <header className="border-b py-3 pr-14 pl-5">
           <div className="flex items-center gap-2.5">
-            <DialogTitle className="font-heading text-2xl font-bold">{lot.product}</DialogTitle>
+            <DialogTitle className="title text-2xl font-normal">{lot.product}</DialogTitle>
             <StatusIcon group="lot" code={lot.status} />
           </div>
           <DialogDescription>Mã {lot.code}</DialogDescription>
         </header>
-        <div className="grid min-h-0 items-start gap-5 overflow-y-auto p-5 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] xl:grid-cols-[22rem_minmax(0,1fr)_19rem]">
+        <div className="grid min-h-0 items-start gap-5 overflow-y-auto p-5 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] xl:grid-cols-[20rem_minmax(0,1fr)_19rem]">
           <PhotoGallery name={lot.product} photos={lot.photos} className="min-w-0 md:row-span-2" />
-          <section aria-label="Đặt mua" className="rounded-lg border bg-muted/50 p-4 xl:col-start-3">{order}</section>
-          <section aria-label="Người bán" className="flex flex-col gap-3 rounded-lg border p-4 xl:col-start-3">
+          <section aria-label="Đặt mua" className="leaf rounded-xl p-4 xl:col-start-3">{order}</section>
+          <section aria-label="Người bán" className="flex flex-col gap-3 rounded-xl border p-4 xl:col-start-3">
             <div className="flex items-center gap-3">
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary"><Store className="size-5" /></span>
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-primary"><Store className="size-5" /></span>
               <div className="min-w-0">
                 <p className="text-sm text-muted-foreground">Người bán</p>
                 <p className="flex items-center gap-2 font-semibold">{lot.seller} <IdentityIcon /></p>
@@ -47,7 +47,7 @@ export function ProductDialog({ lot, today, trigger, order, open, onOpenChange }
           </section>
           <div className="flex flex-col gap-5 md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-span-2 xl:row-start-1">
             <Block title="Điều kiện chào bán">
-              <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 <Fact icon={Award} label="Phẩm cấp">{lot.grade}</Fact>
                 <Fact icon={Package} label="Đóng gói">Thùng 10 kg</Fact>
                 <Fact icon={CalendarDays} label="Giao trong khoảng">{formatDay(lot.from)} – {formatDate(lot.to)}</Fact>
@@ -70,7 +70,7 @@ export const AFTER_ORDER = ["Người bán xác nhận trong 24 giờ thì đơn
 
 function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 bg-popover p-3">
+    <div className="flex items-center gap-2.5 rounded-lg bg-muted px-2.5 py-3">
       <Icon aria-hidden className="size-5 shrink-0 text-primary" />
       <div>
         <dt className="text-sm text-muted-foreground">{label}</dt>

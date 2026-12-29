@@ -55,7 +55,7 @@ export function OrderList() {
   const { rows, bar } = useFilters(orders, (row) => `${row.code} ${row.product} ${row.buyer} ${row.seller}`, filters)
   return (
     <>
-      <PageHeader title="Đơn hàng" description="Mỗi đơn cho biết đang ở mốc nào, tới lượt ai và hạn ngày nào." />
+      <PageHeader title="Đơn hàng" accent="hàng" description="Mỗi đơn cho biết đang ở mốc nào, tới lượt ai và hạn ngày nào." />
       <FilterBar {...bar} placeholder="Mã đơn, nông sản hoặc đối tác" noun="đơn hàng" />
       {rows.length ? <DataTable caption="Đơn hàng" columns={orderColumns(area)} rows={rows} rowKey={(row) => row.code} /> : <EmptyState title="Không có đơn phù hợp" description="Thử từ khóa khác hoặc bỏ bớt bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
     </>
@@ -97,7 +97,7 @@ function OrderView({ order, area }: { order: Order; area: string }) {
   ]
   return (
     <>
-      <PageHeader title={`Đơn hàng ${order.code}`} badge={<StatusBadge group="order" code={disputed ? "DISPUTED" : ORDER_CODES[step]} />} description={`${formatKg(order.kg)} ${order.product}, ${order.seller} bán cho ${order.buyer}.`} crumbs={[{ label: "Đơn hàng", to: `/mau/${area}/orders` }]} />
+      <PageHeader title={`Đơn hàng ${order.code}`} accent={order.code} badge={<StatusBadge group="order" code={disputed ? "DISPUTED" : ORDER_CODES[step]} />} description={`${formatKg(order.kg)} ${order.product}, ${order.seller} bán cho ${order.buyer}.`} crumbs={[{ label: "Đơn hàng", to: `/mau/${area}/orders` }]} />
       <div className="flex flex-col gap-4">
         <Card className="band ring-0">
           <CardContent className="flex flex-col gap-4">
@@ -128,7 +128,7 @@ function OrderView({ order, area }: { order: Order; area: string }) {
               </div>
             </SectionCard>
           </div>
-          <SectionCard title="Lịch sử thao tác"><History items={history} /></SectionCard>
+          <SectionCard tone="soft" title="Lịch sử thao tác"><History items={history} /></SectionCard>
         </div>
       </div>
     </>

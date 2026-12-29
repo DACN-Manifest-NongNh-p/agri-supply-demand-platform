@@ -227,10 +227,10 @@ export function ChatDock() {
             aria-label={assistant.unread && !talking ? "Trợ lý AI, có câu trả lời mới" : "Trợ lý AI"}
             aria-expanded={talking}
             onClick={() => (talking ? close(AI) : open(AI))}
-            className="relative grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-card outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring"
+            className="relative grid size-12 place-items-center rounded-full bg-lime text-lime-foreground shadow-md ring-2 ring-card outline-none hover:bg-[color-mix(in_oklab,var(--lime),white_20%)] focus-visible:ring-3 focus-visible:ring-ring"
           >
             {talking ? <X className="size-5" /> : <Bot className="size-6" />}
-            {assistant.unread && !talking && <span className="absolute top-0 right-0 size-3 rounded-full bg-lime ring-2 ring-card" />}
+            {assistant.unread && !talking && <span className="absolute top-0 right-0 size-3 rounded-full bg-mango ring-2 ring-card" />}
           </button>
         </div>
       )}

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource/anton";
+@import "@fontsource-variable/montserrat";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,7 +19,7 @@
   --shadow-*: initial;
   --breakpoint-*: initial;
 
-  /* 7 cỡ chữ cho máy tính. Trên điện thoại, chữ nội dung và nút lớn hơn: xem khối @media bên dưới. */
+  /* 8 cỡ chữ cho máy tính. Trên điện thoại, chữ nội dung và nút lớn hơn: xem khối @media bên dưới. */
   --text-xs: 0.75rem; /* 12px: nhãn trạng thái, đơn vị */
   --text-xs--line-height: 1rem;
   --text-sm: 0.8125rem; /* 13px: chú thích, tiêu đề cột */
@@ -30,28 +30,35 @@
   --text-lg--line-height: 1.375rem;
   --text-2xl: 1.25rem; /* 20px: con số chính của một khối */
   --text-2xl--line-height: 1.625rem;
-  --text-3xl: 1.5rem; /* 24px: tiêu đề trang */
-  --text-3xl--line-height: 1.875rem;
-  --text-4xl: 1.875rem; /* 30px: tiêu đề trong khối rừng */
-  --text-4xl--line-height: 2.25rem;
+  --text-3xl: 1.875rem; /* 30px: tiêu đề trang, chữ hẹp nên không chiếm nhiều chỗ */
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 2.5rem; /* 40px: tiêu đề trong khối rừng */
+  --text-4xl--line-height: 3.25rem;
 
-  /* Bo góc: nút và ô nhập 8px, thẻ và hộp thoại 14px */
+  --text-5xl: 3.5rem; /* 56px: chỉ ở trang đăng nhập */
+  --text-5xl--line-height: 4.5rem;
+
+  /* Montserrat nét mảnh hơn Poppins, nên chữ thường và chữ vừa đậm thêm nửa bậc. */
+  --font-weight-normal: 450;
+  --font-weight-medium: 550;
+
+  /* Bo góc: ô nhập 10px, thẻ và hộp thoại 16px. Nút và nhãn bo tròn hai đầu bằng rounded-full. */
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 14px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
   --radius-4xl: 999px;
 
   /* Đổ bóng: thẻ, menu, hộp thoại */
-  --shadow-sm: 0 1px 2px rgb(20 41 29 / 0.05);
-  --shadow-md: 0 4px 12px -2px rgb(20 41 29 / 0.14);
-  --shadow-lg: 0 12px 32px -8px rgb(20 41 29 / 0.24);
+  --shadow-sm: 0 1px 2px rgb(33 53 26 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(33 53 26 / 0.12);
+  --shadow-lg: 0 12px 32px -8px rgb(33 53 26 / 0.18);
 
   /* 3 mốc màn hình */
   --breakpoint-sm: 40rem; /* 640px */
   --breakpoint-md: 48rem; /* 768px: bảng thay cho thẻ, menu trên thay cho menu dưới */
   --breakpoint-lg: 64rem; /* 1024px: hai cột */
-  --breakpoint-xl: 80rem; /* 1280px: bảng nhiều cột hiện đủ, dưới mức này cột thao tác được ghim */
+  --breakpoint-xl: 80rem; /* 1280px: bảng nhiều cột hiện đủ. Cột thao tác luôn được ghim bên phải */
 
   /* Chiều cao nút và ô nhập: 36px, trong bảng 30px */
   --spacing-control: 2.25rem;
@@ -64,8 +71,8 @@
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-heading: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Montserrat Variable", system-ui, sans-serif;
+  --font-heading: "Anton", "Montserrat Variable", system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -93,9 +100,12 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-lime: var(--lime);
+  --color-rest: var(--rest);
   --color-lime-foreground: var(--lime-foreground);
-  --color-sand: var(--sand);
-  --color-sand-foreground: var(--sand-foreground);
+  --color-bar: var(--bar);
+  --color-title-accent: var(--title-accent);
+  --color-mango: var(--mango);
+  --color-mango-foreground: var(--mango-foreground);
 }
 
 /* Điện thoại và màn hình cảm ứng: chữ 16px, nút 44px để đọc ngoài trời và bấm bằng ngón tay. */
@@ -111,76 +121,96 @@
   }
 }
 
-/* Nền kem, chữ xanh rừng, nhấn xanh chanh (gấp, đang chọn) và vàng cát (có hạn). */
+/*
+ * Các sắc xanh cùng một tông, cách nhau vừa phải. Chỉ nút chính là đậm; nền khối, nhãn, tab, tiêu đề bảng đều nhạt.
+ * Không đặt hai màu mạnh cạnh nhau: nền nhạt đi với chữ đậm cùng tông.
+ */
 :root {
-  --background: #f6f4ea;
-  --foreground: #17261d;
+  --background: #fbfdf5;
+  --foreground: #21351a;
   --card: #ffffff;
-  --card-foreground: #17261d;
+  --card-foreground: #21351a;
   --popover: #ffffff;
-  --popover-foreground: #17261d;
+  --popover-foreground: #21351a;
 
-  --primary: #1f4d33;
+  --primary: #47742c;
   --primary-foreground: #ffffff;
-  --secondary: #e3ecd6;
-  --secondary-foreground: #1f4d33;
-  --muted: #eef0ea;
-  --muted-foreground: #55614f;
-  --accent: #e9f0e5;
-  --accent-foreground: #1f4d33;
-  --lime: #c4e86b;
-  --lime-foreground: #14291d;
-  --sand: #f2e5c3;
-  --sand-foreground: #5a4310;
+  --secondary: #eff5e1;
+  --secondary-foreground: #2c4a1e;
+  --muted: #f5f8ec;
+  --muted-foreground: #56654b;
+  --accent: #e5eed0;
+  --accent-foreground: #21351a;
+  --tint: #e4efc9; /* nền của khối cần làm ngay */
+  --lime: #d5e5ab; /* mục đang mở, việc còn hạn */
+  --lime-foreground: #2c4a1e;
+  --mango: #fbe3ab; /* việc gấp hôm nay, bước đang làm */
+  --mango-foreground: #5c3d05;
+  --bar: #7fa23f; /* phần đã đặt trên thanh khối lượng */
+  --rest: #dde9c0; /* phần còn bán */
+  --title-accent: #6f8f1f; /* phần nhấn của tiêu đề, chữ lớn đạt tương phản 3 : 1 */
 
   /* 4 màu trạng thái: chữ đậm và nền nhạt đi theo cặp */
-  --success: #1c6b3c;
-  --success-soft: #e0f1dd;
-  --warning: #7d4e00;
-  --warning-soft: #fbeccb;
-  --destructive: #b3261e;
-  --destructive-soft: #fce6e1;
-  --info: #1d5a9e;
-  --info-soft: #e3eef8;
+  --success: #2f6a22;
+  --success-soft: #dfeecb;
+  --warning: #7a4a00;
+  --warning-soft: #fdf0cc;
+  --destructive: #b3372c;
+  --destructive-soft: #fbe7e1;
+  --info: #2a5f8c;
+  --info-soft: #e3eff5;
 
-  --border: #e0dfcf;
-  --input: #868c79;
-  --ring: #1f4d33;
-  --radius: 8px;
+  /* Dòng tiêu đề của bảng */
+  --head: #e5eed0;
+  --head-foreground: #2c4a1e;
+
+  --border: #dfe8ca;
+  --input: #8a9a6e;
+  --ring: #7fa23f;
+  --radius: 10px;
   color-scheme: light;
 }
 
 .dark {
-  --background: #0f1712;
-  --foreground: #f0f2e6;
-  --card: #18231c;
-  --card-foreground: #f0f2e6;
-  --popover: #1f2c24;
-  --popover-foreground: #f0f2e6;
+  --background: #111d0c;
+  --foreground: #f0f5e4;
+  --card: #1b2c14;
+  --card-foreground: #f0f5e4;
+  --popover: #22361a;
+  --popover-foreground: #f0f5e4;
 
-  --primary: #c4e86b;
-  --primary-foreground: #14291d;
-  --secondary: #28392d;
-  --secondary-foreground: #dfeecb;
-  --muted: #222e26;
-  --muted-foreground: #a9b5a5;
-  --accent: #28392d;
-  --accent-foreground: #dfeecb;
-  --sand: #3b3219;
-  --sand-foreground: #f2dfa8;
+  --primary: #b3cd7a;
+  --primary-foreground: #1a2c10;
+  --secondary: #263b1d;
+  --secondary-foreground: #e4edcf;
+  --muted: #2a4021;
+  --muted-foreground: #b4c2a4;
+  --accent: #314a25;
+  --accent-foreground: #f0f5e4;
+  --tint: #2c4521;
+  --lime: #42602f;
+  --lime-foreground: #eaf3d3;
+  --mango: #5d4715;
+  --mango-foreground: #fde6b0;
+  --bar: #a5c266;
+  --rest: #42592f;
+  --title-accent: #b3cd7a;
 
-  --success: #8bd79f;
-  --success-soft: #1b3524;
-  --warning: #f2c777;
-  --warning-soft: #3a2d13;
-  --destructive: #f5a199;
-  --destructive-soft: #42211d;
-  --info: #9cc7f2;
-  --info-soft: #1b2e42;
+  --success: #b0d894;
+  --success-soft: #2a4a1f;
+  --warning: #f3cd77;
+  --warning-soft: #44380f;
+  --destructive: #ffb5a9;
+  --destructive-soft: #4c261f;
+  --info: #a9d0ea;
+  --info-soft: #1f3d4c;
 
-  --border: #2f3d33;
-  --input: #78857a;
-  --ring: #c4e86b;
+  --head: #2c4521;
+  --head-foreground: #e4edcf;
+
+  --border: #30472a;
+  --input: #7d9565;
+  --ring: #a5c266;
   color-scheme: dark;
 }
 
@@ -194,37 +224,56 @@ html body[data-scroll-locked] {
 }
 
 /*
- * Khối rừng: thanh menu, khối mở đầu trang tổng quan, tiến độ đơn hàng. Lớp này chỉ đổi giá trị token, nên component bên trong tự đổi màu.
- * Mỗi trang nhiều nhất một khối, ngoài thanh menu và chân trang.
+ * Khối màu: mỗi lớp chỉ đổi giá trị token, nên component bên trong tự đổi màu theo nền.
+ * soft: khối phụ đi kèm. leaf: khối cần người dùng làm ngay, mỗi trang nên có một khối.
+ * band: xanh rừng đậm, chỉ cho phần quan trọng nhất: thanh menu, khối mở đầu, tiến độ đơn hàng, trang đăng nhập.
  */
+.soft {
+  --background: var(--secondary);
+  --muted: var(--card);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+.leaf {
+  --background: var(--tint);
+  --secondary: var(--card);
+  --muted: var(--card);
+  --muted-foreground: color-mix(in oklab, var(--foreground) 78%, var(--tint));
+  --rest: var(--card);
+  --border: color-mix(in oklab, var(--bar) 40%, var(--tint));
+  background-color: var(--background);
+  color: var(--foreground);
+}
 .band {
-  --background: #14291d;
-  --foreground: #f6f7ec;
-  --card: #1f3a2a;
-  --card-foreground: #f6f7ec;
-  --primary: #c4e86b;
-  --primary-foreground: #14291d;
-  --secondary: #2a4a37;
-  --secondary-foreground: #e9f4d3;
-  --muted: #1f3a2a;
-  --muted-foreground: #b9cab6;
-  --accent: #2a4a37;
+  --background: #0b2302;
+  --foreground: #fbfdf5;
+  --card: #1c3a12;
+  --card-foreground: #fbfdf5;
+  --primary: #c3da86;
+  --primary-foreground: #0b2302;
+  --secondary: #24441a;
+  --secondary-foreground: #f0f5e4;
+  --muted: #24441a;
+  --muted-foreground: #ccd9b9;
+  --accent: #2b4e20;
   --accent-foreground: #ffffff;
-  --destructive: #ffb4a8;
-  --border: #355441;
-  --input: #7f9a85;
-  --ring: #c4e86b;
+  --title-accent: #c3da86;
+  --warning: #fbe3ab;
+  --destructive: #ffc9bf;
+  --border: #35592a;
+  --input: #87a068;
+  --ring: #c3da86;
   background-color: var(--background);
   color: var(--foreground);
 }
 
-/* Thanh menu khi đã cuộn khỏi đầu trang: xanh nhạt hơn, hơi trong. Chữ phụ sáng lên để vẫn đủ tương phản. */
+/* Thanh menu khi đã cuộn khỏi đầu trang: nhạt hơn một bậc, hơi trong. */
 .band-scrolled {
-  --background: #3b5743;
-  --secondary: #4d6b56;
-  --accent: #4d6b56;
-  --muted-foreground: #dbe5d5;
-  background-color: rgb(38 70 49 / 0.88);
+  --background: #35592a;
+  --secondary: #4a703d;
+  --accent: #4a703d;
+  --muted-foreground: #e8f0dc;
+  background-color: rgb(43 78 32 / 0.92);
   backdrop-filter: blur(12px);
 }
 
@@ -261,12 +310,22 @@ html [data-sonner-toaster][data-y-position="bottom"] {
     radial-gradient(circle 7px at var(--stub) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
 }
 
+/* Tiêu đề trang: chữ hẹp, in hoa. Chiều cao dòng chừa chỗ cho dấu tiếng Việt trên chữ hoa. */
+@utility title {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
-    @apply font-sans;
+    @apply font-sans font-normal;
+    font-synthesis-weight: none; /* Anton chỉ có một độ đậm, không để trình duyệt tự làm đậm thêm */
     overflow-y: scroll; /* luôn chừa thanh cuộn để trang không xê dịch */
   }
   body {
@@ -274,11 +333,7 @@ html [data-sonner-toaster][data-y-position="bottom"] {
   }
   h1,
   h2 {
-    font-family: var(--font-heading); /* chỉ đẹp từ 20px; tiêu đề khối 16px dùng Inter */
     text-wrap: balance;
-  }
-  h1 {
-    letter-spacing: -0.01em;
   }
   /* Số thẳng cột trong bảng và số liệu */
   table,
