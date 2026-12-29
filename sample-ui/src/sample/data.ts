@@ -2,16 +2,18 @@
 import field from "@/assets/hero-harvest.jpg"
 import packing from "@/assets/card-transport.jpg"
 import type { Option } from "@/components/farmora/form"
+import type { Declared } from "@/lib/units"
 
 export type Photo = { src: string; alt: string }
-export type Lot = {
+export type Lot = Declared & {
   /** Ảnh người bán chụp. */
   photos?: Photo[]
   code: string
   product: string
   grade: string
+  /** ₫/kg. Đơn vị người bán đã khai nằm ở unit và pack. */
   price: number
-  /** Khối lượng đăng bán, và phần đã có đơn đặt. */
+  /** Khối lượng đăng bán, và phần đã có đơn đặt, tính bằng kg. */
   total: number
   sold: number
   /** Đặt tối thiểu mỗi đơn. */
@@ -34,23 +36,23 @@ const FIELD: Photo = { src: field, alt: "Thu hoạch tại vườn" }
 const PACKING: Photo = { src: packing, alt: "Đóng thùng và xếp hàng lên xe" }
 
 export const LOTS: Lot[] = [
-  { code: "SL-0331", photos: [FIELD, PACKING], product: "Xoài Cát Hòa Lộc", grade: "Loại 1", price: 37000, total: 3500, sold: 1000, min: 200, from: "2027-01-04", to: "2027-01-12", seller: SELLER, province: "Đồng Tháp", origin: true, status: "PARTIAL" },
-  { code: "SL-0329", photos: [PACKING, FIELD], product: "Xoài Cát Chu", grade: "Loại 1", price: 28500, total: 2400, sold: 1200, min: 200, from: "2026-12-27", to: "2027-01-06", seller: SELLER, province: "Đồng Tháp", origin: true, status: "PARTIAL" },
+  { code: "SL-0331", photos: [FIELD, PACKING], product: "Xoài Cát Hòa Lộc", grade: "Loại 1", unit: "pack", pack: { name: "Thùng", kg: 10 }, price: 37000, total: 3500, sold: 1000, min: 200, from: "2027-01-04", to: "2027-01-12", seller: SELLER, province: "Đồng Tháp", origin: true, status: "PARTIAL" },
+  { code: "SL-0329", photos: [PACKING, FIELD], product: "Xoài Cát Chu", grade: "Loại 1", unit: "pack", pack: { name: "Sọt", kg: 20 }, price: 28500, total: 2400, sold: 1200, min: 200, from: "2026-12-27", to: "2027-01-06", seller: SELLER, province: "Đồng Tháp", origin: true, status: "PARTIAL" },
   { code: "SL-0328", product: "Thanh long ruột đỏ", grade: "Loại 1", price: 26000, total: 2600, sold: 0, min: 300, from: "2026-12-27", to: "2027-01-03", seller: "Phạm Văn Lộc", province: "Bình Thuận", origin: false, status: "PUBLISHED" },
-  { code: "SL-0325", photos: [FIELD, PACKING], product: "Bưởi da xanh", grade: "Loại 1", price: 42000, total: 1800, sold: 600, min: 100, from: "2026-12-26", to: "2027-01-05", seller: "HTX Bưởi Mỹ Thạnh", province: "Bến Tre", origin: true, status: "PARTIAL" },
-  { code: "SL-0322", photos: [PACKING], product: "Bơ 034", grade: "Loại 2", price: 31000, total: 2200, sold: 0, min: 200, from: "2027-01-08", to: "2027-01-20", seller: "Trần Thị Lan", province: "Đắk Lắk", origin: true, status: "PUBLISHED" },
-  { code: "SL-0319", product: "Xoài Đài Loan", grade: "Loại 2", price: 18500, total: 4000, sold: 0, min: 500, from: "2027-01-06", to: "2027-01-15", seller: SELLER, province: "Đồng Tháp", origin: true, status: "DRAFT" },
-  { code: "SL-0310", product: "Xoài Cát Hòa Lộc", grade: "Loại 2", price: 29000, total: 1600, sold: 1600, min: 200, from: "2026-12-24", to: "2026-12-31", seller: SELLER, province: "Đồng Tháp", origin: true, status: "SOLD_OUT" },
+  { code: "SL-0325", photos: [FIELD, PACKING], product: "Bưởi da xanh", grade: "Loại 1", unit: "pack", pack: { name: "Thùng", kg: 20 }, price: 42000, total: 1800, sold: 600, min: 100, from: "2026-12-26", to: "2027-01-05", seller: "HTX Bưởi Mỹ Thạnh", province: "Bến Tre", origin: true, status: "PARTIAL" },
+  { code: "SL-0322", photos: [PACKING], product: "Bơ 034", grade: "Loại 2", unit: "ta", price: 31000, total: 2200, sold: 0, min: 200, from: "2027-01-08", to: "2027-01-20", seller: "Trần Thị Lan", province: "Đắk Lắk", origin: true, status: "PUBLISHED" },
+  { code: "SL-0319", product: "Xoài Đài Loan", grade: "Loại 2", unit: "tan", price: 18500, total: 4000, sold: 0, min: 500, from: "2027-01-06", to: "2027-01-15", seller: SELLER, province: "Đồng Tháp", origin: true, status: "DRAFT" },
+  { code: "SL-0310", product: "Xoài Cát Hòa Lộc", grade: "Loại 2", unit: "pack", pack: { name: "Thùng", kg: 10 }, price: 29000, total: 1600, sold: 1600, min: 200, from: "2026-12-24", to: "2026-12-31", seller: SELLER, province: "Đồng Tháp", origin: true, status: "SOLD_OUT" },
 ]
 export const MY_LOTS = LOTS.filter((lot) => lot.seller === SELLER)
 export const ON_SALE = LOTS.filter((lot) => lot.status === "PUBLISHED" || lot.status === "PARTIAL")
 
-export type Demand = { code: string; buyer: string; product: string; grade: string; kg: number; max: number; closes: string; by: string; place: string }
+export type Demand = Declared & { code: string; buyer: string; product: string; grade: string; kg: number; max: number; closes: string; by: string; place: string }
 export const DEMANDS: Demand[] = [
   { code: "YC-0218", buyer: BUYER, product: "Xoài Cát Hòa Lộc", grade: "Loại 1", kg: 2000, max: 39000, closes: "2026-12-28T17:00:00", by: "2027-01-08", place: "Quận 7, TP. Hồ Chí Minh" },
   { code: "YC-0221", buyer: "Nông sản Thủ Đức", product: "Xoài Cát Chu", grade: "Loại 1", kg: 800, max: 30000, closes: "2026-12-30T17:00:00", by: "2027-01-05", place: "Thủ Đức, TP. Hồ Chí Minh" },
-  { code: "YC-0224", buyer: "Chế biến Miền Tây", product: "Xoài Đài Loan", grade: "Loại 2", kg: 6000, max: 19000, closes: "2027-01-02T17:00:00", by: "2027-01-12", place: "Ninh Kiều, Cần Thơ" },
-  { code: "YC-0226", buyer: "Siêu thị An Phú", product: "Bưởi da xanh", grade: "Loại 1", kg: 1500, max: 44000, closes: "2027-01-03T17:00:00", by: "2027-01-10", place: "Quận 2, TP. Hồ Chí Minh" },
+  { code: "YC-0224", buyer: "Chế biến Miền Tây", product: "Xoài Đài Loan", grade: "Loại 2", unit: "tan", kg: 6000, max: 19000, closes: "2027-01-02T17:00:00", by: "2027-01-12", place: "Ninh Kiều, Cần Thơ" },
+  { code: "YC-0226", buyer: "Siêu thị An Phú", product: "Bưởi da xanh", grade: "Loại 1", unit: "ta", kg: 1500, max: 44000, closes: "2027-01-03T17:00:00", by: "2027-01-10", place: "Quận 2, TP. Hồ Chí Minh" },
 ]
 
 export const PROPOSALS = [
@@ -70,13 +72,13 @@ export const ORDER_NEXT = [
   { who: "supplier", task: "xác nhận đã nhận tiền", action: "Đã nhận đủ tiền", done: "xác nhận đã nhận tiền" },
 ]
 
-export type Order = { code: string; seller: string; buyer: string; product: string; kg: number; price: number; step: number; due: string; disputed?: boolean }
+export type Order = Declared & { code: string; seller: string; buyer: string; product: string; kg: number; price: number; step: number; due: string; disputed?: boolean }
 const ORDERS: Order[] = [
-  { code: "DH-1042", seller: SELLER, buyer: BUYER, product: "Xoài Cát Hòa Lộc", kg: 1000, price: 37000, step: 2, due: "2026-12-30" },
-  { code: "DH-1045", seller: SELLER, buyer: "Siêu thị An Phú", product: "Xoài Cát Chu", kg: 1200, price: 28500, step: 1, due: "2026-12-28" },
-  { code: "DH-1040", seller: "HTX Bưởi Mỹ Thạnh", buyer: BUYER, product: "Bưởi da xanh", kg: 600, price: 42000, step: 1, due: "2026-12-29" },
-  { code: "DH-1038", seller: SELLER, buyer: BUYER, product: "Xoài Cát Hòa Lộc", kg: 700, price: 29000, step: 2, due: "2026-12-26", disputed: true },
-  { code: "DH-1031", seller: SELLER, buyer: BUYER, product: "Xoài Cát Hòa Lộc", kg: 900, price: 29000, step: 4, due: "2026-12-20" },
+  { code: "DH-1042", seller: SELLER, buyer: BUYER, product: "Xoài Cát Hòa Lộc", unit: "pack", pack: { name: "Thùng", kg: 10 }, kg: 1000, price: 37000, step: 2, due: "2026-12-30" },
+  { code: "DH-1045", seller: SELLER, buyer: "Siêu thị An Phú", product: "Xoài Cát Chu", unit: "pack", pack: { name: "Sọt", kg: 20 }, kg: 1200, price: 28500, step: 1, due: "2026-12-28" },
+  { code: "DH-1040", seller: "HTX Bưởi Mỹ Thạnh", buyer: BUYER, product: "Bưởi da xanh", unit: "pack", pack: { name: "Thùng", kg: 20 }, kg: 600, price: 42000, step: 1, due: "2026-12-29" },
+  { code: "DH-1038", seller: SELLER, buyer: BUYER, product: "Xoài Cát Hòa Lộc", unit: "pack", pack: { name: "Thùng", kg: 10 }, kg: 700, price: 29000, step: 2, due: "2026-12-26", disputed: true },
+  { code: "DH-1031", seller: SELLER, buyer: BUYER, product: "Xoài Cát Hòa Lộc", unit: "pack", pack: { name: "Thùng", kg: 10 }, kg: 900, price: 29000, step: 4, due: "2026-12-20" },
 ]
 /** Người bán đang ở bước chờ xác nhận tiền, người mua ở bước chờ chuyển tiền: mỗi vai trò có một việc để thử. */
 export const ordersOf = (area?: string) =>

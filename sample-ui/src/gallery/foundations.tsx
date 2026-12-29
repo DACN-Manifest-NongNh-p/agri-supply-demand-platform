@@ -2,6 +2,8 @@ import { useEffect, useState } from "react"
 import { Banknote, Bell, CalendarDays, ClipboardCheck, Megaphone, MessageSquare, Package, ShieldCheck, ShoppingBasket, Sprout, Truck, Users } from "lucide-react"
 import { Link } from "react-router-dom"
 import { formatDate, formatDateTime, formatKg, formatMoney, formatPrice, type Lang } from "@/lib/format"
+import { priceIn, useUnits, weightBoth, WEIGHTS, type Unit } from "@/lib/units"
+import { UnitSwitch } from "@/components/farmora/unit-switch"
 import { useTheme } from "@/lib/theme"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -149,6 +151,32 @@ export function Icons() {
   )
 }
 
+const CRATE: Unit = { code: "pack", label: "thùng", kg: 10 }
+const TON = WEIGHTS[2]
+
+/** Cùng một giá trị ở ba nơi: lưu, so sánh, cam kết. */
+function UnitExamples() {
+  const units = useUnits()
+  const rows: [string, number, number, Unit][] = [["Thùng 10 kg", 3500, 37000, CRATE], ["Tấn", 4000, 18500, TON]]
+  return (
+    <div className="flex flex-col gap-4">
+      <div><UnitSwitch /></div>
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader><TableRow><TableHead>Người bán khai theo</TableHead><TableHead className="text-right">Giá khai</TableHead><TableHead className="text-right">Trong bảng ({units.unit.price})</TableHead><TableHead className="text-right">Trên đơn hàng</TableHead></TableRow></TableHeader>
+          <TableBody>{rows.map(([name, kg, price, unit]) => (<TableRow key={name}><TableCell className="font-medium">{name}</TableCell><TableCell className="tabular text-right">{priceIn(price, unit)}</TableCell><TableCell className="tabular text-right">{units.number("price", price)}</TableCell><TableCell className="tabular text-right">{weightBoth(kg, unit)}</TableCell></TableRow>))}</TableBody>
+        </Table>
+      </div>
+      <ul className="flex list-disc flex-col gap-1.5 pl-5">
+        <li>Lưu, cộng và sắp xếp luôn theo kg và ₫. Không cộng tấn với thùng.</li>
+        <li>“Thùng”, “sọt”, “bao” chỉ có nghĩa khi đi kèm khối lượng tịnh, vì mỗi người bán đóng một kiểu.</li>
+        <li>Bảng và thẻ hàng dùng đơn vị người xem chọn. Đơn hàng, báo giá và hộp xác nhận luôn ghi kg và ₫, đơn vị gốc nằm trong ngoặc.</li>
+        <li>Ngoại tệ là số tham khảo, luôn đi kèm tỷ giá và ngày. Không dùng để chốt đơn.</li>
+      </ul>
+    </div>
+  )
+}
+
 export function Writing() {
   const [lang, setLang] = useState<Lang>("vi")
   const day = "2026-12-28T08:30:00"
@@ -158,6 +186,9 @@ export function Writing() {
       <Demo title="Số, tiền, ngày" use="Lấy từ lib/format.ts, đổi theo ngôn ngữ." code={`formatMoney(18500000)      // 18.500.000 ₫\nformatPrice(37000)         // 37.000 ₫/kg\nformatKg(2600)             // 2.600 kg\nformatDate("2026-12-28")   // 28/12/2026`}>
         <div className="mb-4 flex gap-2"><Button size="sm" variant={lang === "vi" ? "default" : "outline"} aria-pressed={lang === "vi"} onClick={() => setLang("vi")}>Tiếng Việt</Button><Button size="sm" variant={lang === "en" ? "default" : "outline"} aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</Button></div>
         <dl className="grid gap-4 sm:grid-cols-2">{[["Tổng tiền", formatMoney(18500000, lang)], ["Đơn giá", formatPrice(37000, lang)], ["Khối lượng", formatKg(2600, lang)], ["Ngày", formatDate(day, lang)], ["Ngày giờ", formatDateTime(day, lang)]].map(([label, value]) => (<div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="tabular font-semibold">{value}</dd></div>))}</dl>
+      </Demo>
+      <Demo title="Nhiều đơn vị tính" use="Bấm nút để đổi thử. Mọi bảng và thẻ hàng trong bộ mẫu đổi theo cùng lúc.">
+        <UnitExamples />
       </Demo>
       <Demo title="Từ ngữ thống nhất">
         <Table><TableHeader><TableRow><TableHead>Đang dùng</TableHead><TableHead>Viết lại</TableHead></TableRow></TableHeader><TableBody>{[["Supply lot", "Nguồn hàng"], ["Demand", "Yêu cầu mua"], ["Proposal", "Báo giá"], ["Transaction, term sheet, contract", "Đơn hàng"], ["Production area", "Vườn"], ["Submit for verification", "Gửi hồ sơ"], ["NEEDS_ADDITIONAL_INFORMATION", "Cần bổ sung"]].map(([old, now]) => (<TableRow key={old}><TableCell className="wrap-anywhere whitespace-normal text-muted-foreground">{old}</TableCell><TableCell className="font-medium whitespace-normal">{now}</TableCell></TableRow>))}</TableBody></Table>

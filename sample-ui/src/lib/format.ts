@@ -10,7 +10,7 @@ export const formatMoney = (value: number, lang: Lang = "vi") => `${formatNumber
 /** 37.000 ₫/kg */
 export const formatPrice = (value: number, lang: Lang = "vi") => `${formatMoney(value, lang)}/kg`
 
-/** 2.600 kg. Luôn dùng kg, không đổi qua lại giữa kg và tấn. */
+/** 2.600 kg. Đơn vị gốc của mọi khối lượng; tạ, tấn, thùng và ngoại tệ nằm ở lib/units.ts. */
 export const formatKg = (value: number, lang: Lang = "vi") => `${formatNumber(value, lang)} kg`
 
 /** 28/12/2026 */

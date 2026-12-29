@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import type { DateRange } from "react-day-picker"
 import { Search, SlidersHorizontal, X } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -92,7 +92,7 @@ export function useFilters<Row>(rows: Row[], text: (row: Row) => string, filters
 type Bar = ReturnType<typeof useFilters<unknown>>["bar"]
 
 /** Thanh lọc: ô tìm, các tiêu chí có nhãn, nút mở hộp thoại khi có nhiều tiêu chí, rồi dòng cho biết đang xem gì. */
-export function FilterBar({ placeholder, noun, search, onSearch, values, onValues, onClear, shown, total, filters }: Bar & { placeholder: string; noun: string }) {
+export function FilterBar({ placeholder, noun, search, onSearch, values, onValues, onClear, shown, total, filters, tools }: Bar & { placeholder: string; noun: string; /** Nút cho cả danh sách, ví dụ chọn đơn vị hiển thị. */ tools?: ReactNode }) {
   const many = filters.length > MAX_ON_PAGE
   const change = (key: string, value: string) => onValues({ ...values, [key]: value })
   const active = filters.flatMap((filter) => {
@@ -134,6 +134,7 @@ export function FilterBar({ placeholder, noun, search, onSearch, values, onValue
           <Button key={chip.key} variant="secondary" size="sm" onClick={() => change(chip.key, "")} aria-label={`Bỏ lọc ${chip.label}`}>{chip.label} <X /></Button>
         ))}
         {(active.length > 0 || search) && <Button variant="link" size="sm" className="px-1" onClick={onClear}>Xóa tất cả</Button>}
+        {tools && <div className="ml-auto">{tools}</div>}
       </div>
     </div>
   )

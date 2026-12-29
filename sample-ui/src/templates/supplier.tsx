@@ -4,7 +4,7 @@ import { CalendarRange, List, Plus } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
 import harvest from "@/assets/hero-harvest.jpg"
-import { formatDate, formatDateTime, formatDay, formatKg, formatNumber, formatPrice, formatMoney } from "@/lib/format"
+import { formatDate, formatDateTime, formatDay, formatKg, formatPrice, formatMoney } from "@/lib/format"
 import { STATUS } from "@/lib/status"
 import { deliveryText, dueText } from "@/lib/time"
 import { DEMANDS, MY_LOTS, ordersOf, PRODUCTS, PROVINCES, TODAY, type Demand, type Lot } from "@/sample/data"
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Block, DeliverySchedule, ProcessBar, TermsCompare, WorkList, type ScheduleRow, type Term } from "@/components/farmora/business"
 import { ProductCell } from "@/components/farmora/crop-art"
@@ -22,11 +23,13 @@ import { LotPicture } from "@/components/farmora/lot-card"
 import { MatchPair } from "@/components/farmora/market-match"
 import { Route } from "@/components/farmora/route"
 import { CellPair, DataTable, type Column } from "@/components/farmora/data-table"
+import { UnitSwitch } from "@/components/farmora/unit-switch"
+import { KG, PACK_NAMES, packText, priceBoth, priceIn, switchUnit, toKg, toPrice, unitOf, unitsFor, weightBoth, weightIn, type Measure } from "@/lib/units"
 import { DateRangePicker } from "@/components/farmora/date-picker"
 import { DetailList, EmptyState, Notice, QuantityMeter, SectionCard } from "@/components/farmora/display"
 import { FileUpload } from "@/components/farmora/file-upload"
 import { FilterBar, nextDays, optionsOf, useFilters, type Filter } from "@/components/farmora/filter-bar"
-import { Combobox, FormField, FormSection, NumberInput } from "@/components/farmora/form"
+import { Combobox, FormField, FormSection, NumberInput, UnitInput } from "@/components/farmora/form"
 import { PageHeader } from "@/components/farmora/page-header"
 import { RecordSheet } from "@/components/farmora/record-sheet"
 import { StatusBadge, StatusIcon, ToneBadge } from "@/components/farmora/status-badge"
@@ -127,10 +130,10 @@ export function SupplierHome() {
 const LOT_COLUMNS: Column<Lot>[] = [
   { key: "name", header: "Nguồn hàng", mobile: "title", sort: (lot) => lot.product, cell: (lot) => <ProductCell name={lot.product} sub={`${lot.code}, ${lot.grade}`} /> },
   { key: "status", header: "Trạng thái", mobile: "corner", cell: (lot) => <StatusIcon group="lot" code={lot.status} /> },
-  { key: "price", header: "Đơn giá", unit: "₫/kg", align: "right", sort: (lot) => lot.price, cell: (lot) => formatNumber(lot.price) },
-  { key: "total", header: "Đăng bán", unit: "kg", align: "right", sort: (lot) => lot.total, cell: (lot) => formatNumber(lot.total), total: (rows) => formatNumber(sum(rows, (lot) => lot.total)) },
-  { key: "sold", header: "Đã đặt", unit: "kg", align: "right", sort: (lot) => lot.sold, cell: (lot) => formatNumber(lot.sold), total: (rows) => formatNumber(sum(rows, (lot) => lot.sold)) },
-  { key: "left", header: "Còn lại", unit: "kg", align: "right", sort: left, cell: (lot) => <span className="font-semibold">{formatNumber(left(lot))}</span>, total: (rows) => formatNumber(sum(rows, left)) },
+  { key: "price", header: "Đơn giá", measure: { kind: "price", value: (lot) => lot.price, declared: unitOf } },
+  { key: "total", header: "Đăng bán", measure: { kind: "weight", value: (lot) => lot.total, declared: unitOf, sum: true } },
+  { key: "sold", header: "Đã đặt", measure: { kind: "weight", value: (lot) => lot.sold, sum: true } },
+  { key: "left", header: "Còn lại", measure: { kind: "weight", value: left, sum: true, strong: true } },
   { key: "date", header: "Thời gian giao", sort: (lot) => lot.to, cell: (lot) => { const when = deliveryText(lot.from, lot.to, TODAY); return <CellPair main={`${formatDay(lot.from)} – ${formatDay(lot.to)}`} sub={when.text} tone={when.soon && left(lot) > 0 ? "warning" : undefined} /> } },
   { key: "open", header: "Thao tác", align: "right", mobile: "action", cell: (lot) => <Button asChild variant="outline" size="sm"><Link to={lotLink(lot)} aria-label={`${lot.status === "DRAFT" ? "Viết tiếp" : "Xem"} ${lot.code}`}>{lot.status === "DRAFT" ? "Viết tiếp" : "Xem"}</Link></Button> },
 ]
@@ -147,7 +150,7 @@ export function SupplierLots() {
   return (
     <>
       <PageHeader title="Nguồn hàng" accent="hàng" description="Hàng bạn đăng bán, khối lượng đã có đơn đặt và khối lượng còn bán được." actions={<Button asChild><Link to="/mau/supplier/lots/new"><Plus /> Đăng nguồn hàng</Link></Button>} />
-      <FilterBar {...bar} placeholder="Tên hoặc mã nguồn hàng" noun="nguồn hàng" />
+      <FilterBar {...bar} placeholder="Tên hoặc mã nguồn hàng" noun="nguồn hàng" tools={<UnitSwitch />} />
       {rows.length ? (
         <Tabs defaultValue="list">
           <TabsList>
@@ -177,8 +180,8 @@ export function SupplierDemands() {
   const columns: Column<Demand>[] = [
     { key: "code", header: "Yêu cầu", mobile: "title", sort: (row) => row.product, cell: (row) => <ProductCell name={row.product} sub={`${row.code}, ${row.grade}`} /> },
     { key: "buyer", header: "Người mua", sort: (row) => row.buyer, cell: (row) => <CellPair main={row.buyer} sub={row.place} /> },
-    { key: "kg", header: "Cần mua", unit: "kg", align: "right", sort: (row) => row.kg, cell: (row) => formatNumber(row.kg) },
-    { key: "max", header: "Giá tối đa", unit: "₫/kg", align: "right", sort: (row) => row.max, cell: (row) => formatNumber(row.max) },
+    { key: "kg", header: "Cần mua", measure: { kind: "weight", value: (row) => row.kg, declared: unitOf } },
+    { key: "max", header: "Giá tối đa", measure: { kind: "price", value: (row) => row.max, declared: unitOf } },
     { key: "by", header: "Giao trước", sort: (row) => row.by, cell: (row) => formatDate(row.by) },
     { key: "closes", header: "Hạn báo giá", sort: (row) => row.closes, cell: (row) => { const due = dueText(row.closes, TODAY); return <CellPair main={formatDateTime(row.closes)} sub={due.text} tone={due.text === "Hôm nay" ? "warning" : undefined} /> } },
     { key: "fit", header: "Khả năng đáp ứng", cell: (row) => { const { result, tone } = fit(row); return <ToneBadge tone={tone}>{result}</ToneBadge> } },
@@ -187,7 +190,7 @@ export function SupplierDemands() {
   return (
     <>
       <PageHeader title="Yêu cầu mua" accent="mua" description="Người mua đăng nhu cầu, bạn gửi báo giá. Mỗi yêu cầu đã được đối chiếu với nguồn hàng của bạn." />
-      <FilterBar {...bar} placeholder="Nông sản, người mua hoặc mã" noun="yêu cầu" />
+      <FilterBar {...bar} placeholder="Nông sản, người mua hoặc mã" noun="yêu cầu" tools={<UnitSwitch />} />
       {rows.length ? <DataTable caption="Yêu cầu mua" columns={columns} rows={rows} rowKey={(row) => row.code} /> : <EmptyState title="Không có yêu cầu phù hợp" description="Thử từ khóa khác hoặc bỏ bớt bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
     </>
   )
@@ -195,8 +198,11 @@ export function SupplierDemands() {
 
 function QuoteSheet({ demand, onSent, main }: { demand: Demand; onSent: () => void; /** Nút chính của khối, thay vì nút nhỏ trong bảng. */ main?: boolean }) {
   const { lot, terms, result, tone } = fit(demand)
-  const [kg, setKg] = useState<number | null>(Math.min(demand.kg, left(lot!)))
-  const [price, setPrice] = useState<number | null>(Math.min(lot!.price, demand.max))
+  const units = unitsFor(lot!.pack)
+  const [amount, setAmount] = useState<Measure>({ amount: Math.min(demand.kg, left(lot!)), unit: "kg" })
+  const [asking, setAsking] = useState<Measure>({ amount: Math.min(lot!.price, demand.max), unit: "kg" })
+  const kg = toKg(amount, units)
+  const price = toPrice(asking, units)
   const [open, setOpen] = useState(false)
   const kgError = !kg ? "Nhập khối lượng." : kg > left(lot!) ? `Bạn chỉ còn ${formatKg(left(lot!))}.` : undefined
   const priceError = !price ? "Nhập đơn giá." : price > demand.max ? `Vượt giá tối đa ${formatPrice(demand.max)}.` : undefined
@@ -218,11 +224,11 @@ function QuoteSheet({ demand, onSent, main }: { demand: Demand; onSent: () => vo
       <Block title="Đối chiếu điều kiện"><TermsCompare needLabel="Người mua cần" haveLabel={`Bạn có (${lot!.code})`} terms={terms} /></Block>
       <Block title="Báo giá của bạn">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Khối lượng" hint={`Yêu cầu ${formatKg(demand.kg)}.`} error={kgError}>{(control) => <NumberInput {...control} unit="kg" value={kg} onChange={setKg} />}</FormField>
-          <FormField label="Đơn giá" hint={price ? `Thấp hơn giá tối đa ${formatMoney(demand.max - price)}.` : undefined} error={priceError}>{(control) => <NumberInput {...control} unit="₫/kg" value={price} onChange={setPrice} />}</FormField>
+          <FormField label="Khối lượng" hint={`${amount.unit !== "kg" && kg ? `Bằng ${formatKg(kg)}. ` : ""}Yêu cầu ${formatKg(demand.kg)}.`} error={kgError}>{(control) => <UnitInput {...control} kind="weight" units={units} value={amount} onChange={setAmount} />}</FormField>
+          <FormField label="Đơn giá" hint={price ? `${asking.unit !== "kg" ? `Bằng ${formatPrice(price)}. ` : ""}${price === demand.max ? "Bằng giá tối đa." : `Thấp hơn giá tối đa ${formatPrice(demand.max - price)}.`}` : undefined} error={priceError}>{(control) => <UnitInput {...control} kind="price" units={units} value={asking} onChange={setAsking} />}</FormField>
         </div>
       </Block>
-      <div className="rounded-lg bg-muted p-3"><DetailList columns={1} items={[["Giao tại", demand.place], ["Giao trước", formatDate(demand.by)], ["Tổng giá trị báo giá", kg && price ? formatMoney(kg * price) : "Chưa có"]]} /></div>
+      <div className="rounded-lg bg-muted p-3"><DetailList columns={1} items={[["Giao tại", demand.place], ["Giao trước", formatDate(demand.by)], ["Tổng giá trị báo giá", kg && price ? formatMoney(Math.round(kg * price)) : "Chưa có"]]} /></div>
       <p className="text-sm text-muted-foreground">Người mua chọn báo giá của bạn thì đơn hàng được tạo ngay với đúng các điều kiện này.</p>
     </RecordSheet>
   )
@@ -232,8 +238,23 @@ export function LotForm() {
   const navigate = useNavigate()
   const [product, setProduct] = useState("")
   const [grade, setGrade] = useState("1")
-  const [kg, setKg] = useState<number | null>(null)
-  const [price, setPrice] = useState<number | null>(null)
+  const [packName, setPackName] = useState("none")
+  const [packKg, setPackKg] = useState<number | null>(10)
+  const [amount, setAmount] = useState<Measure>({ amount: null, unit: "kg" })
+  const [asking, setAsking] = useState<Measure>({ amount: null, unit: "kg" })
+  const pack = packName === "none" || !packKg ? undefined : { name: packName, kg: packKg }
+  const units = unitsFor(pack)
+  const kg = toKg(amount, units)
+  const price = toPrice(asking, units)
+  /** Bỏ quy cách đóng gói thì ô đang tính theo thùng phải về lại kg. */
+  const changePack = (name: string, weight: number | null) => {
+    if (name === "none" || !weight) {
+      if (amount.unit === "pack") setAmount(switchUnit(amount, "kg", units, "weight"))
+      if (asking.unit === "pack") setAsking(switchUnit(asking, "kg", units, "price"))
+    }
+    setPackName(name)
+    setPackKg(weight)
+  }
   const [dates, setDates] = useState<DateRange>()
   const [place, setPlace] = useState("")
   const [photo, setPhoto] = useState<File | null>(null)
@@ -241,6 +262,7 @@ export function LotForm() {
   const [checked, setChecked] = useState(false)
   const found: Record<string, string | undefined> = {
     product: product ? undefined : "Chọn loại nông sản.",
+    pack: packName === "none" || packKg ? undefined : "Nhập khối lượng tịnh lớn hơn 0.",
     kg: kg ? undefined : "Nhập khối lượng lớn hơn 0.",
     price: price ? undefined : "Nhập giá lớn hơn 0.",
     dates: dates?.from && dates.to ? undefined : "Chọn ngày bắt đầu và ngày cuối.",
@@ -249,6 +271,7 @@ export function LotForm() {
   }
   const count = Object.values(found).filter(Boolean).length
   const error = (key: string) => (checked ? found[key] : undefined)
+  const declared = ({ unit }: Measure) => units.find((item) => item.code === unit) ?? KG
   const label = PRODUCTS.find((item) => item.value === product)?.label
   const [preview, setPreview] = useState<string>()
   const pickPhoto = (file: File | null) => {
@@ -293,11 +316,24 @@ export function LotForm() {
                 ))}
               </RadioGroup>
             </fieldset>
-            <FormField label="Khối lượng" error={error("kg")}>
-              {(control) => <NumberInput {...control} unit="kg" placeholder="Ví dụ: 2.000" value={kg} onChange={setKg} />}
+            <FormField label="Đóng gói" className={packName === "none" ? "sm:col-span-2" : undefined}>
+              {(control) => (
+                <Select value={packName} onValueChange={(name) => changePack(name, packKg ?? 10)}>
+                  <SelectTrigger {...control} className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="none">{packText()}</SelectItem>{PACK_NAMES.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent>
+                </Select>
+              )}
             </FormField>
-            <FormField label="Giá bán" error={error("price")}>
-              {(control) => <NumberInput {...control} unit="₫/kg" placeholder="Ví dụ: 35.000" value={price} onChange={setPrice} />}
+            {packName !== "none" && (
+              <FormField label={`Mỗi ${packName.toLowerCase()} nặng`} hint="Khối lượng tịnh, không tính bao bì." error={error("pack")}>
+                {(control) => <NumberInput {...control} unit="kg" value={packKg} onChange={(weight) => changePack(packName, weight)} />}
+              </FormField>
+            )}
+            <FormField label="Khối lượng" hint={kg && amount.unit !== "kg" ? `Bằng ${formatKg(kg)}.` : kg && pack ? `Bằng ${weightIn(kg, units.at(-1)!)}.` : undefined} error={error("kg")}>
+              {(control) => <UnitInput {...control} kind="weight" units={units} placeholder="Ví dụ: 2.000" value={amount} onChange={setAmount} />}
+            </FormField>
+            <FormField label="Giá bán" hint={price && asking.unit !== "kg" ? `Bằng ${formatPrice(price)}.` : price && pack ? `Bằng ${priceIn(price, units.at(-1)!)}.` : undefined} error={error("price")}>
+              {(control) => <UnitInput {...control} kind="price" units={units} placeholder="Ví dụ: 35.000" value={asking} onChange={setAsking} />}
             </FormField>
           </FormSection>
           <FormSection title="Điều kiện giao hàng" description="Người mua chỉ đặt được ngày nằm trong khoảng này.">
@@ -323,15 +359,16 @@ export function LotForm() {
             <DetailList columns={1} items={[
               ["Nông sản", label ?? "Chưa chọn"],
               ["Phẩm cấp", `Loại ${grade}`],
-              ["Khối lượng", kg ? formatKg(kg) : "Chưa nhập"],
-              ["Đơn giá", price ? formatPrice(price) : "Chưa nhập"],
+              ["Đóng gói", packText(pack)],
+              ["Khối lượng", kg ? weightBoth(kg, declared(amount)) : "Chưa nhập"],
+              ["Đơn giá", price ? priceBoth(price, declared(asking)) : "Chưa nhập"],
               ["Giao trong khoảng", dates?.from && dates.to ? `${formatDay(dates.from)} – ${formatDay(dates.to)}` : "Chưa chọn"],
               ["Nơi giao", PROVINCES.find((item) => item.value === place)?.label ?? "Chưa chọn"],
               ["Nhãn nguồn gốc", "Đã đối chiếu"],
             ]} />
             <div className="flex items-baseline justify-between gap-3 border-t pt-3">
               <span className="font-medium">Tổng giá trị</span>
-              <span className="tabular text-lg font-semibold">{kg && price ? formatMoney(kg * price) : "Chưa có"}</span>
+              <span className="tabular text-lg font-semibold">{kg && price ? formatMoney(Math.round(kg * price)) : "Chưa có"}</span>
             </div>
             <div className="flex flex-col gap-2">
               <Button type="submit">Đăng bán</Button>
@@ -353,12 +390,12 @@ export function SupplierLotDetail() {
       <div className="flex flex-col gap-4">
         <div className="grid items-start gap-4 lg:grid-cols-3">
           <SectionCard title="Điều kiện chào bán" className="lg:col-span-2">
-            <DetailList items={[["Phẩm cấp", lot.grade], ["Đơn giá", formatPrice(lot.price)], ["Giao trong khoảng", `${formatDate(lot.from)} – ${formatDate(lot.to)}`], ["Nơi giao", lot.province], ["Đặt tối thiểu", formatKg(lot.min)], ["Đóng gói", "Thùng 10 kg"]]} />
+            <DetailList items={[["Phẩm cấp", lot.grade], ["Đơn giá", priceBoth(lot.price, unitOf(lot))], ["Giao trong khoảng", `${formatDate(lot.from)} – ${formatDate(lot.to)}`], ["Nơi giao", lot.province], ["Đặt tối thiểu", weightBoth(lot.min, unitOf(lot))], ["Đóng gói", packText(lot.pack)]]} />
           </SectionCard>
           <SectionCard title="Cân đối khối lượng">
             <div className="flex flex-col gap-3">
               <QuantityMeter sold={lot.sold} total={lot.total} />
-              <DetailList columns={1} items={[["Đăng bán", formatKg(lot.total)], ["Đã có đơn đặt", formatKg(lot.sold)], ["Còn bán được", formatKg(left(lot))]]} />
+              <DetailList columns={1} items={[["Đăng bán", weightBoth(lot.total, unitOf(lot))], ["Đã có đơn đặt", weightBoth(lot.sold, unitOf(lot))], ["Còn bán được", weightBoth(left(lot), unitOf(lot))]]} />
             </div>
           </SectionCard>
         </div>

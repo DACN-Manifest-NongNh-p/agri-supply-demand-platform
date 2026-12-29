@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { Flag } from "lucide-react"
 import { toast } from "sonner"
-import { formatDate, formatDateTime, formatKg, formatMoney, formatNumber, formatPrice } from "@/lib/format"
+import { formatDate, formatDateTime, formatKg, formatMoney } from "@/lib/format"
 import { STATUS } from "@/lib/status"
 import { dueText } from "@/lib/time"
 import { ORDER_CODES, ORDER_NEXT, ORDER_STEPS, ordersOf, TODAY, type Order } from "@/sample/data"
@@ -18,6 +18,8 @@ import { ChatThread } from "@/components/farmora/messenger"
 import { PageHeader } from "@/components/farmora/page-header"
 import { History, Steps, type HistoryItem } from "@/components/farmora/progress-steps"
 import { StatusBadge } from "@/components/farmora/status-badge"
+import { UnitSwitch } from "@/components/farmora/unit-switch"
+import { packText, priceBoth, unitOf, weightBoth } from "@/lib/units"
 
 const codeOf = (order: Order) => (order.disputed ? "DISPUTED" : ORDER_CODES[order.step])
 const SIDE: Record<string, string> = { supplier: "Người bán", buyer: "Người mua" }
@@ -27,8 +29,8 @@ const holder = (order: Order, area: string) => (order.disputed ? "Điều phối
 export const orderColumns = (area: string): Column<Order>[] => [
   { key: "code", header: "Đơn hàng", mobile: "title", sort: (row) => row.code, cell: (row) => <ProductCell name={row.product} sub={row.code} /> },
   { key: "partner", header: area === "supplier" ? "Người mua" : area === "buyer" ? "Người bán" : "Hai bên", cell: (row) => area === "supplier" ? row.buyer : area === "buyer" ? row.seller : <CellPair main={row.seller} sub={`bán cho ${row.buyer}`} /> },
-  { key: "kg", header: "Khối lượng", unit: "kg", align: "right", sort: (row) => row.kg, cell: (row) => formatNumber(row.kg), total: (rows) => formatNumber(rows.reduce((sum, row) => sum + row.kg, 0)) },
-  { key: "money", header: "Thành tiền", unit: "₫", align: "right", sort: (row) => row.kg * row.price, cell: (row) => formatNumber(row.kg * row.price), total: (rows) => formatNumber(rows.reduce((sum, row) => sum + row.kg * row.price, 0)) },
+  { key: "kg", header: "Khối lượng", measure: { kind: "weight", value: (row) => row.kg, declared: unitOf, sum: true } },
+  { key: "money", header: "Thành tiền", measure: { kind: "money", value: (row) => row.kg * row.price, sum: true } },
   { key: "status", header: "Trạng thái", mobile: "corner", cell: (row) => <StatusBadge group="order" code={codeOf(row)} /> },
   { key: "next", header: "Việc tiếp theo", cell: (row) => {
     const due = dueText(row.due, TODAY)
@@ -56,7 +58,7 @@ export function OrderList() {
   return (
     <>
       <PageHeader title="Đơn hàng" accent="hàng" description="Mỗi đơn cho biết đang ở mốc nào, tới lượt ai và hạn ngày nào." />
-      <FilterBar {...bar} placeholder="Mã đơn, nông sản hoặc đối tác" noun="đơn hàng" />
+      <FilterBar {...bar} placeholder="Mã đơn, nông sản hoặc đối tác" noun="đơn hàng" tools={<UnitSwitch />} />
       {rows.length ? <DataTable caption="Đơn hàng" columns={orderColumns(area)} rows={rows} rowKey={(row) => row.code} /> : <EmptyState title="Không có đơn phù hợp" description="Thử từ khóa khác hoặc bỏ bớt bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
     </>
   )
@@ -120,7 +122,7 @@ function OrderView({ order, area }: { order: Order; area: string }) {
         <div className="grid items-start gap-4 lg:grid-cols-3">
           <div className="flex flex-col gap-4 lg:col-span-2">
             <SectionCard title="Điều kiện đã chốt" description="Không đổi được sau khi chốt. Cần thay đổi thì hai bên báo điều phối viên.">
-              <DetailList items={[["Nông sản", order.product], ["Phẩm cấp", "Loại 1"], ["Khối lượng", formatKg(order.kg)], ["Đơn giá", formatPrice(order.price)], ["Tổng tiền", total], ["Thanh toán", "Trong 2 ngày sau khi nhận"], ["Ngày giao", formatDate("2026-12-28")], ["Nơi nhận", "Quận 7, TP. Hồ Chí Minh"]]} />
+              <DetailList items={[["Nông sản", order.product], ["Phẩm cấp", "Loại 1"], ["Khối lượng", weightBoth(order.kg, unitOf(order))], ["Đơn giá", priceBoth(order.price, unitOf(order))], ["Đóng gói", packText(order.pack)], ["Tổng tiền", total], ["Thanh toán", "Trong 2 ngày sau khi nhận"], ["Ngày giao", formatDate("2026-12-28")], ["Nơi nhận", "Quận 7, TP. Hồ Chí Minh"]]} />
             </SectionCard>
             <SectionCard flush title="Trao đổi" description="Tin nhắn được lưu cùng đơn và điều phối viên đọc được khi có sự cố.">
               <div className="border-t">

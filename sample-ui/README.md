@@ -40,7 +40,9 @@ Giao diện có cá tính nhưng không trang trí suông: mỗi hình ảnh man
 | `DutyTable` | Trong đơn này ai phải làm gì, đã làm chưa, căn cứ gì? |
 | `DeliverySchedule` | Nguồn hàng nào giao được ngày nào, còn bao nhiêu? |
 | `useFilters` + `FilterBar` | Đang xem những dòng nào trong tổng số? |
-| `DataTable` | So sánh các dòng: đơn vị ở tiêu đề cột, có dòng tổng |
+| `DataTable` | So sánh các dòng: khung viền mảnh, số căn phải, đơn vị ở tiêu đề cột, dòng tổng, chia trang. Cột số dùng `measure` để tự quy đổi |
+| `UnitSwitch` | Người xem chọn kg, tạ, tấn và ₫, US$, € cho mọi bảng và thẻ hàng |
+| `UnitInput` | Nhập khối lượng hoặc giá theo kg, tạ, tấn hay quy cách đóng gói |
 | `RecordSheet` | Xem và xử lý một dòng mà không rời danh sách |
 
 Xem trang **Khung nghiệp vụ** (`/nghiep-vu`).

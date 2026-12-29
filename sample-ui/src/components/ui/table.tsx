@@ -9,7 +9,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full border-separate border-spacing-x-0 border-spacing-y-1 caption-bottom text-base", className)}
+        className={cn("w-full border-separate border-spacing-0 caption-bottom text-base", className)}
         {...props}
       />
     </div>
@@ -30,7 +30,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("", className)}
+      className={cn("[&_tr:last-child>td]:border-b-0", className)}
       {...props}
     />
   )
@@ -41,7 +41,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "font-medium [&_tr]:[--row:var(--accent)]",
+        "font-semibold [&_td]:border-t [&_td]:border-b-0 [&_tr]:[--row:var(--head)]",
         className
       )}
       {...props}
@@ -54,7 +54,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "[--row:var(--secondary)] hover:[--row:var(--accent)] has-aria-expanded:[--row:var(--accent)] data-[state=selected]:[--row:var(--accent)]",
+        "[--row:var(--card)] hover:[--row:var(--row-hover)] has-aria-expanded:[--row:var(--row-hover)] data-[state=selected]:[--row:var(--row-hover)]",
         className
       )}
       {...props}
@@ -67,7 +67,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-9 bg-(--row) px-2.5 text-left align-middle text-sm font-semibold whitespace-nowrap text-(--head-foreground) first:rounded-l-lg last:rounded-r-lg [&:has([role=checkbox])]:pr-0",
+        "h-10 border-b bg-(--row) px-2.5 text-left align-middle text-sm font-semibold whitespace-nowrap text-(--head-foreground) first:pl-4 last:pr-4 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -80,7 +80,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "bg-(--row) px-2.5 py-2 align-middle whitespace-nowrap transition-colors first:rounded-l-lg last:rounded-r-lg [&:has([role=checkbox])]:pr-0",
+        "border-b bg-(--row) px-2.5 py-2 align-middle whitespace-nowrap first:pl-4 last:pr-4 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

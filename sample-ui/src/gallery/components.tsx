@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Copy, Info, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
-import { formatKg, formatMoney, formatNumber, formatPrice } from "@/lib/format"
+import { formatKg, formatMoney, formatPrice } from "@/lib/format"
 import { STATUS } from "@/lib/status"
 import { LOTS, ORDER_STEPS, PRODUCTS, TODAY, type Lot } from "@/sample/data"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -21,6 +21,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Notifications, UserMenu } from "@/components/farmora/app-shell"
 import { CellPair, DataTable, type Column } from "@/components/farmora/data-table"
+import { UnitSwitch } from "@/components/farmora/unit-switch"
+import { toKg, toPrice, unitOf, unitsFor, type Measure } from "@/lib/units"
 import { DatePicker, DateRangePicker } from "@/components/farmora/date-picker"
 import { ConfirmDialog, ReasonDialog } from "@/components/farmora/dialogs"
 import { BarList, DetailList, EmptyState, ListSkeleton, LoadError, Notice, QuantityMeter, SectionCard } from "@/components/farmora/display"
@@ -29,7 +31,7 @@ import { FilterBar, nextDays, optionsOf, useFilters, type Filter } from "@/compo
 import { ProductDialog } from "@/components/farmora/product-dialog"
 import { RecordSheet } from "@/components/farmora/record-sheet"
 import { Block } from "@/components/farmora/business"
-import { Combobox, FormField, NumberInput } from "@/components/farmora/form"
+import { Combobox, FormField, NumberInput, UnitInput } from "@/components/farmora/form"
 import { ChatDock, MessagesButton, MessengerProvider } from "@/components/farmora/messenger"
 import { MessageThread } from "@/components/farmora/message-thread"
 import { PageHeader } from "@/components/farmora/page-header"
@@ -62,6 +64,24 @@ export function Buttons() {
   )
 }
 
+const CRATE = unitsFor({ name: "Thùng", kg: 10 })
+
+/** Hai ô nhập cùng một mặt hàng đóng thùng 10 kg, và con số hệ thống lưu lại. */
+function UnitDemo() {
+  const [amount, setAmount] = useState<Measure>({ amount: 200, unit: "pack" })
+  const [asking, setAsking] = useState<Measure>({ amount: 370000, unit: "pack" })
+  const [kg, price] = [toKg(amount, CRATE), toPrice(asking, CRATE)]
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <FormField label="Số lượng">{(control) => <UnitInput {...control} kind="weight" units={CRATE} value={amount} onChange={setAmount} />}</FormField>
+        <FormField label="Giá chào">{(control) => <UnitInput {...control} kind="price" units={CRATE} value={asking} onChange={setAsking} />}</FormField>
+      </div>
+      <DetailList columns={4} items={[["Lưu khối lượng", kg ? formatKg(kg) : "Chưa nhập"], ["Lưu giá", price ? formatPrice(price) : "Chưa nhập"], ["Thành tiền", kg && price ? formatMoney(Math.round(kg * price)) : "Chưa có"]]} />
+    </div>
+  )
+}
+
 export function Inputs() {
   const [kg, setKg] = useState<number | null>(2000)
   const [product, setProduct] = useState("")
@@ -81,7 +101,8 @@ export function Inputs() {
           <FormField label="Ghi chú" optional>{(control) => <Textarea {...control} rows={2} />}</FormField>
         </div>
       </Demo>
-      <Demo title="Số có đơn vị" use="Tự thêm dấu chấm hàng nghìn khi gõ." code={`<NumberInput unit="kg" value={kg} onChange={setKg} />`}><div className="max-w-xs"><FormField label="Khối lượng">{(control) => <NumberInput {...control} unit="kg" value={kg} onChange={setKg} />}</FormField></div></Demo>
+      <Demo title="Số có một đơn vị cố định" use="Dùng khi chỉ có một cách đo, ví dụ diện tích vườn. Tự thêm dấu chấm hàng nghìn khi gõ." code={`<NumberInput unit="kg" value={kg} onChange={setKg} />`}><div className="max-w-xs"><FormField label="Khối lượng">{(control) => <NumberInput {...control} unit="kg" value={kg} onChange={setKg} />}</FormField></div></Demo>
+      <Demo title="Số có nhiều đơn vị" use="Khối lượng và giá nhập được theo kg, tạ, tấn hoặc quy cách đóng gói của chính mặt hàng đó. Đổi đơn vị thì con số tự quy đổi, giá trị thật giữ nguyên." code={`const units = unitsFor({ name: "Thùng", kg: 10 })\n<UnitInput kind="weight" units={units} value={amount} onChange={setAmount} />\n<UnitInput kind="price" units={units} value={asking} onChange={setAsking} />\ntoKg(amount, units)     // 2000\ntoPrice(asking, units)  // 37000`}><UnitDemo /></Demo>
       <Demo title="Chọn một" use="2 đến 4 lựa chọn: hiện hết. 5 đến 7: danh sách thả xuống. Nhiều hơn: danh sách có tìm kiếm.">
         <div className="grid gap-6 sm:grid-cols-2">
           <fieldset><legend className="mb-3 font-medium">Bạn muốn</legend><RadioGroup defaultValue="sell"><Label className="py-1 font-normal"><RadioGroupItem value="sell" /> Bán nông sản</Label><Label className="py-1 font-normal"><RadioGroupItem value="buy" /> Mua nông sản</Label></RadioGroup></fieldset>
@@ -114,8 +135,8 @@ export function Navigation() {
 const COLUMNS: Column<Lot>[] = [
   { key: "name", header: "Nguồn hàng", mobile: "title", sort: (lot) => lot.product, cell: (lot) => <CellPair main={lot.product} sub={`${lot.code}, ${lot.grade}`} /> },
   { key: "status", header: "Trạng thái", mobile: "corner", cell: (lot) => <StatusIcon group="lot" code={lot.status} /> },
-  { key: "price", header: "Đơn giá", unit: "₫/kg", align: "right", sort: (lot) => lot.price, cell: (lot) => formatNumber(lot.price) },
-  { key: "left", header: "Còn lại", unit: "kg", align: "right", sort: (lot) => lot.total - lot.sold, cell: (lot) => formatNumber(lot.total - lot.sold), total: (rows) => formatNumber(rows.reduce((sum, lot) => sum + lot.total - lot.sold, 0)) },
+  { key: "price", header: "Đơn giá", measure: { kind: "price", value: (lot) => lot.price, declared: unitOf } },
+  { key: "left", header: "Còn lại", measure: { kind: "weight", value: (lot) => lot.total - lot.sold, sum: true } },
 ]
 const FILTERS: Filter<Lot>[] = [
   { key: "status", label: "Trạng thái", group: "Tình trạng bán", options: (["PUBLISHED", "PARTIAL", "DRAFT"] as const).map((code) => ({ value: code, label: STATUS.lot[code].label, test: (lot: Lot) => lot.status === code })) },
@@ -131,11 +152,11 @@ export function DataDisplay() {
     <>
       <Intro title="Bảng và bộ lọc">Bảng là cách trình bày chính của Farmora, vì người dùng cần so sánh giá, khối lượng và ngày giao trước khi quyết định.</Intro>
       <Demo title="Bộ lọc" plain use="Tối đa 3 tiêu chí thì bày hết trên trang. Từ 4 tiêu chí, trang giữ 2 tiêu chí đầu, nút bộ lọc mở hộp thoại có đủ tiêu chí xếp theo nhóm. Trên điện thoại luôn dùng hộp thoại. Lựa chọn trong hộp thoại chỉ áp dụng khi bấm Lọc. Tiêu chí theo ngày có khoảng chọn nhanh và lịch." code={`const { rows, bar } = useFilters(lots, (lot) => lot.product, [\n  { key: "status", label: "Trạng thái", group: "Tình trạng bán", options: [{ value: "DRAFT", label: "Bản nháp", test: (lot) => lot.status === "DRAFT" }] },\n  { key: "province", label: "Tỉnh", group: "Tình trạng bán", options: optionsOf(lots, (lot) => lot.province) },\n  { key: "ends", label: "Ngày giao cuối", group: "Tình trạng bán", date: (lot) => [lot.to, lot.to], options: [nextDays(today, 7, "Trong 7 ngày tới")] },\n])\n<FilterBar {...bar} placeholder="Tên hoặc mã" noun="nguồn hàng" />`}>
-        <FilterBar {...bar} placeholder="Tên hoặc mã nguồn hàng" noun="nguồn hàng" />
-        {rows.length ? <DataTable caption="Nguồn hàng" columns={COLUMNS} rows={rows} rowKey={(lot) => lot.code} /> : <EmptyState title="Không có nguồn hàng phù hợp" description="Bỏ bớt bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
+        <FilterBar {...bar} placeholder="Tên hoặc mã nguồn hàng" noun="nguồn hàng" tools={<UnitSwitch />} />
+        {rows.length ? <DataTable caption="Nguồn hàng" columns={COLUMNS} rows={rows} rowKey={(lot) => lot.code} pageSize={5} /> : <EmptyState title="Không có nguồn hàng phù hợp" description="Bỏ bớt bộ lọc." action={<Button variant="outline" onClick={bar.onClear}>Xóa lọc</Button>} />}
       </Demo>
-      <Demo title="Quy tắc của bảng" code={`{ key: "price", header: "Đơn giá", unit: "₫/kg", align: "right", sort: (lot) => lot.price, cell: (lot) => formatNumber(lot.price) }`}>
-        <ul className="flex list-disc flex-col gap-1.5 pl-5"><li>Đơn vị ghi ở tiêu đề cột, từng ô chỉ còn con số và căn phải.</li><li>Cột đầu có hai dòng: tên hàng và mã để tra cứu.</li><li>Cột cộng được thì có dòng tổng. Tổng tính theo các dòng đang hiện.</li><li>Cột cuối là thao tác, mỗi dòng một nút.</li><li>Dưới 768px, mỗi dòng tự thành một thẻ và ghi lại đơn vị. Từ 768 đến 1280px, cột thao tác ghim bên phải.</li></ul>
+      <Demo title="Quy tắc của bảng" code={`{ key: "price", header: "Đơn giá", measure: { kind: "price", value: (lot) => lot.price, declared: unitOf } }\n{ key: "left", header: "Còn lại", measure: { kind: "weight", value: left, sum: true } }`}>
+        <ul className="flex list-disc flex-col gap-1.5 pl-5"><li>Một khung viền mảnh, nền trắng, các dòng ngăn nhau bằng đường kẻ. Không tô màu xen kẽ, không tách dòng thành khối.</li><li>Chữ căn trái, số căn phải với chữ số đều nhau. Tiêu đề căn theo đúng cột của nó.</li><li>Đơn vị ghi ở tiêu đề cột. Mọi dòng quy về cùng một đơn vị để so sánh được.</li><li>Người đăng khai đơn vị khác thì cách ghi gốc nằm ở dòng nhỏ bên dưới.</li><li>Cột đầu có hai dòng: tên hàng và mã để tra cứu.</li><li>Cột cộng được thì có dòng tổng, tính trên mọi dòng sau khi lọc, kể cả dòng ở trang khác.</li><li>Quá 10 dòng thì chia trang.</li><li>Cột cuối là thao tác, mỗi dòng một nút.</li><li>Dưới 768px, mỗi dòng thành một mục gồm nhãn, đơn vị và giá trị. Từ 768 đến 1280px, cột thao tác ghim bên phải.</li></ul>
       </Demo>
       <Demo title="Thông tin chi tiết" use="Nhãn ở trên, giá trị ở dưới. Xếp 1, 2 hoặc 4 cột."><DetailList columns={4} items={[["Phẩm cấp", "Loại 1"], ["Đơn giá", formatPrice(37000)], ["Khối lượng", formatKg(1000)], ["Nơi giao", "Đồng Tháp"]]} /></Demo>
       <Demo title="Khối lượng đã đặt"><div className="max-w-sm"><QuantityMeter sold={1000} total={3500} /></div></Demo>

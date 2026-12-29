@@ -1,6 +1,7 @@
 import { Award, CalendarDays, MapPin, Package, Scale, Store, Truck, type LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
-import { formatDate, formatDay, formatKg } from "@/lib/format"
+import { formatDate, formatDay } from "@/lib/format"
+import { packText, unitOf, weightBoth } from "@/lib/units"
 import { deliveryText } from "@/lib/time"
 import type { Lot } from "@/sample/data"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -49,11 +50,11 @@ export function ProductDialog({ lot, today, trigger, order, open, onOpenChange }
             <Block title="Điều kiện chào bán">
               <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 <Fact icon={Award} label="Phẩm cấp">{lot.grade}</Fact>
-                <Fact icon={Package} label="Đóng gói">Thùng 10 kg</Fact>
+                <Fact icon={Package} label="Đóng gói">{packText(lot.pack)}</Fact>
                 <Fact icon={CalendarDays} label="Giao trong khoảng">{formatDay(lot.from)} – {formatDate(lot.to)}</Fact>
                 <Fact icon={Truck} label="Tình trạng giao">{deliveryText(lot.from, lot.to, today).text}</Fact>
                 <Fact icon={MapPin} label="Nơi giao">{lot.province}</Fact>
-                <Fact icon={Scale} label="Đặt tối thiểu">{formatKg(lot.min)}</Fact>
+                <Fact icon={Scale} label="Đặt tối thiểu">{weightBoth(lot.min, unitOf(lot))}</Fact>
               </dl>
             </Block>
             <Block title="Sau khi bạn đặt mua">

@@ -115,7 +115,7 @@ export function ProductCell({ name, sub }: { name: string; sub: ReactNode }) {
   const crop = cropOf(name)
   return (
     <span className="flex items-center gap-2.5">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg" style={cropTint(crop)}><CropArt crop={crop} className="size-7" /></span>
+      <span className="grid size-8 shrink-0 place-items-center rounded-md" style={cropTint(crop, 14)}><CropArt crop={crop} className="size-6" /></span>
       <span><span className="block font-medium">{name}</span><span className="block text-sm text-muted-foreground">{sub}</span></span>
     </span>
   )

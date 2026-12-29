@@ -160,9 +160,10 @@
   --info: #2a5f8c;
   --info-soft: #e3eff5;
 
-  /* Dòng tiêu đề của bảng */
-  --head: #e5eed0;
-  --head-foreground: #2c4a1e;
+  /* Bảng: tiêu đề gần như trung tính, dòng nền trắng ngăn nhau bằng đường kẻ mảnh */
+  --head: #f6f8f0;
+  --head-foreground: #46563c;
+  --row-hover: #f8faf3;
 
   --border: #dfe8ca;
   --input: #8a9a6e;
@@ -205,8 +206,9 @@
   --info: #a9d0ea;
   --info-soft: #1f3d4c;
 
-  --head: #2c4521;
-  --head-foreground: #e4edcf;
+  --head: #22361a;
+  --head-foreground: #c6d3b5;
+  --row-hover: #20331a;
 
   --border: #30472a;
   --input: #7d9565;

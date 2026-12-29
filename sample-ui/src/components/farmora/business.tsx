@@ -89,7 +89,7 @@ export function TermsCompare({ needLabel, haveLabel, terms }: { needLabel: strin
     ) },
   ]
   return (
-    <div className="max-md:overflow-hidden max-md:rounded-lg max-md:border [&>ul]:border-t-0">
+    <div className="overflow-hidden rounded-lg border *:border-t-0">
       <DataTable bare caption="Đối chiếu điều kiện" columns={columns} rows={terms} rowKey={(term) => term.label} rowClass={(term) => !term.ok && "max-md:bg-warning-soft md:[--row:var(--warning-soft)] md:hover:[--row:var(--warning-soft)]"} />
     </div>
   )
@@ -128,7 +128,7 @@ export function DeliverySchedule({ rows, today, days = 28, back = 3 }: { rows: S
         {[["bg-bar", "Đã có đơn đặt"], ["bg-rest", "Còn bán được"], ["border border-dashed border-input", "Bản nháp, chưa đăng"], ["w-0.5! bg-destructive", "Hôm nay"]].map(([className, label]) => <li key={label} className="flex items-center gap-1.5"><span aria-hidden className={cn("h-3 w-5 rounded-sm", className)} />{label}</li>)}
       </ul>
       <div className="overflow-hidden rounded-lg border">
-        <div aria-hidden className="grid h-9 items-center bg-(--head) text-sm font-semibold text-(--head-foreground) md:grid-cols-[17rem_1fr]">
+        <div aria-hidden className="grid h-10 items-center border-b bg-(--head) text-sm font-semibold text-(--head-foreground) md:grid-cols-[17rem_1fr]">
           <span className="px-3 max-md:hidden">Nguồn hàng</span>
           <span className="relative h-full">
             {dates.map((date, index) => (index - back) % 7 === 0 && index < days - 1 && <span key={index} className={cn("absolute inset-y-0 flex items-center whitespace-nowrap", index === back && "text-destructive")} style={{ left: `calc(${place(index + 0.5)}% + 4px)` }}>{formatDay(date)}</span>)}

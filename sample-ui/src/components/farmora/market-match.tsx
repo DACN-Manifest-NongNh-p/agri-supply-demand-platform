@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { formatMoney } from "@/lib/format"
+import { useUnits } from "@/lib/units"
 import { TermsCompare, type Term } from "./business"
 import { CropArt, cropOf, cropTint } from "./crop-art"
 
@@ -34,21 +34,23 @@ export function MatchPair({ product, need, have, terms, actions }: { product: st
 
 /** Trục giá: các báo giá nằm đúng vị trí của chúng, vạch cuối là giá tối đa người mua đặt ra. */
 export function PriceAxis({ offers, max, winner }: { offers: { id: string; seller: string; price: number; kg: number }[]; max: number; winner?: string }) {
+  const units = useUnits()
+  const priceText = (price: number) => units.text("price", price)
   const low = Math.min(...offers.map((offer) => offer.price))
   const span = Math.max(max - low, 1)
   const place = (price: number) => 12 + ((price - low) / span) * 78
   return (
-    <figure aria-label={`${offers.length} báo giá: ${offers.map((offer) => `${offer.seller} ${formatMoney(offer.price)}`).join(", ")}. Giá tối đa ${formatMoney(max)} mỗi kg`}>
+    <figure aria-label={`${offers.length} báo giá: ${offers.map((offer) => `${offer.seller} ${priceText(offer.price)}`).join(", ")}. Giá tối đa ${priceText(max)}`}>
       <div aria-hidden className="relative h-24">
         <span className="absolute inset-x-0 top-9 h-2.5 rounded-full bg-secondary" />
         <span className="absolute top-9 right-0 h-2.5 rounded-r-full bg-destructive-soft" style={{ left: `${place(max)}%` }} />
         <span className="absolute top-6 h-8 w-0.5 bg-foreground" style={{ left: `${place(max)}%` }} />
-        <span className="absolute top-16 text-xs whitespace-nowrap text-muted-foreground max-sm:-translate-x-1/2 max-sm:text-center" style={{ left: `${place(max)}%` }}>Tối đa<br />{formatMoney(max)}</span>
+        <span className="absolute top-16 text-xs whitespace-nowrap text-muted-foreground max-sm:-translate-x-1/2 max-sm:text-center" style={{ left: `${place(max)}%` }}>Tối đa<br />{priceText(max)}</span>
         {offers.map((offer) => {
           const chosen = winner ? winner === offer.id : offer.price === low
           return (
             <span key={offer.id} className={cn("absolute top-0 flex w-28 -translate-x-1/2 flex-col items-center text-center", winner && !chosen && "opacity-40")} style={{ left: `${place(offer.price)}%` }}>
-              <span className="font-heading text-lg whitespace-nowrap">{formatMoney(offer.price)}</span>
+              <span className="font-heading text-lg whitespace-nowrap">{units.number("price", offer.price)}</span>
               <span className={cn("mt-1.5 size-6 rounded-full border-4 border-card shadow-sm", chosen ? "bg-primary ring-2 ring-lime" : "bg-bar")} />
               <span className={"mt-1.5 text-xs max-sm:hidden"}>{offer.seller}</span>
             </span>

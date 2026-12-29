@@ -2,6 +2,7 @@ import { Inbox, RefreshCw } from "lucide-react"
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { formatKg } from "@/lib/format"
+import { useUnits } from "@/lib/units"
 import { TONE_CLASS, TONE_ICON, type Tone } from "@/lib/status"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -11,19 +12,19 @@ import { Sprig } from "./crop-art"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /**
- * Khối nội dung có tiêu đề. "flush": bảng bên trong rộng gần sát mép khối.
+ * Khối nội dung có tiêu đề. "flush": bảng bên trong rộng sát mép khối.
  * "tone" chọn nền theo vai trò: mặc định là khối đọc, soft là khối phụ đi kèm, leaf là khối cần làm ngay.
  */
 const CARD_TONE = { soft: "soft ring-0", leaf: "leaf ring-0" }
 export function SectionCard({ title, description, action, children, className, flush, tone }: { title: string; tone?: keyof typeof CARD_TONE; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
   return (
-    <Card className={cn(flush && "gap-3 pb-2", tone && CARD_TONE[tone], className)}>
+    <Card className={cn(flush && "gap-3 pb-0", tone && CARD_TONE[tone], className)}>
       <CardHeader>
         <CardTitle role="heading" aria-level={2}>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      {flush ? <div className="md:px-2">{children}</div> : <CardContent>{children}</CardContent>}
+      {flush ? <div>{children}</div> : <CardContent>{children}</CardContent>}
     </Card>
   )
 }
@@ -102,16 +103,18 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
   )
 }
 
-/** Khối lượng đã bán so với tổng. */
-export function QuantityMeter({ sold, total }: { sold: number; total: number }) {
+/** Khối lượng đã bán so với tổng. Ghi bằng kg; trên thẻ hàng dùng để so sánh thì theo đơn vị người xem chọn. */
+export function QuantityMeter({ sold, total, compare }: { sold: number; total: number; compare?: boolean }) {
+  const units = useUnits()
+  const text = (kg: number) => (compare ? units.text("weight", kg) : formatKg(kg))
   const percent = Math.round((sold / total) * 100)
   return (
     <div className="flex flex-col gap-1.5">
-      <div role="meter" aria-label="Đã bán" aria-valuemin={0} aria-valuemax={total} aria-valuenow={sold} aria-valuetext={`Đã bán ${formatKg(sold)} trên ${formatKg(total)}`} className="h-2.5 overflow-hidden rounded-full bg-rest">
+      <div role="meter" aria-label="Đã bán" aria-valuemin={0} aria-valuemax={total} aria-valuenow={sold} aria-valuetext={`Đã bán ${text(sold)} trên ${text(total)}`} className="h-2.5 overflow-hidden rounded-full bg-rest">
         <div className="h-full rounded-full bg-bar" style={{ width: `${percent}%` }} />
       </div>
       <span className="tabular text-sm text-muted-foreground">
-        Còn {formatKg(total - sold)} trên {formatKg(total)}
+        Còn {text(total - sold)} trên {text(total)}
       </span>
     </div>
   )

@@ -2,12 +2,14 @@ import { useId, useState, type ReactNode } from "react"
 import { Check, ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatNumber, plain } from "@/lib/format"
+import { switchUnit, type Measure, type Unit } from "@/lib/units"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 type ControlProps = { id: string; "aria-invalid": boolean; "aria-describedby": string | undefined }
 
@@ -58,6 +60,50 @@ export function NumberInput({ value, onChange, unit, ...control }: Partial<Contr
       />
       <InputGroupAddon align="inline-end">
         <InputGroupText>{unit}</InputGroupText>
+      </InputGroupAddon>
+    </InputGroup>
+  )
+}
+
+const amountText = (value: number | null) => (value === null ? "" : new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(value))
+/** "2.500,5" thành 2500.5 */
+const amountOf = (text: string) => (/\d/.test(text) ? Number(text.replace(/\./g, "").replace(",", ".")) : null)
+
+/**
+ * Ô nhập khối lượng hoặc giá, kèm danh sách đơn vị. Đổi đơn vị thì con số tự quy đổi, giá trị thật giữ nguyên.
+ * Trang tính ra kg hoặc ₫/kg bằng toKg và toPrice.
+ */
+export function UnitInput({ value, onChange, units, kind, ...control }: Partial<ControlProps> & { value: Measure; onChange: (value: Measure) => void; units: Unit[]; kind: "weight" | "price"; placeholder?: string }) {
+  const [typed, setTyped] = useState("")
+  const name = (unit: Unit) => (kind === "price" ? `₫/${unit.label}` : unit.label)
+  return (
+    <InputGroup>
+      <InputGroupInput
+        {...control}
+        inputMode="decimal"
+        className="tabular"
+        value={typed && amountOf(typed) === value.amount ? typed : amountText(value.amount)}
+        onChange={(event) => {
+          // Dấu chấm gõ ở cuối là dấu phẩy thập phân; các dấu chấm khác do ô tự chèn để tách hàng nghìn.
+          const [whole, ...rest] = event.target.value.replace(/\.$/, ",").replace(/[^\d,]/g, "").split(",")
+          const text = whole.slice(0, 12)
+          const next = rest.length ? `${amountText(Number(text))},${rest.join("").slice(0, 3)}` : amountText(text ? Number(text) : null)
+          setTyped(next)
+          onChange({ ...value, amount: amountOf(next) })
+        }}
+      />
+      <InputGroupAddon align="inline-end" className="mr-0! self-stretch py-0 pr-0">
+        <Select value={value.unit} onValueChange={(unit) => onChange(switchUnit(value, unit, units, kind))}>
+          <SelectTrigger aria-label={kind === "price" ? "Đơn vị tính giá" : "Đơn vị tính số lượng"} className="h-full! rounded-l-none border-0 border-l bg-muted font-medium text-foreground"><SelectValue>{name(units.find((unit) => unit.code === value.unit) ?? units[0])}</SelectValue></SelectTrigger>
+          <SelectContent align="end">
+            {units.map((unit) => (
+              <SelectItem key={unit.code} value={unit.code} textValue={name(unit)}>
+                {name(unit)}
+                {unit.kg !== 1 && <span className="text-muted-foreground">{formatNumber(unit.kg)} kg</span>}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </InputGroupAddon>
     </InputGroup>
   )
