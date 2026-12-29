@@ -452,10 +452,30 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
+/* The button the assistant filled a form up to and left for the user to press. */
+[data-cw-handover] {
+  outline: 3px solid #4f8a5e;
+  outline-offset: 3px;
+  animation: cw-handover 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes cw-handover {
+  from {
+    outline-color: rgba(79, 138, 94, 0.3);
+  }
+  to {
+    outline-color: #4f8a5e;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cw-cursor,
   .cw-highlight {
     transition-duration: 0ms !important;
+  }
+
+  [data-cw-handover] {
+    animation: none;
   }
 }
 

@@ -22,12 +22,10 @@ The backend and frontend work without this service; only the assistant chat and 
 | `app/ingest/` | Knowledge pipeline: load → chunk → embed → index |
 | `app/retrieval/` | Hybrid search filtered by role |
 | `app/agent/` | Gemini prompts, tools and tool-calling loop |
-| `app/speech/` | Speech to text with a local Whisper model (faster-whisper); the audio is not stored |
-| `eval/` | Question set for measuring retrieval and answers, and the agent's first-step check |
-| `scripts/sync_farmora_docs.py` | Copies the BRDs into `docs/policy/business/` (coordinators and admins only) |
-| `tests/` | `pytest` tests (`pip install -r requirements-dev.txt`) |
-
-The indexed policies live in the repository's `docs/policy/` (`README.md` and `_original/` are skipped). The Elasticsearch image with the `analysis-icu` plugin is `docker/elasticsearch/`.
+| `app/speech/` | Speech to text for voice input (local Whisper) |
+| `app/websearch/` | Web search tool for outside facts (skeleton, not wired in yet) |
+| `app/localdata/` | Local search over the user's own records through the Spring API (skeleton, waits for the business API) |
+| `eval/` | Question set for measuring retrieval and answers |
 
 What goes where: written guides and policies are indexed here. Numbers an admin can change
 (operating rules) are read live from the API, and per-user data (orders, bids) is

@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api";
 import { AUTH_CALLBACK_PATH, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { historyFor, loadMessages, newMessage, resetMessages, saveMessages, suggestionsFor, type ChatMessage, type ChatSource } from "./chatStore";
 import { looksLikeCommand, runCommands } from "./agent/commands";
-import { hideBadges, hideCursor } from "./agent/cursor";
+import { clearMarkForUser, hideBadges, hideCursor } from "./agent/cursor";
 import { runAgentTurn } from "./agent/runner";
 import { RichText } from "./RichText";
 import { useVoiceInput, type VoicePhase } from "./voice/useVoiceInput";
@@ -93,6 +93,8 @@ export function ChatWidget() {
     runRef.current = run;
     setBusy(true);
     hideBadges();
+    // A new question replaces whatever the last answer left for the user to press.
+    clearMarkForUser();
     try {
       if (command) {
         // Typed page commands (help, read, click…) for testing the page actions.

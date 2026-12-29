@@ -99,4 +99,75 @@ describe("takeSnapshot", () => {
     const text = page(`<a href="/x"><h3>Mango from Thuan Nam</h3></a>`);
     expect(text.split("\n")).toEqual(["Page: /", `[1] link "Mango from Thuan Nam"`]);
   });
+
+  it("puts each table row's cells, named by their columns, before the row's controls", () => {
+    const text = page(`
+      <table>
+        <thead><tr><th>Seller</th><th>Product</th><th>Ask ₫/kg</th><th>Buy</th></tr></thead>
+        <tbody>
+          <tr><th><button>Cho Gao Co-op</button></th><td>Dragon fruit <small>Grade A</small></td><td>22,000</td><td><a href="/buy?crop=dragon">Buy</a></td></tr>
+          <tr><th><button>Thuan Nam Growers</button></th><td>Mango <small>Grade B</small></td><td>31,500</td><td><a href="/buy?crop=mango">Buy</a></td></tr>
+        </tbody>
+      </table>`);
+
+    expect(text.split("\n")).toEqual([
+      "Page: /",
+      "- Product: Dragon fruit Grade A · Ask ₫/kg: 22,000",
+      `[1] button "Cho Gao Co-op"`,
+      `[2] link "Buy"`,
+      "- Product: Mango Grade B · Ask ₫/kg: 31,500",
+      `[3] button "Thuan Nam Growers"`,
+      `[4] link "Buy"`,
+    ]);
+  });
+
+  it("puts a list item's text before its buttons, so two \"Resolve\" buttons can be told apart", () => {
+    const text = page(`
+      <ul>
+        <li><div>Truck broke down near Phan Thiet</div><div>SouthLine · logistics</div><button>Resolve</button></li>
+        <li><div>Buyer asks for a later delivery</div><div>Mekong Export · buyer</div><button>Resolve</button></li>
+      </ul>`);
+
+    expect(text.split("\n")).toEqual([
+      "Page: /",
+      "- Truck broke down near Phan Thiet · SouthLine · logistics",
+      `[1] button "Resolve"`,
+      "- Buyer asks for a later delivery · Mekong Export · buyer",
+      `[2] button "Resolve"`,
+    ]);
+  });
+
+  it("adds no line where a link or a heading already says what the item is, nor for menus", () => {
+    const text = page(`
+      <ul><li><a href="/buyer/transactions/TX-1">700 kg mango · 31,500 ₫/kg</a></li></ul>
+      <article><h3>Ham Thuan Nam → District 7</h3><button>Accept</button></article>
+      <nav><ul><li><a href="/buyer">Home</a> <span>3 new</span></li></ul></nav>`);
+
+    expect(text).not.toMatch(/^- /m);
+    expect(text).toContain("### Ham Thuan Nam → District 7");
+  });
+
+  it("leaves out what a closed details element hides, but keeps its summary", () => {
+    const closed = page(`<details><summary>Reopen submissions</summary><button>Reopen</button></details>`);
+    expect(closed).toContain(`[1] summary "Reopen submissions"`);
+    expect(closed).not.toContain(`"Reopen"`);
+
+    const open = page(`<details open><summary>Reopen submissions</summary><button>Reopen</button></details>`);
+    expect(open).toContain(`[2] button "Reopen"`);
+  });
+
+  it("names a field by the label around it, without the switch or the options inside that label", () => {
+    const text = page(`
+      <label><span>Full name <button aria-pressed="true">Public</button></span><input value="Nguyen Van Hoa" /></label>
+      <label>Offer valid for <select><option>6 hours</option><option selected>24 hours</option></select></label>`);
+
+    expect(text).toContain(`[1] button "Public" (pressed)`);
+    expect(text).toContain(`[2] input:text "Full name" = "Nguyen Van Hoa"`);
+    expect(text).toContain(`[3] select "Offer valid for" = "24 hours" options: 6 hours | 24 hours`);
+  });
+
+  it("reads a field's tooltip as its hint, such as having to press Enter", () => {
+    const text = page(`<input aria-label="Add a product" title="Type a product, then press Enter to add it" />`);
+    expect(text).toContain(`[1] input:text "Add a product" hint: "Type a product, then press Enter to add it"`);
+  });
 });

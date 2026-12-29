@@ -11,15 +11,18 @@ export type SnapshotElement = {
   options?: string[];
   /** ARIA and form states the model needs to judge the result of an action: expanded, selected, invalid… */
   states?: string[];
-  /** Help or error text tied to the field (aria-describedby, aria-errormessage). */
+  /** Help or error text tied to the field (aria-describedby, aria-errormessage, or a field's title). */
   hint?: string;
 };
 
-/** Text that is not clickable but tells what the page shows: headings, label–value facts, alerts. */
+/**
+ * Text that is not clickable but tells what the page shows: headings, label–value facts, alerts, and the
+ * text of a table row or list item whose buttons follow it ("item").
+ */
 export type SnapshotContext = {
   /** How many elements come before it, so it is printed in page order. */
   after: number;
-  kind: "heading" | "fact" | "alert" | "status";
+  kind: "heading" | "fact" | "alert" | "status" | "item";
   text: string;
   level?: number;
 };
@@ -63,10 +66,22 @@ const CONTEXT = `h1,h2,h3,dt,${REGIONS}`;
 /** The widget's own UI is never part of the page the assistant works on. */
 const OWN_UI = ".cw-panel, .cw-bubble, .cw-cursor, .cw-highlight, .cw-badges";
 
+/**
+ * A record in a table or a list. Its buttons often say only "Edit" or "Resolve", so the record's own text
+ * is listed before them; that is how the agent tells one row from the next.
+ */
+const RECORD = "tr, li, article, [role=row], [role=listitem], [role=article]";
+/** Lists that are menus, tabs or a widget's options, not records. */
+const NOT_RECORDS = "nav, header, [role=navigation], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=toolbar], [role=tree]";
+
 const MAX_ELEMENTS = 200;
-const MAX_CONTEXT = 80;
+// The auctions page alone has more than 80 headings and facts; the page text is cut at 8000 characters anyway.
+const MAX_CONTEXT = 200;
 const MAX_LABEL = 60;
 const MAX_TEXT = 140;
+const MAX_RECORD = 240;
+/** More controls than this make it a form or a section, not one record. */
+const MAX_RECORD_CONTROLS = 12;
 
 let refs = new Map<number, HTMLElement>();
 
@@ -75,12 +90,57 @@ export function elementForRef(ref: number): HTMLElement | null {
   return element?.isConnected ? element : null;
 }
 
-function isVisible(element: HTMLElement) {
+type CheckVisibility = (options?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean }) => boolean;
+
+function isVisible(element: Element) {
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return false;
+  // A closed <details> shows only its summary. Chrome still gives the rest a size, so without this the
+  // agent saw (and could click) buttons the user cannot see, such as "Reopen" under "Reopen submissions".
+  const closed = element.closest("details:not([open])");
+  if (closed && !Array.from(closed.children).some((child) => child.tagName === "SUMMARY" && child.contains(element))) return false;
   const style = getComputedStyle(element);
   // An unset opacity reads as "" in some engines; only an explicit 0 hides.
-  return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity || 1) > 0;
+  if (style.visibility === "hidden" || style.display === "none" || Number(style.opacity || 1) === 0) return false;
+  // Hidden by an ancestor too (content-visibility, opacity), where the browser can tell.
+  const check = (element as Element & { checkVisibility?: CheckVisibility }).checkVisibility;
+  return typeof check !== "function" || check.call(element, { checkOpacity: true, checkVisibilityCSS: true });
+}
+
+/** happy-dom leaves `display` empty where it has no default; a browser never does. */
+function isInline(element: Element) {
+  const display = getComputedStyle(element).display;
+  return display === "inline" || display === "";
+}
+
+function blockOf(element: Element, stop: Element) {
+  for (let current: Element | null = element; current && current !== stop; current = current.parentElement) {
+    if (!isInline(current)) return current;
+  }
+  return stop;
+}
+
+/**
+ * The text an element shows outside the controls inside it, whose names are listed on their own lines.
+ * Text in different blocks is joined with `joiner`, so the lines of a card or the parts of a label stay apart.
+ */
+function textAround(container: Element, joiner = " · ") {
+  const parts: string[] = [];
+  let lastBlock: Element | null = null;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    const parent = node.parentElement;
+    if (!text || !parent) continue;
+    const control = parent.closest(INTERACTIVE);
+    if (control && control !== container && container.contains(control)) continue;
+    if (parent.closest("[aria-hidden=true]") || !isVisible(parent)) continue;
+    const block = blockOf(parent, container);
+    if (block === lastBlock) parts[parts.length - 1] += ` ${text}`;
+    else parts.push(text);
+    lastBlock = block;
+  }
+  return parts.join(joiner);
 }
 
 /** Custom checkboxes and radios often hide the input and show its label instead; the label counts. */
@@ -102,25 +162,80 @@ function textOfIds(ids: string | null) {
     .join(" ");
 }
 
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+const isField = (element: Element): element is Field =>
+  element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement;
+
+/**
+ * The words of a field's label, without the controls inside the label: a <select>'s options are not its
+ * name. A label whose first control is something else (the profile's Public / Private switch sits before
+ * the input) belongs to that control, but the label around the field still names it.
+ */
+function fieldLabel(field: Field) {
+  const labels = field.labels?.length
+    ? Array.from(field.labels)
+    : [field.closest("label")].filter((label): label is HTMLLabelElement => label !== null);
+  return labels.map((label) => textAround(label, " ")).join(" ");
+}
+
 // Same order a screen reader would use: explicit names first, visible text last.
-function labelOf(element: HTMLElement) {
-  const fromLabels =
-    element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement
-      ? Array.from(element.labels ?? [])
-          .map((label) => label.textContent ?? "")
-          .join(" ")
-      : "";
+export function labelOf(element: HTMLElement) {
   return clip(
     element.getAttribute("aria-label") ||
       textOfIds(element.getAttribute("aria-labelledby")) ||
       element.dataset.agent ||
-      fromLabels ||
+      (isField(element) ? fieldLabel(element) : "") ||
       element.getAttribute("placeholder") ||
       element.innerText ||
       element.getAttribute("title") ||
       element.getAttribute("name") ||
       "",
   );
+}
+
+function headerNames(table: HTMLTableElement) {
+  const row = table.tHead?.querySelector("tr");
+  return row ? Array.from(row.children).map((cell) => clip(cell.textContent ?? "", 30)) : [];
+}
+
+/** A table row as "Column: value" pairs; any other record as its lines of text. */
+function recordText(record: HTMLElement, headers: Map<HTMLTableElement, string[]>) {
+  if (!(record instanceof HTMLTableRowElement)) return textAround(record);
+  const table = record.closest("table");
+  const names = table ? (headers.get(table) ?? headerNames(table)) : [];
+  if (table) headers.set(table, names);
+  return Array.from(record.children)
+    .map((cell, index) => {
+      const text = clip(textAround(cell, " "));
+      if (!text) return "";
+      const head = names[index];
+      // A cell holding a button or link is named by that control, not by its column.
+      return head && !cell.querySelector(INTERACTIVE) && head.toLowerCase() !== text.toLowerCase() ? `${head}: ${text}` : text;
+    })
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The table row or list item an element belongs to, if it is a record and not a menu or a header row. */
+function recordOf(element: HTMLElement, root: ParentNode) {
+  const record = element.parentElement?.closest<HTMLElement>(RECORD);
+  if (!record || record.closest(NOT_RECORDS) || record.closest("thead")) return null;
+  if (root instanceof Element && !root.contains(record)) return null;
+  return record;
+}
+
+/** One line for a record, or null when it adds nothing to what its own headings and controls say. */
+function recordLine(record: HTMLElement, headers: Map<HTMLTableElement, string[]>) {
+  // A card with its own heading or label–value lines is described by those already.
+  if (record.querySelector("h1, h2, h3, dt")) return null;
+  const controls = Array.from(record.querySelectorAll<HTMLElement>(INTERACTIVE)).filter(isShown);
+  if (controls.length > MAX_RECORD_CONTROLS) return null;
+  const text = recordText(record, headers);
+  if (!text) return null;
+  // "Full name" before a button already named "Full name: Public" says nothing new.
+  const names = controls.map(labelOf).join(" ").toLowerCase();
+  return names.includes(text.toLowerCase()) ? null : clip(text, MAX_RECORD);
 }
 
 function kindOf(element: HTMLElement) {
@@ -202,6 +317,8 @@ export function takeSnapshot(): Snapshot {
   const root: ParentNode = dialog ?? document;
   const elements: SnapshotElement[] = [];
   const context: SnapshotContext[] = [];
+  const described = new Set<HTMLElement>();
+  const headers = new Map<HTMLTableElement, string[]>();
 
   for (const node of root.querySelectorAll<HTMLElement>(`${INTERACTIVE},${CONTEXT}`)) {
     if (node.closest(OWN_UI)) continue;
@@ -219,6 +336,14 @@ export function takeSnapshot(): Snapshot {
     if (!isShown(node)) continue;
     // A button inside a link (or similar) is one target, not two.
     if (node.parentElement?.closest(INTERACTIVE) && !node.matches("input, select, textarea")) continue;
+
+    // The first control of a table row or list item brings the record's text, printed just before it.
+    const record = recordOf(node, root);
+    if (record && !described.has(record)) {
+      described.add(record);
+      const text = context.length < MAX_CONTEXT ? recordLine(record, headers) : null;
+      if (text) context.push({ kind: "item", text, after: elements.length });
+    }
 
     const ref = elements.length + 1;
     const item: SnapshotElement = { ref, kind: kindOf(node), label: labelOf(node) };
@@ -238,7 +363,9 @@ export function takeSnapshot(): Snapshot {
     if ((node as HTMLButtonElement).disabled || node.getAttribute("aria-disabled") === "true") item.disabled = true;
     const states = statesOf(node);
     if (states.length) item.states = states;
-    const hint = clip(textOfIds(node.getAttribute("aria-errormessage")) || textOfIds(node.getAttribute("aria-describedby")), MAX_TEXT);
+    // A field's tooltip says how to fill it in, e.g. that a product is added with Enter.
+    const tip = isField(node) && node.title && node.title !== item.label ? node.title : "";
+    const hint = clip(textOfIds(node.getAttribute("aria-errormessage")) || textOfIds(node.getAttribute("aria-describedby")) || tip, MAX_TEXT);
     if (hint) item.hint = hint;
 
     node.setAttribute("data-agent-ref", String(ref));
@@ -268,12 +395,14 @@ function formatElement(element: SnapshotElement) {
 function formatContext(line: SnapshotContext) {
   if (line.kind === "heading") return `${"#".repeat(line.level ?? 2)} ${line.text}`;
   if (line.kind === "fact") return `  ${line.text}`;
+  if (line.kind === "item") return `- ${line.text}`;
   return `${line.kind.toUpperCase()}: ${line.text}`;
 }
 
 /**
  * The form sent to the model, in page order: `[12] button "New batch"` for what can be acted on, and
- * plain lines for what the page says (`## Draft`, `  Product: —`, `ALERT: …`).
+ * plain lines for what the page says (`## Draft`, `  Product: —`, `ALERT: …`, and `- …` for the table row
+ * or list item whose controls come next).
  */
 export function formatSnapshot(snapshot: Snapshot) {
   const lines = [`Page: ${snapshot.url}`];

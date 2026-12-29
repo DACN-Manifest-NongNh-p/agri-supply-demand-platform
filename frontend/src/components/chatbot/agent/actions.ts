@@ -1,7 +1,7 @@
 // Carries out one page action: scroll the target into view, glide the pointer there, then click,
 // type or pick an option the way a person would, and wait for the page to settle.
 // These are the "tools" the model will call in a later phase.
-import { elementForRef, takeSnapshot, type Snapshot } from "./snapshot";
+import { elementForRef, labelOf, takeSnapshot, type Snapshot } from "./snapshot";
 import { announce, hideCaption, moveTo, pulse, showCursor, sleep } from "./cursor";
 
 /** `caption` is what the bubble says before the action; without one a plain description is shown. */
@@ -36,11 +36,9 @@ function target(ref: number) {
   return element;
 }
 
+/** The name the snapshot gives the element, so the log says "Expected harvest" where the model read it. */
 function nameOf(element: HTMLElement) {
-  return (element.getAttribute("aria-label") || element.innerText || element.getAttribute("placeholder") || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 40);
+  return labelOf(element);
 }
 
 function describe(ref: number, element: HTMLElement) {
@@ -123,32 +121,135 @@ function clickLike(element: HTMLElement) {
   element.click();
 }
 
-/** A ui/DateField shows day, month and year parts; its hidden date input takes the whole ISO day, "" to clear it. */
-function setDate(field: HTMLElement, text: string) {
-  const day = text.trim();
-  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Type the date as YYYY-MM-DD.");
-  const input = field.querySelector<HTMLInputElement>("input[type=date]");
-  if (!input) throw new Error("That date field cannot be typed into.");
-  setNativeValue(input, day);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** Year first: 2026-12-25, also 2026/12/25. */
+const ISO_DATE = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/;
+/** Day first, as dates are written in Vietnam: 25/12/2026, 25-12-2026, 25.12.2026. */
+const DAY_FIRST = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/;
+
+function isoDate(text: string) {
+  const iso = text.match(ISO_DATE);
+  const dayFirst = iso ? null : text.match(DAY_FIRST);
+  if (!iso && !dayFirst) return null;
+  const [year, month, day] = iso ? [iso[1], iso[2], iso[3]].map(Number) : [dayFirst![3], dayFirst![2], dayFirst![1]].map(Number);
+  // 31/02 is refused rather than rolled over to March.
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${pad(month)}-${pad(day)}`;
 }
 
-async function typeInto(element: HTMLElement, text: string, signal: AbortSignal) {
-  if (element.dataset.date !== undefined) return setDate(element, text);
+/** 14:30, 9:05, 14h30, 14h, 14 giờ 30, 2:30 PM, 2 giờ chiều → 24-hour HH:MM. A bare "14" is left alone. */
+function isoTime(text: string) {
+  // "giờ" before "g", or "14 giờ 30" would stop at the g and lose its minutes.
+  const match = text.toLowerCase().match(/(\d{1,2})\s*(:|giờ|h|g)?\s*(\d{2})?(?:\s*(?::\d{2}|phút))?\s*(am|pm|sáng|chiều|tối)?/u);
+  if (!match) return null;
+  const [, hourText, separator, minuteText, period] = match;
+  if (!separator && (minuteText || !period)) return null;
+  let hour = Number(hourText);
+  const minute = Number(minuteText ?? 0);
+  if ((period === "am" || period === "sáng") && hour === 12) hour = 0;
+  if ((period === "pm" || period === "chiều" || period === "tối") && hour < 12) hour += 12;
+  if (hour > 23 || minute > 59) return null;
+  return `${pad(hour)}:${pad(minute)}`;
+}
+
+/** A date and a time in any order and either form above → YYYY-MM-DDTHH:MM. No time, no guess. */
+function isoDateTime(text: string) {
+  const date = isoDate(text);
+  if (!date) return null;
+  const rest = text.replace(text.match(ISO_DATE) ? ISO_DATE : DAY_FIRST, " ").replace(/(^|\s)T(?=\d)/i, " ");
+  const time = isoTime(rest);
+  return time ? `${date}T${time}` : null;
+}
+
+/**
+ * 3.000, 3,000 and 3 000 are three thousand (the dot is how Vietnamese writes thousands), 2,5 and 2.5 are
+ * two and a half; a unit around the number (kg, ₫) is dropped. Every number field in the app counts whole
+ * kilograms or dong, so a dot before exactly three digits is read as thousands.
+ */
+function plainNumber(text: string) {
+  const match = text.trim().match(/^[^\d-]*?(-?\d[\d.,\s\u00a0\u202f]*)[^\d]*$/u);
+  if (!match) return null;
+  let number = match[1].trim();
+  if (/\s/u.test(number)) {
+    if (!/^-?\d{1,3}(?:[\s\u00a0\u202f]\d{3})+$/u.test(number)) return null;
+    number = number.replace(/[\s\u00a0\u202f]/gu, "");
+  }
+  const dot = number.lastIndexOf(".");
+  const comma = number.lastIndexOf(",");
+  if (dot >= 0 && comma >= 0) {
+    // Both: the one written last is the decimal point.
+    const [thousands, decimal] = dot > comma ? [",", "."] : [".", ","];
+    return number.split(thousands).join("").replace(decimal, ".");
+  }
+  const separator = dot >= 0 ? "." : comma >= 0 ? "," : null;
+  if (!separator) return number;
+  if (new RegExp(`^-?\\d{1,3}(?:\\${separator}\\d{3})+$`).test(number)) return number.split(separator).join("");
+  return number.split(separator).length === 2 ? number.replace(separator, ".") : null;
+}
+
+/** The text an input of this type needs: dates and times as the browser stores them, numbers without thousands dots. */
+export function fieldText(type: string, text: string) {
+  const converted =
+    type === "date"
+      ? isoDate(text)
+      : type === "time"
+        ? isoTime(text)
+        : type === "datetime-local"
+          ? isoDateTime(text)
+          : type === "number"
+            ? plainNumber(text)
+            : null;
+  return converted ?? text;
+}
+
+/** Fields that take no partial value: half a date is no date, so they are filled in one go. */
+const WHOLE_VALUE = new Set(["date", "time", "datetime-local", "month", "week"]);
+
+/** Told to the model when a field refuses the text. */
+const FORMATS: Record<string, string> = {
+  date: "YYYY-MM-DD, e.g. 2026-12-25",
+  time: "HH:MM in 24-hour time, e.g. 14:30",
+  "datetime-local": "YYYY-MM-DDTHH:MM, e.g. 2026-12-25T14:30",
+  month: "YYYY-MM, e.g. 2026-12",
+  number: "a number in digits, e.g. 3000",
+};
+
+/** Types `text` into the field and returns what the field then holds; fails if it ends up empty. */
+export async function typeInto(element: HTMLElement, text: string, signal: AbortSignal) {
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
     throw new Error("That element is not a text field.");
   }
+  const type = element instanceof HTMLInputElement ? element.type : "textarea";
+  // A page cannot choose a file for the user; the browser only lets the user do that.
+  if (type === "file") throw new Error("That is a file picker: only the user can choose the file. Ask them to choose it.");
+  const value = fieldText(type, text);
   element.focus({ preventScroll: true });
   setNativeValue(element, "");
   element.dispatchEvent(new Event("input", { bubbles: true }));
-  // Typed letter by letter so it can be watched, but never longer than about a second.
-  const delay = Math.min(45, 1000 / Math.max(text.length, 1));
-  for (let index = 1; index <= text.length; index++) {
-    setNativeValue(element, text.slice(0, index));
+  if (WHOLE_VALUE.has(type)) {
+    setNativeValue(element, value);
     element.dispatchEvent(new Event("input", { bubbles: true }));
-    await sleep(delay, signal);
+  } else {
+    // Typed letter by letter so it can be watched, but never longer than about a second.
+    const delay = Math.min(45, 1000 / Math.max(value.length, 1));
+    for (let index = 1; index <= value.length; index++) {
+      setNativeValue(element, value.slice(0, index));
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      await sleep(delay, signal);
+    }
   }
   element.dispatchEvent(new Event("change", { bubbles: true }));
+  // Let the page re-render the field before reading it back.
+  await sleep(0, signal);
+  // The browser empties a date or number it cannot read, and a page may refuse what it does not allow:
+  // either way nothing was entered, and saying "typed" would let the model think the form is filled in.
+  if (value && element.isConnected && !element.value) {
+    const format = FORMATS[type];
+    throw new Error(`The field did not take "${text}"${format ? `: type it as ${format}` : ""}.`);
+  }
+  return element.value;
 }
 
 function selectOption(element: HTMLElement, option: string) {
@@ -162,6 +263,17 @@ function selectOption(element: HTMLElement, option: string) {
   element.dispatchEvent(new Event("input", { bubbles: true }));
   element.dispatchEvent(new Event("change", { bubbles: true }));
   return match.text;
+}
+
+/** Shows the user an element without using it: scrolls to it, moves the pointer there and says why. */
+export async function pointAt(element: HTMLElement, caption: string, { signal, captionMs = CAPTION_MS }: ActionContext) {
+  try {
+    await bringIntoView(element, signal);
+    await moveTo(element, signal);
+    if (captionMs > 0) await announce(caption, captionMs, signal);
+  } finally {
+    hideCaption();
+  }
 }
 
 export async function runAction(action: AgentAction, { navigate, signal, captionMs = CAPTION_MS }: ActionContext): Promise<ActionResult> {
@@ -211,8 +323,10 @@ export async function runAction(action: AgentAction, { navigate, signal, caption
       case "type": {
         const element = target(action.ref);
         await approach(element, `Gõ “${action.text}” vào “${nameOf(element)}”`, action.caption);
-        await typeInto(element, action.text, signal);
+        const entered = await typeInto(element, action.text, signal);
         summary = `Typed "${action.text}" into ${describe(action.ref, element)}`;
+        // 25/12/2026 is stored as 2026-12-25 and 3.000 as 3000; the model should see what the field holds.
+        if (entered !== action.text) summary += ` (the field now holds "${entered}")`;
         break;
       }
       case "select": {
