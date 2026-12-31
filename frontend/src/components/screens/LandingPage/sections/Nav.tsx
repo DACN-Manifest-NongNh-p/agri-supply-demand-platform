@@ -1,254 +1,121 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, LogOut, Menu, Settings, X } from "lucide-react";
-import logoImage from "@/assets/logo.png";
+// The landing page's menu bar: the same bar as the signed-in areas, over the opening photo until the page is scrolled.
+import { useState } from "react";
+import { ArrowRight, ClipboardCheck, LayoutDashboard, ListOrdered, Megaphone, Menu, Package, ShoppingBasket, Sprout, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AccountMenu, type AccountLink } from "@/components/profile/AccountMenu";
+import { Button } from "@/components/ui/button";
+import { Brand } from "@/components/workspace/Brand";
+import { LanguageSwitch } from "@/components/workspace/LanguageSwitch";
+import { useScrolled } from "@/components/workspace/useScrolled";
+import { getKeycloakIdentity, getKeycloakUsername, getRoleHome, isKeycloakAuthenticated, loginWithKeycloak, registerWithKeycloak, type AppRole } from "@/lib/keycloak";
 import { cn } from "@/lib/utils";
-import {
-  getKeycloakIdentity,
-  getKeycloakUsername,
-  getRoleHome,
-  isKeycloakAuthenticated,
-  loginWithKeycloak,
-  logoutFromKeycloak,
-  openAccountConsole,
-  registerWithKeycloak,
-  type AppRole,
-} from "@/lib/keycloak";
-import "../styles/Nav.css";
+import { t } from "@/i18n";
 
 /** What a signed-in user sees for their role: the role's name and the pages worth jumping to. */
-const WORKSPACE: Record<AppRole, { label: string; pages: { label: string; to: string }[] }> = {
+const WORKSPACE: Record<AppRole, { label: string; pages: AccountLink[] }> = {
   SUPPLIER: {
-    label: "Supplier",
+    label: t("common.supplier"),
     pages: [
-      { label: "Dashboard", to: "/supplier" },
-      { label: "Supply lots", to: "/supplier/lots" },
-      { label: "Buyer demands", to: "/supplier/demands" },
-      { label: "Transactions", to: "/supplier/transactions" },
+      { label: t("common.dashboard"), to: "/supplier", icon: LayoutDashboard },
+      { label: t("common.supplyLots"), to: "/supplier/lots", icon: Package },
+      { label: t("common.buyerDemands"), to: "/supplier/demands", icon: Megaphone },
+      { label: t("common.transactions"), to: "/supplier/transactions", icon: ShoppingBasket },
     ],
   },
   BUYER: {
-    label: "Buyer",
+    label: t("common.buyer"),
     pages: [
-      { label: "Dashboard", to: "/buyer" },
-      { label: "Market", to: "/buyer/market" },
-      { label: "Buy orders", to: "/buyer/orders" },
-      { label: "Transactions", to: "/buyer/transactions" },
+      { label: t("common.dashboard"), to: "/buyer", icon: LayoutDashboard },
+      { label: t("common.market"), to: "/buyer/market", icon: Sprout },
+      { label: t("common.buyOrders"), to: "/buyer/orders", icon: ListOrdered },
+      { label: t("common.transactions"), to: "/buyer/transactions", icon: ShoppingBasket },
     ],
   },
   COORDINATOR: {
-    label: "Coordinator",
+    label: t("common.coordinator"),
     pages: [
-      { label: "Overview", to: "/coordinator" },
-      { label: "Profiles to review", to: "/coordinator/verification/profiles" },
+      { label: t("common.overview"), to: "/coordinator", icon: LayoutDashboard },
+      { label: t("landing.navigation.profilesToReview"), to: "/coordinator/verification/profiles", icon: ClipboardCheck },
     ],
   },
-  ADMIN: { label: "Admin", pages: [{ label: "Admin console", to: "/admin" }] },
+  ADMIN: { label: t("landing.navigation.admin"), pages: [{ label: t("landing.navigation.adminConsole"), to: "/admin", icon: LayoutDashboard }] },
 };
 
-function useAccount() {
-  const authenticated = isKeycloakAuthenticated();
-  const identity = getKeycloakIdentity();
-  const username = getKeycloakUsername();
-  const home = getRoleHome();
-  const name: string = identity.name || username;
-  // First and last word, as the workspace avatar shows them ("Huynh Minh Tien" → "HT").
-  const words = name.split(/\s+/).filter(Boolean);
-  const initials = (words.length > 1 ? [words[0], words[words.length - 1]] : words).map((part) => part[0]?.toUpperCase()).join("") || "?";
-  return { authenticated, name, email: identity.email, initials, home, workspace: home ? WORKSPACE[home.role] : null };
-}
-
-/** The signed-in user's chip: opens a menu with the account, the main pages of their workspace and log out. */
-function AccountMenu({ account, onLogOut }: { account: ReturnType<typeof useAccount>; onLogOut: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
-  return (
-    <div className="nav-account" ref={ref}>
-      <button type="button" className="nav-chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="nav-avatar" aria-hidden="true">{account.initials}</span>
-        <span className="nav-chip-text">
-          <strong>{account.name}</strong>
-          <small>{account.workspace?.label ?? "No workspace yet"}</small>
-        </span>
-        <ChevronDown size={15} aria-hidden="true" className={open ? "nav-flip" : undefined} />
-      </button>
-      {open && (
-        <div className="nav-account-panel" role="menu">
-          <div className="nav-account-head">
-            <span className="nav-avatar nav-avatar--lg" aria-hidden="true">{account.initials}</span>
-            <span>
-              <strong>{account.name}</strong>
-              {account.email && <small>{account.email}</small>}
-            </span>
-          </div>
-          {account.workspace ? (
-            <ul className="nav-account-links">
-              {account.workspace.pages.map((page) => (
-                <li key={page.to}>
-                  <Link to={page.to} role="menuitem" onClick={() => setOpen(false)}>
-                    {page.label}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="nav-account-note">Your account has no role yet. A Farmora admin assigns one.</p>
-          )}
-          <div className="nav-account-foot">
-            <button type="button" role="menuitem" onClick={() => void openAccountConsole().catch(console.error)}>
-              <Settings size={15} aria-hidden="true" /> Account settings
-            </button>
-            <button type="button" role="menuitem" onClick={onLogOut}>
-              <LogOut size={15} aria-hidden="true" /> Log out
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const links = [
-  { label: "Home", href: "#top" },
-  { label: "What it is", href: "#what" },
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Ways to trade", href: "#order-matching" },
+const LINKS = [
+  { label: t("common.home"), href: "#top" },
+  { label: t("landing.navigation.whatItIs"), href: "#what" },
+  { label: t("common.howItWorks"), href: "#how-it-works" },
+  { label: t("landing.navigation.waysToTrade"), href: "#order-matching" },
 ];
 
-export function Logo({ className }: { className?: string }) {
-  return (
-    <span className={cn("logo", className)}>
-      <img
-        src={logoImage}
-        alt="Farmora"
-        className="logo-image"
-      />
-      Farmora
-    </span> 
-  );
-}
+const LINK = "flex h-control items-center rounded-full px-3.5 text-base font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 md:max-lg:px-2.5";
 
 export function Nav() {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const account = useAccount();
-  const { authenticated } = account;
-  const dashboard = account.home?.path ?? null;
+  const scrolled = useScrolled("/");
+  const authenticated = isKeycloakAuthenticated();
+  const home = getRoleHome();
+  const workspace = home ? WORKSPACE[home.role] : null;
   const logIn = () => void loginWithKeycloak().catch(console.error);
   const signUp = () => void registerWithKeycloak().catch(console.error);
-  const logOut = () => void logoutFromKeycloak().catch(console.error);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   return (
-    <header className={cn("nav-header", scrolled ? "nav-header--scrolled" : "nav-header--transparent")}>
-      <nav className="nav-bar">
-        <a href="#top" className="nav-logo-link">
-          <Logo />
-        </a>
-
-        <div className="nav-links-wrap">
-          <ul className="nav-links">
-            {links.map((l) => (
-              <li key={l.label}>
-                <a href={l.href} className="nav-link">
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="nav-actions">
+    <header className={cn("nav-header band fixed inset-x-0 top-0 z-50 transition-colors duration-300", scrolled && "band-scrolled", !scrolled && !open && "bg-transparent!")}>
+      <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-6 px-4 max-lg:gap-2">
+        <Brand to="/" label={t("common.farmoraHomePage")} />
+        <nav aria-label={t("landing.navigation.main")} className="flex flex-1 items-center gap-1 max-md:hidden">
+          {LINKS.map((link) => (
+            <a key={link.href} href={link.href} className={LINK}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2 max-md:ml-auto max-sm:gap-1">
+          <LanguageSwitch className={authenticated ? "max-xl:hidden" : "max-md:hidden"} />
           {authenticated ? (
             <>
-              <AccountMenu account={account} onLogOut={logOut} />
-              {dashboard && (
-                <Link to={dashboard} className="nav-signup nav-signup--icon">
-                  Open workspace <ArrowRight size={15} aria-hidden="true" />
-                </Link>
+              {home && (
+                <Button className="max-sm:hidden" asChild>
+                  <Link to={home.path}>
+                    {t("landing.navigation.openWorkspace")} <ArrowRight />
+                  </Link>
+                </Button>
               )}
+              <AccountMenu
+                name={getKeycloakIdentity().name || getKeycloakUsername()}
+                org={workspace?.label ?? t("landing.navigation.noWorkspaceYet")}
+                email={getKeycloakIdentity().email}
+                links={workspace?.pages}
+                note={workspace ? undefined : t("landing.navigation.accountNoRoleYetFarmoraAdmin")}
+              />
             </>
           ) : (
             <>
-              <button type="button" onClick={logIn} className="nav-login">Log in</button>
-              <button type="button" onClick={signUp} className="nav-signup">Sign Up</button>
+              <Button variant="ghost" className="max-sm:px-2" onClick={logIn}>
+                {t("common.logIn")}
+              </Button>
+              <Button onClick={signUp}>{t("landing.navigation.signUp")}</Button>
             </>
           )}
+          <Button variant="ghost" size="icon" className="md:hidden" aria-label={open ? t("landing.navigation.closeMenu") : t("landing.navigation.openMenu")} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+          </Button>
         </div>
-
-        <button
-          type="button"
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((v) => !v)}
-          className="nav-menu-btn"
-        >
-          {open ? <X className="nav-menu-icon" /> : <Menu className="nav-menu-icon" />}
-        </button>
-      </nav>
-
+      </div>
       {open && (
-        <div className="nav-mobile-panel">
-          <ul className="nav-mobile-links">
-            {links.map((l) => (
-              <li key={l.label}>
-                <a href={l.href} onClick={() => setOpen(false)} className="nav-mobile-link">
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <div className={`nav-mobile-actions${authenticated ? " nav-mobile-actions--authenticated" : ""}`}>
-            {authenticated ? (
-              <>
-                <span className="nav-mobile-user">
-                  <span className="nav-avatar" aria-hidden="true">{account.initials}</span>
-                  <span>
-                    <strong>{account.name}</strong>
-                    <small>{account.workspace?.label ?? "No workspace yet"}</small>
-                  </span>
-                </span>
-                {dashboard && (
-                  <Link to={dashboard} onClick={() => setOpen(false)} className="nav-mobile-signup">
-                    Open workspace
-                  </Link>
-                )}
-                <button type="button" onClick={() => { setOpen(false); logOut(); }} className="nav-mobile-login">
-                  Log out
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={() => { setOpen(false); logIn(); }} className="nav-mobile-login">
-                  Log in
-                </button>
-                <button type="button" onClick={() => { setOpen(false); signUp(); }} className="nav-mobile-signup">
-                  Sign Up
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+        <nav aria-label={t("landing.navigation.main")} className="border-t p-2 md:hidden">
+          {LINKS.map((link) => (
+            <a key={link.href} href={link.href} className={LINK} onClick={() => setOpen(false)}>
+              {link.label}
+            </a>
+          ))}
+          {home && (
+            <Link to={home.path} className={cn(LINK, "text-primary")}>
+              {t("landing.navigation.openWorkspace")}
+            </Link>
+          )}
+          {!authenticated && <LanguageSwitch className="mt-1" />}
+        </nav>
       )}
     </header>
   );

@@ -1,10 +1,14 @@
+import { AvatarFallback, AvatarImage, Avatar as Frame } from "@/components/ui/avatar";
 import { initials } from "./profileStore";
 
-/** Round photo, or the person's initials on green when there is no photo. */
-export function Avatar({ name, photo, size = 34 }: { name: string; photo: string | null; size?: number }) {
+/** Round photo, or the person's initials when there is no photo. */
+export function Avatar({ name, photo, size = 32 }: { name: string; photo: string | null; size?: number }) {
   return (
-    <span className="pf-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
-      {photo ? <img src={photo} alt="" /> : initials(name)}
-    </span>
+    <Frame style={{ width: size, height: size }} aria-hidden="true">
+      {photo && <AvatarImage src={photo} alt="" className="object-cover" />}
+      <AvatarFallback className="bg-secondary font-semibold text-secondary-foreground" style={{ fontSize: Math.round(size * 0.4) }}>
+        {initials(name)}
+      </AvatarFallback>
+    </Frame>
   );
 }

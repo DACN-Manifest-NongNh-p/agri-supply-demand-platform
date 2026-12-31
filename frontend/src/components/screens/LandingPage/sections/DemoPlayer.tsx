@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Pause, Play, type LucideIcon } from "lucide-react";
 import "../styles/Demo.css";
+import { t } from "@/i18n";
 
 export type DemoStep = {
   /** Short name of the step, shown on its tab and on the title card (2–3 words). */
@@ -68,7 +69,7 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
             <i />
             <i />
           </span>
-          <span className="demo-url">farmora.vn{url}</span>
+          <span className="demo-url">{`farmora.vn${url}`}</span>
           <span className="demo-name">
             <Icon size={13} /> {name}
           </span>
@@ -88,8 +89,8 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
       </div>
 
       <figcaption className="demo-bar">
-        <div className="demo-steps" role="tablist" aria-label="Steps">
-          <button type="button" className="demo-play" onClick={() => setPaused(!paused)} aria-label={paused ? "Play" : "Pause"}>
+        <div className="demo-steps" role="tablist" aria-label={t("common.steps")}>
+          <button type="button" className="demo-play" onClick={() => setPaused(!paused)} aria-label={paused ? t("landing.demoPlayer.play") : t("landing.demoPlayer.pause")}>
             {paused ? <Play size={14} /> : <Pause size={14} />}
           </button>
           {steps.map((item, index) => (
@@ -101,7 +102,7 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
               className={index < step ? "demo-step is-done" : index === step ? "demo-step is-now" : "demo-step"}
               onClick={() => setStep(index)}
               title={item.title}
-              aria-label={`Step ${index + 1}: ${item.title}`}
+              aria-label={t("landing.demoPlayer.stepIndexTitle", { index: index + 1, title: item.title })}
             >
               <span className="demo-step-label">
                 <b>{index + 1}</b>

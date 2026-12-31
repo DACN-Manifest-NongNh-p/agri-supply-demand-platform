@@ -13,6 +13,7 @@ import { kg, perKg } from "../ui/format";
 import { History, Tabs } from "../ui/parts";
 import { ProducerCard } from "./ProducerTrust";
 import "../styles/AuctionDetail.css";
+import { dataLabel, t } from "@/i18n";
 
 const percent = (value: number, base: number) => ((value - base) / base) * 100;
 const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
@@ -31,41 +32,41 @@ function ProductPanel({ auction, lot }: { auction: Auction; lot?: SupplyLot }) {
   return (
     <div className="ad-panel">
       <dl className="ad-facts">
-        <Fact label="Quality">
+        <Fact label={t("common.quality")}>
           {lot?.qualityEvidence === "DOCUMENT_VERIFIED" ? (
             <span className="ad-ok">
-              <BadgeCheck size={14} aria-hidden="true" /> Documents checked by Farmora
+              <BadgeCheck size={14} aria-hidden="true" /> {t("buyer.auctionInfo.documentsCheckedByFarmora")}
             </span>
           ) : (
-            "Declared by the seller, not checked"
+            t("buyer.auctionInfo.declaredSellerNotChecked")
           )}
         </Fact>
-        <Fact label="Certifications">
+        <Fact label={t("common.certifications")}>
           {lot?.certifications.length ? (
             <span className="ad-chips">
               {lot.certifications.map((cert) => (
-                <span key={cert}>{cert}</span>
+                <span key={cert}>{dataLabel(cert)}</span>
               ))}
             </span>
           ) : (
-            "None declared"
+            t("buyer.common.noneDeclared")
           )}
         </Fact>
-        <Fact label="Origin">{lot?.region ?? zoneLabel(auction.zone)}</Fact>
-        <Fact label="Ships from">{zoneLabel(auction.zone)}</Fact>
-        {lot?.puc && <Fact label="Growing area ID">{lot.puc}</Fact>}
-        {lot && <Fact label="Fresh window">{formatDateRange(lot.availableFrom, lot.availableUntil)}</Fact>}
+        <Fact label={t("common.origin")}>{lot?.region ?? zoneLabel(auction.zone)}</Fact>
+        <Fact label={t("buyer.common.shipsFrom")}>{zoneLabel(auction.zone)}</Fact>
+        {lot?.puc && <Fact label={t("buyer.common.growingAreaId")}>{lot.puc}</Fact>}
+        {lot && <Fact label={t("buyer.common.freshWindow")}>{formatDateRange(lot.availableFrom, lot.availableUntil)}</Fact>}
         {lot && (
-          <Fact label="Whole lot">
-            {kg(lot.quantity)} <small>· {kg(lot.available)} still available</small>
+          <Fact label={t("buyer.auctionInfo.wholeLot")}>
+            {kg(lot.quantity)} <small>{t("buyer.auctionInfo.stillAvailable", { available: kg(lot.available) })}</small>
           </Fact>
         )}
-        <Fact label="In this auction">
+        <Fact label={t("buyer.auctionInfo.inThisAuction")}>
           {kg(auction.quantity)}
-          {lot && lot.quantity > 0 && <small> · {Math.round((auction.quantity / lot.quantity) * 100)}% of the lot</small>}
+          {lot && lot.quantity > 0 && <small> {t("buyer.auctionInfo.ofTheLot", { quantity: Math.round((auction.quantity / lot.quantity) * 100) })}</small>}
         </Fact>
         {lot && (
-          <Fact label="Lot code">
+          <Fact label={t("buyer.auctionInfo.lotCode")}>
             <Link to={`/buyer/market/${lot.code}`}>{lot.code}</Link>
           </Fact>
         )}
@@ -86,7 +87,7 @@ function Trend({ history }: { history: ClearingPrice[] }) {
   const points = values.map((value, index) => `${((index / (values.length - 1)) * width).toFixed(1)},${(height - 4 - ((value - min) / span) * (height - 8)).toFixed(1)}`).join(" ");
   const up = values[values.length - 1] >= values[0];
   return (
-    <svg className={up ? "ad-trend is-up" : "ad-trend is-down"} viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={`Market price over the last ${history.length} sessions`}>
+    <svg className={up ? "ad-trend is-up" : "ad-trend is-down"} viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={t("buyer.auctionInfo.marketPriceOverLastSessions", { history: history.length })}>
       <polyline points={points} />
     </svg>
   );
@@ -102,10 +103,10 @@ function PriceCheck({ auction, bid, allocation }: { auction: Auction; bid?: Bid;
   const market = history.length ? history[history.length - 1].price : undefined;
 
   const rows = [
-    market !== undefined && { label: "Market price", value: market, kind: "market", note: "last session" },
-    { label: "Starting price", value: auction.startingPrice, kind: "start", note: "reserve set by the seller" },
-    bid && { label: bid.status === "WITHDRAWN" ? "Your withdrawn bid" : "Your bid", value: bid.price, kind: "bid", note: `× ${kg(bid.quantity)}` },
-    allocation && { label: "Accepted price", value: allocation.acceptedPrice, kind: "won", note: `× ${kg(allocation.quantity)}` },
+    market !== undefined && { label: t("buyer.auctionInfo.marketPrice"), value: market, kind: "market", note: t("buyer.auctionInfo.lastSession") },
+    { label: t("common.startingPrice"), value: auction.startingPrice, kind: "start", note: t("buyer.auctionInfo.reserveSetSeller") },
+    bid && { label: bid.status === "WITHDRAWN" ? t("buyer.auctionInfo.yourWithdrawnBid") : t("common.yourBid"), value: bid.price, kind: "bid", note: `× ${kg(bid.quantity)}` },
+    allocation && { label: t("buyer.auctionInfo.acceptedPrice"), value: allocation.acceptedPrice, kind: "won", note: `× ${kg(allocation.quantity)}` },
   ].filter((row): row is { label: string; value: number; kind: string; note: string } => !!row);
 
   const low = Math.min(...rows.map((row) => row.value)) * 0.92;
@@ -114,7 +115,7 @@ function PriceCheck({ auction, bid, allocation }: { auction: Auction; bid?: Bid;
   return (
     <div className="ad-panel">
       <div className="ad-head">
-        <span className="ad-sub">{history.length > 1 ? `Market price over the last ${history.length} sessions` : "Prices side by side"}</span>
+        <span className="ad-sub">{history.length > 1 ? t("buyer.auctionInfo.marketPriceOverLastSessions", { history: history.length }) : t("buyer.auctionInfo.pricesSideBySide")}</span>
         <Trend history={history} />
       </div>
       <ul className="ad-bars">
@@ -129,7 +130,7 @@ function PriceCheck({ auction, bid, allocation }: { auction: Auction; bid?: Bid;
             </span>
             <span className="ad-bar-value">
               <strong>{perKg(row.value)}</strong>
-              {row.kind !== "start" && <small>{signed(percent(row.value, auction.startingPrice))} vs start</small>}
+              {row.kind !== "start" && <small>{t("buyer.auctionInfo.vsStart", { value: signed(percent(row.value, auction.startingPrice)) })}</small>}
             </span>
           </li>
         ))}
@@ -145,26 +146,26 @@ function AuctionTimeline({ auction, bid, allocation, transaction }: { auction: A
   // Once a minute is plenty: it only decides which steps are still ahead.
   const now = useNow(60_000);
   const over = auction.status !== "ACTIVE" && auction.status !== "SCHEDULED";
-  const steps: Step[] = [{ at: auction.startTime, title: auction.startTime > now ? "Opens for bids" : "Opened for bids", note: `${perKg(auction.startingPrice)} to start · ${kg(auction.quantity)}` }];
+  const steps: Step[] = [{ at: auction.startTime, title: auction.startTime > now ? t("buyer.auctionInfo.opensForBids") : t("buyer.auctionInfo.openedForBids"), note: t("buyer.auctionInfo.toStart", { startingPrice: perKg(auction.startingPrice), quantity: kg(auction.quantity) }) }];
 
   const first = bid?.history[0];
-  if (bid && first) steps.push({ at: first.at, title: "You placed a bid", note: first.note ?? `${perKg(bid.price)} × ${kg(bid.quantity)}` });
+  if (bid && first) steps.push({ at: first.at, title: t("buyer.auctionInfo.youPlacedABid"), note: first.note ?? `${perKg(bid.price)} × ${kg(bid.quantity)}` });
 
-  steps.push({ at: over ? (auction.endedAt ?? auction.endTime) : auction.endTime, title: over ? "Auction closed" : "Closes", note: over ? auction.endReason : undefined });
+  steps.push({ at: over ? (auction.endedAt ?? auction.endTime) : auction.endTime, title: over ? t("buyer.auctionInfo.auctionClosed") : t("common.closes"), note: over && auction.endReason ? dataLabel(auction.endReason) : undefined });
 
   if (allocation) {
-    steps.push({ at: allocation.createdAt, title: "Seller chose your bid", note: `${kg(allocation.quantity)} at ${perKg(allocation.acceptedPrice)}`, tone: "good" });
+    steps.push({ at: allocation.createdAt, title: t("buyer.auctionInfo.sellerChoseYourBid"), note: t("buyer.common.quantityAtAcceptedPrice", { quantity: kg(allocation.quantity), acceptedPrice: perKg(allocation.acceptedPrice) }), tone: "good" });
     if (allocation.respondedAt) {
-      const label = { CONFIRMED: "You confirmed the result", DECLINED: "You declined the result", EXPIRED: "The result expired", RELEASED: "The quantity was released", PENDING_CONFIRMATION: "" }[allocation.status];
+      const label = { CONFIRMED: t("buyer.auctionInfo.youConfirmedTheResult"), DECLINED: t("buyer.auctionInfo.youDeclinedTheResult"), EXPIRED: t("buyer.auctionInfo.theResultExpired"), RELEASED: t("buyer.auctionInfo.theQuantityWasReleased"), PENDING_CONFIRMATION: "" }[allocation.status];
       steps.push({ at: allocation.respondedAt, title: label, note: allocation.declineReason, tone: allocation.status === "CONFIRMED" ? "good" : "bad" });
     } else if (allocation.status === "PENDING_CONFIRMATION") {
-      steps.push({ at: allocation.deadline, title: "Confirm by", note: "after this the quantity goes back to the seller" });
+      steps.push({ at: allocation.deadline, title: t("common.confirmBy"), note: t("buyer.auctionInfo.afterQuantityGoesBackSeller") });
     }
   } else {
     const verdict = bid?.history.find((entry) => entry.by === "SUPPLIER");
-    if (verdict) steps.push({ at: verdict.at, title: verdict.action === "Not selected" ? "Seller chose other bids" : verdict.action, note: verdict.note, tone: "bad" });
+    if (verdict) steps.push({ at: verdict.at, title: bid?.status === "REJECTED" ? t("buyer.auctionInfo.sellerChoseOtherBids") : verdict.action, note: verdict.note, tone: "bad" });
   }
-  if (transaction) steps.push({ at: transaction.createdAt, title: `Transaction ${transaction.code} created`, note: `${kg(transaction.quantity)} · ${transaction.deliveryTerms}`, tone: "good", to: `/buyer/transactions/${transaction.code}` });
+  if (transaction) steps.push({ at: transaction.createdAt, title: t("buyer.common.transactionCreated", { code: transaction.code }), note: `${kg(transaction.quantity)} · ${transaction.deliveryTerms}`, tone: "good", to: `/buyer/transactions/${transaction.code}` });
 
   steps.sort((a, b) => a.at - b.at);
 
@@ -191,21 +192,21 @@ type TabId = "lot" | "prices" | "timeline" | "seller" | "history";
 export function DetailsTabs({ auction, lot, bid, allocation, transaction }: { auction: Auction; lot?: SupplyLot; bid?: Bid; allocation?: AuctionAllocation; transaction?: Transaction }) {
   const [tab, setTab] = useState<TabId>("lot");
   const tabs: { id: TabId; label: string; count?: number }[] = [
-    { id: "lot", label: "The lot" },
-    { id: "prices", label: "Price check" },
-    { id: "timeline", label: "How it went" },
-    { id: "seller", label: "Seller" },
-    ...(bid ? [{ id: "history" as const, label: "Bid history", count: bid.history.length }] : []),
+    { id: "lot", label: t("buyer.auctionInfo.theLot") },
+    { id: "prices", label: t("buyer.auctionInfo.priceCheck") },
+    { id: "timeline", label: t("buyer.auctionInfo.howItWent") },
+    { id: "seller", label: t("buyer.common.seller") },
+    ...(bid ? [{ id: "history" as const, label: t("buyer.auctionInfo.bidHistory"), count: bid.history.length }] : []),
   ];
   return (
-    <section className="ph-card bo-panel ad-tabs" aria-label="Auction details">
-      <Tabs panel label="Details" value={tab} onChange={setTab} tabs={tabs} />
+    <section className="ph-card bo-panel ad-tabs" aria-label={t("common.auctionDetails")}>
+      <Tabs panel label={t("common.details")} value={tab} onChange={setTab} tabs={tabs} />
       <div className="ad-tab" role="tabpanel">
         {tab === "lot" && <ProductPanel auction={auction} lot={lot} />}
         {tab === "prices" && <PriceCheck auction={auction} bid={bid} allocation={allocation} />}
         {tab === "timeline" && <AuctionTimeline auction={auction} bid={bid} allocation={allocation} transaction={transaction} />}
         {tab === "seller" && <ProducerCard name={auction.supplier} region={lot?.region ?? zoneLabel(auction.zone)} />}
-        {tab === "history" && bid && <History entries={bid.history} title="Your bid history" />}
+        {tab === "history" && bid && <History entries={bid.history} title={t("buyer.auctionInfo.yourBidHistory")} />}
       </div>
     </section>
   );

@@ -56,7 +56,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #1f7a3d;
+  color: var(--primary);
   font-weight: 600;
 }
 
@@ -93,11 +93,11 @@
 }
 
 .ad-trend.is-up {
-  stroke: #22a559;
+  stroke: var(--primary);
 }
 
 .ad-trend.is-down {
-  stroke: #d64545;
+  stroke: var(--destructive);
 }
 
 .ad-bars {
@@ -200,7 +200,7 @@
   width: 12px;
   height: 12px;
   box-sizing: border-box;
-  border: 2px solid var(--ph-card, #fff);
+  border: 2px solid var(--ph-card);
   border-radius: 50%;
   background: var(--ph-green);
   content: "";
@@ -216,7 +216,7 @@
 
 .ad-timeline li.is-future::before {
   border-color: var(--ph-line-strong);
-  background: var(--ph-card, #fff);
+  background: var(--ph-card);
 }
 
 .ad-timeline time {

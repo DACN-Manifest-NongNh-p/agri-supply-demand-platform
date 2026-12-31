@@ -20,6 +20,7 @@ import {
   Popover,
 } from "react-aria-components";
 import "./date-field.css";
+import { LOCALE, t } from "@/i18n";
 
 type Props = {
   label: string;
@@ -39,13 +40,13 @@ function toDate(iso: string | undefined): CalendarDate | null {
   }
 }
 
-const shown = (date: CalendarDate) => date.toDate("UTC").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const shown = (date: CalendarDate) => date.toDate("UTC").toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export function DateField({ label, value, onChange, min, max }: Props) {
   const earliest = toDate(min);
   const latest = toDate(max);
   return (
-    <I18nProvider locale="en-GB">
+    <I18nProvider locale={LOCALE}>
       <DatePicker
         className="df"
         // How the assistant sees the control: one date input, not three number parts and a button.
@@ -70,8 +71,8 @@ export function DateField({ label, value, onChange, min, max }: Props) {
         {/* The library's own messages write the limit month first, unlike the field. */}
         <FieldError className="df-error">
           {({ validationDetails, defaultChildren }) => {
-            if (validationDetails.rangeOverflow && latest) return `Choose ${shown(latest)} or earlier.`;
-            if (validationDetails.rangeUnderflow && earliest) return `Choose ${shown(earliest)} or later.`;
+            if (validationDetails.rangeOverflow && latest) return t("controls.chooseOrEarlier", { latest: shown(latest) });
+            if (validationDetails.rangeUnderflow && earliest) return t("controls.chooseOrLater", { earliest: shown(earliest) });
             return defaultChildren;
           }}
         </FieldError>

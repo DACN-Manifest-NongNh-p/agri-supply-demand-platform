@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useSite } from "@/lib/site";
+import { LOCALE, t } from "@/i18n";
 
 type Stats = { lots: number; price?: number };
 
@@ -60,9 +61,9 @@ export function ProductPicker({ value, onChange, usual, stats }: { value: string
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && options[cursor] ? `${listId}-${cursor}` : undefined}
-          aria-label="Product"
+          aria-label={t("common.product")}
           value={shown}
-          placeholder={selected ? undefined : "Type a product, e.g. durian or xoài"}
+          placeholder={selected ? undefined : t("buyer.productPicker.typeProductEGDurianXoai")}
           onFocus={() => {
             setOpen(true);
             setCursor(0);
@@ -75,7 +76,7 @@ export function ProductPicker({ value, onChange, usual, stats }: { value: string
           onKeyDown={onKey}
         />
         {selected && !open ? (
-          <button type="button" className="pp-icon" aria-label="Clear product" onClick={() => onChange("")}>
+          <button type="button" className="pp-icon" aria-label={t("buyer.productPicker.clearProduct")} onClick={() => onChange("")}>
             <X size={15} />
           </button>
         ) : (
@@ -83,8 +84,8 @@ export function ProductPicker({ value, onChange, usual, stats }: { value: string
         )}
 
         {open && (
-          <ul className="pp-list" id={listId} role="listbox" aria-label="Products">
-            {options.length === 0 && <li className="pp-none">No product matches “{query}”. Ask Farmora to add it to the catalog.</li>}
+          <ul className="pp-list" id={listId} role="listbox" aria-label={t("common.products")}>
+            {options.length === 0 && <li className="pp-none">{t("buyer.productPicker.noProductMatchesAskFarmoraAdd", { query })}</li>}
             {options.map((product, index) => {
               const { lots, price } = stats(product.name);
               const firstOther = index > 0 && rank(product.name) === 2 && rank(options[index - 1].name) < 2;
@@ -102,9 +103,9 @@ export function ProductPicker({ value, onChange, usual, stats }: { value: string
                   <span className="pp-name">
                     <strong>{product.name}</strong>
                     {product.nameVi && <span className="pp-vi">{product.nameVi}</span>}
-                    {usual.includes(product.name) && <em>Usual</em>}
+                    {usual.includes(product.name) && <em>{t("buyer.productPicker.usual")}</em>}
                   </span>
-                  <small>{lots ? `${lots} lot${lots === 1 ? "" : "s"}${price ? ` · ~${price.toLocaleString("en-GB")} ₫/kg` : ""}` : "No supply yet"}</small>
+                  <small>{lots ? t("buyer.productPicker.lotsPrice", { lots, pluralSuffix: lots === 1 ? "" : "s", price: price ? t("buyer.productPicker.perKg", { price: price.toLocaleString(LOCALE) }) : "" }) : t("buyer.productPicker.noSupplyYet")}</small>
                   {product.name === value && <Check size={15} aria-hidden="true" />}
                 </li>
               );
@@ -113,7 +114,7 @@ export function ProductPicker({ value, onChange, usual, stats }: { value: string
         )}
       </div>
       {selected && info && !open && (
-        <small className="pp-hint">{info.lots ? `${info.lots} lot${info.lots === 1 ? "" : "s"} on the market now${info.price ? ` · last price ~${info.price.toLocaleString("en-GB")} ₫/kg` : ""}` : "No supply on the market yet. Your order or demand will wait for it."}</small>
+        <small className="pp-hint">{info.lots ? t("buyer.productPicker.lotsMarketNow", { lots: info.lots, pluralSuffix: info.lots === 1 ? "" : "s", price: info.price ? t("buyer.productPicker.lastPricePerKg", { price: info.price.toLocaleString(LOCALE) }) : "" }) : t("buyer.productPicker.noSupplyMarketYetOrderDemand")}</small>
       )}
     </div>
   );

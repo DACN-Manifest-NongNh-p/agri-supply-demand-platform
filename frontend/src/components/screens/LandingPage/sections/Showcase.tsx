@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { Eyebrow, Reveal } from "./Reveal";
 import { AuctionDemo, MatchingDemo, ProcurementDemo, TransactionDemo, VerifyDemo } from "./Demos";
 import "../styles/Showcase.css";
+import { t } from "@/i18n";
 
 function Showcase({
   id,
@@ -55,14 +56,14 @@ export function VerificationSection() {
   return (
     <Showcase
       id="verification"
-      eyebrow="Trusted parties"
-      title="Only real, verified businesses can trade."
-      intro="Buyers and suppliers can look around from day one. Before they commit to anything, Farmora checks the business and the person acting for it."
+      eyebrow={t("landing.showcase.trustedParties")}
+      title={t("landing.showcase.onlyRealVerifiedBusinessesTrade")}
+      intro={t("landing.showcase.buyersSuppliersLookAroundDayOne")}
       points={[
-        "Business details, registered address and representative",
-        "Registration certificate and, if needed, a letter of authorisation",
-        "A coordinator checks the business first, then the representative",
-        "Changing legal details sends the profile back for review",
+        t("landing.showcase.businessDetailsRegisteredAddressRepresentative"),
+        t("landing.showcase.registrationCertificateNeededLetterAuthorisation"),
+        t("landing.showcase.coordinatorChecksBusinessFirstRepresentative"),
+        t("landing.showcase.changingLegalDetailsSendsProfileBack"),
       ]}
       demo={<VerifyDemo />}
     />
@@ -73,15 +74,15 @@ export function MatchingSection() {
   return (
     <Showcase
       id="order-matching"
-      eyebrow="Order matching"
-      badge="Main channel"
-      title="Buy or sell at the market price, three times a day."
-      intro="Buyers place buy orders with a maximum price, suppliers place sell orders from their lots with a minimum price. Three times a day Farmora matches them at one fair price per product group."
+      eyebrow={t("common.orderMatching")}
+      badge={t("landing.showcase.mainChannel")}
+      title={t("landing.showcase.buySellMarketPriceThreeTimes")}
+      intro={t("landing.showcase.buyersPlaceBuyOrdersMaximumPrice")}
       points={[
-        "Sessions at 08:00, 11:00 and 14:00; the book closes shortly before each run",
-        "One clearing price per product, grade and zone, set by supply and demand",
-        "Price first, then time: partial fills and several suppliers per order",
-        "Your limit price stays private; only clearing prices are published",
+        t("landing.showcase.sessions0800110014"),
+        t("landing.showcase.oneClearingPricePerProductGrade"),
+        t("landing.showcase.priceFirstTimePartialFillsSeveral"),
+        t("landing.showcase.limitPriceStaysPrivateOnlyClearing"),
       ]}
       demo={<MatchingDemo />}
       reverse
@@ -94,14 +95,14 @@ export function ProcurementSection() {
   return (
     <Showcase
       id="procurement"
-      eyebrow="Procurement"
-      title="Tell suppliers what you need. Pick the best offer."
-      intro="A buyer publishes a demand with a deadline. Verified suppliers propose from real supply lots, and the buyer compares, negotiates and awards one or more of them."
+      eyebrow={t("common.procurement")}
+      title={t("landing.showcase.tellSuppliersNeedPickBestOffer")}
+      intro={t("landing.showcase.buyerPublishesDemandDeadlineVerifiedSuppliers")}
       points={[
-        "Deadline, supplier scope and weighted criteria set when publishing",
-        "Proposals close automatically; suppliers never see each other's offers",
-        "Side-by-side comparison, with scores as advice, not a verdict",
-        "Negotiate per proposal; each awarded supplier confirms",
+        t("landing.showcase.deadlineSupplierScopeWeightedCriteriaSet"),
+        t("landing.showcase.proposalsCloseAutomaticallySuppliersNeverSee"),
+        t("landing.showcase.sideSideComparisonScoresAdviceNot"),
+        t("landing.showcase.negotiatePerProposalEachAwardedSupplier"),
       ]}
       demo={<ProcurementDemo />}
     />
@@ -112,14 +113,14 @@ export function AuctionSection() {
   return (
     <Showcase
       id="auction"
-      eyebrow="Auctions"
-      title="Bid on a supplier's harvest."
-      intro="A supplier opens an auction on a published lot with a starting price. Buyers bid until it ends; the supplier chooses the bids and how much each one gets."
+      eyebrow={t("common.auctions")}
+      title={t("landing.showcase.bidSuppliersHarvest")}
+      intro={t("landing.showcase.supplierOpensAuctionPublishedLotStarting")}
       points={[
-        "One bid per buyer, changeable or withdrawable until the end",
-        "The quantity is held for the auction, so it is never sold twice",
-        "The supplier may split the lot across several bids",
-        "The chosen buyer confirms within the deadline",
+        t("landing.showcase.oneBidPerBuyerChangeableWithdrawable"),
+        t("landing.showcase.quantityHeldAuctionNeverSoldTwice"),
+        t("landing.showcase.supplierMaySplitLotAcrossSeveral"),
+        t("landing.showcase.chosenBuyerConfirmsWithinDeadline"),
       ]}
       demo={<AuctionDemo />}
       reverse
@@ -132,14 +133,14 @@ export function TransactionSection() {
   return (
     <Showcase
       id="transactions"
-      eyebrow="From deal to delivery"
-      title="Follow every deal until the goods arrive."
-      intro="Whatever the channel, a result both sides confirmed becomes a transaction with the agreed terms. It moves on to term sheet, contract and delivery, and every step is recorded."
+      eyebrow={t("landing.showcase.fromDealToDelivery")}
+      title={t("landing.showcase.followEveryDealUntilGoodsArrive")}
+      intro={t("landing.showcase.whateverChannelResultBothSidesConfirmed")}
       points={[
-        "Quantity, price, quality and delivery terms fixed at confirmation",
-        "Term sheet and contract follow from the transaction",
-        "Shipments tracked to the buyer's receiving dock, with proof",
-        "Farmora records the trade; payment is settled under the contract",
+        t("landing.showcase.quantityPriceQualityDeliveryTermsFixed"),
+        t("landing.showcase.termSheetContractFollowTransaction"),
+        t("landing.showcase.shipmentsTrackedBuyersReceivingDockProof"),
+        t("landing.showcase.farmoraRecordsTradePaymentSettledUnder"),
       ]}
       demo={<TransactionDemo />}
       tone="dark"

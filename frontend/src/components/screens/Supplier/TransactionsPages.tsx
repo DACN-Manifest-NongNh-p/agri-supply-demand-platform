@@ -15,6 +15,7 @@ import { TRANSACTION_TONE } from "../Buyer/ui/tones";
 import { SELF, useSupplierData } from "./model/store";
 import type { SupplierTransaction } from "./model/types";
 import { useTxStatus } from "./labels";
+import { dataLabel, t } from "@/i18n";
 
 const open = (tx: SupplierTransaction) =>
   ensureFulfilment({ code: tx.code, mechanism: tx.mechanism, buyer: tx.buyer, supplier: SELF, lotCode: tx.lotCode, crop: tx.crop, variety: tx.variety, quantity: tx.quantity, price: tx.price, deliveryTerms: tx.deliveryTerms, createdAt: tx.createdAt }, "SUPPLIER", presetFor(tx.status));
@@ -31,23 +32,23 @@ export function TransactionsPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Handshake}
-        title="Confirmed trades"
-        summary={`${rows.filter((tx) => status(tx) !== "COMPLETED").length} in progress`}
-        help="Each confirmed result becomes a transaction. You complete the term sheet, both sides confirm the contract, agree how the goods travel, record the shipment, the buyer accepts the delivery, and the settlement and payments are confirmed. Money is paid outside Farmora."
+        title={t("common.confirmedTrades")}
+        summary={t("supplier.transactions.inProgress", { rows: rows.filter((tx) => status(tx) !== "COMPLETED").length })}
+        help={t("supplier.transactions.eachConfirmedResultBecomesTransactionComplete")}
       />
       <section className="ph-card bo-panel">
         {rows.length === 0 ? (
-          <p className="ph-empty">No transactions yet.</p>
+          <p className="ph-empty">{t("supplier.transactions.noTransactionsYet")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Trade</th>
-                  <th>Buyer</th>
-                  <th className="at-num">Value</th>
-                  <th>Status</th>
-                  <th>Next</th>
+                  <th>{t("common.trade")}</th>
+                  <th>{t("common.buyer")}</th>
+                  <th className="at-num">{t("common.value")}</th>
+                  <th>{t("common.status")}</th>
+                  <th>{t("common.next")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -59,10 +60,10 @@ export function TransactionsPage() {
                       <td>
                         <Link to={`/supplier/transactions/${tx.code}`} className="at-product">
                           <strong>
-                            {tx.code} · {kg(tx.quantity)} {tx.crop.toLowerCase()}
+                            {tx.code} · {kg(tx.quantity)} {dataLabel(tx.crop).toLowerCase()}
                           </strong>
                           <span>
-                            {tx.variety} · {perKg(tx.price)} · {MECHANISM_LABEL[tx.mechanism]}
+                            {dataLabel(tx.variety)} · {perKg(tx.price)} · {MECHANISM_LABEL[tx.mechanism]}
                           </span>
                         </Link>
                       </td>
@@ -97,9 +98,9 @@ export function TransactionDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/supplier/transactions" className="ph-back">
-          <ArrowLeft size={16} /> Transactions
+          <ArrowLeft size={16} /> {t("common.transactions")}
         </Link>
-        <p className="ph-empty">Transaction {code} was not found.</p>
+        <p className="ph-empty">{t("common.transaction")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -110,17 +111,17 @@ export function TransactionDetailPage() {
           record={record}
           side="SUPPLIER"
           active="overview"
-          summary={`To ${tx.buyer} via ${MECHANISM_LABEL[tx.mechanism].toLowerCase()} · ${vnd(tx.total)}`}
+          summary={t("supplier.transactions.toVia", { buyer: tx.buyer, mechanism: MECHANISM_LABEL[tx.mechanism].toLowerCase(), total: vnd(tx.total) })}
         />
       ) : (
         <>
           <Link to="/supplier/transactions" className="ph-back">
-            <ArrowLeft size={16} /> Transactions
+            <ArrowLeft size={16} /> {t("common.transactions")}
           </Link>
           <PageHead
-            eyebrow={`Transaction ${tx.code}`}
-            title={`${kg(tx.quantity)} ${tx.crop.toLowerCase()} · ${tx.variety}`}
-            summary={`To ${tx.buyer} via ${MECHANISM_LABEL[tx.mechanism].toLowerCase()} · ${vnd(tx.total)}`}
+            eyebrow={t("common.transactionCode", { code: tx.code })}
+            title={`${kg(tx.quantity)} ${dataLabel(tx.crop).toLowerCase()} · ${dataLabel(tx.variety)}`}
+            summary={t("supplier.transactions.toVia", { buyer: tx.buyer, mechanism: MECHANISM_LABEL[tx.mechanism].toLowerCase(), total: vnd(tx.total) })}
             actions={<Pill tone={TRANSACTION_TONE[status(tx)]}>{TRANSACTION_LABEL[status(tx)]}</Pill>}
           />
         </>
@@ -131,17 +132,17 @@ export function TransactionDetailPage() {
         </div>
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky">
-            <h2>Where it came from</h2>
+            <h2>{t("common.whereItCameFrom")}</h2>
             <Facts
               items={[
-                ["Mechanism", MECHANISM_LABEL[tx.mechanism]],
-                ["Source", tx.sourceRef],
-                ["From", <Link key="s" to={sourcePath(tx)}>{tx.sourceParent}</Link>],
-                ["Supply lot", <Link key="l" to={`/supplier/lots/${tx.lotCode}`}>{tx.lotCode}</Link>],
-                ["Quantity", kg(tx.quantity)],
-                ["Price", perKg(tx.price)],
-                ["Delivery", tx.deliveryTerms],
-                ["Created", formatDateTime(tx.createdAt)],
+                [t("common.mechanism"), MECHANISM_LABEL[tx.mechanism]],
+                [t("supplier.transactions.source"), tx.sourceRef],
+                [t("common.from"), <Link key="s" to={sourcePath(tx)}>{tx.sourceParent}</Link>],
+                [t("common.supplyLot"), <Link key="l" to={`/supplier/lots/${tx.lotCode}`}>{tx.lotCode}</Link>],
+                [t("common.quantity"), kg(tx.quantity)],
+                [t("common.price"), perKg(tx.price)],
+                [t("common.delivery"), tx.deliveryTerms],
+                [t("common.created"), formatDateTime(tx.createdAt)],
               ]}
             />
           </section>

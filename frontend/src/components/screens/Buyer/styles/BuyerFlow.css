@@ -120,24 +120,24 @@
   border: 1px solid var(--ph-line);
 }
 .bf-pill--info {
-  color: #1f4f7a;
-  background: #e8f1fa;
-  border-color: #cfe0f1;
+  color: var(--info);
+  background: var(--info-soft);
+  border-color: color-mix(in oklab, var(--info) 35%, transparent);
 }
 .bf-pill--good {
   color: var(--ph-green-dark);
   background: var(--ph-green-soft);
-  border-color: #cfe3d2;
+  border-color: var(--border);
 }
 .bf-pill--warn {
-  color: #7a4b00;
-  background: #fdf1dc;
-  border-color: #f3dcae;
+  color: var(--warning);
+  background: var(--warning-soft);
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
 }
 .bf-pill--bad {
   color: var(--ph-red);
   background: var(--ph-red-soft);
-  border-color: #f3cdc7;
+  border-color: color-mix(in oklab, var(--destructive) 35%, transparent);
 }
 .bf-pill--muted {
   color: var(--ph-muted);
@@ -152,13 +152,13 @@
   max-width: 1240px;
   width: calc(100% - 32px);
   padding: 12px 16px;
-  border: 1px solid #cfe0f1;
+  border: 1px solid color-mix(in oklab, var(--info) 35%, transparent);
   border-radius: var(--ph-radius);
-  background: #e8f1fa;
+  background: var(--info-soft);
 }
 .bf-banner--warn {
-  border-color: #f3dcae;
-  background: #fdf1dc;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
 }
 .bf-banner p {
   flex: 1;
@@ -179,7 +179,7 @@
   font-size: 13px;
 }
 .bf-callout--warn {
-  background: #fdf1dc;
+  background: var(--warning-soft);
 }
 
 .bf-gate,
@@ -194,7 +194,7 @@
 .bf-gate {
   padding: 8px 10px;
   border-radius: 8px;
-  background: #fdf1dc;
+  background: var(--warning-soft);
 }
 .bf-form-error {
   padding: 8px 10px;
@@ -248,7 +248,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 8px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
   font: inherit;
   font-size: 14px;
 }
@@ -373,7 +373,7 @@
   height: 22px;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--ph-line-strong);
   font-size: 12px;
 }
@@ -382,7 +382,7 @@
   background: var(--ph-green-soft);
 }
 .bf-steps li.is-done span {
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green);
   border-color: var(--ph-green);
 }
@@ -390,7 +390,7 @@
   color: var(--ph-ink);
   font-weight: 600;
   box-shadow: inset 0 0 0 2px var(--ph-green);
-  background: #fff;
+  background: var(--card);
 }
 .bf-steps li.is-stopped {
   color: var(--ph-red);
@@ -549,8 +549,8 @@ a.bf-row:hover {
   font-size: 12px;
 }
 .bf-row--urgent {
-  border-color: #f3dcae;
-  background: #fffaf0;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
 }
 
 .bf-mini li {
@@ -647,10 +647,10 @@ a.bf-row:hover {
 }
 .bf-sessions-day li.is-current {
   box-shadow: inset 0 0 0 2px var(--ph-green);
-  background: #fff;
+  background: var(--card);
 }
 .bf-left--soon {
-  color: #a35d00;
+  color: var(--warning);
   font-weight: 600;
 }
 
@@ -661,7 +661,7 @@ a.bf-row:hover {
   gap: 12px;
 }
 .bf-match--open {
-  border-color: #f3dcae;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
 }
 .bf-match-top {
   display: flex;
@@ -822,12 +822,12 @@ a.bf-row:hover {
   gap: 2px 10px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #fff;
+  background: var(--card);
   font-size: 13px;
 }
 .bf-rounds li.is-supplier {
   margin-left: 24px;
-  background: #f0f5fb;
+  background: var(--muted);
 }
 .bf-rounds li .bf-code {
   grid-column: 1 / -1;
@@ -1019,9 +1019,6 @@ a.bf-row:hover {
 }
 
 /* "Trading" menu in the top bar (Buy orders · Demands · Auctions) */
-.buyer-area .ph-nav {
-  overflow: visible;
-}
 @keyframes dm-pop {
   from {
     transform: translateY(-4px);
@@ -1108,7 +1105,7 @@ a.bf-row:hover {
   font-weight: 700;
 }
 .bw-steps li.is-done .bw-step-n {
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green);
 }
 .bw-steps li.is-now button {
@@ -1116,7 +1113,7 @@ a.bf-row:hover {
   box-shadow: 0 0 0 3px var(--ph-green-soft);
 }
 .bw-steps li.is-now .bw-step-n {
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green-dark);
 }
 
@@ -1224,7 +1221,7 @@ a.bf-row:hover {
   margin-top: 1px;
   border: 2px solid var(--ph-line-strong);
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
 }
 .bw-option.is-on .bw-radio {
   border: 5px solid var(--ph-green);
@@ -1271,7 +1268,7 @@ a.bf-row:hover {
   overflow: hidden;
   border: 1px solid var(--ph-line-strong);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
 }
 .bw-big-input:focus-within {
   border-color: var(--ph-green);
@@ -1315,8 +1312,8 @@ a.bf-row:hover {
 .bw-warn {
   padding: 8px 10px;
   border-radius: 8px;
-  color: #7a4b00;
-  background: #fdf1dc;
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 .bw-zone {
@@ -1331,7 +1328,7 @@ a.bf-row:hover {
   border: 1px solid var(--ph-line-strong);
   border-radius: 8px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
   font: inherit;
   font-size: 14px;
 }

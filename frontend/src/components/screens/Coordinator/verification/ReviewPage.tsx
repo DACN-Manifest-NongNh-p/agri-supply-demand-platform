@@ -29,6 +29,7 @@ import type { BusinessType, Doc, DocumentStatus, Frequency, RepType, SubjectDeta
 import { getKeycloakSubject } from "@/lib/keycloak";
 import { refreshOpenQueue } from "./openQueue";
 import { groupOf } from "./queueGroups";
+import { dataLabel, t } from "@/i18n";
 
 type Reviewed = NonNullable<SubjectDetail["supplier"] | SubjectDetail["area"] | SubjectDetail["buyer"]>;
 
@@ -39,10 +40,10 @@ const titleOf = (detail: SubjectDetail) =>
   detail.subjectType === "PRODUCTION_AREA"
     ? detail.area
       ? `${detail.area.areaName} · ${detail.area.areaCode}`
-      : "Production area"
+      : t("common.productionArea")
     : detail.subjectType === "BUYER"
-      ? detail.buyer?.businessName || "Buyer"
-      : detail.supplier?.legalName || "Supplier";
+      ? detail.buyer?.businessName || t("common.buyer")
+      : detail.supplier?.legalName || t("common.supplier");
 
 export function VerificationReviewPage() {
   const { kind = "suppliers", id = "" } = useParams<{ kind: SubjectPath; id: string }>();
@@ -94,10 +95,10 @@ export function VerificationReviewPage() {
         summary={
           <span className="vf-review-head">
             <span className="vf-meta">
-              {review.reviewRound > 0 && <span>Round {review.reviewRound}</span>}
-              {review.submittedAt && <span>Submitted {formatWhen(review.submittedAt)}</span>}
-              {isOpen(review.status) && <span>Waiting {formatWait(waiting)}</span>}
-              {review.assignedCoordinatorName && <span>Reviewer: {mine ? "you" : review.assignedCoordinatorName}</span>}
+              {review.reviewRound > 0 && <span>{t("coordinator.review.roundReviewRound", { reviewRound: review.reviewRound })}</span>}
+              {review.submittedAt && <span>{t("common.submittedSubmittedAt", { submittedAt: formatWhen(review.submittedAt) })}</span>}
+              {isOpen(review.status) && <span>{t("coordinator.review.waiting", { waiting: formatWait(waiting) })}</span>}
+              {review.assignedCoordinatorName && <span>{t("coordinator.review.reviewerAssignedCoordinatorName", { assignedCoordinatorName: mine ? t("coordinator.review.you") : review.assignedCoordinatorName })}</span>}
             </span>
           </span>
         }
@@ -106,12 +107,12 @@ export function VerificationReviewPage() {
             <StatusPill status={review.status} />
             {review.status === "PENDING_VERIFICATION" && (
               <button type="button" className="ph-btn ph-btn--primary" disabled={!!action.busy} onClick={() => void apply("claim", () => coordinatorApi.claim(kind, id))}>
-                Start review
+                {t("coordinator.review.startReview")}
               </button>
             )}
             {mine && (
               <button type="button" className="ph-btn" disabled={!!action.busy} onClick={() => void apply("release", () => coordinatorApi.release(kind, id))}>
-                Return to queue
+                {t("coordinator.review.returnToQueue")}
               </button>
             )}
           </>
@@ -124,7 +125,7 @@ export function VerificationReviewPage() {
           {problems.length > 0 && (
             <section className="ph-card vf-section">
               <h2 className="bf-h2">
-                <AlertTriangle size={16} aria-hidden="true" /> Automatic checks
+                <AlertTriangle size={16} aria-hidden="true" /> {t("coordinator.review.automaticChecks")}
               </h2>
               <ul className="vf-auto">
                 {problems.map(([field, message]) => (
@@ -137,12 +138,12 @@ export function VerificationReviewPage() {
           )}
 
           {detail.owner && detail.subjectType !== "PRODUCTION_AREA" && (
-            <FormSection title="Account">
+            <FormSection title={t("common.account")}>
               <Facts
                 items={[
-                  ["Name", detail.owner.name ?? detail.owner.username],
-                  ["Email", detail.owner.email],
-                  ["Phone", detail.owner.phone],
+                  [t("coordinator.common.name"), detail.owner.name ?? detail.owner.username],
+                  [t("common.email"), detail.owner.email],
+                  [t("common.phone"), detail.owner.phone],
                 ]}
               />
             </FormSection>
@@ -153,7 +154,7 @@ export function VerificationReviewPage() {
           {detail.area && <AreaFacts detail={detail} />}
           {detail.buyer && <BuyerFacts detail={detail} />}
 
-          <FormSection title="Documents">
+          <FormSection title={t("common.documents")}>
             <DocumentChecklist
               required={subject.requiredDocumentTypes}
               types={detail.subjectType === "PRODUCTION_AREA" ? AREA_DOCUMENTS : detail.subjectType === "BUYER" ? BUYER_DOCUMENTS : SUPPLIER_DOCUMENTS}
@@ -175,20 +176,20 @@ export function VerificationReviewPage() {
               )
             ) : review.status === "PENDING_VERIFICATION" ? (
               <>
-                <h2>Decision</h2>
-                <p className="ph-muted">Start the review to check documents and decide.</p>
+                <h2>{t("common.decision")}</h2>
+                <p className="ph-muted">{t("coordinator.review.startReviewCheckDocumentsDecide")}</p>
               </>
             ) : takenByOther ? (
               <>
-                <h2>Decision</h2>
-                <p className="ph-muted">{review.assignedCoordinatorName ?? "Another coordinator"} is reviewing this.</p>
+                <h2>{t("common.decision")}</h2>
+                <p className="ph-muted">{t("coordinator.review.isReviewingThis", { assignedCoordinatorName: review.assignedCoordinatorName ?? t("coordinator.review.anotherCoordinator") })}</p>
               </>
             ) : review.status === "VERIFIED" ? (
               <ReverifyPanel action={action} onSend={(reason) => apply("reverify", () => coordinatorApi.reverify(kind, id, reason))} />
             ) : (
               <>
-                <h2>Decision</h2>
-                <p className="ph-muted">{review.status === "NEEDS_ADDITIONAL_INFORMATION" ? "Waiting for the party." : review.status === "REJECTED" ? "Rejected." : "Not submitted yet."}</p>
+                <h2>{t("common.decision")}</h2>
+                <p className="ph-muted">{review.status === "NEEDS_ADDITIONAL_INFORMATION" ? t("coordinator.review.waitingForTheParty") : review.status === "REJECTED" ? t("coordinator.review.rejected") : t("coordinator.review.notSubmittedYet")}</p>
                 {review.note && <p className="bf-callout bf-callout--warn">{review.note}</p>}
               </>
             )}
@@ -204,7 +205,7 @@ export function VerificationReviewPage() {
 function BackLink({ group }: { group: "profiles" | "areas" }) {
   return (
     <Link to={`/coordinator/verification/${group}`} className="ph-back">
-      <ArrowLeft size={16} /> {group === "areas" ? "Production areas" : "Profiles"}
+      <ArrowLeft size={16} /> {group === "areas" ? t("common.productionAreas") : t("coordinator.common.profiles")}
     </Link>
   );
 }
@@ -215,22 +216,22 @@ function AreaSupplier({ detail }: { detail: SubjectDetail }) {
   const verified = s.review.status === "VERIFIED";
   return (
     <FormSection
-      title="Supplier"
+      title={t("common.supplier")}
       aside={
         <Link to={`/coordinator/verification/suppliers/${encodeURIComponent(s.userId)}`} className="ph-link-btn">
-          Identity review <ArrowRight size={13} aria-hidden="true" />
+          {t("coordinator.review.identityReview")} <ArrowRight size={13} aria-hidden="true" />
         </Link>
       }
     >
       <Facts
         items={[
-          ["Name", s.legalName ?? detail.owner?.name],
-          ["Type", s.supplierType ? SUPPLIER_TYPE_LABEL[s.supplierType as SupplierType] : undefined],
-          ["Identity", <StatusPill key="status" status={s.review.status} />],
-          ["Contact", [detail.owner?.phone ?? s.contactPhone, detail.owner?.email ?? s.contactEmail].filter(Boolean).join(" · ")],
+          [t("coordinator.common.name"), s.legalName ?? detail.owner?.name],
+          [t("common.type"), s.supplierType ? SUPPLIER_TYPE_LABEL[s.supplierType as SupplierType] : undefined],
+          [t("common.identity"), <StatusPill key="status" status={s.review.status} />],
+          [t("common.contact"), [detail.owner?.phone ?? s.contactPhone, detail.owner?.email ?? s.contactEmail].filter(Boolean).join(" · ")],
         ]}
       />
-      {!verified && <p className="bf-callout bf-callout--warn">The identity is not verified yet. The area can be verified once it is.</p>}
+      {!verified && <p className="bf-callout bf-callout--warn">{t("coordinator.review.identityNotVerifiedYetAreaVerified")}</p>}
     </FormSection>
   );
 }
@@ -240,17 +241,17 @@ function AreaSupplier({ detail }: { detail: SubjectDetail }) {
 function SupplierFacts({ detail }: { detail: SubjectDetail }) {
   const s = detail.supplier!;
   return (
-    <FormSection title="Identity">
+    <FormSection title={t("common.identity")}>
       <Facts
         items={[
-          ["Type", s.supplierType ? SUPPLIER_TYPE_LABEL[s.supplierType as SupplierType] : undefined],
-          ["Legal name", s.legalName],
-          ["Citizen ID", s.identityDocNo],
-          ["Tax code", s.taxCode],
-          ["Registration number", s.businessRegNo],
-          ["Representative", s.representative],
-          ["Address", s.address],
-          ["Contact", [s.contactName, s.contactPhone, s.contactEmail].filter(Boolean).join(" · ")],
+          [t("common.type"), s.supplierType ? SUPPLIER_TYPE_LABEL[s.supplierType as SupplierType] : undefined],
+          [t("common.legalName"), s.legalName],
+          [t("common.citizenId"), s.identityDocNo],
+          [t("common.taxCode"), s.taxCode],
+          [t("common.registrationNumber"), s.businessRegNo],
+          [t("common.representative"), s.representative],
+          [t("common.address"), s.address],
+          [t("common.contact"), [s.contactName, s.contactPhone, s.contactEmail].filter(Boolean).join(" · ")],
         ]}
       />
     </FormSection>
@@ -262,46 +263,46 @@ function AreaFacts({ detail }: { detail: SubjectDetail }) {
   const pinned = a.latitude !== null && a.longitude !== null;
   return (
     <>
-      <FormSection title="Location and land">
+      <FormSection title={t("coordinator.review.locationAndLand")}>
         <Facts
           items={[
-            ["Address", [a.detailAddress, a.ward, a.province].filter(Boolean).join(", ")],
+            [t("common.address"), [a.detailAddress, a.ward, a.province].filter(Boolean).join(", ")],
             [
-              "Location",
+              t("common.location"),
               <>
-                {a.locationSource === "SUGGESTION" ? <Pill tone="good">Map suggestion</Pill> : <Pill tone="warn">Typed by hand</Pill>}{" "}
+                {a.locationSource === "SUGGESTION" ? <Pill tone="good">{t("coordinator.review.mapSuggestion")}</Pill> : <Pill tone="warn">{t("coordinator.review.typedByHand")}</Pill>}{" "}
                 {pinned && (
                   <a href={`https://www.openstreetmap.org/?mlat=${a.latitude}&mlon=${a.longitude}#map=16/${a.latitude}/${a.longitude}`} target="_blank" rel="noreferrer">
                     {Number(a.latitude).toFixed(5)}, {Number(a.longitude).toFixed(5)} <ExternalLink size={12} />
                   </a>
                 )}
-                {a.locationConfirmed && " · confirmed"}
+                {a.locationConfirmed && t("coordinator.review.confirmed")}
               </>,
             ],
-            ["Total area", `${Number(a.totalAreaHa)} ha`],
-            ["Land use right", OWNERSHIP_LABEL[a.ownershipType]],
-            ["PUC", a.puc ? `${a.puc}${a.pucVerified ? " · checked" : ""}` : undefined],
+            [t("common.totalArea"), `${Number(a.totalAreaHa)} ha`],
+            [t("common.landUseRight"), OWNERSHIP_LABEL[a.ownershipType]],
+            ["PUC", a.puc ? `${a.puc}${a.pucVerified ? t("coordinator.review.checked") : ""}` : undefined],
           ]}
         />
       </FormSection>
-      <FormSection title={`Crops (${a.crops.length})`}>
+      <FormSection title={t("coordinator.review.crops", { crops: a.crops.length })}>
         <table className="vf-table">
           <thead>
             <tr>
-              <th>Crop</th>
-              <th>Area</th>
-              <th>Method</th>
-              <th>Season</th>
-              <th>Planting → harvest</th>
+              <th>{t("common.crop")}</th>
+              <th>{t("common.area")}</th>
+              <th>{t("common.method")}</th>
+              <th>{t("common.season")}</th>
+              <th>{t("coordinator.review.plantingHarvest")}</th>
             </tr>
           </thead>
           <tbody>
             {a.crops.map((crop) => (
               <tr key={crop.cropNo}>
                 <td>
-                  {crop.productName} · {crop.varietyName}
+                  {crop.productName} · {dataLabel(crop.varietyName)}
                 </td>
-                <td>{Number(crop.cultivationAreaHa)} ha</td>
+                <td>{t("common.cultivationAreaHaHa", { cultivationAreaHa: Number(crop.cultivationAreaHa) })}</td>
                 <td>{crop.cultivationMethod ? METHOD_LABEL[crop.cultivationMethod] : "—"}</td>
                 <td>{crop.season ? SEASON_LABEL[crop.season] : "—"}</td>
                 <td>{crop.plantingDate || crop.harvestDate ? `${formatDay(crop.plantingDate) || "—"} → ${formatDay(crop.harvestDate) || "—"}` : "—"}</td>
@@ -317,40 +318,40 @@ function AreaFacts({ detail }: { detail: SubjectDetail }) {
 function BuyerFacts({ detail }: { detail: SubjectDetail }) {
   const b = detail.buyer!;
   const stage = b.review.status === "UNDER_REVIEW" ? b.currentStage : null;
-  const mark = (on: boolean) => (on ? <Pill tone="info">Checking now</Pill> : undefined);
+  const mark = (on: boolean) => (on ? <Pill tone="info">{t("coordinator.review.checkingNow")}</Pill> : undefined);
   return (
     <>
-      <FormSection title="Business" aside={mark(stage === "BUSINESS")}>
+      <FormSection title={t("common.business")} aside={mark(stage === "BUSINESS")}>
         <Facts
           items={[
-            ["Name", b.businessName],
-            ["Type", b.businessType ? BUSINESS_TYPE_LABEL[b.businessType as BusinessType] : undefined],
-            ["Registration number", b.businessRegNo],
-            ["Tax code", b.taxCode],
-            ["Industry", b.industry],
-            ["Contact", [b.businessEmail, b.businessPhone].filter(Boolean).join(" · ")],
-            ["Website", b.website],
-            ["Address", [b.streetAddress, b.ward, b.province, b.country].filter(Boolean).join(", ")],
+            [t("coordinator.common.name"), b.businessName],
+            [t("common.type"), b.businessType ? BUSINESS_TYPE_LABEL[b.businessType as BusinessType] : undefined],
+            [t("common.registrationNumber"), b.businessRegNo],
+            [t("common.taxCode"), b.taxCode],
+            [t("common.industry"), b.industry],
+            [t("common.contact"), [b.businessEmail, b.businessPhone].filter(Boolean).join(" · ")],
+            [t("common.website"), b.website],
+            [t("common.address"), [b.streetAddress, b.ward, b.province, b.country].filter(Boolean).join(", ")],
           ]}
         />
       </FormSection>
-      <FormSection title="Representative" aside={mark(stage === "REPRESENTATIVE")}>
+      <FormSection title={t("common.representative")} aside={mark(stage === "REPRESENTATIVE")}>
         <Facts
           items={[
-            ["Type", b.repType ? REP_TYPE_LABEL[b.repType as RepType] : undefined],
-            ["Name", [b.repName, b.repPosition].filter(Boolean).join(", ")],
-            ["Contact", [b.repEmail, b.repPhone].filter(Boolean).join(" · ")],
-            ["Authorisation until", formatDay(b.authorizationExpiryDate)],
+            [t("common.type"), b.repType ? REP_TYPE_LABEL[b.repType as RepType] : undefined],
+            [t("coordinator.common.name"), [b.repName, b.repPosition].filter(Boolean).join(", ")],
+            [t("common.contact"), [b.repEmail, b.repPhone].filter(Boolean).join(" · ")],
+            [t("coordinator.review.authorisationUntil"), formatDay(b.authorizationExpiryDate)],
           ]}
         />
       </FormSection>
       {(b.expectedPurchaseVolume || b.procurementFrequency || b.preferredProvinces.length > 0) && (
-        <FormSection title="Procurement">
+        <FormSection title={t("common.procurement")}>
           <Facts
             items={[
-              ["Volume", b.expectedPurchaseVolume],
-              ["Frequency", b.procurementFrequency ? FREQUENCY_LABEL[b.procurementFrequency as Frequency] : undefined],
-              ["Regions", b.preferredProvinces.join(", ")],
+              [t("coordinator.common.volume"), b.expectedPurchaseVolume],
+              [t("coordinator.review.frequency"), b.procurementFrequency ? FREQUENCY_LABEL[b.procurementFrequency as Frequency] : undefined],
+              [t("coordinator.review.regions"), b.preferredProvinces.join(", ")],
             ]}
           />
         </FormSection>
@@ -370,7 +371,7 @@ function DocReview({ doc, busy, onReview }: { doc: Doc; busy: boolean; onReview:
   if (asking) {
     return (
       <span className="vf-doc-review vf-doc-review--note">
-        <input value={note} autoFocus placeholder={asking === "REJECTED" ? "Why it is rejected" : "What to replace"} onChange={(event) => setNote(event.target.value)} />
+        <input value={note} autoFocus placeholder={asking === "REJECTED" ? t("coordinator.review.whyItIsRejected") : t("coordinator.review.whatToReplace")} onChange={(event) => setNote(event.target.value)} />
         <button
           type="button"
           className="ph-btn ph-btn--primary"
@@ -382,23 +383,23 @@ function DocReview({ doc, busy, onReview }: { doc: Doc; busy: boolean; onReview:
             })
           }
         >
-          Save
+          {t("common.save")}
         </button>
         <button type="button" className="ph-btn" onClick={() => setAsking(null)}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </span>
     );
   }
   return (
     <span className="vf-doc-review">
-      <button type="button" className="ph-btn ph-btn--icon" aria-label="Accept" title="Accept" aria-pressed={doc.status === "ACCEPTED"} disabled={busy || doc.status === "ACCEPTED"} onClick={() => void onReview("ACCEPTED")}>
+      <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.accept")} title={t("common.accept")} aria-pressed={doc.status === "ACCEPTED"} disabled={busy || doc.status === "ACCEPTED"} onClick={() => void onReview("ACCEPTED")}>
         <Check size={15} />
       </button>
-      <button type="button" className="ph-btn ph-btn--icon" aria-label="Ask to replace" title="Ask to replace" disabled={busy} onClick={() => setAsking("NEEDS_REPLACEMENT")}>
+      <button type="button" className="ph-btn ph-btn--icon" aria-label={t("coordinator.review.askToReplace")} title={t("coordinator.review.askToReplace")} disabled={busy} onClick={() => setAsking("NEEDS_REPLACEMENT")}>
         <RotateCcw size={15} />
       </button>
-      <button type="button" className="ph-btn ph-btn--icon" aria-label="Reject" title="Reject" disabled={busy} onClick={() => setAsking("REJECTED")}>
+      <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.reject")} title={t("common.reject")} disabled={busy} onClick={() => setAsking("REJECTED")}>
         <X size={15} />
       </button>
     </span>
@@ -410,7 +411,7 @@ type Choice = "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED";
 function ChoiceButtons({ value, onChange, labels }: { value: Choice | null; onChange: (value: Choice) => void; labels: Record<Choice, string> }) {
   const tone: Record<Choice, string> = { VERIFIED: "is-good", NEEDS_ADDITIONAL_INFORMATION: "is-warn", REJECTED: "is-bad" };
   return (
-    <div className="vf-decisions" role="group" aria-label="Decision">
+    <div className="vf-decisions" role="group" aria-label={t("common.decision")}>
       {(Object.keys(labels) as Choice[]).map((choice) => (
         <button key={choice} type="button" className={tone[choice]} aria-pressed={value === choice} onClick={() => onChange(choice)}>
           {labels[choice]}
@@ -422,7 +423,7 @@ function ChoiceButtons({ value, onChange, labels }: { value: Choice | null; onCh
 
 function RequestedDocs({ types, value, onChange, error }: { types: string[]; value: string[]; onChange: (next: string[]) => void; error?: string }) {
   return (
-    <Field group label="Documents to provide" error={error}>
+    <Field group label={t("coordinator.review.documentsToProvide")} error={error}>
       <div className="bf-checks">
         {types.map((type) => (
           <label key={type}>
@@ -450,18 +451,18 @@ function DecisionPanel({ detail, action, apply, kind, id }: { detail: SubjectDet
 
   return (
     <>
-      <h2>Decision</h2>
-      <ChoiceButtons value={choice} onChange={setChoice} labels={{ VERIFIED: "Verify", NEEDS_ADDITIONAL_INFORMATION: "Ask for more", REJECTED: "Reject" }} />
+      <h2>{t("common.decision")}</h2>
+      <ChoiceButtons value={choice} onChange={setChoice} labels={{ VERIFIED: t("common.verify"), NEEDS_ADDITIONAL_INFORMATION: t("coordinator.review.askForMore"), REJECTED: t("common.reject") }} />
       {choice === "VERIFIED" && area && (area.puc || area.locationSource === "MANUAL") && (
         <div className="bf-checks">
           {area.puc && (
             <label>
-              <input type="checkbox" checked={puc} onChange={(event) => setPuc(event.target.checked)} /> PUC {area.puc} found in the registry
+              <input type="checkbox" checked={puc} onChange={(event) => setPuc(event.target.checked)} /> {t("coordinator.review.pucFoundRegistry", { puc: area.puc })}
             </label>
           )}
           {area.locationSource === "MANUAL" && (
             <label>
-              <input type="checkbox" checked={location} onChange={(event) => setLocation(event.target.checked)} /> Location confirmed
+              <input type="checkbox" checked={location} onChange={(event) => setLocation(event.target.checked)} /> {t("coordinator.review.locationConfirmed")}
             </label>
           )}
           {(errors.pucConfirmed || errors.locationConfirmed) && <small className="bf-error">{errors.pucConfirmed || errors.locationConfirmed}</small>}
@@ -469,13 +470,13 @@ function DecisionPanel({ detail, action, apply, kind, id }: { detail: SubjectDet
       )}
       {choice === "NEEDS_ADDITIONAL_INFORMATION" && <RequestedDocs types={area ? AREA_DOCUMENTS : SUPPLIER_DOCUMENTS} value={docs} onChange={setDocs} error={errors.requestedDocumentTypes} />}
       {choice && (
-        <Field label={choice === "VERIFIED" ? "Note (optional)" : "Note to the party"} error={errors.note}>
+        <Field label={choice === "VERIFIED" ? t("coordinator.review.noteOptional") : t("coordinator.review.noteToTheParty")} error={errors.note}>
           <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
       )}
-      {choice === "VERIFIED" && pending > 0 && <p className="ph-muted">{pending} document{pending > 1 ? "s" : ""} not checked yet</p>}
-      {area?.inspection.requested && !area.inspection.result && choice && choice !== "NEEDS_ADDITIONAL_INFORMATION" && <p className="bf-error">Record the field inspection first.</p>}
-      {choice === "VERIFIED" && identityPending && <p className="bf-error">Verify the supplier's identity first.</p>}
+      {choice === "VERIFIED" && pending > 0 && <p className="ph-muted">{t("coordinator.review.documentsNotCheckedYet", { pending, pluralSuffix: pending > 1 ? "s" : "" })}</p>}
+      {area?.inspection.requested && !area.inspection.result && choice && choice !== "NEEDS_ADDITIONAL_INFORMATION" && <p className="bf-error">{t("coordinator.review.recordFieldInspectionFirst")}</p>}
+      {choice === "VERIFIED" && identityPending && <p className="bf-error">{t("coordinator.review.verifySuppliersIdentityFirst")}</p>}
       <ServerProblem problem={action.problem} />
       <button
         type="button"
@@ -494,7 +495,7 @@ function DecisionPanel({ detail, action, apply, kind, id }: { detail: SubjectDet
           )
         }
       >
-        {action.busy === "decide" ? "Saving…" : choice === "VERIFIED" ? "Verify" : choice === "REJECTED" ? "Reject" : choice ? "Send request" : "Choose a decision"}
+        {action.busy === "decide" ? t("common.saving") : choice === "VERIFIED" ? t("common.verify") : choice === "REJECTED" ? t("common.reject") : choice ? t("common.sendRequest") : t("coordinator.review.chooseADecision")}
       </button>
     </>
   );
@@ -522,16 +523,16 @@ function BuyerStagePanel({ detail, action, apply, id }: { detail: SubjectDetail;
 
   return (
     <>
-      <h2>{stage === "BUSINESS" ? "1 · Business check" : "2 · Representative check"}</h2>
-      <ChoiceButtons value={choice} onChange={setChoice} labels={{ VERIFIED: "Pass", NEEDS_ADDITIONAL_INFORMATION: "Ask for more", REJECTED: "Reject" }} />
+      <h2>{stage === "BUSINESS" ? t("coordinator.review.part1BusinessCheck") : t("coordinator.review.part2RepresentativeCheck")}</h2>
+      <ChoiceButtons value={choice} onChange={setChoice} labels={{ VERIFIED: t("coordinator.review.pass"), NEEDS_ADDITIONAL_INFORMATION: t("coordinator.review.askForMore"), REJECTED: t("common.reject") }} />
       {choice === "NEEDS_ADDITIONAL_INFORMATION" && <RequestedDocs types={BUYER_DOCUMENTS} value={docs} onChange={setDocs} error={errors.requestedDocumentTypes} />}
       {authorised && choice === "VERIFIED" && (
-        <Field label="Authorisation valid until" error={errors.authorizationExpiryDate}>
+        <Field label={t("coordinator.review.authorisationValidUntil")} error={errors.authorizationExpiryDate}>
           <input type="date" value={expiry} onChange={(event) => setExpiry(event.target.value)} />
         </Field>
       )}
       {choice && (
-        <Field label={choice === "VERIFIED" ? "Note (optional)" : "Note to the buyer"} error={errors.note}>
+        <Field label={choice === "VERIFIED" ? t("coordinator.review.noteOptional") : t("coordinator.review.noteToTheBuyer")} error={errors.note}>
           <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
       )}
@@ -553,7 +554,7 @@ function BuyerStagePanel({ detail, action, apply, id }: { detail: SubjectDetail;
           )
         }
       >
-        {action.busy === "stage" ? "Saving…" : choice === "VERIFIED" ? (stage === "BUSINESS" ? "Pass business check" : "Pass and verify") : choice === "REJECTED" ? "Reject" : choice ? "Send request" : "Choose a result"}
+        {action.busy === "stage" ? t("common.saving") : choice === "VERIFIED" ? (stage === "BUSINESS" ? t("coordinator.review.passBusinessCheck") : t("coordinator.review.passAndVerify")) : choice === "REJECTED" ? t("common.reject") : choice ? t("common.sendRequest") : t("coordinator.review.chooseAResult")}
       </button>
     </>
   );
@@ -566,17 +567,17 @@ function InspectionPanel({ detail, action, apply, id }: { detail: SubjectDetail;
   if (!inspection.requested) {
     body = (
       <button type="button" className="ph-btn" disabled={!!action.busy} onClick={() => void apply("inspect", () => coordinatorApi.requestInspection(id))}>
-        Assign field inspection
+        {t("coordinator.review.assignFieldInspection")}
       </button>
     );
   } else if (!inspection.result) {
     body = (
       <>
-        <Field label="Inspection result">
+        <Field label={t("coordinator.review.inspectionResult")}>
           <textarea rows={2} value={result} onChange={(event) => setResult(event.target.value)} />
         </Field>
         <button type="button" className="ph-btn ph-btn--primary" disabled={!!action.busy || !result.trim()} onClick={() => void apply("inspect", () => coordinatorApi.recordInspection(id, result.trim()))}>
-          Record result
+          {t("coordinator.review.recordResult")}
         </button>
       </>
     );
@@ -590,7 +591,7 @@ function InspectionPanel({ detail, action, apply, id }: { detail: SubjectDetail;
   }
   return (
     <div className="vf-section">
-      <h3 className="bf-h2">Field inspection</h3>
+      <h3 className="bf-h2">{t("coordinator.review.fieldInspection")}</h3>
       {body}
     </div>
   );
@@ -601,24 +602,24 @@ function ReverifyPanel({ action, onSend }: { action: Action; onSend: (reason: st
   const [reason, setReason] = useState("");
   return (
     <>
-      <h2>Verified</h2>
+      <h2>{t("common.verified")}</h2>
       {open ? (
         <>
-          <Field label="Reason (shown to the party)" error={action.problem?.fields.reason}>
+          <Field label={t("coordinator.review.reasonShownParty")} error={action.problem?.fields.reason}>
             <textarea rows={3} value={reason} autoFocus onChange={(event) => setReason(event.target.value)} />
           </Field>
           <div className="bf-stack">
             <button type="button" className="ph-btn ph-btn--warn" disabled={!!action.busy || !reason.trim()} onClick={() => void onSend(reason.trim())}>
-              Send for re-verification
+              {t("coordinator.review.sendForReVerification")}
             </button>
             <button type="button" className="ph-btn" onClick={() => setOpen(false)}>
-              Cancel
+              {t("common.cancel")}
             </button>
           </div>
         </>
       ) : (
         <button type="button" className="ph-btn" onClick={() => setOpen(true)}>
-          Request re-verification
+          {t("coordinator.review.requestReVerification")}
         </button>
       )}
     </>

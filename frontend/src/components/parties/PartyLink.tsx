@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import type { PartyRole } from "@/lib/parties";
 import { usePartyParam } from "./usePartyParam";
 import "@/components/parties/parties.css";
+import { t } from "@/i18n";
 
 /** A buyer or producer name that opens their card: profile, history together, open demand, contact. */
 export function PartyLink({ name, role, children, className }: { name: string; role: PartyRole; children?: ReactNode; className?: string }) {
@@ -14,7 +15,7 @@ export function PartyLink({ name, role, children, className }: { name: string; r
         event.stopPropagation();
         open(name, role);
       }}
-      title={`About ${name}`}
+      title={t("common.aboutName", { name })}
     >
       {children ?? name}
     </button>

@@ -3,7 +3,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Circle, ClipboardCheck, Clock, Gavel, Handshake, ListChecks, ListOrdered, Megaphone, Package, PackagePlus, ShieldCheck, Sprout } from "lucide-react";
 import { nextStep, useFulfilmentState } from "@/lib/fulfilmentStore";
-import { Bars, DashCard, DashEmpty, DashHero, DashPage, DashRow, Kpi, type DotTone } from "@/components/dashboard/Dashboard";
+import { Bars, DashCard, DashEmpty, DashHero, DashPage, DashRow, Kpi, KpiRow, type DotTone } from "@/components/dashboard/Dashboard";
 import { useNow } from "@/components/orders/useNow";
 import { MessagesPage } from "@/components/messages/MessagesPage";
 import { lotApi, planApi } from "@/lib/supply/api";
@@ -15,6 +15,7 @@ import { kg } from "../Buyer/ui/format";
 import { TRANSACTION_LABEL } from "../Buyer/model/catalog";
 import { pendingActions, SELF, useSupplierData, verifiedAreas } from "./model/store";
 import { useTxStatus } from "./labels";
+import { t } from "@/i18n";
 
 type Task = { key: string; tone: DotTone; title: string; kind: string; to: string; due?: number };
 
@@ -24,10 +25,10 @@ const LOT_BARS: LotStatus[] = ["DRAFT", "PUBLISHED", "PARTIALLY_RESERVED", "FULL
 /** "Due in 3h", "Due in 2 days", "Overdue". */
 function dueLabel(at: number, now: number) {
   const hours = Math.round((at - now) / 3_600_000);
-  if (hours < 0) return "Overdue";
-  if (hours < 1) return "Due within the hour";
-  if (hours < 48) return `Due in ${hours}h`;
-  return `Due in ${Math.round(hours / 24)} days`;
+  if (hours < 0) return t("common.overdue");
+  if (hours < 1) return t("supplier.home.dueWithinTheHour");
+  if (hours < 48) return t("supplier.home.dueInH", { hours });
+  return t("supplier.home.dueInDays", { hours: Math.round(hours / 24) });
 }
 
 export default function SupplierHome() {
@@ -48,23 +49,23 @@ export default function SupplierHome() {
   const now = useNow(60_000);
 
   const tasks = ([
-    ...(pending.identity ? [{ key: "identity", tone: "orange", title: data.profile.status === "NOT_SUBMITTED" ? "Submit your identity" : "Add the information asked for your identity", kind: "Verification", to: "/supplier/verification" }] : []),
-    ...pending.areas.map((area) => ({ key: `area-${area.code}`, tone: "orange", title: `Add the information asked for ${area.code}`, kind: "Production area", to: "/supplier/areas" })),
-    ...pending.matches.map((match) => ({ key: `match-${match.code}`, tone: "blue", title: `Confirm match ${match.code} · ${kg(match.quantity)}`, kind: "Sell order", to: "/supplier/sell-orders?tab=results", due: match.deadline })),
-    ...pending.awards.map((proposal) => ({ key: `award-${proposal.code}`, tone: "violet", title: `Confirm the award on ${proposal.demandCode}`, kind: "Demand", to: `/supplier/demands/${proposal.demandCode}`, due: proposal.award?.deadline })),
-    ...pending.rounds.map((proposal) => ({ key: `round-${proposal.code}`, tone: "violet", title: `Answer the terms on ${proposal.demandCode}`, kind: "Demand", to: `/supplier/demands/${proposal.demandCode}` })),
-    ...pending.toAllocate.map((auction) => ({ key: `auction-${auction.code}`, tone: "teal", title: `Choose winning bids for ${auction.code}`, kind: "Auction", to: `/supplier/auctions/${auction.code}` })),
+    ...(pending.identity ? [{ key: "identity", tone: "orange", title: data.profile.status === "NOT_SUBMITTED" ? t("supplier.home.submitYourIdentity") : t("supplier.home.addInformationAskedIdentity"), kind: t("common.verification"), to: "/supplier/verification" }] : []),
+    ...pending.areas.map((area) => ({ key: `area-${area.code}`, tone: "orange", title: t("supplier.home.addInformationAsked", { code: area.code }), kind: t("common.productionArea"), to: "/supplier/areas" })),
+    ...pending.matches.map((match) => ({ key: `match-${match.code}`, tone: "blue", title: t("supplier.home.confirmMatch", { code: match.code, quantity: kg(match.quantity) }), kind: t("supplier.home.sellOrder"), to: "/supplier/sell-orders?tab=results", due: match.deadline })),
+    ...pending.awards.map((proposal) => ({ key: `award-${proposal.code}`, tone: "violet", title: t("supplier.home.confirmTheAwardOn", { demandCode: proposal.demandCode }), kind: t("common.demand"), to: `/supplier/demands/${proposal.demandCode}`, due: proposal.award?.deadline })),
+    ...pending.rounds.map((proposal) => ({ key: `round-${proposal.code}`, tone: "violet", title: t("supplier.home.answerTheTermsOn", { demandCode: proposal.demandCode }), kind: t("common.demand"), to: `/supplier/demands/${proposal.demandCode}` })),
+    ...pending.toAllocate.map((auction) => ({ key: `auction-${auction.code}`, tone: "teal", title: t("supplier.home.chooseWinningBidsFor", { code: auction.code }), kind: t("common.auction"), to: `/supplier/auctions/${auction.code}` })),
     ...data.transactions
       .filter((tx) => records[tx.code] && nextStep(records[tx.code]).who === "SUPPLIER")
-      .map((tx) => ({ key: `tx-${tx.code}`, tone: "green", title: `${tx.code}: ${nextStep(records[tx.code]).text}`, kind: "Transaction", to: `/supplier/transactions/${tx.code}` })),
-    ...drafts.map((lot) => ({ key: `draft-${lot.id}`, tone: "orange", title: `Finish draft lot ${lot.lotCode}`, kind: "Supply lot", to: `/supplier/lots/${lot.id}/edit` })),
+      .map((tx) => ({ key: `tx-${tx.code}`, tone: "green", title: `${tx.code}: ${nextStep(records[tx.code]).text}`, kind: t("common.transaction"), to: `/supplier/transactions/${tx.code}` })),
+    ...drafts.map((lot) => ({ key: `draft-${lot.id}`, tone: "orange", title: t("supplier.home.finishDraftLot", { lotCode: lot.lotCode }), kind: t("common.supplyLot"), to: `/supplier/lots/${lot.id}/edit` })),
   ] as Task[]).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
 
   const steps = [
-    { label: "Identity verified", done: data.profile.status === "VERIFIED", to: "/supplier/verification" },
-    { label: "Production area verified", done: verifiedAreas(data).length > 0, to: "/supplier/areas" },
-    { label: "Production plan created", done: (plans.data?.length ?? 0) > 0, to: "/supplier/plans/new" },
-    { label: "Supply lot published", done: onOffer.length > 0 || lotList.some((lot) => lot.status !== "DRAFT" && lot.status !== "CANCELLED"), to: "/supplier/lots/new" },
+    { label: t("supplier.home.identityVerified"), action: t("common.identity"), done: data.profile.status === "VERIFIED", to: "/supplier/verification" },
+    { label: t("supplier.home.productionAreaVerified"), action: t("common.productionArea"), done: verifiedAreas(data).length > 0, to: "/supplier/areas" },
+    { label: t("supplier.home.productionPlanCreated"), action: t("common.productionPlan"), done: (plans.data?.length ?? 0) > 0, to: "/supplier/plans/new" },
+    { label: t("supplier.home.supplyLotPublished"), action: t("common.supplyLot"), done: onOffer.length > 0 || lotList.some((lot) => lot.status !== "DRAFT" && lot.status !== "CANCELLED"), to: "/supplier/lots/new" },
   ];
   const doneSteps = steps.filter((step) => step.done).length;
   const nextSetup = steps.find((step) => !step.done);
@@ -72,9 +73,9 @@ export default function SupplierHome() {
   const toConfirm = pending.matches.length + pending.awards.length;
 
   const transactions = (
-    <DashCard title="Transactions in progress" icon={Handshake} action={{ label: "View all", to: "/supplier/transactions" }} span={5} photo="port">
+    <DashCard title={t("common.transactionsInProgress")} icon={Handshake} action={{ label: t("supplier.home.viewAll"), to: "/supplier/transactions" }} span={5}>
       {openTx.length === 0 ? (
-        <p className="db-muted">No transactions in progress.</p>
+        <p className="db-muted">{t("supplier.home.noTransactionsInProgress")}</p>
       ) : (
         <ul className="db-list">
           {openTx.slice(0, 5).map((tx) => (
@@ -96,27 +97,27 @@ export default function SupplierHome() {
     <DashPage>
       <DashHero
         name={data.profile.contactName || data.profile.name || SELF}
-        summary={`${tasks.length} ${tasks.length === 1 ? "task needs" : "tasks need"} you · ${onOffer.length} ${onOffer.length === 1 ? "lot" : "lots"} on offer · ${openTx.length} ${openTx.length === 1 ? "trade" : "trades"} in progress`}
+        summary={t("supplier.home.offerProgress", { tasks: tasks.length, tasksNeed: tasks.length === 1 ? "task needs" : "tasks need", onOffer: onOffer.length, lots: onOffer.length === 1 ? "lot" : "lots", openTx: openTx.length, trades: openTx.length === 1 ? "trade" : "trades" })}
         actions={[
-          { label: "New supply lot", to: "/supplier/lots/new", icon: PackagePlus },
-          { label: "Buyer demands", to: "/supplier/demands", icon: Megaphone },
-          { label: "Sell orders", to: "/supplier/sell-orders", icon: ListOrdered },
+          { label: t("common.newSupplyLot"), to: "/supplier/lots/new", icon: PackagePlus },
+          { label: t("common.buyerDemands"), to: "/supplier/demands", icon: Megaphone },
+          { label: t("supplier.common.sellOrders"), to: "/supplier/sell-orders", icon: ListOrdered },
         ]}
       />
 
-      <section className="db-kpis">
-        <Kpi icon={ListChecks} tone="rose" value={toConfirm} label="Results to confirm" sub="Matches and awards" to={pending.matches.length > 0 || pending.awards.length === 0 ? "/supplier/sell-orders?tab=results" : "/supplier/demands"} />
-        <Kpi icon={Sprout} tone="teal" value={plans.data?.length ?? 0} label="Active plans" sub="What you grow now" to="/supplier/plans" />
-        <Kpi icon={Package} tone="blue" value={onOffer.length} label="Lots on offer" sub={`${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"} to finish`} to="/supplier/lots" />
-        <Kpi icon={Megaphone} tone="violet" value={openDemands.length} label="Buyer demands" sub="Open for proposals" to="/supplier/demands" />
-        <Kpi icon={Gavel} tone="orange" value={liveAuctions.length} label="Auctions" sub="Running or scheduled" to="/supplier/auctions" />
-        <Kpi icon={Handshake} tone="green" value={openTx.length} label="Trades in progress" sub={`${data.transactions.length} in total`} to="/supplier/transactions" />
-      </section>
+      <KpiRow>
+        <Kpi icon={ListChecks} todo value={toConfirm} label={t("common.resultsToConfirm")} sub={t("supplier.home.matchesAndAwards")} to={pending.matches.length > 0 || pending.awards.length === 0 ? "/supplier/sell-orders?tab=results" : "/supplier/demands"} />
+        <Kpi icon={Sprout} value={plans.data?.length ?? 0} label={t("supplier.home.activePlans")} sub={t("supplier.home.whatYouGrowNow")} to="/supplier/plans" />
+        <Kpi icon={Package} value={onOffer.length} label={t("common.lotsOnOffer")} sub={t("supplier.home.toFinish", { drafts: drafts.length, draftNoun: drafts.length === 1 ? "draft" : "drafts" })} to="/supplier/lots" />
+        <Kpi icon={Megaphone} value={openDemands.length} label={t("common.buyerDemands")} sub={t("supplier.home.openForProposals")} to="/supplier/demands" />
+        <Kpi icon={Gavel} value={liveAuctions.length} label={t("common.auctions")} sub={t("supplier.home.runningOrScheduled")} to="/supplier/auctions" />
+        <Kpi icon={Handshake} value={openTx.length} label={t("common.tradesInProgress")} sub={t("supplier.home.inTotal", { transactions: data.transactions.length })} to="/supplier/transactions" />
+      </KpiRow>
 
       <div className="db-grid">
-        <DashCard title="Needs you" icon={ClipboardCheck} span={7} photo="harvest">
+        <DashCard title={t("common.needsYou")} icon={ClipboardCheck} span={7}>
           {tasks.length === 0 ? (
-            <DashEmpty>You are all caught up.</DashEmpty>
+            <DashEmpty>{t("supplier.home.allCaughtUp")}</DashEmpty>
           ) : (
             <ul className="db-list">
               {tasks.slice(0, 6).map((task) => (
@@ -141,8 +142,8 @@ export default function SupplierHome() {
         </DashCard>
 
         {nextSetup ? (
-          <DashCard title="Get ready to sell" icon={ShieldCheck} span={5} photo="people">
-            <div className="db-progress" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneSteps}>
+          <DashCard title={t("supplier.home.getReadyToSell")} icon={ShieldCheck} span={5}>
+            <div className="db-progress" role="progressbar" aria-label={t("supplier.home.setup")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneSteps}>
               <span style={{ width: `${(doneSteps / steps.length) * 100}%` }} />
             </div>
             <ul className="db-steps">
@@ -154,31 +155,31 @@ export default function SupplierHome() {
               ))}
             </ul>
             <Link to={nextSetup.to} className="ph-btn ph-btn--primary">
-              {nextSetup.label.replace(/ (verified|created|published)$/, "")} <ArrowRight size={16} />
+              {nextSetup.action} <ArrowRight size={16} />
             </Link>
           </DashCard>
         ) : (
           transactions
         )}
 
-        <DashCard title="Recent supply lots" icon={Package} action={{ label: "View all", to: "/supplier/lots" }} span={7} photo="greens">
+        <DashCard title={t("supplier.home.recentSupplyLots")} icon={Package} action={{ label: t("supplier.home.viewAll"), to: "/supplier/lots" }} span={7}>
           {lots.loading && !lots.data ? (
-            <p className="db-muted">Loading…</p>
+            <p className="db-muted">{t("common.loading")}</p>
           ) : recent.length === 0 ? (
             <>
-              <p className="db-muted">No supply lots yet.</p>
+              <p className="db-muted">{t("supplier.common.noSupplyLotsYet")}</p>
               <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary">
-                <PackagePlus size={16} /> Create a lot
+                <PackagePlus size={16} /> {t("supplier.home.createALot")}
               </Link>
             </>
           ) : (
             <table className="db-table">
               <thead>
                 <tr>
-                  <th>Lot</th>
-                  <th className="is-right">Available</th>
-                  <th className="is-wide">Deadline</th>
-                  <th>Status</th>
+                  <th>{t("common.lot")}</th>
+                  <th className="is-right">{t("common.available")}</th>
+                  <th className="is-wide">{t("supplier.common.deadline")}</th>
+                  <th>{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -208,8 +209,8 @@ export default function SupplierHome() {
         {nextSetup ? (
           transactions
         ) : (
-          <DashCard title="Lots by status" icon={ListChecks} action={{ label: "Supply lots", to: "/supplier/lots" }} span={5} photo="fields">
-            <Bars unit="lots" rows={LOT_BARS.map((state) => ({ label: LOT_STATUS_LABEL[state], value: lotList.filter((lot) => lot.status === state).length }))} />
+          <DashCard title={t("supplier.home.lotsByStatus")} icon={ListChecks} action={{ label: t("common.supplyLots"), to: "/supplier/lots" }} span={5}>
+            <Bars unit={t("supplier.home.lots")} rows={LOT_BARS.map((state) => ({ label: LOT_STATUS_LABEL[state], value: lotList.filter((lot) => lot.status === state).length }))} />
           </DashCard>
         )}
       </div>

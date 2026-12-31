@@ -4,20 +4,21 @@ import { useSite, type Rule } from "@/lib/site";
 import { saveRules } from "./data/adminApi";
 import { useJustSaved } from "./data/useJustSaved";
 import { SaveBar } from "./sections/SaveBar";
+import { t } from "@/i18n";
 
 /** Where each rule takes effect, so the admin knows what a change does. */
 const WHERE: Record<Rule["key"], string> = {
-  confirmationHours: "B3: confirming a match, award or allocation",
-  sessionCutoffMinutes: "B3.3: order matching sessions",
-  termSheetReviewHours: "B4: term sheet review",
-  contractSigningDays: "B4: contract confirmation",
-  transportPlanConfirmHours: "B5: transportation plan",
-  acceptanceWindowHours: "B7: delivery acceptance",
-  quantityTolerancePercent: "B7: delivery acceptance",
-  discrepancyResponseHours: "B7: discrepancies",
-  settlementConfirmHours: "B8: settlement",
-  paymentReminderDays: "B8: payment obligations",
-  maxEvidenceFileSizeMb: "B6–B8: evidence uploads",
+  confirmationHours: t("admin.rules.b3ConfirmingMatchAwardAllocation"),
+  sessionCutoffMinutes: t("admin.rules.b33OrderMatchingSessions"),
+  termSheetReviewHours: t("admin.rules.b4TermSheetReview"),
+  contractSigningDays: t("admin.rules.b4ContractConfirmation"),
+  transportPlanConfirmHours: t("admin.rules.b5TransportationPlan"),
+  acceptanceWindowHours: t("admin.rules.b7DeliveryAcceptance"),
+  quantityTolerancePercent: t("admin.rules.b7DeliveryAcceptance"),
+  discrepancyResponseHours: t("admin.rules.b7Discrepancies"),
+  settlementConfirmHours: t("admin.rules.b8Settlement"),
+  paymentReminderDays: t("admin.rules.b8PaymentObligations"),
+  maxEvidenceFileSizeMb: t("admin.rules.b6B8EvidenceUploads"),
 };
 
 const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
@@ -38,7 +39,7 @@ export default function RulesPage() {
 
   const save = async () => {
     if (bad) {
-      setError(`${bad.label} must be between ${format(bad.min)} and ${format(bad.max)} ${bad.unit}`);
+      setError(t("admin.rules.mustBeBetweenAnd", { label: bad.label, min: format(bad.min), max: format(bad.max), unit: bad.unit }));
       return;
     }
     setSaving(true);
@@ -47,7 +48,7 @@ export default function RulesPage() {
       await saveRules(Object.fromEntries(changed.map((rule) => [rule.key, parsed(rule)])));
       markSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(cause instanceof Error ? cause.message : t("admin.common.couldNotSave"));
     } finally {
       setSaving(false);
     }
@@ -56,11 +57,11 @@ export default function RulesPage() {
   return (
     <main className="ph-main lg-page ad-page ad-page--bar">
       <header className="lg-head">
-        <h1>Operating rules</h1>
-        <p>Thresholds that decide when the system acts on its own and when it warns people. Each change applies on users' next visit.</p>
+        <h1>{t("admin.common.operatingRules")}</h1>
+        <p>{t("admin.rules.thresholdsDecideWhenSystemActsOwn")}</p>
       </header>
 
-      {offline && <p className="ad-offline">The API is not reachable, so rules cannot be changed right now.</p>}
+      {offline && <p className="ad-offline">{t("admin.rules.apiNotReachableRulesCannotChanged")}</p>}
 
       <section className="ph-card ad-panel">
         <ul className="ad-rules">
@@ -72,13 +73,13 @@ export default function RulesPage() {
                 <div className="ad-rule-text">
                   <label htmlFor={id}>
                     {rule.label}
-                    {rule.value !== rule.defaultValue && !isChanged && <span className="ad-pill ad-pill--soft">Custom</span>}
-                    {isChanged && <span className="ad-pill">Changed</span>}
+                    {rule.value !== rule.defaultValue && !isChanged && <span className="ad-pill ad-pill--soft">{t("admin.common.changed")}</span>}
+                    {isChanged && <span className="ad-pill">{t("admin.common.changed")}</span>}
                   </label>
                   <p>{rule.description}</p>
                   <small>
-                    {WHERE[rule.key]} · default {format(rule.defaultValue)} {rule.unit} · allowed {format(rule.min)}–{format(rule.max)}
-                    {rule.updatedBy && ` · last changed by ${rule.updatedBy}`}
+                    {t("admin.rules.defaultAllowed", { where: WHERE[rule.key], value: format(rule.defaultValue), unit: rule.unit, min: format(rule.min), max: format(rule.max) })}
+                    {rule.updatedBy && t("admin.rules.lastChangedBy", { updatedBy: rule.updatedBy })}
                   </small>
                 </div>
                 <div className="ad-rule-input">
@@ -98,7 +99,7 @@ export default function RulesPage() {
                   </span>
                   {parsed(rule) !== rule.defaultValue && (
                     <button type="button" className="ad-reset" onClick={() => setDraft((all) => ({ ...all, [rule.key]: format(rule.defaultValue) }))}>
-                      <RotateCcw size={13} /> Default
+                      <RotateCcw size={13} /> {t("common.default")}
                     </button>
                   )}
                 </div>
@@ -111,7 +112,7 @@ export default function RulesPage() {
       <SaveBar
         dirty={changed.length > 0 || Boolean(bad)}
         saving={saving}
-        error={offline ? "the API is not reachable" : error}
+        error={offline ? t("admin.common.apiNotReachable") : error}
         onSave={() => void save()}
         onDiscard={() => {
           setDraft(Object.fromEntries(rules.map((rule) => [rule.key, format(rule.value)])));

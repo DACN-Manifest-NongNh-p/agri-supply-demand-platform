@@ -29,6 +29,7 @@ import {
 import type { Evidence, SupplyLot } from "./model/types";
 import { FormProblem, SellingGate } from "./ui";
 import { fileName, LOT_LABEL, LOT_TONE } from "./labels";
+import { dataLabel, t } from "@/i18n";
 
 type Filter = "all" | "live" | "DRAFT" | "closed";
 
@@ -41,42 +42,42 @@ export function LotsPage() {
   return (
     <main className="ph-main bf-page">
       <PageHead
-        eyebrow="Supply lots"
-        title="Your supply lots"
-        summary={`${data.lots.filter(live).length} on the market · ${data.lots.filter((lot) => lot.status === "DRAFT").length} drafts`}
-        help="Create a lot from a production plan, describe its quality with evidence, set delivery terms and publish it. Buyers see published lots; you sell from them through sell orders, proposals to demands, or auctions."
+        eyebrow={t("common.supplyLots")}
+        title={t("supplier.lots.yourSupplyLots")}
+        summary={t("supplier.lots.onTheMarketDrafts", { lots: data.lots.filter(live).length, drafts: data.lots.filter((lot) => lot.status === "DRAFT").length })}
+        help={t("supplier.lots.createLotProductionPlanDescribeQuality")}
         actions={
           <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary">
-            <PackagePlus size={15} /> New lot
+            <PackagePlus size={15} /> {t("supplier.common.newLot")}
           </Link>
         }
       />
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="Lot status"
+          label={t("supplier.lots.lotStatus")}
           value={filter}
           onChange={(id) => setParams(id === "all" ? {} : { tab: id }, { replace: true })}
           tabs={[
-            { id: "all", label: "All", count: data.lots.length },
-            { id: "live", label: "On the market", count: data.lots.filter(live).length },
-            { id: "DRAFT", label: "Drafts", count: data.lots.filter((lot) => lot.status === "DRAFT").length, alert: true },
-            { id: "closed", label: "Closed" },
+            { id: "all", label: t("common.all"), count: data.lots.length },
+            { id: "live", label: t("common.onTheMarket"), count: data.lots.filter(live).length },
+            { id: "DRAFT", label: t("supplier.common.drafts"), count: data.lots.filter((lot) => lot.status === "DRAFT").length, alert: true },
+            { id: "closed", label: t("common.closed") },
           ]}
         />
         {rows.length === 0 ? (
-          <p className="ph-empty">No lots here.</p>
+          <p className="ph-empty">{t("supplier.lots.noLotsHere")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Lot</th>
-                  <th>Plan</th>
-                  <th>Available</th>
-                  <th className="at-num">Free</th>
-                  <th className="at-num">Total</th>
-                  <th>Status</th>
+                  <th>{t("common.lot")}</th>
+                  <th>{t("supplier.common.plan")}</th>
+                  <th>{t("common.available")}</th>
+                  <th className="at-num">{t("supplier.lots.free")}</th>
+                  <th className="at-num">{t("common.total")}</th>
+                  <th>{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -86,8 +87,7 @@ export function LotsPage() {
                       <Link to={`/supplier/lots/${lot.code}`} className="at-product">
                         <strong>{lot.code}</strong>
                         <span>
-                          {lot.crop} · {lot.variety} · Grade {lot.grade}
-                          {lot.askingPrice ? ` · ${perKg(lot.askingPrice)}` : ""}
+                          {t("supplier.lots.cropVarietyGradePrice", { crop: dataLabel(lot.crop), variety: dataLabel(lot.variety), grade: lot.grade, price: lot.askingPrice ? ` · ${perKg(lot.askingPrice)}` : "" })}
                         </span>
                       </Link>
                     </td>
@@ -112,11 +112,11 @@ export function LotsPage() {
 }
 
 const EVIDENCE_TYPES: { value: Evidence["type"]; label: string }[] = [
-  { value: "PRODUCE_PHOTO", label: "Photo of the produce" },
-  { value: "HARVEST_VIDEO", label: "Harvest video" },
-  { value: "LAB_RESULT", label: "Lab result" },
-  { value: "CERTIFICATE", label: "Certificate" },
-  { value: "OTHER", label: "Other" },
+  { value: "PRODUCE_PHOTO", label: t("common.photoOfTheProduce") },
+  { value: "HARVEST_VIDEO", label: t("supplier.lots.harvestVideo") },
+  { value: "LAB_RESULT", label: t("supplier.lots.labResult") },
+  { value: "CERTIFICATE", label: t("common.certificate") },
+  { value: "OTHER", label: t("common.other") },
 ];
 
 export function LotFormPage() {
@@ -144,12 +144,12 @@ export function LotFormPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/lots" className="ph-back">
-        <ArrowLeft size={16} /> Supply lots
+        <ArrowLeft size={16} /> {t("common.supplyLots")}
       </Link>
-      <PageHead eyebrow={existing ? `Draft ${existing.code}` : "New supply lot"} title={plan ? `${plan.crop} · ${plan.variety}` : "Choose a production plan"} summary="Save as a draft any time; publishing checks every field." />
+      <PageHead eyebrow={existing ? t("supplier.common.draftCode", { code: existing.code }) : t("common.newSupplyLot")} title={plan ? `${dataLabel(plan.crop)} · ${dataLabel(plan.variety)}` : t("supplier.common.chooseAProductionPlan")} summary={t("supplier.lots.saveDraftAnyTimePublishingChecks")} />
       {plans.length === 0 && (
         <p className="bf-gate">
-          Create a production plan on a verified area first. <Link to="/supplier/plans">Production plans</Link>
+          {t("supplier.lots.createProductionPlanVerifiedAreaFirst")} <Link to="/supplier/plans">{t("supplier.common.productionPlans")}</Link>
         </p>
       )}
       <form
@@ -162,85 +162,85 @@ export function LotFormPage() {
         }}
       >
         <section className="ph-card bf-form-section">
-          <h2>1. Basics</h2>
+          <h2>{t("supplier.lots.part1Basics")}</h2>
           <div className="bf-grid">
-            <Field label="Production plan" error={errors.planCode}>
+            <Field label={t("common.productionPlan")} error={errors.planCode}>
               <select value={draft.planCode} onChange={(e) => set("planCode", e.target.value)}>
-                <option value="">Choose…</option>
-                {plans.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.crop} {item.variety} · {item.areaCode}</option>)}
+                <option value="">{t("common.choose")}</option>
+                {plans.map((item) => <option key={item.code} value={item.code}>{item.code} · {dataLabel(item.crop)} {dataLabel(item.variety)} · {item.areaCode}</option>)}
               </select>
             </Field>
-            <Field label="Lot name (optional)">
+            <Field label={t("supplier.lots.lotNameOptional")}>
               <input value={draft.name ?? ""} onChange={(e) => set("name", e.target.value)} />
             </Field>
-            <Field label="Description" error={errors.description} wide>
+            <Field label={t("common.description")} error={errors.description} wide>
               <textarea rows={2} value={draft.description} onChange={(e) => set("description", e.target.value)} />
             </Field>
-            <Field label="Grade">
+            <Field label={t("common.grade")}>
               <select value={draft.grade} onChange={(e) => set("grade", e.target.value as LotDraft["grade"])}>
                 {GRADES.map((item) => <option key={item}>{item}</option>)}
               </select>
             </Field>
-            <Field label="Quantity (kg)" error={errors.total} hint={plan ? `Plan expects ${kg(toKg(plan))}` : undefined}>
+            <Field label={t("common.quantityKg")} error={errors.total} hint={plan ? t("supplier.lots.planExpects", { plan: kg(toKg(plan)) }) : undefined}>
               <input type="number" min={0} value={draft.total || ""} onChange={(e) => set("total", Number(e.target.value))} />
             </Field>
-            <Field label="Harvested on" error={errors.harvest} hint="Or the expected date if not harvested yet">
+            <Field label={t("supplier.common.harvestedOn")} error={errors.harvest} hint={t("supplier.lots.expectedDateNotHarvestedYet")}>
               <input type="date" value={draft.harvestDate ?? ""} onChange={(e) => set("harvestDate", e.target.value || undefined)} />
             </Field>
-            <Field label="Expected harvest">
+            <Field label={t("supplier.common.expectedHarvest")}>
               <input type="date" value={draft.expectedHarvestDate ?? ""} onChange={(e) => set("expectedHarvestDate", e.target.value || undefined)} />
             </Field>
-            <Field label="Available from" error={errors.availableFrom}>
+            <Field label={t("supplier.lots.availableFrom")} error={errors.availableFrom}>
               <input type="date" value={draft.availableFrom} onChange={(e) => set("availableFrom", e.target.value)} />
             </Field>
-            <Field label="Sell by">
+            <Field label={t("supplier.lots.sellBy")}>
               <input type="date" value={draft.availableUntil} onChange={(e) => set("availableUntil", e.target.value)} />
             </Field>
-            <Field label="Minimum order (kg, optional)" error={errors.moq}>
+            <Field label={t("supplier.lots.minimumOrderKgOptional")} error={errors.moq}>
               <input type="number" min={0} value={draft.moq ?? ""} onChange={(e) => set("moq", e.target.value ? Number(e.target.value) : undefined)} />
             </Field>
-            <Field label="Partial orders" group>
+            <Field label={t("common.partialOrders")} group>
               <label className="bf-checks">
-                <input type="checkbox" checked={draft.partial} onChange={(e) => set("partial", e.target.checked)} /> Buyers may take part of the lot
+                <input type="checkbox" checked={draft.partial} onChange={(e) => set("partial", e.target.checked)} /> {t("supplier.common.buyersMayTakePartLot")}
               </label>
             </Field>
           </div>
-          {over && <p className="bf-callout bf-callout--warn">Lots from this plan would total {kg(over.declared + draft.total)}, more than the {kg(over.expected)} it expects. You will be asked for a reason when publishing.</p>}
+          {over && <p className="bf-callout bf-callout--warn">{t("supplier.lots.lotsPlanWouldTotalMoreExpects", { declared: kg(over.declared + draft.total), expected: kg(over.expected) })}</p>}
         </section>
 
         <section className="ph-card bf-form-section">
-          <h2>2. Quality and evidence</h2>
+          <h2>{t("supplier.lots.part2QualityAndEvidence")}</h2>
           <div className="bf-grid">
             {QUALITY_ATTRIBUTES.map((attr) => (
-              <Field key={attr.name} label={`${attr.name}${attr.required ? "" : " (optional)"}`} error={errors[`q:${attr.name}`]}>
+              <Field key={attr.name} label={`${dataLabel(attr.name)}${attr.required ? "" : t("supplier.lots.optional")}`} error={errors[`q:${attr.name}`]}>
                 <input value={draft.quality[attr.name] ?? ""} placeholder={attr.hint} onChange={(e) => set("quality", { ...draft.quality, [attr.name]: e.target.value })} />
               </Field>
             ))}
-            <Field label="Standards" error={errors.standards} group>
+            <Field label={t("supplier.common.standards")} error={errors.standards} group>
               <div className="bf-checks">
                 {STANDARDS.map((item) => (
                   <label key={item}>
-                    <input type="checkbox" checked={draft.standards.includes(item)} onChange={(e) => set("standards", e.target.checked ? [...draft.standards, item] : draft.standards.filter((x) => x !== item))} /> {item}
+                    <input type="checkbox" checked={draft.standards.includes(item)} onChange={(e) => set("standards", e.target.checked ? [...draft.standards, item] : draft.standards.filter((x) => x !== item))} /> {dataLabel(item)}
                   </label>
                 ))}
               </div>
             </Field>
-            <Field label="Packaging" error={errors.packaging}>
-              <input value={draft.packaging} placeholder="Crates, cartons…" onChange={(e) => set("packaging", e.target.value)} />
+            <Field label={t("common.packaging")} error={errors.packaging}>
+              <input value={draft.packaging} placeholder={t("supplier.lots.cratesCartons")} onChange={(e) => set("packaging", e.target.value)} />
             </Field>
-            <Field label="Pack size" error={errors.packSize}>
-              <input value={draft.packSize} placeholder="20 kg" onChange={(e) => set("packSize", e.target.value)} />
+            <Field label={t("supplier.common.packSize")} error={errors.packSize}>
+              <input value={draft.packSize} placeholder={t("supplier.lots.quantity20Kg")} onChange={(e) => set("packSize", e.target.value)} />
             </Field>
-            <Field label="Storage" error={errors.storage}>
-              <input value={draft.storage} placeholder="Ambient, cold room…" onChange={(e) => set("storage", e.target.value)} />
+            <Field label={t("common.storage")} error={errors.storage}>
+              <input value={draft.storage} placeholder={t("supplier.lots.ambientColdRoom")} onChange={(e) => set("storage", e.target.value)} />
             </Field>
-            <Field label="Evidence" error={errors.evidence} wide group>
+            <Field label={t("common.evidence")} error={errors.evidence} wide group>
               <div className="sp-upload">
                 <select value={evidenceType} onChange={(e) => setEvidenceType(e.target.value as Evidence["type"])}>
                   {EVIDENCE_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
                 <label className="ph-btn">
-                  <Upload size={14} /> Upload
+                  <Upload size={14} /> {t("supplier.lots.upload")}
                   <input
                     type="file"
                     hidden
@@ -257,30 +257,30 @@ export function LotFormPage() {
                 ))}
               </div>
             </Field>
-            <Field label="Accuracy" error={errors.accuracy} wide group>
+            <Field label={t("supplier.common.accuracy")} error={errors.accuracy} wide group>
               <label className="bf-checks">
-                <input type="checkbox" checked={!!draft.accuracyConfirmedAt} onChange={(e) => set("accuracyConfirmedAt", e.target.checked ? Date.now() : undefined)} /> I confirm this information is accurate; buyers rely on it.
+                <input type="checkbox" checked={!!draft.accuracyConfirmedAt} onChange={(e) => set("accuracyConfirmedAt", e.target.checked ? Date.now() : undefined)} /> {t("supplier.lots.iConfirmInformationAccurateBuyersRely")}
               </label>
             </Field>
           </div>
         </section>
 
         <section className="ph-card bf-form-section">
-          <h2>3. Price and delivery</h2>
+          <h2>{t("supplier.lots.part3PriceAndDelivery")}</h2>
           <div className="bf-grid">
-            <Field label="Asking price (₫/kg, optional)" error={errors.askingPrice}>
+            <Field label={t("supplier.lots.askingPricePerKgOptional")} error={errors.askingPrice}>
               <input type="number" min={0} value={draft.askingPrice ?? ""} onChange={(e) => set("askingPrice", e.target.value ? Number(e.target.value) : undefined)} />
             </Field>
-            <Field label="Delivery method" error={errors.deliveryMethod}>
+            <Field label={t("common.deliveryMethod")} error={errors.deliveryMethod}>
               <select value={draft.deliveryMethod ?? ""} onChange={(e) => set("deliveryMethod", (e.target.value || undefined) as LotDraft["deliveryMethod"])}>
-                <option value="">Choose…</option>
+                <option value="">{t("common.choose")}</option>
                 {DELIVERY_METHODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </Field>
-            <Field label="Handover location" error={errors.deliveryLocation} wide>
+            <Field label={t("supplier.common.handoverLocation")} error={errors.deliveryLocation} wide>
               <input value={draft.deliveryLocation} onChange={(e) => set("deliveryLocation", e.target.value)} />
             </Field>
-            <Field label="Other terms" wide>
+            <Field label={t("common.otherTerms")} wide>
               <input value={draft.termsNote ?? ""} onChange={(e) => set("termsNote", e.target.value)} />
             </Field>
           </div>
@@ -288,10 +288,10 @@ export function LotFormPage() {
         <FormProblem errors={errors} />
         <div className="bf-actions">
           <button type="button" className="ph-btn" onClick={() => save(true)}>
-            Save draft
+            {t("common.saveDraft")}
           </button>
           <button type="submit" className="ph-btn ph-btn--primary">
-            Check and continue
+            {t("supplier.lots.checkAndContinue")}
           </button>
         </div>
       </form>
@@ -311,9 +311,9 @@ export function LotDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/supplier/lots" className="ph-back">
-          <ArrowLeft size={16} /> Supply lots
+          <ArrowLeft size={16} /> {t("common.supplyLots")}
         </Link>
-        <p className="ph-empty">Lot {code} was not found.</p>
+        <p className="ph-empty">{t("common.lot")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -324,11 +324,11 @@ export function LotDetailPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/lots" className="ph-back">
-        <ArrowLeft size={16} /> Supply lots
+        <ArrowLeft size={16} /> {t("common.supplyLots")}
       </Link>
       <PageHead
-        eyebrow={`Supply lot ${lot.code}`}
-        title={`${lot.crop} · ${lot.variety} · Grade ${lot.grade}`}
+        eyebrow={t("common.supplyLotCode", { code: lot.code })}
+        title={t("supplier.lots.cropVarietyGrade", { crop: dataLabel(lot.crop), variety: dataLabel(lot.variety), grade: lot.grade })}
         summary={lot.description}
         actions={<Pill tone={LOT_TONE[lot.status]}>{LOT_LABEL[lot.status]}</Pill>}
       />
@@ -336,12 +336,12 @@ export function LotDetailPage() {
         <div className="bf-col-main">
           {lot.status === "DRAFT" && (
             <section className="ph-card bf-section">
-              <h2>Publish</h2>
+              <h2>{t("common.publish")}</h2>
               {Object.keys(missing).length > 0 ? (
                 <>
-                  <p className="bf-callout bf-callout--warn">Still missing: {Object.values(missing).join(" ")}</p>
+                  <p className="bf-callout bf-callout--warn">{t("supplier.lots.stillMissing", { missing: Object.values(missing).join(" ") })}</p>
                   <Link to={`/supplier/lots/${lot.code}/edit`} className="ph-btn">
-                    Edit draft
+                    {t("common.editDraft")}
                   </Link>
                 </>
               ) : (
@@ -349,7 +349,7 @@ export function LotDetailPage() {
                   <SellingGate />
                   <div className="bf-actions">
                     <Link to={`/supplier/lots/${lot.code}/edit`} className="ph-btn">
-                      Edit draft
+                      {t("common.editDraft")}
                     </Link>
                     <button
                       type="button"
@@ -360,7 +360,7 @@ export function LotDetailPage() {
                         setErrors(result.ok ? {} : result.errors);
                       }}
                     >
-                      Publish lot
+                      {t("common.publishLot")}
                     </button>
                   </div>
                 </>
@@ -370,42 +370,42 @@ export function LotDetailPage() {
           )}
           {lotTradable(lot) && (
             <section className="ph-card bf-section">
-              <h2>Sell from this lot</h2>
+              <h2>{t("supplier.lots.sellFromThisLot")}</h2>
               <div className="bf-actions">
                 <Link to={`/supplier/sell-orders?lot=${lot.code}`} className="ph-btn">
-                  <ListOrdered size={14} /> Place a sell order
+                  <ListOrdered size={14} /> {t("supplier.lots.placeASellOrder")}
                 </Link>
                 <Link to="/supplier/demands" className="ph-btn">
-                  Answer a demand
+                  {t("supplier.lots.answerADemand")}
                 </Link>
                 <Link to={`/supplier/auctions/new?lot=${lot.code}`} className="ph-btn">
-                  <Gavel size={14} /> Start an auction
+                  <Gavel size={14} /> {t("supplier.lots.startAnAuction")}
                 </Link>
               </div>
             </section>
           )}
           <section className="ph-card bf-section">
-            <h2>Details</h2>
+            <h2>{t("common.details")}</h2>
             <Facts
               items={[
-                ["Plan / area", `${lot.planCode} · ${lot.areaCode}`],
-                ["Harvest", lot.harvestDate ? formatDate(lot.harvestDate) : lot.expectedHarvestDate ? `Expected ${formatDate(lot.expectedHarvestDate)}` : undefined],
-                ["Available", `${formatDate(lot.availableFrom, false)} – ${formatDate(lot.availableUntil, false)}`],
-                ["Quality", Object.entries(lot.quality).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ")],
-                ["Standards", lot.standards.join(", ")],
-                ["Packaging", `${lot.packaging} · ${lot.packSize} · ${lot.storage}`],
-                ["Evidence", lot.evidence.map((item) => item.name).join(", ")],
-                ["Asking price", lot.askingPrice ? perKg(lot.askingPrice) : "Not set"],
-                ["Delivery", `${lot.deliveryLocation}${lot.deliveryMethod ? ` · ${DELIVERY_METHODS.find((m) => m.value === lot.deliveryMethod)?.label}` : ""}`],
-                ["Minimum order", lot.moq ? kg(lot.moq) : undefined],
-                ["Other terms", lot.termsNote],
-                ["Cancelled because", lot.cancelReason],
+                [t("supplier.lots.planOrArea"), `${lot.planCode} · ${lot.areaCode}`],
+                [t("common.harvest"), lot.harvestDate ? formatDate(lot.harvestDate) : lot.expectedHarvestDate ? t("common.expectedExpectedHarvestDate", { expectedHarvestDate: formatDate(lot.expectedHarvestDate) }) : undefined],
+                [t("common.available"), `${formatDate(lot.availableFrom, false)} – ${formatDate(lot.availableUntil, false)}`],
+                [t("common.quality"), Object.entries(lot.quality).filter(([, v]) => v).map(([k, v]) => `${dataLabel(k)}: ${v}`).join(" · ")],
+                [t("supplier.common.standards"), lot.standards.join(", ")],
+                [t("common.packaging"), `${lot.packaging} · ${lot.packSize} · ${lot.storage}`],
+                [t("common.evidence"), lot.evidence.map((item) => item.name).join(", ")],
+                [t("common.askingPrice"), lot.askingPrice ? perKg(lot.askingPrice) : t("common.notSet")],
+                [t("common.delivery"), `${lot.deliveryLocation}${lot.deliveryMethod ? ` · ${DELIVERY_METHODS.find((m) => m.value === lot.deliveryMethod)?.label}` : ""}`],
+                [t("common.minimumOrder"), lot.moq ? kg(lot.moq) : undefined],
+                [t("common.otherTerms"), lot.termsNote],
+                [t("supplier.lots.cancelledBecause"), lot.cancelReason],
               ]}
             />
           </section>
           {editable && (
             <section className="ph-card bf-section">
-              <h2>Change the lot</h2>
+              <h2>{t("supplier.lots.changeTheLot")}</h2>
               {!editing ? (
                 <div className="bf-actions">
                   <button
@@ -416,10 +416,10 @@ export function LotDetailPage() {
                       setEditing(true);
                     }}
                   >
-                    Edit quantity, price or dates
+                    {t("supplier.lots.editQuantityPriceDates")}
                   </button>
                   <button type="button" className="ph-btn ph-btn--warn" onClick={() => setAsking("cancel")}>
-                    Cancel lot
+                    {t("supplier.common.cancelLot")}
                   </button>
                 </div>
               ) : (
@@ -433,26 +433,26 @@ export function LotDetailPage() {
                   }}
                 >
                   <div className="bf-grid">
-                    <Field label="Total (kg)" error={errors.total} hint={`${kg(lot.reserved + lot.inTransaction)} held or sold`}>
+                    <Field label={t("supplier.lots.totalKg")} error={errors.total} hint={t("supplier.lots.quantityHeldOrSold", { reserved: kg(lot.reserved + lot.inTransaction) })}>
                       <input type="number" value={changes.total} onChange={(e) => setChanges({ ...changes, total: Number(e.target.value) })} />
                     </Field>
-                    <Field label="Asking price (₫/kg)" error={errors.askingPrice}>
+                    <Field label={t("common.askingPricePerKg")} error={errors.askingPrice}>
                       <input type="number" value={changes.askingPrice || ""} onChange={(e) => setChanges({ ...changes, askingPrice: Number(e.target.value) })} />
                     </Field>
-                    <Field label="Sell by" error={errors.availableUntil}>
+                    <Field label={t("supplier.lots.sellBy")} error={errors.availableUntil}>
                       <input type="date" value={changes.availableUntil} onChange={(e) => setChanges({ ...changes, availableUntil: e.target.value })} />
                     </Field>
-                    <Field label="Why it changed (buyers see a new version)" error={errors.reason} wide>
+                    <Field label={t("supplier.lots.whyChangedBuyersSeeNewVersion")} error={errors.reason} wide>
                       <input value={changes.reason} onChange={(e) => setChanges({ ...changes, reason: e.target.value })} />
                     </Field>
                   </div>
                   <FormProblem errors={errors} />
                   <div className="bf-actions">
                     <button type="button" className="ph-btn" onClick={() => setEditing(false)}>
-                      Back
+                      {t("common.back")}
                     </button>
                     <button type="submit" className="ph-btn ph-btn--primary">
-                      Save new version
+                      {t("supplier.lots.saveNewVersion")}
                     </button>
                   </div>
                 </form>
@@ -463,23 +463,23 @@ export function LotDetailPage() {
         </div>
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky">
-            <h2>Quantity</h2>
+            <h2>{t("common.quantity")}</h2>
             <Facts
               items={[
-                ["Total", kg(lot.total)],
-                ["Reserved", kg(lot.reserved)],
-                ["In transactions", kg(lot.inTransaction)],
-                ["Free", <strong key="f">{kg(lotAvailable(lot))}</strong>],
+                [t("common.total"), kg(lot.total)],
+                [t("supplier.lots.reserved"), kg(lot.reserved)],
+                [t("supplier.common.inTransactions"), kg(lot.inTransaction)],
+                [t("supplier.lots.free"), <strong key="f">{kg(lotAvailable(lot))}</strong>],
               ]}
             />
           </section>
           {lot.versions.length > 0 && (
             <section className="ph-card">
-              <h2>Versions</h2>
+              <h2>{t("supplier.common.versions")}</h2>
               <ol className="sp-versions">
                 {[...lot.versions].reverse().map((version) => (
                   <li key={version.number}>
-                    <strong>v{version.number}</strong> · {formatDateTime(version.at)}
+                    <strong>{t("supplier.lots.vNumber", { number: version.number })}</strong> · {formatDateTime(version.at)}
                     <small>{version.reason}</small>
                     <small>{version.snapshot}</small>
                   </li>
@@ -491,9 +491,9 @@ export function LotDetailPage() {
       </div>
       <ReasonDialog
         open={asking === "publish"}
-        title="More than the plan expects"
-        text={over ? `Lots from ${lot.planCode} would total ${kg(over.declared + lot.total)}, above the expected ${kg(over.expected)}. Explain why to publish.` : ""}
-        confirmLabel="Publish"
+        title={t("supplier.lots.morePlanExpects")}
+        text={over ? t("supplier.lots.lotsWouldTotalAboveExpectedExplain", { planCode: lot.planCode, declared: kg(over.declared + lot.total), expected: kg(over.expected) }) : ""}
+        confirmLabel={t("common.publish")}
         onClose={() => setAsking(null)}
         onConfirm={(reason) => {
           const result = publishLot(lot.code, reason);
@@ -502,9 +502,9 @@ export function LotDetailPage() {
       />
       <ReasonDialog
         open={asking === "cancel"}
-        title={`Cancel ${lot.code}`}
-        text="A cancelled lot leaves the market. Held or sold kilograms must be released first."
-        confirmLabel="Cancel lot"
+        title={t("supplier.common.cancelCode", { code: lot.code })}
+        text={t("supplier.lots.cancelledLotLeavesMarketHeldSold")}
+        confirmLabel={t("supplier.common.cancelLot")}
         danger
         onClose={() => setAsking(null)}
         onConfirm={(reason) => {

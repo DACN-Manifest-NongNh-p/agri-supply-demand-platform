@@ -6,6 +6,7 @@ import type { Catalog } from "@/lib/supply/types";
 import type { AwardAllocation, Criterion, Demand, HistoryEntry, Negotiation, Proposal, QualityGrade } from "@/components/screens/Buyer/model/types";
 import type { DemandDraft, Errors, PublishDraft } from "@/components/screens/Buyer/model/validation";
 import type { DeliveryMethod, MyProposal, OpenDemand, Round } from "@/components/screens/Supplier/model/types";
+import { codeLabel, LOCALE, t } from "@/i18n";
 
 // ── Server views ────────────────────────────────────────────────────────────
 
@@ -182,17 +183,17 @@ export function errorsOf(error: unknown): Errors {
     if (fields.lotId) fields.lotCode = fields.lotId;
     return { ...fields, form: fields.form ?? error.message };
   }
-  return { form: error instanceof Error ? error.message : "Something went wrong." };
+  return { form: error instanceof Error ? error.message : t("common.somethingWentWrong") };
 }
 
 // ── Mappers to the store types ──────────────────────────────────────────────
 
 /** A history drawn from the demand's own timestamps (the design keeps no separate log). */
 function demandHistory(view: DemandView): HistoryEntry[] {
-  const entries: HistoryEntry[] = [{ at: ms(view.createdAt)!, by: "BUYER", action: "Draft created" }];
-  if (view.publishedAt) entries.push({ at: ms(view.publishedAt)!, by: "BUYER", action: "Published" });
-  if (view.closedAt) entries.push({ at: ms(view.closedAt)!, by: view.closeReason ? "BUYER" : "SYSTEM", action: view.closeReason ? "Closed early" : "Closed at the submission deadline", note: view.closeReason ?? undefined });
-  if (view.cancelReason) entries.push({ at: Date.now(), by: "BUYER", action: "Cancelled", note: view.cancelReason });
+  const entries: HistoryEntry[] = [{ at: ms(view.createdAt)!, by: "BUYER", action: t("procurement.draftCreated") }];
+  if (view.publishedAt) entries.push({ at: ms(view.publishedAt)!, by: "BUYER", action: t("common.published") });
+  if (view.closedAt) entries.push({ at: ms(view.closedAt)!, by: view.closeReason ? "BUYER" : "SYSTEM", action: view.closeReason ? t("procurement.closedEarly") : t("procurement.closedSubmissionDeadline"), note: view.closeReason ?? undefined });
+  if (view.cancelReason) entries.push({ at: Date.now(), by: "BUYER", action: t("common.cancelled"), note: view.cancelReason });
   return entries;
 }
 
@@ -312,15 +313,15 @@ export function toMyProposal(view: ProposalView): MyProposal {
     status: round.status,
     at: ms(round.at)!,
   }));
-  const history: HistoryEntry[] = [{ at: ms(view.submittedAt)!, by: "SUPPLIER", action: "Submitted" }];
+  const history: HistoryEntry[] = [{ at: ms(view.submittedAt)!, by: "SUPPLIER", action: t("common.submitted") }];
   view.rounds.forEach((round) => {
-    history.push({ at: ms(round.at)!, by: round.by, action: round.by === "BUYER" ? "The buyer proposed other terms" : "You proposed other terms" });
-    if (round.respondedAt && round.status !== "PENDING") history.push({ at: ms(round.respondedAt)!, by: round.by === "BUYER" ? "SUPPLIER" : "BUYER", action: `Round ${round.round} ${round.status.toLowerCase()}` });
+    history.push({ at: ms(round.at)!, by: round.by, action: round.by === "BUYER" ? t("procurement.buyerProposedOtherTerms") : t("procurement.youProposedOtherTerms") });
+    if (round.respondedAt && round.status !== "PENDING") history.push({ at: ms(round.respondedAt)!, by: round.by === "BUYER" ? "SUPPLIER" : "BUYER", action: t("procurement.roundStatus", { round: round.round, status: codeLabel(round.status) }) });
   });
-  if (view.withdrawnAt) history.push({ at: ms(view.withdrawnAt)!, by: "SUPPLIER", action: "Withdrawn" });
+  if (view.withdrawnAt) history.push({ at: ms(view.withdrawnAt)!, by: "SUPPLIER", action: t("common.withdrawn") });
   if (view.award) {
-    history.push({ at: ms(view.award.createdAt)!, by: "BUYER", action: "Confirmed the award", note: `${Number(view.award.quantity).toLocaleString("en-GB")} kg` });
-    if (view.award.respondedAt) history.push({ at: ms(view.award.respondedAt)!, by: view.award.declineReason === "Not confirmed before the deadline" ? "SYSTEM" : "SUPPLIER", action: view.award.status === "CONFIRMED" ? "Confirmed the award" : "Declined the award", note: view.award.declineReason ?? undefined });
+    history.push({ at: ms(view.award.createdAt)!, by: "BUYER", action: t("procurement.confirmedTheAward"), note: t("procurement.quantityKg", { quantity: Number(view.award.quantity).toLocaleString(LOCALE) }) });
+    if (view.award.respondedAt) history.push({ at: ms(view.award.respondedAt)!, by: view.award.declineReason === "Not confirmed before the deadline" ? "SYSTEM" : "SUPPLIER", action: view.award.status === "CONFIRMED" ? t("procurement.confirmedTheAward") : t("procurement.declinedTheAward"), note: view.award.declineReason ?? undefined });
   }
   return {
     code: view.code,

@@ -9,27 +9,28 @@ import { cropName, day, dayRange, ha, METHOD_LABEL, PRODUCTION_TYPE_LABEL, qty, 
 import type { Plan } from "@/lib/supply/types";
 import { useAction, useResource } from "@/lib/verification/api";
 import { ConfirmButton, Empty, LotStatusPill, PlanMeter, PlanStatusPill, Stat } from "./parts";
+import { dataLabel, serverText, t } from "@/i18n";
 
 const FIELD_LABEL: Record<string, string> = {
-  productionAreaId: "Production area",
-  varietyId: "Variety",
-  productionYear: "Year",
-  season: "Season",
-  productionStart: "Production start",
-  productionEnd: "Production end",
-  sowingDate: "Sowing date",
-  growthDays: "Growth days",
-  harvestStart: "Harvest from",
-  harvestEnd: "Harvest to",
-  cultivationAreaHa: "Hectares",
-  cultivationMethod: "Farming method",
-  productionType: "Grown in",
-  expectedQuantity: "Expected yield",
-  quantityUnit: "Unit",
-  technicalInfo: "Technical information",
-  notes: "Conditions",
-  yieldFactors: "Yield factors",
-  status: "Status",
+  productionAreaId: t("common.productionArea"),
+  varietyId: t("common.variety"),
+  productionYear: t("supplier.common.year"),
+  season: t("common.season"),
+  productionStart: t("supplier.planDetail.productionStart"),
+  productionEnd: t("supplier.planDetail.productionEnd"),
+  sowingDate: t("supplier.planDetail.sowingDate"),
+  growthDays: t("supplier.planDetail.growthDays"),
+  harvestStart: t("supplier.common.harvestFrom"),
+  harvestEnd: t("supplier.common.harvestTo"),
+  cultivationAreaHa: t("supplier.planDetail.hectares"),
+  cultivationMethod: t("common.farmingMethod"),
+  productionType: t("supplier.common.grownIn"),
+  expectedQuantity: t("supplier.common.expectedYield"),
+  quantityUnit: t("supplier.common.unit"),
+  technicalInfo: t("supplier.common.technicalInformation"),
+  notes: t("common.conditions"),
+  yieldFactors: t("supplier.planDetail.yieldFactors"),
+  status: t("common.status"),
 };
 
 export default function PlanDetailPage() {
@@ -38,8 +39,8 @@ export default function PlanDetailPage() {
   const changes = useResource(() => planApi.changes(id), [id]);
   const action = useAction();
 
-  if (plan.loading && !plan.data) return <main className="ph-main"><Loading label="Loading the plan…" /></main>;
-  if (plan.error || !plan.data) return <main className="ph-main"><LoadFailed problem={plan.error ?? { message: "Not found", fields: {} }} onRetry={() => void plan.reload()} /></main>;
+  if (plan.loading && !plan.data) return <main className="ph-main"><Loading label={t("supplier.common.loadingThePlan")} /></main>;
+  if (plan.error || !plan.data) return <main className="ph-main"><LoadFailed problem={plan.error ?? { message: t("supplier.common.notFound"), fields: {} }} onRetry={() => void plan.reload()} /></main>;
   const p = plan.data;
   const act = async (name: string, run: () => Promise<Plan>) => {
     const next = await action.run(name, run);
@@ -53,61 +54,61 @@ export default function PlanDetailPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/plans" className="ph-back">
-        <ArrowLeft size={16} /> Production plans
+        <ArrowLeft size={16} /> {t("supplier.common.productionPlans")}
       </Link>
       <PageHead
-        eyebrow={`Production plan ${p.planCode}`}
-        title={`${cropName(p.productName, p.productNameVi)} · ${p.varietyName}`}
+        eyebrow={t("supplier.planDetail.productionPlan", { planCode: p.planCode })}
+        title={`${cropName(p.productName, p.productNameVi)} · ${dataLabel(p.varietyName)}`}
         summary={`${p.area.areaCode} · ${p.area.areaName} · ${SEASON_LABEL[p.season]} ${p.productionYear}`}
         actions={
           <div className="sm-actions">
             <PlanStatusPill status={p.status} />
             {p.status === "ACTIVE" && (
               <Link to={`/supplier/plans/${p.id}/edit`} className="ph-btn">
-                <Pencil size={14} /> Change
+                <Pencil size={14} /> {t("common.change")}
               </Link>
             )}
             {p.usable && (
               <Link to={`/supplier/lots/new?plan=${p.id}`} className="ph-btn ph-btn--primary">
-                <PackagePlus size={15} /> Create lot
+                <PackagePlus size={15} /> {t("supplier.common.createLot")}
               </Link>
             )}
           </div>
         }
       />
 
-      {p.status === "ACTIVE" && !p.usable && <p className="sm-callout is-warn">{p.unusableReason}: no new lots until it is resolved. Existing lots are not affected.</p>}
+      {p.status === "ACTIVE" && !p.usable && <p className="sm-callout is-warn">{serverText(p.unusableReason)}{t("supplier.planDetail.noNewLotsUntilResolvedExisting")}</p>}
 
       <div className="sm-stats">
-        <Stat label="Expected yield" value={qty(p.expectedQuantity, p.quantityUnit)} />
-        <Stat label="In lots" value={qty(p.declaredQuantity, p.quantityUnit)} />
-        <Stat label="Cultivated" value={ha(p.cultivationAreaHa)} hint={`of ${ha(p.area.totalAreaHa)} on the area`} />
-        <Stat label="Harvest" value={dayRange(p.harvestStart, p.harvestEnd)} />
+        <Stat label={t("supplier.common.expectedYield")} value={qty(p.expectedQuantity, p.quantityUnit)} />
+        <Stat label={t("supplier.common.inLots")} value={qty(p.declaredQuantity, p.quantityUnit)} />
+        <Stat label={t("supplier.planDetail.cultivated")} value={ha(p.cultivationAreaHa)} hint={t("supplier.planDetail.ofOnTheArea", { totalAreaHa: ha(p.area.totalAreaHa) })} />
+        <Stat label={t("common.harvest")} value={dayRange(p.harvestStart, p.harvestEnd)} />
       </div>
 
       <div className="bf-columns">
         <div className="bf-col-main">
           <section className="ph-card bf-section">
             <div className="sm-section-title">
-              <h2>Lots from this plan</h2>
+              <h2>{t("supplier.planDetail.lotsFromThisPlan")}</h2>
               {p.usable && (
                 <Link to={`/supplier/lots/new?plan=${p.id}`} className="ph-btn">
-                  <PackagePlus size={14} /> New lot
+                  <PackagePlus size={14} /> {t("supplier.common.newLot")}
                 </Link>
               )}
             </div>
             <PlanMeter expected={p.expectedQuantity} declared={p.declaredQuantity} unit={p.quantityUnit} />
             {p.lots.length === 0 ? (
-              <Empty>No lots yet. Create one when the harvest is near or done.</Empty>
+              <Empty>{t("supplier.planDetail.noLotsYetCreateOneWhen")}</Empty>
             ) : (
               <div className="ph-table-scroll">
                 <table className="at-table">
                   <thead>
                     <tr>
-                      <th>Lot</th>
-                      <th>Harvest</th>
-                      <th className="at-num">Quantity</th>
-                      <th>Status</th>
+                      <th>{t("common.lot")}</th>
+                      <th>{t("common.harvest")}</th>
+                      <th className="at-num">{t("common.quantity")}</th>
+                      <th>{t("common.status")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -119,7 +120,7 @@ export default function PlanDetailPage() {
                             {lot.lotName && <span>{lot.lotName}</span>}
                           </Link>
                         </td>
-                        <td className="at-plain">{lot.harvestDate ? day(lot.harvestDate) : `Expected ${day(lot.expectedHarvestDate)}`}</td>
+                        <td className="at-plain">{lot.harvestDate ? day(lot.harvestDate) : t("common.expectedExpectedHarvestDate", { expectedHarvestDate: day(lot.expectedHarvestDate) })}</td>
                         <td className="at-num">{qty(lot.totalQuantity, lot.quantityUnit)}</td>
                         <td>
                           <LotStatusPill status={lot.status} />
@@ -133,9 +134,9 @@ export default function PlanDetailPage() {
           </section>
 
           <section className="ph-card bf-section">
-            <h2>Change history</h2>
+            <h2>{t("supplier.planDetail.changeHistory")}</h2>
             {(changes.data ?? []).length === 0 ? (
-              <Empty>No changes since the plan was created on {when(p.createdAt)}.</Empty>
+              <Empty>{t("supplier.planDetail.noChangesSincePlanCreated", { createdAt: when(p.createdAt) })}</Empty>
             ) : (
               <ol className="sm-timeline">
                 {(changes.data ?? []).map((change) => (
@@ -165,47 +166,47 @@ export default function PlanDetailPage() {
 
         <aside className="bf-col-side">
           <section className="ph-card bf-section">
-            <h2>Plan</h2>
+            <h2>{t("supplier.common.plan")}</h2>
             <Facts
               items={[
-                ["Production period", dayRange(p.productionStart, p.productionEnd)],
-                ["Sowing", day(p.sowingDate)],
-                ["Growth period", p.growthDays ? `${p.growthDays} days` : null],
-                ["Farming method", METHOD_LABEL[p.cultivationMethod]],
-                ["Grown in", PRODUCTION_TYPE_LABEL[p.productionType]],
-                ["Technical information", p.technicalInfo],
-                ["Conditions", p.notes],
-                ["Yield factors", p.yieldFactors],
+                [t("supplier.planDetail.productionPeriod"), dayRange(p.productionStart, p.productionEnd)],
+                [t("supplier.planDetail.sowing"), day(p.sowingDate)],
+                [t("supplier.planDetail.growthPeriod"), p.growthDays ? t("supplier.planDetail.growthDaysDays", { growthDays: p.growthDays }) : null],
+                [t("common.farmingMethod"), METHOD_LABEL[p.cultivationMethod]],
+                [t("supplier.common.grownIn"), PRODUCTION_TYPE_LABEL[p.productionType]],
+                [t("supplier.common.technicalInformation"), p.technicalInfo],
+                [t("common.conditions"), p.notes],
+                [t("supplier.planDetail.yieldFactors"), p.yieldFactors],
               ]}
             />
           </section>
           <section className="ph-card bf-section">
-            <h2>Production area</h2>
+            <h2>{t("common.productionArea")}</h2>
             <Facts
               items={[
-                ["Area", `${p.area.areaCode} · ${p.area.areaName}`],
-                ["Address", [p.area.detailAddress, p.area.ward, p.area.province].filter(Boolean).join(", ")],
-                ["Total area", ha(p.area.totalAreaHa)],
-                ["Verification", p.area.status === "VERIFIED" ? "Verified" : "Being verified again"],
+                [t("common.area"), `${p.area.areaCode} · ${p.area.areaName}`],
+                [t("common.address"), [p.area.detailAddress, p.area.ward, p.area.province].filter(Boolean).join(", ")],
+                [t("common.totalArea"), ha(p.area.totalAreaHa)],
+                [t("common.verification"), p.area.status === "VERIFIED" ? t("common.verified") : t("supplier.planDetail.beingVerifiedAgain")],
               ]}
             />
             {p.lockedFields.length > 0 && (
               <p className="bf-hint">
-                <Lock size={12} /> Area, variety and unit are fixed: the plan has lots.
+                <Lock size={12} /> {t("supplier.planDetail.areaVarietyUnitFixedPlanLots")}
               </p>
             )}
           </section>
           {p.status === "ACTIVE" && (
             <section className="ph-card bf-section">
-              <h2>End the plan</h2>
-              <p className="bf-hint">Close it when the season is over: no new lots, existing lots carry on. Cancel it only if nothing was published from it.</p>
+              <h2>{t("supplier.planDetail.endThePlan")}</h2>
+              <p className="bf-hint">{t("supplier.planDetail.closeWhenSeasonOverNoNew")}</p>
               <div className="sm-actions">
-                <ConfirmButton label="Close plan" confirmLabel="Close it" onConfirm={() => void act("close", () => planApi.close(p.id))} />
-                <ConfirmButton label="Cancel plan" confirmLabel="Cancel it" danger disabled={published} onConfirm={() => void act("cancel", () => planApi.cancel(p.id))}>
+                <ConfirmButton label={t("supplier.planDetail.closePlan")} confirmLabel={t("supplier.planDetail.closeIt")} onConfirm={() => void act("close", () => planApi.close(p.id))} />
+                <ConfirmButton label={t("supplier.planDetail.cancelPlan")} confirmLabel={t("supplier.common.cancelIt")} danger disabled={published} onConfirm={() => void act("cancel", () => planApi.cancel(p.id))}>
                   <Ban size={14} />
                 </ConfirmButton>
               </div>
-              {published && <small className="bf-hint">The plan has published lots, so it can be closed but not cancelled.</small>}
+              {published && <small className="bf-hint">{t("supplier.planDetail.planPublishedLotsClosedButNot")}</small>}
             </section>
           )}
           <ServerProblem problem={action.problem} />

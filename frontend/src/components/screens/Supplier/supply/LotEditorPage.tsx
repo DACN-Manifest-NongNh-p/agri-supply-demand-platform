@@ -11,13 +11,14 @@ import { cropName, day, DELIVERY_LABEL, EVIDENCE_LABEL, options, PACKAGING_LABEL
 import type { EditGroup, EvidenceType, Lot, LotBasics, LotQuality, LotTerms, Plan, PublishCheck } from "@/lib/supply/types";
 import { useAction, useResource, type Problem } from "@/lib/verification/api";
 import { fieldError } from "@/lib/supply/errors";
+import { dataLabel, serverText, t } from "@/i18n";
 
 type Step = "basics" | "quality" | "terms" | "review";
 const STEPS: { id: Step; label: string }[] = [
-  { id: "basics", label: "Basics" },
-  { id: "quality", label: "Quality & evidence" },
-  { id: "terms", label: "Supply terms" },
-  { id: "review", label: "Check & publish" },
+  { id: "basics", label: t("supplier.lotEditor.basics") },
+  { id: "quality", label: t("supplier.lotEditor.qualityEvidence") },
+  { id: "terms", label: t("common.supplyTerms") },
+  { id: "review", label: t("supplier.common.checkPublish") },
 ];
 
 const num = (value: string) => (value === "" ? null : Number(value));
@@ -85,8 +86,8 @@ const stepOf = (key: string): Step => (key.startsWith("quality") || key === "evi
 export default function LotEditorPage() {
   const { id } = useParams();
   const lot = useResource(() => (id ? lotApi.get(id) : Promise.resolve(null)), [id]);
-  if (id && lot.loading && !lot.data) return <main className="ph-main"><Loading label="Loading the lot…" /></main>;
-  if (id && (lot.error || !lot.data)) return <main className="ph-main"><LoadFailed problem={lot.error ?? { message: "Not found", fields: {} }} onRetry={() => void lot.reload()} /></main>;
+  if (id && lot.loading && !lot.data) return <main className="ph-main"><Loading label={t("common.loadingTheLot")} /></main>;
+  if (id && (lot.error || !lot.data)) return <main className="ph-main"><LoadFailed problem={lot.error ?? { message: t("supplier.common.notFound"), fields: {} }} onRetry={() => void lot.reload()} /></main>;
   if (!lot.data) return <NewLot />;
   return <LotEditor key={lot.data.id} initial={lot.data} />;
 }
@@ -108,7 +109,7 @@ function NewLot() {
 
   const create = async () => {
     if (!planId) {
-      action.setProblem({ message: "Choose a production plan", fields: { productionPlanId: "Choose a production plan" } });
+      action.setProblem({ message: t("supplier.common.chooseAProductionPlan"), fields: { productionPlanId: t("supplier.common.chooseAProductionPlan") } });
       return;
     }
     const created = await action.run("create", () => lotApi.create(planId, basics));
@@ -118,15 +119,15 @@ function NewLot() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/lots" className="ph-back">
-        <ArrowLeft size={16} /> Supply lots
+        <ArrowLeft size={16} /> {t("common.supplyLots")}
       </Link>
-      <PageHead eyebrow="New supply lot" title={plan ? `${cropName(plan.productName, plan.productNameVi)} · ${plan.varietyName}` : "Which plan is this lot from?"} summary="Start with the basics; quality, evidence and terms come next. Nothing is shown to buyers until you publish." />
+      <PageHead eyebrow={t("common.newSupplyLot")} title={plan ? `${cropName(plan.productName, plan.productNameVi)} · ${dataLabel(plan.varietyName)}` : t("supplier.lotEditor.planLot")} summary={t("supplier.lotEditor.startBasicsQualityEvidenceTermsCome")} />
       <StepBar current="basics" disabled />
       {plans.loading && !plans.data ? (
-        <Loading label="Loading your plans…" />
+        <Loading label={t("supplier.lotEditor.loadingYourPlans")} />
       ) : (plans.data ?? []).length === 0 ? (
         <p className="bf-gate">
-          A lot comes from an active production plan on a verified area. <Link to="/supplier/plans/new">Create a plan</Link>
+          {t("supplier.lotEditor.lotComesActiveProductionPlanVerified")} <Link to="/supplier/plans/new">{t("supplier.lotEditor.createAPlan")}</Link>
         </p>
       ) : (
         <form
@@ -137,14 +138,14 @@ function NewLot() {
           }}
         >
           <section className="ph-card bf-form-section">
-            <h2>Production plan</h2>
+            <h2>{t("common.productionPlan")}</h2>
             <div className="bf-grid">
-              <Field label="Plan" required wide error={fieldError(action.problem, "productionPlanId")}>
+              <Field label={t("supplier.common.plan")} required wide error={fieldError(action.problem, "productionPlanId")}>
                 <select value={planId} onChange={(event) => setPlanId(event.target.value)}>
-                  <option value="">Choose…</option>
+                  <option value="">{t("common.choose")}</option>
                   {(plans.data ?? []).map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.planCode} · {cropName(item.productName, item.productNameVi)} {item.varietyName} · {item.area.areaName} · {SEASON_LABEL[item.season]} {item.productionYear}
+                      {item.planCode} · {cropName(item.productName, item.productNameVi)} {dataLabel(item.varietyName)} · {item.area.areaName} · {SEASON_LABEL[item.season]} {item.productionYear}
                     </option>
                   ))}
                 </select>
@@ -156,10 +157,10 @@ function NewLot() {
           <ServerProblem problem={action.problem} />
           <div className="bf-actions">
             <Link to="/supplier/lots" className="ph-btn">
-              Cancel
+              {t("common.cancel")}
             </Link>
             <button type="submit" className="ph-btn ph-btn--primary" disabled={action.busy !== null}>
-              {action.busy ? "Saving…" : "Save draft and continue"}
+              {action.busy ? t("common.saving") : t("supplier.lotEditor.saveDraftAndContinue")}
             </button>
           </div>
         </form>
@@ -171,7 +172,7 @@ function NewLot() {
 function PlanOrigin({ plan }: { plan: Plan }) {
   return (
     <p className="sm-callout">
-      From <strong>{plan.area.areaCode}</strong> · {plan.area.areaName} · production {day(plan.productionStart)} – {day(plan.productionEnd)} · expected {qty(plan.expectedQuantity, plan.quantityUnit)}, {qty(plan.declaredQuantity, plan.quantityUnit)} already in lots. Area, crop and variety come from the plan.
+      {t("common.from")} <strong>{plan.area.areaCode}</strong> {t("supplier.lotEditor.productionExpectedAlreadyLotsAreaCrop", { areaName: plan.area.areaName, productionStart: day(plan.productionStart), productionEnd: day(plan.productionEnd), expectedQuantity: qty(plan.expectedQuantity, plan.quantityUnit), declaredQuantity: qty(plan.declaredQuantity, plan.quantityUnit) })}
     </p>
   );
 }
@@ -223,17 +224,17 @@ function LotEditor({ initial }: { initial: Lot }) {
   return (
     <main className="ph-main bf-page">
       <Link to={draft ? "/supplier/lots?tab=drafts" : `/supplier/lots/${lot.id}`} className="ph-back">
-        <ArrowLeft size={16} /> {draft ? "Supply lots" : lot.lotCode}
+        <ArrowLeft size={16} /> {draft ? t("common.supplyLots") : lot.lotCode}
       </Link>
       <PageHead
-        eyebrow={draft ? `Draft ${lot.lotCode}` : `Change ${lot.lotCode} · version ${lot.currentVersion}`}
-        title={`${cropName(lot.productName, lot.productNameVi)} · ${lot.varietyName}`}
+        eyebrow={draft ? t("supplier.lotEditor.draftLotCode", { lotCode: lot.lotCode }) : t("supplier.lotEditor.changeVersion", { lotCode: lot.lotCode, currentVersion: lot.currentVersion })}
+        title={`${cropName(lot.productName, lot.productNameVi)} · ${dataLabel(lot.varietyName)}`}
         summary={`${lot.origin.planCode} · ${lot.origin.areaCode} ${lot.origin.areaName}`}
-        actions={!draft ? <Pill tone="info">Saved as version {lot.currentVersion + 1}</Pill> : undefined}
+        actions={!draft ? <Pill tone="info">{t("supplier.lotEditor.savedAsVersion", { currentVersion: lot.currentVersion + 1 })}</Pill> : undefined}
       />
       {!draft && (lot.reservedQuantity > 0 || lot.inTransactionQuantity > 0) && (
         <p className="sm-callout is-warn">
-          <Lock size={14} /> Part of this lot is held or sold. Quality, packaging, dates and handover terms stay as buyers saw them; you can change the description, total, price, add files, record the actual harvest date and move the deadline later.
+          <Lock size={14} /> {t("supplier.lotEditor.partLotHeldSoldQualityPackaging")}
         </p>
       )}
       <StepBar current={current} steps={steps} onStep={go} />
@@ -252,20 +253,20 @@ function LotEditor({ initial }: { initial: Lot }) {
 
         {!draft && (
           <section className="ph-card bf-form-section">
-            <h2>Why this change</h2>
+            <h2>{t("supplier.lotEditor.whyThisChange")}</h2>
             <div className="bf-grid">
-              <Field label="Reason" required wide error={fieldError(action.problem, "reason", "form")} hint="Kept with the new version; buyers do not see it.">
+              <Field label={t("common.reason")} required wide error={fieldError(action.problem, "reason", "form")} hint={t("supplier.lotEditor.keptNewVersionBuyersDoNot")}>
                 <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
               </Field>
               {can("QUALITY") && (
-                <Field label="Accuracy" group wide error={fieldError(action.problem, "accuracy")}>
+                <Field label={t("supplier.common.accuracy")} group wide error={fieldError(action.problem, "accuracy")}>
                   <label className="bf-checks">
-                    <input type="checkbox" checked={confirmAccuracy} onChange={(event) => setConfirmAccuracy(event.target.checked)} /> If I changed quality information, it is accurate.
+                    <input type="checkbox" checked={confirmAccuracy} onChange={(event) => setConfirmAccuracy(event.target.checked)} /> {t("supplier.lotEditor.iChangedQualityInformationAccurate")}
                   </label>
                 </Field>
               )}
               {fieldError(action.problem, "overPlanReason") && (
-                <Field label="Why more than the plan expects" required wide error={fieldError(action.problem, "overPlanReason")}>
+                <Field label={t("supplier.lotEditor.whyMorePlanExpects")} required wide error={fieldError(action.problem, "overPlanReason")}>
                   <textarea rows={2} value={overPlanReason} onChange={(event) => setOverPlanReason(event.target.value)} />
                 </Field>
               )}
@@ -276,7 +277,7 @@ function LotEditor({ initial }: { initial: Lot }) {
         <ServerProblem problem={action.problem} />
         {action.problem && Object.keys(action.problem.fields).some((key) => stepOf(key) !== current && key !== "reason" && key !== "form" && key !== "overPlanReason") && (
           <p className="bf-hint">
-            Other steps have problems too:{" "}
+            {t("supplier.lotEditor.otherStepsProblemsToo")}
             {Array.from(new Set(Object.keys(action.problem.fields).map(stepOf)))
               .filter((item) => item !== current)
               .map((item) => (
@@ -292,20 +293,20 @@ function LotEditor({ initial }: { initial: Lot }) {
             current !== "review" && (
               <>
                 <button type="button" className="ph-btn" disabled={action.busy !== null} onClick={() => void saveStep(current)}>
-                  Save draft
+                  {t("common.saveDraft")}
                 </button>
                 <button type="submit" className="ph-btn ph-btn--primary" disabled={action.busy !== null}>
-                  {action.busy ? "Saving…" : "Save and continue"}
+                  {action.busy ? t("common.saving") : t("supplier.lotEditor.saveAndContinue")}
                 </button>
               </>
             )
           ) : (
             <>
               <Link to={`/supplier/lots/${lot.id}`} className="ph-btn">
-                Cancel
+                {t("common.cancel")}
               </Link>
               <button type="button" className="ph-btn ph-btn--primary" disabled={action.busy !== null} onClick={() => void saveChange()}>
-                {action.busy ? "Saving…" : "Save change"}
+                {action.busy ? t("common.saving") : t("supplier.lotEditor.saveChange")}
               </button>
             </>
           )}
@@ -317,7 +318,7 @@ function LotEditor({ initial }: { initial: Lot }) {
 
 function StepBar({ current, steps = STEPS, onStep, disabled }: { current: Step; steps?: typeof STEPS; onStep?: (step: Step) => void; disabled?: boolean }) {
   return (
-    <ol className="sm-steps" aria-label="Steps">
+    <ol className="sm-steps" aria-label={t("common.steps")}>
       {steps.map((item, index) => (
         <li key={item.id}>
           <button type="button" aria-current={item.id === current ? "step" : undefined} disabled={disabled && item.id !== current} onClick={() => onStep?.(item.id)}>
@@ -341,18 +342,18 @@ function BasicsSection({ basics, onChange, problem, can, lot, plan }: { basics: 
   const committed = lot ? lot.reservedQuantity + lot.inTransactionQuantity : 0;
   return (
     <section className="ph-card bf-form-section">
-      <h2>What and how much</h2>
+      <h2>{t("supplier.lotEditor.whatAndHowMuch")}</h2>
       <div className="bf-grid">
-        <Field label="Lot name" hint="Your own name for it (optional)" error={err("lotName")}>
+        <Field label={t("supplier.common.lotName")} hint={t("supplier.lotEditor.ownNameOptional")} error={err("lotName")}>
           <input value={basics.lotName} disabled={!can("DESCRIPTION")} onChange={(event) => set("lotName", event.target.value)} />
         </Field>
-        <Field label="Description" required wide error={err("description")} hint="Variety, size, ripeness: what a buyer needs to know.">
+        <Field label={t("common.description")} required wide error={err("description")} hint={t("supplier.lotEditor.varietySizeRipenessBuyerNeedsKnow")}>
           <textarea rows={2} value={basics.description} disabled={!can("DESCRIPTION")} onChange={(event) => set("description", event.target.value)} />
         </Field>
-        <Field label="Total quantity" required error={err("totalQuantity")} hint={committed > 0 ? `At least ${qty(committed, basics.quantityUnit)} is held or sold` : undefined}>
+        <Field label={t("supplier.lotEditor.totalQuantity")} required error={err("totalQuantity")} hint={committed > 0 ? t("supplier.lotEditor.leastHeldSold", { committed: qty(committed, basics.quantityUnit) }) : undefined}>
           <input type="number" min={0} step="0.001" value={basics.totalQuantity ?? ""} disabled={!can("TOTAL_QUANTITY")} onChange={(event) => set("totalQuantity", num(event.target.value))} />
         </Field>
-        <Field label="Unit" required error={err("quantityUnit")}>
+        <Field label={t("supplier.common.unit")} required error={err("quantityUnit")}>
           <select value={basics.quantityUnit} disabled={!can("QUANTITY_UNIT")} onChange={(event) => set("quantityUnit", event.target.value)}>
             {(units.length ? units : [{ code: basics.quantityUnit, name: basics.quantityUnit }]).map((unit) => (
               <option key={unit.code} value={unit.code}>
@@ -361,25 +362,25 @@ function BasicsSection({ basics, onChange, problem, can, lot, plan }: { basics: 
             ))}
           </select>
         </Field>
-        <Field label="Extra supply possible" wide error={err("additionalSupply")} hint="If you can supply more later (optional)">
+        <Field label={t("supplier.lotEditor.extraSupplyPossible")} wide error={err("additionalSupply")} hint={t("supplier.lotEditor.supplyMoreLaterOptional")}>
           <input value={basics.additionalSupply} disabled={!can("DESCRIPTION")} onChange={(event) => set("additionalSupply", event.target.value)} />
         </Field>
       </div>
-      <h2>When</h2>
+      <h2>{t("common.when")}</h2>
       <div className="bf-grid">
-        <Field label="Expected harvest" error={err("expectedHarvestDate")} hint={period ? `Within the plan's production period ${period}` : undefined}>
+        <Field label={t("supplier.common.expectedHarvest")} error={err("expectedHarvestDate")} hint={period ? t("supplier.lotEditor.withinPlansProductionPeriod", { period }) : undefined}>
           <input type="date" value={basics.expectedHarvestDate} disabled={!can("HARVEST_DATE")} onChange={(event) => set("expectedHarvestDate", event.target.value)} />
         </Field>
-        <Field label="Harvested on" error={err("harvestDate")} hint="The actual date, once harvested">
+        <Field label={t("supplier.common.harvestedOn")} error={err("harvestDate")} hint={t("supplier.lotEditor.actualDateOnceHarvested")}>
           <input type="date" value={basics.harvestDate} max={todayIso()} disabled={!can("HARVEST_DATE") && !can("ACTUAL_HARVEST_DATE")} onChange={(event) => set("harvestDate", event.target.value)} />
         </Field>
-        <Field label="Ready from" required error={err("availableFrom")}>
+        <Field label={t("supplier.common.readyFrom")} required error={err("availableFrom")}>
           <input type="date" value={basics.availableFrom} disabled={!can("AVAILABLE_FROM")} onChange={(event) => set("availableFrom", event.target.value)} />
         </Field>
-        <Field label="Supply deadline" required error={err("availableUntil")} hint={can("EXTEND_ONLY") && !can("AVAILABLE_UNTIL") ? "Can only move later" : "After it the lot is no longer offered"}>
+        <Field label={t("supplier.common.supplyDeadline")} required error={err("availableUntil")} hint={can("EXTEND_ONLY") && !can("AVAILABLE_UNTIL") ? t("supplier.lotEditor.canOnlyMoveLater") : t("supplier.lotEditor.afterLotNoLongerOffered")}>
           <input type="date" value={basics.availableUntil} min={todayIso()} disabled={!can("AVAILABLE_UNTIL") && !can("EXTEND_ONLY")} onChange={(event) => set("availableUntil", event.target.value)} />
         </Field>
-        <Field label="Other information" wide error={err("additionalInfo")}>
+        <Field label={t("supplier.common.otherInformation")} wide error={err("additionalInfo")}>
           <input value={basics.additionalInfo} disabled={!can("DESCRIPTION")} onChange={(event) => set("additionalInfo", event.target.value)} />
         </Field>
       </div>
@@ -406,22 +407,22 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
   return (
     <>
       <section className="ph-card bf-form-section">
-        <h2>Quality</h2>
-        <p className="bf-hint">Declared by you and shown to buyers as self-declared; Farmora does not certify quality.</p>
+        <h2>{t("common.quality")}</h2>
+        <p className="bf-hint">{t("supplier.lotEditor.declaredShownBuyersSelfDeclaredFarmora")}</p>
         <div className="bf-grid">
           {lot.quality.map((attribute) => (
             <Field key={attribute.attribute} label={`${attribute.attribute}${attribute.unit ? ` (${attribute.unit})` : ""}`} required={attribute.required} error={err(`attributes.${attribute.attribute}`)}>
               {attribute.valueType === "BOOLEAN" ? (
                 <select value={quality.attributes[attribute.attribute] ?? ""} disabled={!editable} onChange={(event) => set("attributes", { ...quality.attributes, [attribute.attribute]: event.target.value })}>
                   <option value="">—</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
+                  <option value="true">{t("supplier.common.yes")}</option>
+                  <option value="false">{t("supplier.common.no")}</option>
                 </select>
               ) : (
                 <input
                   value={quality.attributes[attribute.attribute] ?? ""}
                   inputMode={attribute.valueType === "TEXT" ? undefined : "decimal"}
-                  placeholder={attribute.valueType === "RANGE" ? "low–high" : undefined}
+                  placeholder={attribute.valueType === "RANGE" ? t("supplier.lotEditor.lowHigh") : undefined}
                   disabled={!editable}
                   onChange={(event) => set("attributes", { ...quality.attributes, [attribute.attribute]: event.target.value })}
                 />
@@ -432,11 +433,11 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
       </section>
 
       <section className="ph-card bf-form-section">
-        <h2>Packaging and storage</h2>
+        <h2>{t("supplier.lotEditor.packagingAndStorage")}</h2>
         <div className="bf-grid">
-          <Field label="Packaging" required error={err("packagingType")}>
+          <Field label={t("common.packaging")} required error={err("packagingType")}>
             <select value={quality.packagingType} disabled={!editable} onChange={(event) => set("packagingType", event.target.value as LotQuality["packagingType"])}>
-              <option value="">Choose…</option>
+              <option value="">{t("common.choose")}</option>
               {options(PACKAGING_LABEL).map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
@@ -444,36 +445,36 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
               ))}
             </select>
           </Field>
-          <Field label="Pack size" required error={err("packagingSpec")}>
-            <input value={quality.packagingSpec} placeholder="Carton 10 kg" disabled={!editable} onChange={(event) => set("packagingSpec", event.target.value)} />
+          <Field label={t("supplier.common.packSize")} required error={err("packagingSpec")}>
+            <input value={quality.packagingSpec} placeholder={t("supplier.lotEditor.carton10Kg")} disabled={!editable} onChange={(event) => set("packagingSpec", event.target.value)} />
           </Field>
-          <Field label="Storage" required error={err("storageCondition")}>
-            <input value={quality.storageCondition} placeholder="Cool room, shaded…" disabled={!editable} onChange={(event) => set("storageCondition", event.target.value)} />
+          <Field label={t("common.storage")} required error={err("storageCondition")}>
+            <input value={quality.storageCondition} placeholder={t("supplier.lotEditor.coolRoomShaded")} disabled={!editable} onChange={(event) => set("storageCondition", event.target.value)} />
           </Field>
-          <Field label="Storage temperature" error={err("storageTemperature")}>
+          <Field label={t("supplier.common.storageTemperature")} error={err("storageTemperature")}>
             <input value={quality.storageTemperature} placeholder="10–12 °C" disabled={!editable} onChange={(event) => set("storageTemperature", event.target.value)} />
           </Field>
         </div>
       </section>
 
       <section className="ph-card bf-form-section">
-        <h2>Evidence</h2>
-        <p className="bf-hint">At least one photo of the produce. Each declared standard needs its certificate. Files of a published version stay with the lot.</p>
+        <h2>{t("common.evidence")}</h2>
+        <p className="bf-hint">{t("supplier.lotEditor.leastOnePhotoProduceEachDeclared")}</p>
         <div className="sm-files">
-          {lot.evidence.length === 0 && <p className="bf-hint">No files yet.</p>}
+          {lot.evidence.length === 0 && <p className="bf-hint">{t("supplier.lotEditor.noFilesYet")}</p>}
           {lot.evidence.map((item) => (
             <div key={item.id} className="sm-file">
               <Pill tone={item.evidenceType === "PRODUCT_IMAGE" ? "good" : "neutral"}>{EVIDENCE_LABEL[item.evidenceType]}</Pill>
               <span title={item.fileName}>{item.fileName}</span>
               <small className="bf-hint">{when(item.uploadedAt)}</small>
-              <button type="button" className="ph-btn ph-btn--icon" aria-label={`Open ${item.fileName}`} onClick={() => void lotApi.openEvidence(lot.id, item.id)}>
+              <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.openFileName", { fileName: item.fileName })} onClick={() => void lotApi.openEvidence(lot.id, item.id)}>
                 <ExternalLink size={14} />
               </button>
               {item.removable && can("EVIDENCE_REMOVE") && (
                 <button
                   type="button"
                   className="ph-btn ph-btn--icon"
-                  aria-label={`Remove ${item.fileName}`}
+                  aria-label={t("supplier.lotEditor.removeFileName", { fileName: item.fileName })}
                   onClick={async () => {
                     const next = await files.run("remove", () => lotApi.removeEvidence(lot.id, item.id));
                     if (next) onLot(next);
@@ -487,7 +488,7 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
         </div>
         {can("EVIDENCE_ADD") && (
           <div className="sm-actions" style={{ marginTop: 12 }}>
-            <select aria-label="Kind of file" value={type} onChange={(event) => setType(event.target.value as EvidenceType)}>
+            <select aria-label={t("supplier.lotEditor.kindOfFile")} value={type} onChange={(event) => setType(event.target.value as EvidenceType)}>
               {options(EVIDENCE_LABEL).map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
@@ -495,14 +496,14 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
               ))}
             </select>
             <label className="ph-btn">
-              <Upload size={14} /> {files.busy === "upload" ? "Uploading…" : "Upload file"}
+              <Upload size={14} /> {files.busy === "upload" ? t("supplier.lotEditor.uploading") : t("common.uploadFile")}
               <input type="file" hidden accept="image/jpeg,image/png,application/pdf" onChange={(event) => void upload(event.target.files?.[0])} />
             </label>
             <label className="ph-btn">
-              <Camera size={14} /> Take photo
+              <Camera size={14} /> {t("supplier.lotEditor.takePhoto")}
               <input type="file" hidden accept="image/*" capture="environment" onChange={(event) => void upload(event.target.files?.[0])} />
             </label>
-            {!draft && <small className="bf-hint">Adding a file saves a new version at once.</small>}
+            {!draft && <small className="bf-hint">{t("supplier.lotEditor.addingFileSavesNewVersionOnce")}</small>}
           </div>
         )}
         <ServerProblem problem={files.problem} />
@@ -510,12 +511,12 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
       </section>
 
       <section className="ph-card bf-form-section">
-        <h2>Standards</h2>
+        <h2>{t("supplier.common.standards")}</h2>
         <div className="sm-files">
           {quality.standards.map((standard, index) => (
             <div key={index} className="sm-file">
               <select
-                aria-label="Standard"
+                aria-label={t("common.standard")}
                 value={standard.standardCode ?? (standard.otherName !== null ? "__other" : "")}
                 disabled={!editable}
                 onChange={(event) => {
@@ -525,19 +526,19 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
                   set("standards", next);
                 }}
               >
-                <option value="">Choose…</option>
+                <option value="">{t("common.choose")}</option>
                 {standards.map((item) => (
                   <option key={item.code} value={item.code}>
                     {item.name}
                   </option>
                 ))}
-                <option value="__other">Another standard…</option>
+                <option value="__other">{t("supplier.lotEditor.anotherStandard")}</option>
               </select>
               {standard.standardCode === null && standard.otherName !== null && (
-                <input aria-label="Standard name" value={standard.otherName} disabled={!editable} onChange={(event) => { const next = [...quality.standards]; next[index] = { ...standard, otherName: event.target.value }; set("standards", next); }} />
+                <input aria-label={t("supplier.lotEditor.standardName")} value={standard.otherName} disabled={!editable} onChange={(event) => { const next = [...quality.standards]; next[index] = { ...standard, otherName: event.target.value }; set("standards", next); }} />
               )}
               <select
-                aria-label="Certificate"
+                aria-label={t("common.certificate")}
                 value={standard.certificateEvidenceId ?? ""}
                 disabled={!editable}
                 onChange={(event) => {
@@ -546,7 +547,7 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
                   set("standards", next);
                 }}
               >
-                <option value="">Certificate file…</option>
+                <option value="">{t("supplier.lotEditor.certificateFile")}</option>
                 {certificates.map((file) => (
                   <option key={file.id} value={file.id}>
                     {file.fileName}
@@ -554,7 +555,7 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
                 ))}
               </select>
               {editable && (
-                <button type="button" className="ph-btn ph-btn--icon" aria-label="Remove standard" onClick={() => set("standards", quality.standards.filter((_, i) => i !== index))}>
+                <button type="button" className="ph-btn ph-btn--icon" aria-label={t("supplier.lotEditor.removeStandard")} onClick={() => set("standards", quality.standards.filter((_, i) => i !== index))}>
                   <Trash2 size={14} />
                 </button>
               )}
@@ -564,10 +565,10 @@ function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: 
         </div>
         {editable && (
           <button type="button" className="ph-btn" style={{ marginTop: 10 }} onClick={() => set("standards", [...quality.standards, { standardCode: null, otherName: null, certificateEvidenceId: null }])}>
-            Add a standard
+            {t("supplier.lotEditor.addAStandard")}
           </button>
         )}
-        {certificates.length === 0 && quality.standards.length > 0 && <p className="bf-hint">Upload the certificate as a file of kind “Certificate” above, then pick it here.</p>}
+        {certificates.length === 0 && quality.standards.length > 0 && <p className="bf-hint">{t("supplier.lotEditor.uploadCertificateFileKindCertificateAbove")}</p>}
       </section>
 
       {draft && <AccuracyBox lot={lot} onLot={onLot} problem={problem} />}
@@ -579,14 +580,14 @@ function AccuracyBox({ lot, onLot, problem }: { lot: Lot; onLot: (lot: Lot) => v
   const action = useAction();
   return (
     <section className="ph-card bf-form-section">
-      <h2>Accuracy</h2>
+      <h2>{t("supplier.common.accuracy")}</h2>
       {lot.accuracyConfirmedAt ? (
         <p className="sm-callout is-good">
-          <CircleCheck size={14} /> You confirmed the quality information and evidence on {when(lot.accuracyConfirmedAt)}. Changing them asks you again.
+          <CircleCheck size={14} /> {t("supplier.lotEditor.confirmedQualityInformationEvidenceChangingAsks", { accuracyConfirmedAt: when(lot.accuracyConfirmedAt) })}
         </p>
       ) : (
         <>
-          <p className="bf-hint">Save the quality first, then confirm. Buyers rely on what you declare; it is compared at delivery.</p>
+          <p className="bf-hint">{t("supplier.lotEditor.saveQualityFirstConfirmBuyersRely")}</p>
           <button
             type="button"
             className="ph-btn"
@@ -596,7 +597,7 @@ function AccuracyBox({ lot, onLot, problem }: { lot: Lot; onLot: (lot: Lot) => v
               if (next) onLot(next);
             }}
           >
-            <CircleCheck size={14} /> I confirm this information is accurate
+            <CircleCheck size={14} /> {t("supplier.lotEditor.iConfirmInformationAccurate")}
           </button>
         </>
       )}
@@ -614,32 +615,32 @@ function TermsSection({ terms, onChange, problem, can, unit }: { terms: LotTerms
   return (
     <>
       <section className="ph-card bf-form-section">
-        <h2>Price</h2>
-        <p className="bf-hint">Optional. Without it, the price is set when you trade (demands, auctions, matching).</p>
+        <h2>{t("common.price")}</h2>
+        <p className="bf-hint">{t("supplier.lotEditor.optionalWithoutPriceSetWhenTrade")}</p>
         <div className="bf-grid">
-          <Field label="Asking price (₫/kg)" error={err("askingPrice")}>
+          <Field label={t("common.askingPricePerKg")} error={err("askingPrice")}>
             <input type="number" min={0} value={terms.askingPrice ?? ""} disabled={!price} onChange={(event) => set("askingPrice", num(event.target.value))} />
           </Field>
-          <Field label="Offer valid until" error={err("offerValidUntil")} hint="On or before the supply deadline">
+          <Field label={t("common.offerValidUntil")} error={err("offerValidUntil")} hint={t("supplier.lotEditor.beforeSupplyDeadline")}>
             <input type="date" value={terms.offerValidUntil} disabled={!price} onChange={(event) => set("offerValidUntil", event.target.value)} />
           </Field>
-          <Field label="How the price is worked out" wide error={err("priceNote")}>
+          <Field label={t("supplier.lotEditor.howPriceWorkedOut")} wide error={err("priceNote")}>
             <input value={terms.priceNote} disabled={!price} onChange={(event) => set("priceNote", event.target.value)} />
           </Field>
         </div>
       </section>
 
       <section className="ph-card bf-form-section">
-        <h2>Handover</h2>
+        <h2>{t("supplier.common.handover")}</h2>
         <div className="bf-grid">
           <div className="bf-field bf-field--wide">
-            <span>Handover place</span>
+            <span>{t("common.handoverPlace")}</span>
             <p className="sm-callout" style={{ margin: "6px 0" }}>
-              {terms.deliveryAddress ? [terms.deliveryAddress, terms.deliveryWard, terms.deliveryProvince].filter(Boolean).join(", ") : "Not set yet"}
+              {terms.deliveryAddress ? [terms.deliveryAddress, terms.deliveryWard, terms.deliveryProvince].filter(Boolean).join(", ") : t("supplier.lotEditor.notSetYet")}
             </p>
             {delivery && (
               <AddressSearch
-                placeholder="Search another address"
+                placeholder={t("supplier.lotEditor.searchAnotherAddress")}
                 onPick={(place) =>
                   onChange({
                     ...terms,
@@ -656,16 +657,16 @@ function TermsSection({ terms, onChange, problem, can, unit }: { terms: LotTerms
             )}
             {(err("deliveryAddress") || err("deliveryProvince")) && <small className="bf-error">{err("deliveryAddress") ?? err("deliveryProvince")}</small>}
           </div>
-          <Field label="Province" required error={err("deliveryProvince")}>
+          <Field label={t("common.province")} required error={err("deliveryProvince")}>
             <ProvinceInput value={terms.deliveryProvince} disabled={!delivery} onChange={(value) => onChange({ ...terms, deliveryProvince: value, deliveryLocationSource: "MANUAL", deliveryLatitude: null, deliveryLongitude: null })} />
           </Field>
-          <Field label="Ward / commune" error={err("deliveryWard")}>
+          <Field label={t("common.wardCommune")} error={err("deliveryWard")}>
             <input value={terms.deliveryWard} disabled={!delivery} onChange={(event) => onChange({ ...terms, deliveryWard: event.target.value, deliveryLocationSource: "MANUAL" })} />
           </Field>
-          <Field label="Address" required wide error={err("deliveryAddress")}>
+          <Field label={t("common.address")} required wide error={err("deliveryAddress")}>
             <input value={terms.deliveryAddress} disabled={!delivery} onChange={(event) => onChange({ ...terms, deliveryAddress: event.target.value, deliveryLocationSource: "MANUAL", deliveryLatitude: null, deliveryLongitude: null })} />
           </Field>
-          <Field label="Delivery" required group wide error={err("deliveryMethod")}>
+          <Field label={t("common.delivery")} required group wide error={err("deliveryMethod")}>
             <div className="bf-checks">
               {options(DELIVERY_LABEL).map((item) => (
                 <label key={item.value}>
@@ -674,27 +675,27 @@ function TermsSection({ terms, onChange, problem, can, unit }: { terms: LotTerms
               ))}
             </div>
           </Field>
-          <Field label="Transport support, vehicle needs" wide error={err("transportConditions")}>
+          <Field label={t("supplier.lotEditor.transportSupportVehicleNeeds")} wide error={err("transportConditions")}>
             <input value={terms.transportConditions} disabled={!delivery} onChange={(event) => set("transportConditions", event.target.value)} />
           </Field>
-          <Field label="Storage during transport" wide error={err("transitStorageConditions")}>
+          <Field label={t("supplier.lotEditor.storageDuringTransport")} wide error={err("transitStorageConditions")}>
             <input value={terms.transitStorageConditions} disabled={!delivery} onChange={(event) => set("transitStorageConditions", event.target.value)} />
           </Field>
         </div>
       </section>
 
       <section className="ph-card bf-form-section">
-        <h2>Order conditions</h2>
+        <h2>{t("supplier.lotEditor.orderConditions")}</h2>
         <div className="bf-grid">
-          <Field label={`Minimum order (${unit.toLowerCase()})`} error={err("minimumOrderQuantity")}>
+          <Field label={t("supplier.lotEditor.minimumOrder", { unit: unit.toLowerCase() })} error={err("minimumOrderQuantity")}>
             <input type="number" min={0} step="0.001" value={terms.minimumOrderQuantity ?? ""} disabled={!delivery} onChange={(event) => set("minimumOrderQuantity", num(event.target.value))} />
           </Field>
-          <Field label="Partial orders" group error={err("partialSupplyAllowed")}>
+          <Field label={t("common.partialOrders")} group error={err("partialSupplyAllowed")}>
             <label className="bf-checks">
-              <input type="checkbox" checked={terms.partialSupplyAllowed} disabled={!delivery} onChange={(event) => set("partialSupplyAllowed", event.target.checked)} /> Buyers may take part of the lot
+              <input type="checkbox" checked={terms.partialSupplyAllowed} disabled={!delivery} onChange={(event) => set("partialSupplyAllowed", event.target.checked)} /> {t("supplier.common.buyersMayTakePartLot")}
             </label>
           </Field>
-          <Field label="Other conditions" wide error={err("termsDescription")}>
+          <Field label={t("common.otherConditions")} wide error={err("termsDescription")}>
             <input value={terms.termsDescription} disabled={!delivery} onChange={(event) => set("termsDescription", event.target.value)} />
           </Field>
         </div>
@@ -704,12 +705,12 @@ function TermsSection({ terms, onChange, problem, can, unit }: { terms: LotTerms
 }
 
 const CHECK_LABEL: Record<string, string> = {
-  lot: "Verification",
-  evidence: "Evidence",
-  accuracy: "Accuracy",
-  basics: "Basics",
-  quality: "Quality",
-  terms: "Supply terms",
+  lot: t("common.verification"),
+  evidence: t("common.evidence"),
+  accuracy: t("supplier.common.accuracy"),
+  basics: t("supplier.lotEditor.basics"),
+  quality: t("common.quality"),
+  terms: t("common.supplyTerms"),
 };
 
 function ReviewSection({ lot, onStep }: { lot: Lot; onStep: (step: Step) => void }) {
@@ -718,9 +719,9 @@ function ReviewSection({ lot, onStep }: { lot: Lot; onStep: (step: Step) => void
   const action = useAction();
   const [reason, setReason] = useState("");
 
-  if (check.loading && !check.data) return <Loading label="Checking the lot…" />;
-  if (check.error || !check.data) return <LoadFailed problem={check.error ?? { message: "Check failed", fields: {} }} onRetry={() => void check.reload()} />;
-  const errors = Object.entries(check.data.errors);
+  if (check.loading && !check.data) return <Loading label={t("supplier.lotEditor.checkingTheLot")} />;
+  if (check.error || !check.data) return <LoadFailed problem={check.error ?? { message: t("supplier.lotEditor.checkFailed"), fields: {} }} onRetry={() => void check.reload()} />;
+  const errors = Object.entries(check.data.errors).map(([key, message]) => [key, serverText(message)]);
   const over = check.data.overPlan;
 
   const publish = async () => {
@@ -730,14 +731,14 @@ function ReviewSection({ lot, onStep }: { lot: Lot; onStep: (step: Step) => void
 
   return (
     <section className="ph-card bf-form-section">
-      <h2>Ready to publish?</h2>
+      <h2>{t("supplier.lotEditor.readyToPublish")}</h2>
       {errors.length === 0 ? (
         <p className="sm-callout is-good">
-          <CircleCheck size={14} /> Everything is in place. Once published, buyers can find the lot and trade from it.
+          <CircleCheck size={14} /> {t("supplier.lotEditor.everythingPlaceOncePublishedBuyersFind")}
         </p>
       ) : (
         <div className="sm-callout is-bad">
-          <strong>{errors.length} thing(s) to fix first:</strong>
+          <strong>{t("supplier.lotEditor.thingSFixFirst", { errors: errors.length })}</strong>
           <ul>
             {errors.map(([key, message]) => (
               <li key={key}>
@@ -753,9 +754,9 @@ function ReviewSection({ lot, onStep }: { lot: Lot; onStep: (step: Step) => void
       {over && (
         <>
           <p className="sm-callout is-warn">
-            The plan's lots would total {qty(over.declaredQuantity, over.quantityUnit)}, {qty(over.excessQuantity, over.quantityUnit)} more than the {qty(over.expectedQuantity, over.quantityUnit)} it expects. Say why to publish.
+            {t("supplier.lotEditor.plansLotsWouldTotalMoreExpects", { declaredQuantity: qty(over.declaredQuantity, over.quantityUnit), excessQuantity: qty(over.excessQuantity, over.quantityUnit), expectedQuantity: qty(over.expectedQuantity, over.quantityUnit) })}
           </p>
-          <Field label="Why more than the plan expects" required wide error={fieldError(action.problem, "overPlanReason")}>
+          <Field label={t("supplier.lotEditor.whyMorePlanExpects")} required wide error={fieldError(action.problem, "overPlanReason")}>
             <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
           </Field>
         </>
@@ -764,10 +765,10 @@ function ReviewSection({ lot, onStep }: { lot: Lot; onStep: (step: Step) => void
       <ReviewSummary lot={lot} />
       <div className="bf-actions">
         <button type="button" className="ph-btn" onClick={() => void check.reload()}>
-          Check again
+          {t("supplier.lotEditor.checkAgain")}
         </button>
         <button type="button" className="ph-btn ph-btn--primary" disabled={errors.length > 0 || (!!over && !reason.trim()) || action.busy !== null} onClick={() => void publish()}>
-          {action.busy ? "Publishing…" : "Publish lot"}
+          {action.busy ? t("supplier.lotEditor.publishing") : t("common.publishLot")}
         </button>
       </div>
     </section>
@@ -778,17 +779,17 @@ function ReviewSummary({ lot }: { lot: Lot }): ReactNode {
   return (
     <dl className="bf-facts">
       <div>
-        <dt>Quantity</dt>
+        <dt>{t("common.quantity")}</dt>
         <dd>{qty(lot.totalQuantity, lot.quantityUnit)}</dd>
       </div>
       <div>
-        <dt>On offer</dt>
+        <dt>{t("common.onOffer")}</dt>
         <dd>
           {day(lot.availableFrom)} – {day(lot.availableUntil)}
         </dd>
       </div>
       <div>
-        <dt>Files</dt>
+        <dt>{t("supplier.lotEditor.files")}</dt>
         <dd>{lot.evidence.length}</dd>
       </div>
     </dl>

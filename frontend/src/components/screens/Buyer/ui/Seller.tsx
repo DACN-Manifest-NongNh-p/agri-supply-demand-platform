@@ -5,6 +5,7 @@ import { usePartyParam } from "@/components/parties/usePartyParam";
 import { initials } from "@/components/profile/profileStore";
 import { useParty } from "@/lib/parties";
 import "../styles/Seller.css";
+import { t } from "@/i18n";
 
 /** A stable hue per name, so the same seller always has the same colour. */
 const hue = (name: string) => [...name].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 7);
@@ -19,18 +20,18 @@ export function Seller({ name, size = 34 }: { name: string; size?: number }) {
         {initials(name)}
       </span>
       <span className="sl-text">
-        <button type="button" className="sl-name" onClick={() => open(name, "supplier")} title={`About ${name}`}>
+        <button type="button" className="sl-name" onClick={() => open(name, "supplier")} title={t("common.aboutName", { name })}>
           {name}
         </button>
         <span className="sl-meta">
-          {party?.verified && <BadgeCheck size={13} className="sl-verified" aria-label="Verified seller" />}
+          {party?.verified && <BadgeCheck size={13} className="sl-verified" aria-label={t("buyer.seller.verifiedSeller")} />}
           {rated ? (
             <span className="sl-rating">
               <Star size={12} aria-hidden="true" /> {party.rating!.toFixed(1)}
               {party.ratingCount ? <small>({party.ratingCount})</small> : null}
             </span>
           ) : (
-            <span>New seller</span>
+            <span>{t("buyer.seller.newSeller")}</span>
           )}
           {party?.region && <span className="sl-region">{party.region}</span>}
         </span>

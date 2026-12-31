@@ -3,6 +3,7 @@ import heroImage from "@/assets/hero-harvest.jpg";
 import "../styles/Hero.css";
 import { useContent } from "@/lib/siteContent";
 import { Lines } from "./ContentText";
+import { t } from "@/i18n";
 
 export function Hero() {
   const c = useContent();
@@ -10,7 +11,7 @@ export function Hero() {
     <section className="hero-section">
       <img
         src={heroImage}
-        alt="Farmers harvesting fresh vegetables at sunrise"
+        alt={t("landing.hero.farmersHarvestingFreshVegetablesSunrise")}
         width={1920}
         height={1280}
         className="hero-bg"
@@ -39,7 +40,7 @@ export function Hero() {
             <p className="hero-aside-title">{c("landing.hero.asideTitle")}</p>
             <p className="hero-aside-text">{c("landing.hero.asideText")}</p>
             <a href="#what" className="hero-aside-link">
-              Learn More <ArrowRight size={14} />
+              {t("landing.hero.learnMore")} <ArrowRight size={14} />
             </a>
           </aside>
         </div>

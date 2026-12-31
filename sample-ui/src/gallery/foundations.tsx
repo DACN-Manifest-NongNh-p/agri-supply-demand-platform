@@ -112,7 +112,7 @@ const SIZES: [string, string, string, string][] = [
 export function Typography() {
   return (
     <>
-      <Intro title="Chữ">Anton in hoa cho tiêu đề trang, phần cuối tô xanh để nhấn điều cần nhớ; Anton cũng dùng cho con số chính. Montserrat cho mọi thứ còn lại: nét gần giống Poppins trong slide và có đủ dấu tiếng Việt. Có tám cỡ; các cỡ khác đã bị tắt nên không dùng được. Trên điện thoại, chữ nội dung tự tăng lên 16px để đọc được ngoài trời.</Intro>
+      <Intro title="Chữ">Anton in hoa cho tiêu đề trang, phần cuối tô xanh để nhấn điều cần nhớ; Anton cũng dùng cho con số chính. Inter cho mọi thứ còn lại: rõ ở cỡ nhỏ, số dễ đọc trong bảng và có đủ dấu tiếng Việt. Có tám cỡ; các cỡ khác đã bị tắt nên không dùng được. Trên điện thoại, chữ nội dung tự tăng lên 16px để đọc được ngoài trời.</Intro>
       <Demo title="Tám cỡ chữ"><div className="flex flex-col divide-y">{SIZES.map(([className, name, px, use]) => (<div key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"><span className={className}>Nông sản sạch từ vườn</span><span className="text-sm text-muted-foreground">{name}, {px}. {use}</span></div>))}</div></Demo>
       <Rules yes={["Viết hoa chữ cái đầu câu: “Đăng nguồn hàng”.", "Để số căn phải và thẳng cột trong bảng."]} no={["Viết HOA nút, nhãn hoặc tiêu đề khối. Chỉ tiêu đề trang in hoa.", "Dùng cỡ 12px cho thông tin người dùng cần để quyết định."]} />
     </>

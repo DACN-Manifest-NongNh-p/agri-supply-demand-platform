@@ -2,6 +2,7 @@
 import { Facts } from "@/components/screens/Buyer/ui/parts";
 import { COST_BEARER_LABEL, DELIVERY_METHOD_LABEL, formatIsoDate } from "@/lib/contract/labels";
 import type { AdditionalTerms } from "@/lib/contract/types";
+import { t } from "@/i18n";
 
 export function TermSheetReadView({ terms, section }: { terms: AdditionalTerms; section?: "logistics" | "quality" | "payment" }) {
   const show = (s: "logistics" | "quality" | "payment") => !section || section === s;
@@ -12,42 +13,42 @@ export function TermSheetReadView({ terms, section }: { terms: AdditionalTerms; 
         <>
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Packaging</h3>
+              <h3>{t("common.packaging")}</h3>
             </div>
             <Facts
               items={[
-                ["Specification", terms.packaging.specification || "—"],
-                ["Material", terms.packaging.material || "—"],
-                ["Unit weight", terms.packaging.unitWeight || "—"],
-                ["Labelling", terms.packaging.labelling || "—"],
+                [t("common.specification"), terms.packaging.specification || "—"],
+                [t("common.material"), terms.packaging.material || "—"],
+                [t("common.unitWeight"), terms.packaging.unitWeight || "—"],
+                [t("common.labelling"), terms.packaging.labelling || "—"],
               ]}
             />
           </div>
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Storage</h3>
+              <h3>{t("common.storage")}</h3>
             </div>
             <Facts
               items={[
-                ["Temperature", terms.storage.temperature || "—"],
-                ["Humidity & ventilation", terms.storage.humidityAndVentilation || "—"],
-                ["Pre-handover", terms.storage.preHandoverRequirement || "—"],
+                [t("common.temperature"), terms.storage.temperature || "—"],
+                [t("common.humidityVentilation"), terms.storage.humidityAndVentilation || "—"],
+                [t("common.preHandover"), terms.storage.preHandoverRequirement || "—"],
               ]}
             />
           </div>
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Transportation</h3>
+              <h3>{t("common.transportation")}</h3>
             </div>
             <Facts
               items={[
-                ["Delivery location", terms.transportation.deliveryLocation || "—"],
-                ["Window", `${formatIsoDate(terms.transportation.deliveryFrom)} → ${formatIsoDate(terms.transportation.deliveryTo)}`],
-                ["Method", DELIVERY_METHOD_LABEL[terms.transportation.deliveryMethod]],
-                ["Transport paid by", COST_BEARER_LABEL[terms.transportation.transportCostBy]],
-                ["Vehicle & loading", terms.transportation.vehicleAndLoading || "—"],
+                [t("common.deliveryLocation"), terms.transportation.deliveryLocation || "—"],
+                [t("common.window"), `${formatIsoDate(terms.transportation.deliveryFrom)} → ${formatIsoDate(terms.transportation.deliveryTo)}`],
+                [t("common.method"), DELIVERY_METHOD_LABEL[terms.transportation.deliveryMethod]],
+                [t("termSheet.transportPaidBy"), COST_BEARER_LABEL[terms.transportation.transportCostBy]],
+                [t("termSheet.vehicleLoading"), terms.transportation.vehicleAndLoading || "—"],
               ]}
             />
           </div>
@@ -58,25 +59,25 @@ export function TermSheetReadView({ terms, section }: { terms: AdditionalTerms; 
         <>
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Inspection</h3>
+              <h3>{t("common.inspection")}</h3>
             </div>
             <Facts
               items={[
-                ["Method", terms.inspection.method || "—"],
-                ["Timing & location", terms.inspection.timingAndLocation || "—"],
-                ["Notes", terms.inspection.evaluationNotes || undefined],
+                [t("common.method"), terms.inspection.method || "—"],
+                [t("termSheet.timingLocation"), terms.inspection.timingAndLocation || "—"],
+                [t("common.notes"), terms.inspection.evaluationNotes || undefined],
               ]}
             />
           </div>
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Acceptance</h3>
+              <h3>{t("common.acceptance")}</h3>
             </div>
             <Facts
               items={[
                 [
-                  "Criteria",
+                  t("common.criteria"),
                   terms.acceptance.criteria.length > 0 ? (
                     <ul className="lc-list">
                       {terms.acceptance.criteria.map((c, idx) => (
@@ -87,20 +88,20 @@ export function TermSheetReadView({ terms, section }: { terms: AdditionalTerms; 
                     "—"
                   ),
                 ],
-                ["Tolerance", `${terms.acceptance.tolerancePercent}%`],
-                ["Window", terms.acceptance.acceptanceWindow || "—"],
+                [t("common.tolerance"), `${terms.acceptance.tolerancePercent}%`],
+                [t("common.window"), terms.acceptance.acceptanceWindow || "—"],
               ]}
             />
           </div>
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Rejection</h3>
+              <h3>{t("common.rejection")}</h3>
             </div>
             <Facts
               items={[
-                ["Conditions", terms.rejection.conditions || "—"],
-                ["Handling", terms.rejection.handlingProcedure || "—"],
+                [t("common.conditions"), terms.rejection.conditions || "—"],
+                [t("termSheet.handling"), terms.rejection.handlingProcedure || "—"],
               ]}
             />
           </div>
@@ -111,35 +112,35 @@ export function TermSheetReadView({ terms, section }: { terms: AdditionalTerms; 
         <>
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Settlement &amp; Payment</h3>
+              <h3>{t("termSheet.settlementPayment")}</h3>
             </div>
             <Facts
               items={[
-                ["Method", terms.settlement.paymentMethod || "—"],
+                [t("common.method"), terms.settlement.paymentMethod || "—"],
                 [
-                  "Instalments",
+                  t("common.instalments"),
                   <ul key="inst" className="lc-list">
                     {terms.settlement.instalments.map((item, idx) => (
                       <li key={idx}>
-                        {item.label}: <strong>{item.percent}%</strong> · {item.dueDays}d after settlement
+                        {item.label}: <strong>{item.percent}%</strong> {t("termSheet.dAfterSettlement", { dueDays: item.dueDays })}
                       </li>
                     ))}
                   </ul>,
                 ],
-                ["Documents", terms.settlement.requiredDocuments || "—"],
+                [t("common.documents"), terms.settlement.requiredDocuments || "—"],
               ]}
             />
           </div>
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Other terms</h3>
+              <h3>{t("common.otherTerms")}</h3>
             </div>
             <Facts
               items={[
-                ["Penalties", terms.otherTerms.penalties || "—"],
-                ["Dispute resolution", terms.otherTerms.disputeResolution || "—"],
-                ["Notes", terms.otherTerms.notes || undefined],
+                [t("common.penalties"), terms.otherTerms.penalties || "—"],
+                [t("common.disputeResolution"), terms.otherTerms.disputeResolution || "—"],
+                [t("common.notes"), terms.otherTerms.notes || undefined],
               ]}
             />
           </div>

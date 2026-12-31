@@ -30,6 +30,7 @@ import { ContractDocumentView } from "./ContractDocumentView";
 import { TermSummaryGrid, TradeKpiBar } from "./ContractParts";
 import { TransactionHeader } from "./TransactionHeader";
 import "./contract.css";
+import { t as tr } from "@/i18n";
 
 type ContractTab = "overview" | "commercial" | "quality" | "legal" | "amendments";
 type DialogState = { title: string; text: string; label: string; danger?: boolean; run: (note: string) => string | null };
@@ -100,9 +101,9 @@ export function ContractPage({ side }: { side: Side }) {
     return (
       <main className="ph-main bf-page">
         <Link to={txBase} className="ph-back">
-          <ArrowLeft size={16} /> Transaction {code}
+          <ArrowLeft size={16} /> {tr("common.transactionCode", { code })}
         </Link>
-        <p className="ph-empty">Transaction {code} was not found.</p>
+        <p className="ph-empty">{tr("contract.transactionWasNotFound", { code })}</p>
       </main>
     );
   }
@@ -113,7 +114,7 @@ export function ContractPage({ side }: { side: Side }) {
         <TransactionHeader record={record} side={side} active="contract" />
         <section className="ph-card bf-section">
           <p className="ph-empty">
-            No contract draft exists yet. Complete and confirm the <Link to={`/${area}/term-sheets/${code}`}>Term Sheet</Link> first to generate the contract automatically.
+            {tr("contract.noContractDraftExistsYetComplete")} <Link to={`/${area}/term-sheets/${code}`}>{tr("contract.termSheet")}</Link> {tr("contract.firstGenerateContractAutomatically")}
           </p>
         </section>
       </main>
@@ -130,11 +131,11 @@ export function ContractPage({ side }: { side: Side }) {
   const canSign = (contract.status === "PENDING_REVIEW" || contract.status === "PARTIALLY_SIGNED") && mySigning.status === "PENDING" && !anyRejected;
 
   const tabs: { id: ContractTab; label: string }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "commercial", label: "Commercial & Logistics" },
-    { id: "quality", label: "Quality & Payment" },
-    { id: "legal", label: "Legal & Validity" },
-    { id: "amendments", label: `Amendments (${contract.amendments.length})` },
+    { id: "overview", label: tr("common.overview") },
+    { id: "commercial", label: tr("contract.commercialLogistics") },
+    { id: "quality", label: tr("contract.qualityPayment") },
+    { id: "legal", label: tr("contract.legalValidity") },
+    { id: "amendments", label: tr("contract.amendmentsCount", { amendments: contract.amendments.length }) },
   ];
 
   return (
@@ -143,13 +144,13 @@ export function ContractPage({ side }: { side: Side }) {
         record={record}
         side={side}
         active="contract"
-        summary={`${contract.contractCode} · v${contract.displayVersion} · Valid ${formatIsoDate(contract.effectiveDate)} → ${formatIsoDate(contract.expiryDate)}`}
+        summary={tr("contract.vValid", { contractCode: contract.contractCode, displayVersion: contract.displayVersion, effectiveDate: formatIsoDate(contract.effectiveDate), expiryDate: formatIsoDate(contract.expiryDate) })}
         actions={
           <>
             <Pill tone={CONTRACT_STATUS_TONE[contract.status]}>{CONTRACT_STATUS_LABEL[contract.status]}</Pill>
             {confirmedVersion && (
               <button type="button" className="ph-btn" onClick={() => downloadContractDocument(contract, confirmedVersion)}>
-                <Download size={14} aria-hidden="true" /> Download
+                <Download size={14} aria-hidden="true" /> {tr("contract.download")}
               </button>
             )}
             <button
@@ -157,14 +158,14 @@ export function ContractPage({ side }: { side: Side }) {
               className="ph-btn"
               onClick={() =>
                 setDialog({
-                  title: "Report an issue",
-                  text: "Describe the contract issue. A Farmora Coordinator will review and respond to both sides.",
-                  label: "Send report",
+                  title: tr("common.reportAnIssue"),
+                  text: tr("contract.describeContractIssueFarmoraCoordinatorReview"),
+                  label: tr("common.sendReport"),
                   run: (detail) => raiseContractIssue(code, side, detail),
                 })
               }
             >
-              <Flag size={14} aria-hidden="true" /> Report
+              <Flag size={14} aria-hidden="true" /> {tr("common.report")}
             </button>
             {canSign && (
               <>
@@ -173,18 +174,18 @@ export function ContractPage({ side }: { side: Side }) {
                   className="ph-btn"
                   onClick={() =>
                     setDialog({
-                      title: `Reject ${contract.contractCode}`,
-                      text: "State why you are rejecting this contract. The other party and a Coordinator will be notified.",
-                      label: "Reject contract",
+                      title: tr("contract.rejectContractCode", { contractCode: contract.contractCode }),
+                      text: tr("contract.stateWhyRejectingContractOtherParty"),
+                      label: tr("contract.rejectContract"),
                       danger: true,
                       run: (reason) => rejectContract(code, side, reason),
                     })
                   }
                 >
-                  <XCircle size={14} aria-hidden="true" /> Reject
+                  <XCircle size={14} aria-hidden="true" /> {tr("common.reject")}
                 </button>
                 <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(confirmContract(code, side))}>
-                  <CheckCircle2 size={14} aria-hidden="true" /> Confirm contract
+                  <CheckCircle2 size={14} aria-hidden="true" /> {tr("contract.confirmContract")}
                 </button>
               </>
             )}
@@ -195,21 +196,21 @@ export function ContractPage({ side }: { side: Side }) {
       <div className="ct-stack">
         <TradeKpiBar
           snapshot={record.termSheet.transactionSnapshot}
-          extra={{ label: "Term sheet", value: `${contract.termSheetCode} · v${contract.termSheetVersionNumber}` }}
+          extra={{ label: tr("common.termSheet"), value: `${contract.termSheetCode} · v${contract.termSheetVersionNumber}` }}
         />
 
         {sla?.stage === "CONTRACT" && (
           <div className={`ct-sla ${sla.overdue ? "ct-sla--overdue" : ""}`} role="status">
             <Clock size={14} aria-hidden="true" />
             <span>
-              <strong>{sla.overdue ? "Confirmation overdue" : "Confirm by"}:</strong> {formatDateTime(sla.dueAt)}
+              <strong>{sla.overdue ? tr("contract.confirmationOverdue") : tr("common.confirmBy")}:</strong> {formatDateTime(sla.dueAt)}
             </span>
           </div>
         )}
 
         {anyRejected && (
           <p className="bf-callout bf-callout--warn">
-            Contract confirmation was rejected. Use <strong>Report</strong> to coordinate resolution or cancellation.
+            {tr("contract.contractConfirmationRejectedUse")} <strong>{tr("common.report")}</strong> {tr("contract.coordinateResolutionCancellation")}
           </p>
         )}
 
@@ -220,7 +221,7 @@ export function ContractPage({ side }: { side: Side }) {
         )}
 
         <section className="ph-card bf-section">
-          <div className="ct-tabs" role="tablist" aria-label="Contract sections">
+          <div className="ct-tabs" role="tablist" aria-label={tr("contract.contractSections")}>
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -244,15 +245,15 @@ export function ContractPage({ side }: { side: Side }) {
                     <div key={role} className="ct-signing-box">
                       <div className="ct-signing-box__head">
                         <strong>
-                          {role === "SUPPLIER" ? "Supplier" : "Buyer"}
-                          {role === side ? " (You)" : ""}
+                          {role === "SUPPLIER" ? tr("common.supplier") : tr("common.buyer")}
+                          {role === side ? tr("contract.you") : ""}
                         </strong>
                         <Pill tone={SIGNING_STATUS_TONE[s.status]}>{SIGNING_STATUS_LABEL[s.status]}</Pill>
                       </div>
                       <div className="ct-signing-box__meta">
-                        {s.confirmedAt ? `Confirmed ${formatDateTime(s.confirmedAt)}` : "Platform confirmation"}
+                        {s.confirmedAt ? tr("contract.confirmedAt", { confirmedAt: formatDateTime(s.confirmedAt) }) : tr("contract.platformConfirmation")}
                       </div>
-                      {s.rejectionReason && <p className="bf-form-error">Reason: {s.rejectionReason}</p>}
+                      {s.rejectionReason && <p className="bf-form-error">{tr("contract.reasonRejectionReason", { rejectionReason: s.rejectionReason })}</p>}
                     </div>
                   );
                 })}
@@ -272,9 +273,9 @@ export function ContractPage({ side }: { side: Side }) {
               side={side}
               onAskReject={(amendmentId, description) =>
                 setDialog({
-                  title: "Reject amendment",
+                  title: tr("contract.rejectAmendment"),
                   text: description,
-                  label: "Reject",
+                  label: tr("common.reject"),
                   danger: true,
                   run: (reason) => answerAmendment(code, amendmentId, side, false, reason),
                 })
@@ -288,7 +289,7 @@ export function ContractPage({ side }: { side: Side }) {
         open={!!dialog}
         title={dialog?.title ?? ""}
         text={dialog?.text ?? ""}
-        confirmLabel={dialog?.label ?? "Confirm"}
+        confirmLabel={dialog?.label ?? tr("common.confirm")}
         danger={dialog?.danger}
         onClose={() => setDialog(null)}
         onConfirm={(reason) => {

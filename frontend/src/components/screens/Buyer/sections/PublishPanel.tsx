@@ -7,12 +7,13 @@ import type { CriteriaType, Demand, SupplierScope } from "../model/types";
 import type { Errors } from "../model/validation";
 import { Field, FormError, GateNote } from "../ui/parts";
 import { useVerified } from "../ui/format";
+import { dataLabel, LOCALE, t } from "@/i18n";
 
 const DEFAULT_WEIGHTS: Record<CriteriaType, number> = { PRICE: 40, QUALITY: 30, CAPACITY: 20, DELIVERY_TIME: 10 };
 
 export function PublishPanel({ demand }: { demand: Demand }) {
   const verified = useVerified();
-  const [title, setTitle] = useState(`${demand.crop}${demand.variety ? ` (${demand.variety})` : ""}, ${demand.quantity.toLocaleString("en-GB")} kg`);
+  const [title, setTitle] = useState(`${dataLabel(demand.crop)}${demand.variety ? ` (${dataLabel(demand.variety)})` : ""}, ${demand.quantity.toLocaleString(LOCALE)} kg`);
   const [description, setDescription] = useState(demand.productDescription);
   const [scope, setScope] = useState<SupplierScope>({ kind: "ALL" });
   // Default deadline: 18:00 two days before delivery starts, or tomorrow if that has passed.
@@ -31,25 +32,25 @@ export function PublishPanel({ demand }: { demand: Demand }) {
 
   return (
     <section className="ph-card bf-form-section" aria-labelledby="publish-title">
-      <h2 id="publish-title">Publish to suppliers</h2>
-      <p className="ph-section-sub">After publishing, quantity, quality requirements and criteria can no longer be changed.</p>
+      <h2 id="publish-title">{t("buyer.publishPanel.publishToSuppliers")}</h2>
+      <p className="ph-section-sub">{t("buyer.publishPanel.afterPublishingQuantityQualityRequirementsCriteria")}</p>
       <div className="bf-grid">
-        <Field label="Title suppliers see" error={errors.title} wide>
+        <Field label={t("buyer.publishPanel.titleSuppliersSee")} error={errors.title} wide>
           <input value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
-        <Field label="Description" error={errors.description} wide>
+        <Field label={t("common.description")} error={errors.description} wide>
           <textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
-        <Field label="Submission deadline" error={errors.submissionDeadline} hint="Proposals close automatically at this time (Vietnam time)">
+        <Field label={t("buyer.publishPanel.submissionDeadline")} error={errors.submissionDeadline} hint={t("buyer.publishPanel.proposalsCloseAutomaticallyTimeVietnamTime")}>
           <input type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
         </Field>
-        <Field group label="Who may propose" error={errors.scope}>
+        <Field group label={t("buyer.publishPanel.whoMayPropose")} error={errors.scope}>
           <div className="bf-radios">
             <label>
-              <input type="radio" name="scope" checked={scope.kind === "ALL"} onChange={() => setScope({ kind: "ALL" })} /> All verified suppliers
+              <input type="radio" name="scope" checked={scope.kind === "ALL"} onChange={() => setScope({ kind: "ALL" })} /> {t("buyer.common.allVerifiedSuppliers")}
             </label>
             <label>
-              <input type="radio" name="scope" checked={scope.kind === "REGIONS"} onChange={() => setScope({ kind: "REGIONS", regions: [] })} /> Suppliers in some regions
+              <input type="radio" name="scope" checked={scope.kind === "REGIONS"} onChange={() => setScope({ kind: "REGIONS", regions: [] })} /> {t("buyer.publishPanel.suppliersInSomeRegions")}
             </label>
           </div>
           {scope.kind === "REGIONS" && (
@@ -71,7 +72,7 @@ export function PublishPanel({ demand }: { demand: Demand }) {
 
       <div className="bf-criteria">
         <label className="bf-inline-check">
-          <input type="checkbox" checked={useCriteria} onChange={(event) => setUseCriteria(event.target.checked)} /> Score proposals by weighted criteria (you still choose)
+          <input type="checkbox" checked={useCriteria} onChange={(event) => setUseCriteria(event.target.checked)} /> {t("buyer.publishPanel.scoreProposalsWeightedCriteriaStillChoose")}
         </label>
         {useCriteria && (
           <>
@@ -85,7 +86,7 @@ export function PublishPanel({ demand }: { demand: Demand }) {
                 </label>
               ))}
             </div>
-            <p className={total === 100 ? "bf-hint" : "bf-error"}>Total {total}%{total === 100 ? "" : " — must be 100%"}</p>
+            <p className={total === 100 ? "bf-hint" : "bf-error"}>{t("buyer.publishPanel.totalWarning", { total, warning: total === 100 ? "" : t("buyer.publishPanel.mustBe100") })}</p>
             {errors.criteria && <p className="bf-error">{errors.criteria}</p>}
           </>
         )}
@@ -95,7 +96,7 @@ export function PublishPanel({ demand }: { demand: Demand }) {
       <FormError errors={errors} />
       <div className="bf-actions">
         <button type="button" className="ph-btn ph-btn--primary" disabled={!verified} onClick={publish}>
-          Publish demand
+          {t("common.publishDemand")}
         </button>
       </div>
     </section>

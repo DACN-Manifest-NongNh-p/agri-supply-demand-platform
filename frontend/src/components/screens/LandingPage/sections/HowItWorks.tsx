@@ -2,39 +2,40 @@
 import { CheckCircle2, Gavel, ListOrdered, Megaphone, PlayCircle, ShieldCheck, Truck } from "lucide-react";
 import { Reveal, Eyebrow } from "./Reveal";
 import "../styles/HowItWorks.css";
+import { t } from "@/i18n";
 
 const STOPS = [
   {
     n: "01",
     icon: ShieldCheck,
-    title: "Verify",
-    body: "Register and get your business checked.",
-    links: [{ label: "Watch", href: "#verification" }],
+    title: t("common.verify"),
+    body: t("landing.howItWorks.registerGetBusinessChecked"),
+    links: [{ label: t("landing.howItWorks.watch"), href: "#verification" }],
   },
   {
     n: "02",
     icon: ListOrdered,
-    title: "Trade",
-    body: "Pick the way that fits the deal.",
+    title: t("common.trade"),
+    body: t("landing.howItWorks.pickWayFitsDeal"),
     links: [
-      { label: "Market orders", href: "#order-matching", icon: ListOrdered },
-      { label: "Ask for offers", href: "#procurement", icon: Megaphone },
-      { label: "Auctions", href: "#auction", icon: Gavel },
+      { label: t("landing.howItWorks.marketOrders"), href: "#order-matching", icon: ListOrdered },
+      { label: t("landing.howItWorks.askForOffers"), href: "#procurement", icon: Megaphone },
+      { label: t("common.auctions"), href: "#auction", icon: Gavel },
     ],
   },
   {
     n: "03",
     icon: CheckCircle2,
-    title: "Confirm",
-    body: "Buyer and supplier both say yes. Only then is it a deal.",
-    links: [{ label: "Watch", href: "#order-matching" }],
+    title: t("common.confirm"),
+    body: t("landing.howItWorks.buyerSupplierBothSayYesOnly"),
+    links: [{ label: t("landing.howItWorks.watch"), href: "#order-matching" }],
   },
   {
     n: "04",
     icon: Truck,
-    title: "Deliver",
-    body: "Contract, shipment and proof of delivery, all tracked.",
-    links: [{ label: "Watch", href: "#transactions" }],
+    title: t("landing.howItWorks.deliver"),
+    body: t("landing.howItWorks.contractShipmentProofDeliveryAllTracked"),
+    links: [{ label: t("landing.howItWorks.watch"), href: "#transactions" }],
   },
 ];
 
@@ -43,9 +44,9 @@ export function HowItWorks() {
     <section id="how-it-works" className="how-it-works-section">
       <div className="how-it-works-container">
         <Reveal>
-          <Eyebrow className="how-it-works-eyebrow">How it works</Eyebrow>
+          <Eyebrow className="how-it-works-eyebrow">{t("common.howItWorks")}</Eyebrow>
           <h2 className="editorial how-it-works-title">
-            Four steps. <span>Click one to watch it.</span>
+            {t("landing.howItWorks.fourSteps")} <span>{t("landing.howItWorks.clickOneWatch")}</span>
           </h2>
         </Reveal>
 

@@ -19,6 +19,7 @@ import { requestedDocuments, useDraft, usePapers } from "@/components/verificati
 import { supplierApi, useAction, useVarieties } from "@/lib/verification/api";
 import { canSubmit, formatWhen, METHOD_LABEL, ownerCanEdit, OWNERSHIP_LABEL } from "@/lib/verification/labels";
 import type { Area, AreaInput, CropInput, CultivationMethod, OwnershipType, Status } from "@/lib/verification/types";
+import { t } from "@/i18n";
 
 const emptyCrop = (): CropInput => ({ varietyId: null, cultivationAreaHa: null, cultivationMethod: "", season: "", plantingDate: "", harvestDate: "", expectedYieldKg: null });
 
@@ -53,11 +54,11 @@ const CRITICAL: (keyof AreaInput)[] = ["province", "ward", "detailAddress", "loc
 
 /** The land proof that fits how the land is held, and what its fields are called. */
 const PROOF: Record<string, { title: string; labels: Record<string, string>; ends?: boolean }> = {
-  OWNED: { title: "Land use right certificate", labels: { documentNo: "Certificate number", holderName: "Holder" } },
-  LEASED: { title: "Land lease contract", labels: { documentNo: "Contract number", holderName: "Lessor" }, ends: true },
-  CONTRACT_FARMING: { title: "Contract farming agreement", labels: { documentNo: "Contract number", holderName: "Partner" }, ends: true },
-  COOPERATIVE_MANAGED: { title: "Cooperative's confirmation", labels: { documentNo: "Confirmation number", holderName: "Cooperative" } },
-  OTHER: { title: "Commune's confirmation", labels: { documentNo: "Confirmation number", holderName: "Confirmed by" } },
+  OWNED: { title: t("supplier.areaEditor.landUseRightCertificate"), labels: { documentNo: t("common.certificateNumber"), holderName: t("common.holder") } },
+  LEASED: { title: t("supplier.areaEditor.landLeaseContract"), labels: { documentNo: t("supplier.areaEditor.contractNumber"), holderName: t("supplier.areaEditor.lessor") }, ends: true },
+  CONTRACT_FARMING: { title: t("supplier.areaEditor.contractFarmingAgreement"), labels: { documentNo: t("supplier.areaEditor.contractNumber"), holderName: t("supplier.areaEditor.partner") }, ends: true },
+  COOPERATIVE_MANAGED: { title: t("supplier.areaEditor.cooperativesConfirmation"), labels: { documentNo: t("supplier.areaEditor.confirmationNumber"), holderName: t("common.cooperative") } },
+  OTHER: { title: t("supplier.areaEditor.communesConfirmation"), labels: { documentNo: t("supplier.areaEditor.confirmationNumber"), holderName: t("supplier.areaEditor.confirmedBy") } },
 };
 const CERTIFIED = ["VIETGAP", "GLOBALGAP", "ORGANIC"];
 const METHOD_OPTIONS = toOptions(METHOD_LABEL);
@@ -65,11 +66,11 @@ const OWNERSHIP_OPTIONS = toOptions(OWNERSHIP_LABEL);
 
 function missingFields(input: AreaInput): string[] {
   const out: string[] = [];
-  if (!input.areaName.trim()) out.push("Area name");
-  if (!input.province.trim() || !input.ward.trim() || !input.detailAddress.trim()) out.push("Address");
-  if (!(input.totalAreaHa && input.totalAreaHa > 0)) out.push("Total area");
-  if (!input.ownershipType) out.push("Land use right");
-  if (!input.crops.some((crop) => crop.varietyId && crop.cultivationAreaHa)) out.push("At least one crop");
+  if (!input.areaName.trim()) out.push(t("supplier.common.areaName"));
+  if (!input.province.trim() || !input.ward.trim() || !input.detailAddress.trim()) out.push(t("common.address"));
+  if (!(input.totalAreaHa && input.totalAreaHa > 0)) out.push(t("common.totalArea"));
+  if (!input.ownershipType) out.push(t("common.landUseRight"));
+  if (!input.crops.some((crop) => crop.varietyId && crop.cultivationAreaHa)) out.push(t("supplier.areaEditor.atLeastOneCrop"));
   return out;
 }
 
@@ -97,12 +98,12 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
   const critical = status === "VERIFIED" && (CRITICAL.some((key) => JSON.stringify(draft[key]) !== JSON.stringify(saved[key])) || papers.dirty);
   const server = problem?.fields ?? {};
   const errors: Record<string, string> = {
-    ...(tried && !draft.areaName.trim() ? { areaName: "Required" } : {}),
-    ...(tried && !draft.province.trim() ? { province: "Required" } : {}),
-    ...(tried && !draft.ward.trim() ? { ward: "Required" } : {}),
-    ...(tried && !draft.detailAddress.trim() ? { detailAddress: "Required" } : {}),
-    ...(tried && !(draft.totalAreaHa && draft.totalAreaHa > 0) ? { totalAreaHa: "Required" } : {}),
-    ...(tried && !draft.ownershipType ? { ownershipType: "Required" } : {}),
+    ...(tried && !draft.areaName.trim() ? { areaName: t("common.required") } : {}),
+    ...(tried && !draft.province.trim() ? { province: t("common.required") } : {}),
+    ...(tried && !draft.ward.trim() ? { ward: t("common.required") } : {}),
+    ...(tried && !draft.detailAddress.trim() ? { detailAddress: t("common.required") } : {}),
+    ...(tried && !(draft.totalAreaHa && draft.totalAreaHa > 0) ? { totalAreaHa: t("common.required") } : {}),
+    ...(tried && !draft.ownershipType ? { ownershipType: t("common.required") } : {}),
     ...server,
   };
   const paper = (doc: string, heading?: boolean) => <PaperFields key={doc} papers={papers} type={doc} editable={editable} heading={heading} serverErrors={server} />;
@@ -139,7 +140,7 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
     setTried(true);
     papers.showMissing();
     if (missing.length > 0 || over || papers.incomplete.length > 0) {
-      setProblem({ message: "Fill in the fields marked in red.", fields: {} });
+      setProblem({ message: t("common.fillFieldsMarkedRed"), fields: {} });
       return;
     }
     const target = dirty ? await save() : area;
@@ -151,11 +152,11 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
   return (
     <main className="ph-main bf-page vf-page">
       <Link to="/supplier/areas" className="ph-back">
-        <ArrowLeft size={16} /> Production areas
+        <ArrowLeft size={16} /> {t("common.productionAreas")}
       </Link>
       <PageHead
-        eyebrow={area ? area.areaCode : "Production area"}
-        title={area ? area.areaName : "New area"}
+        eyebrow={area ? area.areaCode : t("common.productionArea")}
+        title={area ? area.areaName : t("supplier.areaEditor.newArea")}
         actions={
           <HeadActions
             status={status}
@@ -163,7 +164,7 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
             busy={busy}
             dirty={dirty}
             canSend={canSubmit(status) && identitySent}
-            saveLabel={critical ? "Save and re-verify" : !area || canSubmit(status) ? "Save draft" : "Save changes"}
+            saveLabel={critical ? t("common.saveAndReVerify") : !area || canSubmit(status) ? t("common.saveDraft") : t("common.saveChanges")}
             onSave={() => void save()}
             onSubmit={() => void submit()}
           />
@@ -172,33 +173,33 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
       <div className="vf-page vf-identity">
           {canSubmit(status) && !identitySent && (
             <p className="bf-callout bf-callout--warn">
-              Submit your identity first; this area can be sent after that.{" "}
+              {t("supplier.areaEditor.submitIdentityFirstAreaSentAfter")}
               <Link to="/supplier/verification" className="ph-link-btn">
-                Your identity
+                {t("supplier.common.yourIdentity")}
               </Link>
             </p>
           )}
           {area && (status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW") && (
             <p className="vf-meta">
-              Submitted {formatWhen(area.review.submittedAt)}
-              {area.review.assignedCoordinatorName && ` · reviewing: ${area.review.assignedCoordinatorName}`}
+              {t("common.submittedSubmittedAt", { submittedAt: formatWhen(area.review.submittedAt) })}
+              {area.review.assignedCoordinatorName && t("common.reviewingAssignedCoordinatorName", { assignedCoordinatorName: area.review.assignedCoordinatorName })}
             </p>
           )}
           {area && <CoordinatorAsk review={area.review} decisions={area.decisions} />}
-          {area?.review.verifiedAt && status === "VERIFIED" && <p className="vf-meta">Verified {formatWhen(area.review.verifiedAt)}{area.pucVerified ? " · PUC checked" : ""}</p>}
-          {area?.inspection.requested && <p className="bf-callout">Field inspection {area.inspection.result ? `done: ${area.inspection.result}` : "scheduled"}</p>}
-          {critical && <p className="bf-callout bf-callout--warn">Saving sends this area for re-verification.</p>}
+          {area?.review.verifiedAt && status === "VERIFIED" && <p className="vf-meta">{t("supplier.areaEditor.verifiedVerifiedAtPucNote", { verifiedAt: formatWhen(area.review.verifiedAt), pucNote: area.pucVerified ? t("supplier.areaEditor.pucChecked") : "" })}</p>}
+          {area?.inspection.requested && <p className="bf-callout">{t("supplier.areaEditor.fieldInspection", { status: area.inspection.result ? t("supplier.areaEditor.doneResult", { result: area.inspection.result }) : t("supplier.areaEditor.scheduled") })}</p>}
+          {critical && <p className="bf-callout bf-callout--warn">{t("supplier.areaEditor.savingSendsAreaReVerification")}</p>}
           <ServerProblem problem={problem} />
 
-          <FormSection title="Location" done={!missing.includes("Address") && !!draft.areaName.trim()}>
+          <FormSection title={t("common.location")} done={!missing.includes(t("common.address")) && !!draft.areaName.trim()}>
             <div className="bf-grid">
-              <Field label="Area name" required error={errors.areaName} wide>
-                <input value={draft.areaName} disabled={!editable} placeholder="e.g. North orchard" onChange={(event) => set("areaName", event.target.value)} />
+              <Field label={t("supplier.common.areaName")} required error={errors.areaName} wide>
+                <input value={draft.areaName} disabled={!editable} placeholder={t("supplier.areaEditor.eGNorthOrchard")} onChange={(event) => set("areaName", event.target.value)} />
               </Field>
               {editable && (
                 <div className="bf-field--wide">
                   <AddressSearch
-                    placeholder="Search the address of the area"
+                    placeholder={t("supplier.areaEditor.searchAddressArea")}
                     onPick={(place) =>
                       setDraft((current) => ({
                         ...current,
@@ -214,13 +215,13 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
                   />
                 </div>
               )}
-              <Field label="Province" required error={errors.province}>
+              <Field label={t("common.province")} required error={errors.province}>
                 <ProvinceInput id="area-province" value={draft.province} disabled={!editable} onChange={(value) => setAddress("province", value)} />
               </Field>
-              <Field label="Ward / commune" required error={errors.ward}>
+              <Field label={t("common.wardCommune")} required error={errors.ward}>
                 <input value={draft.ward} disabled={!editable} onChange={(event) => setAddress("ward", event.target.value)} />
               </Field>
-              <Field label="Detailed address" required error={errors.detailAddress || errors.locationSource || errors.latitude} wide>
+              <Field label={t("supplier.areaEditor.detailedAddress")} required error={errors.detailAddress || errors.locationSource || errors.latitude} wide>
                 <input value={draft.detailAddress} disabled={!editable} onChange={(event) => setAddress("detailAddress", event.target.value)} />
               </Field>
             </div>
@@ -228,32 +229,32 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
               <MapPin size={14} aria-hidden="true" />
               {draft.locationSource === "SUGGESTION" && draft.latitude !== null && draft.longitude !== null ? (
                 <>
-                  Pinned {draft.latitude.toFixed(5)}, {draft.longitude.toFixed(5)}
+                  {t("supplier.areaEditor.pinnedLatitudeLongitude", { latitude: draft.latitude.toFixed(5), longitude: draft.longitude.toFixed(5) })}
                   <a href={`https://www.openstreetmap.org/?mlat=${draft.latitude}&mlon=${draft.longitude}#map=16/${draft.latitude}/${draft.longitude}`} target="_blank" rel="noreferrer" className="ph-link-btn">
-                    Map <ExternalLink size={12} />
+                    {t("supplier.areaEditor.map")} <ExternalLink size={12} />
                   </a>
                 </>
               ) : (
-                <>Typed by hand · the coordinator confirms the location</>
+                <>{t("supplier.areaEditor.typedHandCoordinatorConfirmsLocation")}</>
               )}
             </p>
           </FormSection>
 
-          <FormSection title="Land" done={!missing.includes("Total area") && !missing.includes("Land use right") && required.filter((doc) => doc !== "PRODUCTION_STANDARD_CERT").every(paperDone)}>
+          <FormSection title={t("supplier.areaEditor.land")} done={!missing.includes(t("common.totalArea")) && !missing.includes(t("common.landUseRight")) && required.filter((doc) => doc !== "PRODUCTION_STANDARD_CERT").every(paperDone)}>
             <div className="bf-grid bf-grid--3">
-              <Field label="Total area (ha)" required error={errors.totalAreaHa}>
+              <Field label={t("supplier.areaEditor.totalAreaHa")} required error={errors.totalAreaHa}>
                 <input type="number" min={0} step="0.01" inputMode="decimal" value={draft.totalAreaHa ?? ""} disabled={!editable} onChange={(event) => set("totalAreaHa", num(event.target.value))} />
               </Field>
-              <Field label="Land use right" required error={errors.ownershipType}>
+              <Field label={t("common.landUseRight")} required error={errors.ownershipType}>
                 <Combobox
                   value={draft.ownershipType}
                   options={OWNERSHIP_OPTIONS}
                   disabled={!editable}
-                  ariaLabel="Land use right"
+                  ariaLabel={t("common.landUseRight")}
                   onChange={(value) => set("ownershipType", value as OwnershipType)}
                 />
               </Field>
-              <Field label="PUC code" error={errors.puc}>
+              <Field label={t("supplier.areaEditor.pucCode")} error={errors.puc}>
                 <input value={draft.puc} disabled={!editable} onChange={(event) => set("puc", event.target.value)} />
               </Field>
             </div>
@@ -265,11 +266,11 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
           </FormSection>
 
           <FormSection
-            title="Crops"
-            done={!missing.includes("At least one crop") && !over}
+            title={t("supplier.areaEditor.crops")}
+            done={!missing.includes(t("supplier.areaEditor.atLeastOneCrop")) && !over}
             aside={
               <span className={over ? "vf-crop-total is-over" : "vf-crop-total"}>
-                {used} / {draft.totalAreaHa ?? 0} ha
+                {t("supplier.areaEditor.usedTotalAreaHaHa", { used, totalAreaHa: draft.totalAreaHa ?? 0 })}
               </span>
             }
           >
@@ -283,13 +284,13 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
                   <div key={index} className="vf-crop">
                     <header className="vf-crop-head">
                       <span className="vf-crop-no">{index + 1}</span>
-                      <strong>{name ? `${name}${variety ? ` · ${variety.name}` : ""}` : "New crop"}</strong>
-                      {crop.cultivationAreaHa ? <small>{crop.cultivationAreaHa} ha</small> : null}
+                      <strong>{name ? `${name}${variety ? ` · ${variety.name}` : ""}` : t("supplier.areaEditor.newCrop")}</strong>
+                      {crop.cultivationAreaHa ? <small>{t("common.cultivationAreaHaHa", { cultivationAreaHa: crop.cultivationAreaHa })}</small> : null}
                       {editable && draft.crops.length > 1 && (
                         <button
                           type="button"
                           className="ph-btn ph-btn--icon vf-crop-remove"
-                          aria-label={`Remove crop ${index + 1}`}
+                          aria-label={t("supplier.areaEditor.removeCrop", { index: index + 1 })}
                           onClick={() => {
                             set("crops", draft.crops.filter((_, i) => i !== index));
                             setCropNames({});
@@ -300,33 +301,33 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
                       )}
                     </header>
                     <div className="vf-crop-grid">
-                      <Field label="Crop" required error={err("varietyId") && !name ? err("varietyId") : undefined}>
+                      <Field label={t("common.crop")} required error={err("varietyId") && !name ? err("varietyId") : undefined}>
                         <Combobox
                           value={name}
                           options={cropOptions}
                           disabled={!editable}
-                          ariaLabel="Crop"
+                          ariaLabel={t("common.crop")}
                           onChange={(value) => {
                             setCropNames((current) => ({ ...current, [index]: value }));
                             setCrop(index, { varietyId: null });
                           }}
                         />
                       </Field>
-                      <Field label="Variety" required error={name ? err("varietyId") : undefined}>
+                      <Field label={t("common.variety")} required error={name ? err("varietyId") : undefined}>
                         <Combobox
                           value={crop.varietyId === null ? "" : String(crop.varietyId)}
                           options={varieties.filter((item) => item.crop === name).map((item) => ({ value: String(item.id), label: item.name, hint: item.originRegion ?? undefined }))}
                           disabled={!editable || !name}
-                          placeholder={name ? "Choose…" : "Choose a crop first"}
-                          ariaLabel="Variety"
+                          placeholder={name ? t("common.choose") : t("supplier.areaEditor.chooseACropFirst")}
+                          ariaLabel={t("common.variety")}
                           onChange={(value) => setCrop(index, { varietyId: num(value) })}
                         />
                       </Field>
-                      <Field label="Area (ha)" required error={err("cultivationAreaHa")}>
+                      <Field label={t("supplier.areaEditor.areaHa")} required error={err("cultivationAreaHa")}>
                         <input type="number" min={0} step="0.01" inputMode="decimal" value={crop.cultivationAreaHa ?? ""} disabled={!editable} onChange={(event) => setCrop(index, { cultivationAreaHa: num(event.target.value) })} />
                       </Field>
-                      <Field label="Method" required error={err("cultivationMethod")}>
-                        <Combobox value={crop.cultivationMethod} options={METHOD_OPTIONS} disabled={!editable} ariaLabel="Method" onChange={(value) => setCrop(index, { cultivationMethod: value as CultivationMethod })} />
+                      <Field label={t("common.method")} required error={err("cultivationMethod")}>
+                        <Combobox value={crop.cultivationMethod} options={METHOD_OPTIONS} disabled={!editable} ariaLabel={t("common.method")} onChange={(value) => setCrop(index, { cultivationMethod: value as CultivationMethod })} />
                       </Field>
                     </div>
                     {errors[prefix] && <small className="bf-error">{errors[prefix]}</small>}
@@ -336,26 +337,26 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
               {errors.crops && <small className="bf-error">{errors.crops}</small>}
               {editable && (
                 <button type="button" className="vf-crop-add" onClick={() => set("crops", [...draft.crops, emptyCrop()])}>
-                  <Plus size={14} /> Add crop
+                  <Plus size={14} /> {t("supplier.areaEditor.addCrop")}
                 </button>
               )}
             </div>
           </FormSection>
 
           {certified && (
-            <FormSection title={`${Array.from(new Set(draft.crops.map((crop) => crop.cultivationMethod).filter((method) => CERTIFIED.includes(method)))).map((method) => METHOD_LABEL[method as CultivationMethod]).join(" / ")} certificate`} done={paperDone("PRODUCTION_STANDARD_CERT")}>
+            <FormSection title={t("supplier.areaEditor.standardCertificate", { standard: Array.from(new Set(draft.crops.map((crop) => crop.cultivationMethod).filter((method) => CERTIFIED.includes(method)))).map((method) => METHOD_LABEL[method as CultivationMethod]).join(" / ") })} done={paperDone("PRODUCTION_STANDARD_CERT")}>
               <div className="bf-grid bf-grid--3">{paper("PRODUCTION_STANDARD_CERT")}</div>
             </FormSection>
           )}
 
           {extra.length > 0 && (
-            <FormSection title="Requested by the coordinator" done={extra.every(paperDone)}>
+            <FormSection title={t("common.requestedByTheCoordinator")} done={extra.every(paperDone)}>
               <div className="bf-grid">{extra.map((doc) => paper(doc, true))}</div>
             </FormSection>
           )}
 
           {area && (area.decisions.length > 0 || area.history.length > 0) && (
-            <FormSection title="History">
+            <FormSection title={t("common.history")}>
               <Timeline decisions={area.decisions} history={area.history} />
             </FormSection>
           )}

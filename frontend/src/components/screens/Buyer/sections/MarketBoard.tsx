@@ -15,15 +15,16 @@ import { kg } from "../ui/format";
 import { Seller } from "../ui/Seller";
 import { MarketOverview } from "./MarketOverview";
 import "../styles/MarketBoard.css";
+import { dataLabel, LOCALE, t } from "@/i18n";
 
 type SortKey = "product" | "ask" | "vs" | "qty" | "days";
 type Sort = { key: SortKey; dir: 1 | -1 };
 
-const SESSION_NAME = { MORNING: "Morning", MIDDAY: "Midday", AFTERNOON: "Afternoon" } as const;
-const money = (value: number) => value.toLocaleString("en-GB");
+const SESSION_NAME = { MORNING: t("buyer.common.morning"), MIDDAY: t("buyer.common.midday"), AFTERNOON: t("buyer.common.afternoon") } as const;
+const money = (value: number) => value.toLocaleString(LOCALE);
 const signed = (value: number, digits = 2) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}%`;
 const toneOf = (value?: number) => (value === undefined || Math.abs(value) < 0.005 ? "flat" : value > 0 ? "up" : "down");
-const productName = (row: Pick<AskRow, "crop" | "variety">) => [row.crop, row.variety].filter(Boolean).join(" · ");
+const productName = (row: Pick<AskRow, "crop" | "variety">) => [dataLabel(row.crop), row.variety && dataLabel(row.variety)].filter(Boolean).join(" · ");
 
 function clock(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -37,14 +38,14 @@ function NextSession() {
   const left = slot.cutoff - now;
   return (
     <div>
-      <dt>Next session · {SESSION_NAME[slot.type]}</dt>
+      <dt>{t("buyer.marketBoard.nextSession", { sessionName: SESSION_NAME[slot.type] })}</dt>
       <dd>
         {left > 0 ? (
           <>
-            orders close in <span className="is-flat">{clock(left)}</span>
+            {t("buyer.marketBoard.ordersCloseIn")} <span className="is-flat">{clock(left)}</span>
           </>
         ) : (
-          <>matching at {formatTime(slot.scheduled)}</>
+          <>{t("buyer.marketBoard.matchingAt", { scheduled: formatTime(slot.scheduled) })}</>
         )}
       </dd>
     </div>
@@ -109,20 +110,20 @@ export function MarketBoard({
     <section className="mb-board" aria-labelledby="mb-title">
       <header className="mb-strip">
         <div className="mb-strip-title">
-          <h2 id="mb-title">Market board</h2>
-          <small>Sellers' asking prices · matched in sessions</small>
+          <h2 id="mb-title">{t("buyer.marketBoard.marketBoard")}</h2>
+          <small>{t("buyer.marketBoard.sellersAskingPricesMatchedSessions")}</small>
         </div>
         <dl className="mb-stats">
           <div>
-            <dt>Offered</dt>
+            <dt>{t("buyer.marketBoard.offered")}</dt>
             <dd>{kg(totals.supply)}</dd>
           </div>
           <div>
-            <dt>Waiting to buy</dt>
+            <dt>{t("buyer.marketBoard.waitingToBuy")}</dt>
             <dd>{kg(totals.demand)}</dd>
           </div>
           <div>
-            <dt>Products ↑ / = / ↓</dt>
+            <dt>{t("buyer.marketBoard.products")}</dt>
             <dd>
               <span className="is-up">{totals.up}</span> / <span className="is-flat">{totals.flat}</span> / <span className="is-down">{totals.down}</span>
             </dd>
@@ -134,27 +135,27 @@ export function MarketBoard({
       <MarketOverview stats={stats} onPick={onCrop} />
 
       <div className="mb-toolbar">
-        <div className="mb-chips" role="group" aria-label="Product">
+        <div className="mb-chips" role="group" aria-label={t("common.product")}>
           <button type="button" className={!crop ? "mb-chip is-active" : "mb-chip"} onClick={() => onCrop("")}>
-            All <span>{rows.length}</span>
+            {t("common.all")} <span>{rows.length}</span>
           </button>
           {stats
             .filter((stat) => stat.offers > 0 || stat.crop === crop)
             .map((stat) => (
               <button key={stat.crop} type="button" className={crop === stat.crop ? "mb-chip is-active" : "mb-chip"} onClick={() => onCrop(stat.crop)}>
-                {stat.crop} <span>{stat.offers}</span>
+                {dataLabel(stat.crop)} <span>{stat.offers}</span>
               </button>
             ))}
         </div>
         <label className="mb-check">
-          <input type="checkbox" checked={verifiedOnly} onChange={(event) => setVerifiedOnly(event.target.checked)} /> Verified quality only
+          <input type="checkbox" checked={verifiedOnly} onChange={(event) => setVerifiedOnly(event.target.checked)} /> {t("buyer.marketBoard.verifiedQualityOnly")}
         </label>
       </div>
 
       {crop && position && position.orders > 0 && (
         <p className="mb-position">
-          Your open buy orders for <strong>{crop}</strong>: <strong>{kg(position.kg)}</strong> in {position.orders} order{position.orders === 1 ? "" : "s"}.{" "}
-          <Link to="/buyer/orders">Manage orders</Link>
+          {t("buyer.marketBoard.openBuyOrders")} <strong>{dataLabel(crop)}</strong>: <strong>{kg(position.kg)}</strong> {t("buyer.marketBoard.inOrders", { orders: position.orders, pluralSuffix: position.orders === 1 ? "" : "s" })}
+          <Link to="/buyer/orders">{t("buyer.marketBoard.manageOrders")}</Link>
         </p>
       )}
 
@@ -162,15 +163,15 @@ export function MarketBoard({
         <table className="mb-table">
           <thead>
             <tr>
-              <th scope="col" className="mb-left">Seller</th>
-              <SortHead label="Product" sortKey="product" sort={sort} onSort={onSort} left />
-              <SortHead label="Ask ₫/kg" sortKey="ask" sort={sort} onSort={onSort} />
-              <SortHead label="vs last" sortKey="vs" sort={sort} onSort={onSort} />
-              <SortHead label="Qty kg" sortKey="qty" sort={sort} onSort={onSort} />
-              <SortHead label="Fresh for" sortKey="days" sort={sort} onSort={onSort} />
-              <th scope="col" className="mb-left">Quality</th>
-              <th scope="col" className="mb-left">Ships from</th>
-              <th scope="col"><span className="mb-sr">Buy</span></th>
+              <th scope="col" className="mb-left">{t("buyer.common.seller")}</th>
+              <SortHead label={t("common.product")} sortKey="product" sort={sort} onSort={onSort} left />
+              <SortHead label={t("buyer.marketBoard.askPerKg")} sortKey="ask" sort={sort} onSort={onSort} />
+              <SortHead label={t("buyer.marketBoard.vsLast")} sortKey="vs" sort={sort} onSort={onSort} />
+              <SortHead label={t("buyer.marketBoard.qtyKg")} sortKey="qty" sort={sort} onSort={onSort} />
+              <SortHead label={t("buyer.marketBoard.freshFor")} sortKey="days" sort={sort} onSort={onSort} />
+              <th scope="col" className="mb-left">{t("common.quality")}</th>
+              <th scope="col" className="mb-left">{t("buyer.common.shipsFrom")}</th>
+              <th scope="col"><span className="mb-sr">{t("common.buy")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -187,24 +188,24 @@ export function MarketBoard({
                     <small>{GRADE_LABEL[row.grade]}</small>
                   </td>
                   <td className="mb-last">{money(row.ask)}</td>
-                  <td className={`is-${tone}`} title={row.reference ? `Last session: ${money(row.reference)} ₫/kg` : "No session price for this product yet"}>
+                  <td className={`is-${tone}`} title={row.reference ? t("buyer.marketBoard.lastSessionPerKg", { reference: money(row.reference) }) : t("buyer.marketBoard.noSessionPriceProductYet")}>
                     {row.vsReference === undefined ? "—" : signed(row.vsReference)}
                   </td>
                   <td>{money(row.remaining)}</td>
-                  <td className={row.daysLeft <= 1 ? "is-down" : row.daysLeft <= 3 ? "is-flat" : undefined}>{row.daysLeft <= 0 ? "Today" : `${row.daysLeft} d`}</td>
+                  <td className={row.daysLeft <= 1 ? "is-down" : row.daysLeft <= 3 ? "is-flat" : undefined}>{row.daysLeft <= 0 ? t("common.today") : t("buyer.marketBoard.countDays", { count: row.daysLeft })}</td>
                   <td className="mb-left">
                     <span className="mb-tags">
                       {row.verified && (
-                        <span className="mb-tag is-verified" title="Quality documents checked">
-                          <BadgeCheck size={12} aria-hidden="true" /> Verified
+                        <span className="mb-tag is-verified" title={t("buyer.marketBoard.qualityDocumentsChecked")}>
+                          <BadgeCheck size={12} aria-hidden="true" /> {t("common.verified")}
                         </span>
                       )}
                       {row.certifications.map((cert) => (
-                        <span key={cert} className="mb-tag">{cert}</span>
+                        <span key={cert} className="mb-tag">{dataLabel(cert)}</span>
                       ))}
                       {row.auctionCode && (
-                        <span className="mb-tag is-auction" title="This lot is also up for auction">
-                          <Gavel size={12} aria-hidden="true" /> Auction
+                        <span className="mb-tag is-auction" title={t("buyer.marketBoard.lotAlsoUpAuction")}>
+                          <Gavel size={12} aria-hidden="true" /> {t("common.auction")}
                         </span>
                       )}
                     </span>
@@ -215,9 +216,9 @@ export function MarketBoard({
                       to={`/buyer/orders/new?${buy.toString()}`}
                       className="mb-buy"
                       data-agent={`Buy ${productName(row)} from ${row.seller}`}
-                      title={`Place a buy order for ${productName(row)}, prefilled with this ask`}
+                      title={t("buyer.marketBoard.placeBuyOrderPrefilledAsk", { row: productName(row) })}
                     >
-                      Buy <ArrowRight size={13} />
+                      {t("common.buy")} <ArrowRight size={13} />
                     </Link>
                   </td>
                 </tr>
@@ -227,12 +228,12 @@ export function MarketBoard({
         </table>
         {shown.length === 0 && (
           <p className="mb-empty">
-            {crop ? `No seller is offering ${crop} right now.` : "No seller is offering anything right now."} Place a buy order: it waits in the book and matches when supply arrives.
+            {t("buyer.marketBoard.placeBuyOrderWaitsBookMatches", { emptyNote: crop ? t("buyer.marketBoard.noSellerOfferingRightNow", { crop: dataLabel(crop) }) : t("buyer.marketBoard.noSellerOfferingAnythingRightNow") })}
           </p>
         )}
       </div>
       <p className="mb-foot">
-        Ask = the lowest price the seller will take. A buy order joins the next session; it can match when your price is at or above the ask, and every trade in a session is at one clearing price, so a higher bid never pays more than that price.
+        {t("buyer.marketBoard.askLowestPriceSellerTakeBuy")}
       </p>
     </section>
   );

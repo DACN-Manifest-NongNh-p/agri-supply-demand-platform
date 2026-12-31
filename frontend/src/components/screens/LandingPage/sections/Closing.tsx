@@ -1,9 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "./Reveal";
-import { Logo } from "./Nav";
+import { SiteFooter } from "@/components/workspace/SiteFooter";
 import { registerWithKeycloak } from "@/lib/keycloak";
 import "../styles/Closing.css";
 import { useContent } from "@/lib/siteContent";
+import { t } from "@/i18n";
 
 export function FinalCTA() {
   const c = useContent();
@@ -26,48 +27,12 @@ export function FinalCTA() {
   );
 }
 
-export function Footer() {
-  const links = [
-    ["Home", "#top"],
-    ["How It Works", "#how-it-works"],
-    ["Order matching", "#order-matching"],
-    ["Procurement", "#procurement"],
-    ["Auctions", "#auction"],
-  ];
+const FOOTER_LINKS = [
+  { label: t("common.home"), to: "#top" },
+  { label: t("common.howItWorks"), to: "#how-it-works" },
+  { label: t("common.orderMatching"), to: "#order-matching" },
+  { label: t("common.procurement"), to: "#procurement" },
+  { label: t("common.auctions"), to: "#auction" },
+];
 
-  return (
-    <footer className="footer">
-      <div className="footer-container">
-        <div className="footer-main">
-          <div className="footer-brand">
-            <Logo />
-
-            <p>
-              A market for agricultural produce where verified buyers and
-              suppliers trade real supply lots and confirm every deal.
-            </p>
-          </div>
-
-          <div className="footer-links">
-
-            <nav className="footer-nav">
-              {links.map(([label, href]) => (
-                <a key={label} href={href}>
-                  {label}
-                </a>
-              ))}
-            </nav>
-          </div>
-        </div>
-
-        <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Farmora</span>
-
-          <span>
-            Verify · Trade · Confirm · Deliver
-          </span>
-        </div>
-      </div>
-    </footer>
-  );
-}
+export const Footer = () => <SiteFooter home="/" links={FOOTER_LINKS} />;

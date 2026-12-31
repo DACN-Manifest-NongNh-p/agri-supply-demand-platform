@@ -18,6 +18,7 @@ import { ConfirmFacts, Field, FormError, GateNote, PageHead, Pill, ReasonDialog,
 import { kg, perKg, useVerified, vnd } from "./ui/format";
 import { AUCTION_ALLOCATION_TONE, AUCTION_TONE, BID_TONE } from "./ui/tones";
 import "./styles/AuctionDetail.css";
+import { dataLabel, t } from "@/i18n";
 
 export default function AuctionDetailPage() {
   const { id } = useParams();
@@ -42,9 +43,9 @@ export default function AuctionDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/buyer/auctions" className="ph-back">
-          <ArrowLeft size={16} /> Auctions
+          <ArrowLeft size={16} /> {t("common.auctions")}
         </Link>
-        <p className="ph-empty">Auction {id} was not found.</p>
+        <p className="ph-empty">{t("common.auction")} {id} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -64,20 +65,20 @@ export default function AuctionDetailPage() {
       return;
     }
     setErrors({});
-    setMessage(bid ? "Bid updated. The supplier sees the new price and quantity." : "Bid submitted. You can change or withdraw it until the auction ends.");
+    setMessage(bid ? t("buyer.auctionDetail.bidUpdatedSupplierSeesNewPrice") : t("buyer.auctionDetail.bidSubmittedChangeWithdrawUntilAuction"));
   };
 
   return (
     <main className="ph-main bf-page bf-auction-detail">
       <Link to="/buyer/auctions" className="ph-back">
-        <ArrowLeft size={16} /> Auctions
+        <ArrowLeft size={16} /> {t("common.auctions")}
       </Link>
       <PageHead
-        eyebrow={`Auction ${auction.code}`}
+        eyebrow={t("common.auctionCode", { code: auction.code })}
         title={auction.name}
         summary={
           <>
-            <PartyLink name={auction.supplier} role="supplier" /> · {auction.crop}, {auction.variety}, {GRADE_LABEL[auction.grade]}
+            <PartyLink name={auction.supplier} role="supplier" /> · {dataLabel(auction.crop)}, {dataLabel(auction.variety)}, {GRADE_LABEL[auction.grade]}
           </>
         }
         actions={<Pill tone={AUCTION_TONE[auction.status]}>{AUCTION_LABEL[auction.status]}</Pill>}
@@ -87,49 +88,49 @@ export default function AuctionDetailPage() {
         <div className="bf-col-main">
           <section className="ph-card bf-section of">
             <div className="of-heading">
-              <p className="rq-eyebrow">What is offered</p>
-              <h2>{auction.crop}</h2>
+              <p className="rq-eyebrow">{t("buyer.auctionDetail.whatIsOffered")}</p>
+              <h2>{dataLabel(auction.crop)}</h2>
               <p>
-                {auction.variety} <span>·</span> {GRADE_LABEL[auction.grade]}
+                {dataLabel(auction.variety)} <span>·</span> {GRADE_LABEL[auction.grade]}
               </p>
             </div>
             {lot && <LotEvidence lot={lot} />}
 
             <div className="of-stats">
               <div>
-                <small>Quantity</small>
+                <small>{t("common.quantity")}</small>
                 <strong>{kg(auction.quantity)}</strong>
-                <span>bid from {kg(auction.minBidQuantity)}</span>
+                <span>{t("buyer.auctionDetail.bidFrom", { minBidQuantity: kg(auction.minBidQuantity) })}</span>
               </div>
               <div>
-                <small>Starting price</small>
+                <small>{t("common.startingPrice")}</small>
                 <strong>{perKg(auction.startingPrice)}</strong>
                 <Deal start={auction.startingPrice} market={market(auction)} />
               </div>
               <div>
-                <small>Taking part</small>
-                <strong>{bidders === 0 ? "No one yet" : `${bidders} buyer${bidders === 1 ? "" : "s"}`}</strong>
-                <span>{bidders === 0 ? "bids are sealed" : active ? "bidding, bids sealed" : "bid, bids were sealed"}</span>
+                <small>{t("buyer.common.takingPart")}</small>
+                <strong>{bidders === 0 ? t("buyer.auctionDetail.noOneYet") : t("buyer.auctionDetail.biddersBuyer", { bidders, pluralSuffix: bidders === 1 ? "" : "s" })}</strong>
+                <span>{bidders === 0 ? t("buyer.auctionDetail.bidsAreSealed") : active ? t("buyer.auctionDetail.biddingBidsSealed") : t("buyer.auctionDetail.bidBidsWereSealed")}</span>
               </div>
               <div className={active && auction.endTime - now < 3_600_000 ? "of-clock is-hot" : "of-clock"}>
-                <small>{active ? "Time left" : auction.status === "SCHEDULED" ? "Opens in" : "Ended"}</small>
+                <small>{active ? t("buyer.auctionDetail.timeLeft") : auction.status === "SCHEDULED" ? t("buyer.auctionDetail.opensIn") : t("common.ended")}</small>
                 <strong>
                   {active ? formatClock(auction.endTime - now) : auction.status === "SCHEDULED" ? formatLeft(auction.startTime - now) : formatDateTime(auction.endedAt ?? auction.endTime)}
                 </strong>
-                {auction.endReason && <span>{auction.endReason}</span>}
+                {auction.endReason && <span>{dataLabel(auction.endReason)}</span>}
               </div>
             </div>
 
             <div className="of-timeline">
               <span>
-                <small>Opens</small>
+                <small>{t("common.opens")}</small>
                 {formatDateTime(auction.startTime)}
               </span>
               <span className="of-track" aria-hidden="true">
                 <i style={{ width: `${Math.max(0, Math.min(1, (now - auction.startTime) / (auction.endTime - auction.startTime))) * 100}%` }} />
               </span>
               <span>
-                <small>{auction.endedAt ? "Ended" : "Ends"}</small>
+                <small>{auction.endedAt ? t("common.ended") : t("buyer.auctionDetail.ends")}</small>
                 {formatDateTime(auction.endedAt ?? auction.endTime)}
               </span>
             </div>
@@ -145,9 +146,9 @@ export default function AuctionDetailPage() {
               <li>
                 <MapPin size={16} aria-hidden="true" />
                 <span>
-                  <strong>Ships from {zoneLabel(auction.zone)}</strong>
+                  <strong>{t("buyer.auctionDetail.shipsFrom", { zone: zoneLabel(auction.zone) })}</strong>
                   <small>
-                    Supply lot <Link to={`/buyer/market/${auction.lotCode}`}>{auction.lotCode}</Link>
+                    {t("common.supplyLot")} <Link to={`/buyer/market/${auction.lotCode}`}>{auction.lotCode}</Link>
                   </small>
                 </span>
               </li>
@@ -155,7 +156,7 @@ export default function AuctionDetailPage() {
                 <li>
                   <FileText size={16} aria-hidden="true" />
                   <span>
-                    <strong>Other conditions</strong>
+                    <strong>{t("common.otherConditions")}</strong>
                     <small>{auction.additionalConditions}</small>
                   </span>
                 </li>
@@ -165,39 +166,39 @@ export default function AuctionDetailPage() {
 
           {allocation && (
             <section className={allocation.status === "PENDING_CONFIRMATION" ? "ph-card bf-section bf-section--alert" : "ph-card bf-section"}>
-              <h2>Result for you</h2>
+              <h2>{t("common.resultForYou")}</h2>
               <p className="bf-big">
-                {kg(allocation.quantity)} at {perKg(allocation.acceptedPrice)} · {vnd(allocation.quantity * allocation.acceptedPrice)}
+                {t("buyer.auctionDetail.quantityAtAcceptedPriceTotal", { quantity: kg(allocation.quantity), acceptedPrice: perKg(allocation.acceptedPrice), total: vnd(allocation.quantity * allocation.acceptedPrice) })}
               </p>
               <dl className="ad-facts ad-result">
                 <div className="ad-fact">
-                  <dt>Against start</dt>
+                  <dt>{t("buyer.common.againstStart")}</dt>
                   <dd>
                     {allocation.acceptedPrice >= auction.startingPrice ? "+" : "−"}
-                    {Math.abs(((allocation.acceptedPrice - auction.startingPrice) / auction.startingPrice) * 100).toFixed(1)}% <small>(start {perKg(auction.startingPrice)})</small>
+                    {Math.abs(((allocation.acceptedPrice - auction.startingPrice) / auction.startingPrice) * 100).toFixed(1)}% <small>{t("buyer.common.startStartingPrice", { startingPrice: perKg(auction.startingPrice) })}</small>
                   </dd>
                 </div>
                 <div className="ad-fact">
-                  <dt>Share of auction</dt>
-                  <dd>{Math.round((allocation.quantity / auction.quantity) * 100)}% <small>of {kg(auction.quantity)}</small></dd>
+                  <dt>{t("buyer.auctionDetail.shareOfAuction")}</dt>
+                  <dd>{Math.round((allocation.quantity / auction.quantity) * 100)}% <small>{t("buyer.common.ofQuantity", { quantity: kg(auction.quantity) })}</small></dd>
                 </div>
                 <div className="ad-fact">
-                  <dt>Delivery</dt>
+                  <dt>{t("common.delivery")}</dt>
                   <dd>{auction.deliveryLocation}</dd>
                 </div>
               </dl>
-              <p className="ph-muted">The supplier chose your bid{allocation.quantity < (bid?.quantity ?? 0) ? ` and allocated part of it (${kg(allocation.quantity)} of ${kg(bid!.quantity)})` : ""}. Price and quantity are fixed at this step.</p>
+              <p className="ph-muted">{t("buyer.auctionDetail.supplierChoseBidPriceQuantityFixed", { partialNote: allocation.quantity < (bid?.quantity ?? 0) ? t("buyer.auctionDetail.allocatedPart", { quantity: kg(allocation.quantity), bidQuantity: kg(bid!.quantity) }) : "" })}</p>
               <Pill tone={AUCTION_ALLOCATION_TONE[allocation.status]}>{AUCTION_ALLOCATION_LABEL[allocation.status]}</Pill>
               {allocation.status === "PENDING_CONFIRMATION" && (
                 <>
                   <p>
-                    Confirm within <TimeLeft until={allocation.deadline} passed="deadline passed" />. If you decline or let it expire, the quantity goes back to the supplier.
+                    {t("buyer.common.confirmWithin")} <TimeLeft until={allocation.deadline} passed={t("buyer.common.deadlinePassed")} />{t("buyer.auctionDetail.declineLetExpireQuantityGoesBack")}
                   </p>
                   <GateNote />
                   <FormError errors={errors} />
                   <div className="bf-actions">
                     <button type="button" className="ph-btn" disabled={!verified} onClick={() => setDeclining(true)}>
-                      Decline
+                      {t("common.decline")}
                     </button>
                     <button
                       type="button"
@@ -205,7 +206,7 @@ export default function AuctionDetailPage() {
                       disabled={!verified}
                       onClick={() => setConfirming(true)}
                     >
-                      Confirm result
+                      {t("buyer.common.confirmResult")}
                     </button>
                   </div>
                 </>
@@ -216,7 +217,7 @@ export default function AuctionDetailPage() {
                   return transaction ? (
                     <p>
                       <Link to={`/buyer/transactions/${transaction.code}`} className="ph-link-btn">
-                        Transaction {transaction.code}
+                        {t("common.transactionCode", { code: transaction.code })}
                       </Link>
                     </p>
                   ) : null;
@@ -228,17 +229,17 @@ export default function AuctionDetailPage() {
             <ReasonDialog
               open={confirming}
               noReason
-              title={`Confirm ${kg(allocation.quantity)} from this auction?`}
-              text="Once you confirm, you cannot change your answer."
-              confirmLabel="Yes, confirm"
+              title={t("buyer.auctionDetail.confirmFromThisAuction", { quantity: kg(allocation.quantity) })}
+              text={t("buyer.common.onceConfirmCannotChangeAnswer")}
+              confirmLabel={t("buyer.common.yesConfirm")}
               extra={
                 <ConfirmFacts
                   rows={[
-                    ["Quantity", kg(allocation.quantity)],
-                    ["Price", perKg(allocation.acceptedPrice)],
-                    ["Total value", <strong key="v">{vnd(allocation.quantity * allocation.acceptedPrice)}</strong>],
+                    [t("common.quantity"), kg(allocation.quantity)],
+                    [t("common.price"), perKg(allocation.acceptedPrice)],
+                    [t("common.totalValue"), <strong key="v">{vnd(allocation.quantity * allocation.acceptedPrice)}</strong>],
                   ]}
-                  note="A transaction with the supplier is created right away. Payment is agreed in the contract, outside Farmora."
+                  note={t("buyer.auctionDetail.transactionSupplierCreatedRightAwayPayment")}
                 />
               }
               onClose={() => setConfirming(false)}
@@ -255,16 +256,16 @@ export default function AuctionDetailPage() {
 
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky bf-bid-panel">
-            <h2>{bid && bid.status !== "SUBMITTED" ? "Your bid" : bid ? "Change your bid" : "Place a bid"}</h2>
+            <h2>{bid && bid.status !== "SUBMITTED" ? t("common.yourBid") : bid ? t("buyer.auctionDetail.changeYourBid") : t("buyer.auctionDetail.placeABid")}</h2>
             <p className="bf-sealed">
-              {bidders > 0 && `${bidders} buyer${bidders === 1 ? " is" : "s are"} ${active ? "bidding" : "in this auction"}. `}Other buyers' bids are not shown. The supplier picks bids on price, quantity and terms, not only the highest price.
+              {bidders > 0 && (active ? t("buyer.auctionDetail.buyerBidding", { bidders, pluralVerb: bidders === 1 ? " is" : "s are" }) : t("buyer.auctionDetail.buyerInThisAuction", { bidders, pluralVerb: bidders === 1 ? " is" : "s are" }))}{t("buyer.auctionDetail.otherBuyersBidsNotShownSupplier")}
             </p>
             {bid && (
               <p>
                 <Pill tone={BID_TONE[bid.status]}>{BID_LABEL[bid.status]}</Pill> {perKg(bid.price)} × {kg(bid.quantity)}
               </p>
             )}
-            {withdrawn.length > 0 && !bid && <p className="ph-muted">You withdrew an earlier bid. You can bid again while the auction is open.</p>}
+            {withdrawn.length > 0 && !bid && <p className="ph-muted">{t("buyer.auctionDetail.withdrewEarlierBidBidAgainWhile")}</p>}
 
             {canBid ? (
               <form
@@ -275,22 +276,22 @@ export default function AuctionDetailPage() {
                 noValidate
               >
                 <div className="bf-grid bf-grid--1">
-                  <Field label="Price (VND/kg)" error={errors.price} hint={`At least ${perKg(auction.startingPrice)}`}>
+                  <Field label={t("buyer.auctionDetail.priceVndKg")} error={errors.price} hint={t("buyer.auctionDetail.atLeast", { startingPrice: perKg(auction.startingPrice) })}>
                     <input type="number" min={auction.startingPrice} step={100} value={price} onChange={(event) => setPrice(event.target.value)} />
                   </Field>
-                  <Field label="Quantity (kg)" error={errors.quantity} hint={`${kg(auction.minBidQuantity)} – ${kg(auction.quantity)}`}>
+                  <Field label={t("common.quantityKg")} error={errors.quantity} hint={`${kg(auction.minBidQuantity)} – ${kg(auction.quantity)}`}>
                     <input type="number" min={auction.minBidQuantity} max={auction.quantity} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
                   </Field>
-                  <Field label="Delivery preference (optional)">
+                  <Field label={t("buyer.auctionDetail.deliveryPreferenceOptional")}>
                     <input value={preference} onChange={(event) => setPreference(event.target.value)} />
                   </Field>
-                  <Field label="Conditions or note (optional)">
+                  <Field label={t("buyer.auctionDetail.conditionsOrNoteOptional")}>
                     <input value={conditions} onChange={(event) => setConditions(event.target.value)} />
                   </Field>
                 </div>
                 {value > 0 && (
                   <p className="bf-auction-total">
-                    <span>Value if fully selected</span>
+                    <span>{t("buyer.auctionDetail.valueIfFullySelected")}</span>
                     <strong>{vnd(value)}</strong>
                   </p>
                 )}
@@ -303,7 +304,7 @@ export default function AuctionDetailPage() {
                 )}
                 <div className="bf-stack">
                   <button type="submit" className="ph-btn ph-btn--primary" disabled={!verified}>
-                    {bid ? "Update bid" : "Submit bid"}
+                    {bid ? t("common.updateBid") : t("common.submitBid")}
                   </button>
                   {bid && (
                     <button
@@ -313,10 +314,10 @@ export default function AuctionDetailPage() {
                       onClick={() => {
                         const result = withdrawBid(auction.code);
                         setErrors(result.ok ? {} : result.errors);
-                        setMessage(result.ok ? "Bid withdrawn." : null);
+                        setMessage(result.ok ? t("buyer.auctionDetail.bidWithdrawn") : null);
                       }}
                     >
-                      Withdraw bid
+                      {t("buyer.auctionDetail.withdrawBid")}
                     </button>
                   )}
                 </div>
@@ -324,10 +325,10 @@ export default function AuctionDetailPage() {
             ) : (
               <p className="ph-muted">
                 {auction.status === "SCHEDULED"
-                  ? `Bidding opens ${formatDateTime(auction.startTime)}.`
+                  ? t("buyer.common.biddingOpens", { startTime: formatDateTime(auction.startTime) })
                   : auction.status === "ENDED"
-                    ? "Bidding has ended. The supplier is choosing bids."
-                    : "This auction no longer takes bids."}
+                    ? t("buyer.auctionDetail.biddingEndedSupplierChoosingBids")
+                    : t("buyer.auctionDetail.auctionNoLongerTakesBids")}
               </p>
             )}
           </section>
@@ -337,9 +338,9 @@ export default function AuctionDetailPage() {
       {allocation && (
         <ReasonDialog
           open={declining}
-          title="Decline this result?"
-          text={`${kg(allocation.quantity)} goes back to ${auction.supplier}, who may choose another bid.`}
-          confirmLabel="Decline result"
+          title={t("buyer.auctionDetail.declineThisResult")}
+          text={t("buyer.auctionDetail.goesBackMayChooseAnotherBid", { quantity: kg(allocation.quantity), supplier: auction.supplier })}
+          confirmLabel={t("buyer.auctionDetail.declineResult")}
           danger
           onClose={() => setDeclining(false)}
           onConfirm={(reason) => {

@@ -50,6 +50,7 @@ import RulesPage from './components/screens/Admin/RulesPage'
 import ProductsPage from './components/screens/Admin/ProductsPage'
 import UsersPage from './components/screens/Admin/UsersPage'
 import { ChatWidget } from './components/chatbot/ChatWidget'
+import { Toaster } from './components/ui/sonner'
 
 // The producer and logistics areas became the supplier area (BRD: Supplier role; carriers have no account).
 function LegacyProducerRedirect() {
@@ -180,6 +181,7 @@ function App() {
         </Route>
       </Routes>
       <ChatWidget />
+      <Toaster />
     </BrowserRouter>
   )
 }

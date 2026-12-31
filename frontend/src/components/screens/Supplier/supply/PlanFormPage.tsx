@@ -11,6 +11,7 @@ import { cropName, ha, METHOD_LABEL, options, PRODUCTION_TYPE_LABEL, SEASON_LABE
 import type { Capacity, Plan, PlanInput } from "@/lib/supply/types";
 import { supplierApi, useAction, useResource } from "@/lib/verification/api";
 import { fieldError } from "@/lib/supply/errors";
+import { t } from "@/i18n";
 
 const blank = (year: number): PlanInput => ({
   productionAreaId: "",
@@ -59,7 +60,7 @@ const num = (value: string) => (value === "" ? null : Number(value));
 export default function PlanFormPage() {
   const { id } = useParams();
   const existing = useResource(() => (id ? planApi.get(id) : Promise.resolve(null)), [id]);
-  if (id && existing.loading && !existing.data) return <main className="ph-main"><Loading label="Loading the plan…" /></main>;
+  if (id && existing.loading && !existing.data) return <main className="ph-main"><Loading label={t("supplier.common.loadingThePlan")} /></main>;
   if (id && existing.error) return <main className="ph-main"><LoadFailed problem={existing.error} onRetry={() => void existing.reload()} /></main>;
   return <PlanForm key={existing.data?.id ?? "new"} plan={existing.data ?? null} />;
 }
@@ -114,19 +115,19 @@ function PlanForm({ plan }: { plan: Plan | null }) {
   return (
     <main className="ph-main bf-page">
       <Link to={back} className="ph-back">
-        <ArrowLeft size={16} /> {plan ? plan.planCode : "Production plans"}
+        <ArrowLeft size={16} /> {plan ? plan.planCode : t("supplier.common.productionPlans")}
       </Link>
       <PageHead
-        eyebrow={plan ? `Change plan ${plan.planCode}` : "New production plan"}
-        title={crop ? `${cropName(crop, crops.find(([name]) => name === crop)?.[1])}${area ? ` on ${area.areaName}` : ""}` : "What will you grow?"}
-        summary="Every field is checked when you save; errors show next to the field."
+        eyebrow={plan ? t("supplier.planForm.changePlan", { planCode: plan.planCode }) : t("supplier.planForm.newProductionPlan")}
+        title={crop ? `${cropName(crop, crops.find(([name]) => name === crop)?.[1])}${area ? t("supplier.planForm.onAreaName", { areaName: area.areaName }) : ""}` : t("supplier.planForm.whatWillYouGrow")}
+        summary={t("supplier.planForm.everyFieldCheckedWhenSaveErrors")}
       />
 
       {areas.loading && !areas.data ? (
-        <Loading label="Loading your production areas…" />
+        <Loading label={t("supplier.planForm.loadingYourProductionAreas")} />
       ) : verified.length === 0 ? (
         <p className="bf-gate">
-          Plans are made on a verified production area. <Link to="/supplier/areas">Production areas</Link>
+          {t("supplier.planForm.plansMadeVerifiedProductionArea")} <Link to="/supplier/areas">{t("common.productionAreas")}</Link>
         </p>
       ) : (
         <form
@@ -136,12 +137,12 @@ function PlanForm({ plan }: { plan: Plan | null }) {
             void save();
           }}
         >
-          {plan && plan.lotCount > 0 && <p className="sm-callout">This plan has {plan.lotCount} lot(s): its production area, variety and unit stay as they are, and the production period must keep every lot's harvest date.</p>}
+          {plan && plan.lotCount > 0 && <p className="sm-callout">{t("supplier.planForm.planLotSProductionAreaVariety", { lotCount: plan.lotCount })}</p>}
 
           <section className="ph-card bf-form-section">
-            <h2>1. Area and crop</h2>
+            <h2>{t("supplier.planForm.part1AreaAndCrop")}</h2>
             <div className="bf-grid">
-              <Field label="Production area" required error={err("productionAreaId")} wide>
+              <Field label={t("common.productionArea")} required error={err("productionAreaId")} wide>
                 <select
                   value={areaId}
                   disabled={locked.has("productionAreaId")}
@@ -150,7 +151,7 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                     setInput((current) => ({ ...current, productionAreaId: event.target.value, varietyId: null }));
                   }}
                 >
-                  <option value="">Choose a verified area…</option>
+                  <option value="">{t("supplier.planForm.chooseAVerifiedArea")}</option>
                   {verified.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.areaCode} · {item.areaName} · {ha(item.totalAreaHa)} · {item.province}
@@ -158,7 +159,7 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Crop" required hint="Crops declared for this area">
+              <Field label={t("common.crop")} required hint={t("supplier.planForm.cropsDeclaredArea")}>
                 <select
                   value={crop}
                   disabled={!area || locked.has("varietyId")}
@@ -167,7 +168,7 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                     set("varietyId", null);
                   }}
                 >
-                  <option value="">Choose…</option>
+                  <option value="">{t("common.choose")}</option>
                   {crops.map(([name, vi]) => (
                     <option key={name} value={name}>
                       {cropName(name, vi)}
@@ -175,9 +176,9 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Variety" required error={err("varietyId")}>
+              <Field label={t("common.variety")} required error={err("varietyId")}>
                 <select value={input.varietyId ?? ""} disabled={!crop || locked.has("varietyId")} onChange={(event) => set("varietyId", num(event.target.value))}>
-                  <option value="">Choose…</option>
+                  <option value="">{t("common.choose")}</option>
                   {varieties.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -189,7 +190,7 @@ function PlanForm({ plan }: { plan: Plan | null }) {
               {area && (
                 <div className="bf-field bf-field--wide">
                   <small className="bf-hint">
-                    {area.detailAddress}, {area.ward}, {area.province} · total {ha(area.totalAreaHa)}
+                    {t("supplier.planForm.detailAddressWardProvinceTotalTotalAreaHa", { detailAddress: area.detailAddress, ward: area.ward, province: area.province, totalAreaHa: ha(area.totalAreaHa) })}
                   </small>
                 </div>
               )}
@@ -197,14 +198,14 @@ function PlanForm({ plan }: { plan: Plan | null }) {
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>2. Season and dates</h2>
+            <h2>{t("supplier.planForm.part2SeasonAndDates")}</h2>
             <div className="bf-grid">
-              <Field label="Production year" required error={err("productionYear")}>
+              <Field label={t("supplier.common.productionYear")} required error={err("productionYear")}>
                 <input type="number" value={input.productionYear ?? ""} onChange={(event) => set("productionYear", num(event.target.value))} />
               </Field>
-              <Field label="Season" required error={err("season")}>
+              <Field label={t("common.season")} required error={err("season")}>
                 <select value={input.season} onChange={(event) => set("season", event.target.value as PlanInput["season"])}>
-                  <option value="">Choose…</option>
+                  <option value="">{t("common.choose")}</option>
                   {options(SEASON_LABEL).map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
@@ -212,41 +213,41 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Production starts" required error={err("productionStart")}>
+              <Field label={t("supplier.planForm.productionStarts")} required error={err("productionStart")}>
                 <input type="date" value={input.productionStart} onChange={(event) => set("productionStart", event.target.value)} />
               </Field>
-              <Field label="Production ends" required error={err("productionEnd")}>
+              <Field label={t("supplier.planForm.productionEnds")} required error={err("productionEnd")}>
                 <input type="date" value={input.productionEnd} onChange={(event) => set("productionEnd", event.target.value)} />
               </Field>
-              <Field label="Sowing / planting date" required error={err("sowingDate")}>
+              <Field label={t("supplier.planForm.sowingPlantingDate")} required error={err("sowingDate")}>
                 <input type="date" value={input.sowingDate} onChange={(event) => set("sowingDate", event.target.value)} />
               </Field>
-              <Field label="Growth period (days)" error={err("growthDays")}>
+              <Field label={t("supplier.planForm.growthPeriodDays")} error={err("growthDays")}>
                 <input type="number" min={1} value={input.growthDays ?? ""} onChange={(event) => set("growthDays", num(event.target.value))} />
               </Field>
-              <Field label="Harvest from" required error={err("harvestStart")}>
+              <Field label={t("supplier.common.harvestFrom")} required error={err("harvestStart")}>
                 <input type="date" value={input.harvestStart} onChange={(event) => set("harvestStart", event.target.value)} />
               </Field>
-              <Field label="Harvest to" required error={err("harvestEnd")}>
+              <Field label={t("supplier.common.harvestTo")} required error={err("harvestEnd")}>
                 <input type="date" value={input.harvestEnd} onChange={(event) => set("harvestEnd", event.target.value)} />
               </Field>
             </div>
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>3. Scale and yield</h2>
+            <h2>{t("supplier.planForm.part3ScaleAndYield")}</h2>
             <div className="bf-grid">
               <Field
-                label="Area to cultivate (ha)"
+                label={t("supplier.planForm.areaToCultivateHa")}
                 required
                 error={err("cultivationAreaHa")}
-                hint={capacity ? `${ha(capacity.freeHa)} free of ${ha(capacity.totalAreaHa)} over this period` : "Choose the production period to see what is free"}
+                hint={capacity ? t("supplier.planForm.freeOverPeriod", { freeHa: ha(capacity.freeHa), totalAreaHa: ha(capacity.totalAreaHa) }) : t("supplier.planForm.chooseProductionPeriodSeeFree")}
               >
                 <input type="number" step="0.0001" min={0} value={input.cultivationAreaHa ?? ""} onChange={(event) => set("cultivationAreaHa", num(event.target.value))} />
               </Field>
-              <Field label="Farming method" required error={err("cultivationMethod")}>
+              <Field label={t("common.farmingMethod")} required error={err("cultivationMethod")}>
                 <select value={input.cultivationMethod} onChange={(event) => set("cultivationMethod", event.target.value as PlanInput["cultivationMethod"])}>
-                  <option value="">Choose…</option>
+                  <option value="">{t("common.choose")}</option>
                   {options(METHOD_LABEL).map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
@@ -254,9 +255,9 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Grown in" required error={err("productionType")}>
+              <Field label={t("supplier.common.grownIn")} required error={err("productionType")}>
                 <select value={input.productionType} onChange={(event) => set("productionType", event.target.value as PlanInput["productionType"])}>
-                  <option value="">Choose…</option>
+                  <option value="">{t("common.choose")}</option>
                   {options(PRODUCTION_TYPE_LABEL).map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
@@ -264,12 +265,12 @@ function PlanForm({ plan }: { plan: Plan | null }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Expected yield" required error={err("expectedQuantity")}>
+              <Field label={t("supplier.common.expectedYield")} required error={err("expectedQuantity")}>
                 <input type="number" step="0.001" min={0} value={input.expectedQuantity ?? ""} onChange={(event) => set("expectedQuantity", num(event.target.value))} />
               </Field>
-              <Field label="Unit" required error={err("quantityUnit")}>
+              <Field label={t("supplier.common.unit")} required error={err("quantityUnit")}>
                 <select value={input.quantityUnit} disabled={locked.has("quantityUnit")} onChange={(event) => set("quantityUnit", event.target.value)}>
-                  {(weightUnits.length ? weightUnits : [{ code: "KG", name: "Kilogram" }]).map((unit) => (
+                  {(weightUnits.length ? weightUnits : [{ code: "KG", name: t("supplier.planForm.kilogram") }]).map((unit) => (
                     <option key={unit.code} value={unit.code}>
                       {unit.name}
                     </option>
@@ -280,15 +281,15 @@ function PlanForm({ plan }: { plan: Plan | null }) {
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>4. Notes</h2>
+            <h2>{t("supplier.planForm.part4Notes")}</h2>
             <div className="bf-grid">
-              <Field label="Technical information" wide error={err("technicalInfo")}>
+              <Field label={t("supplier.common.technicalInformation")} wide error={err("technicalInfo")}>
                 <textarea rows={2} value={input.technicalInfo} onChange={(event) => set("technicalInfo", event.target.value)} />
               </Field>
-              <Field label="Production conditions" wide error={err("notes")}>
+              <Field label={t("supplier.planForm.productionConditions")} wide error={err("notes")}>
                 <textarea rows={2} value={input.notes} onChange={(event) => set("notes", event.target.value)} />
               </Field>
-              <Field label="What could change the yield (weather, pests…)" wide error={err("yieldFactors")}>
+              <Field label={t("supplier.planForm.couldChangeYieldWeatherPests")} wide error={err("yieldFactors")}>
                 <textarea rows={2} value={input.yieldFactors} onChange={(event) => set("yieldFactors", event.target.value)} />
               </Field>
             </div>
@@ -297,10 +298,10 @@ function PlanForm({ plan }: { plan: Plan | null }) {
           <ServerProblem problem={action.problem} />
           <div className="bf-actions">
             <Link to={back} className="ph-btn">
-              Cancel
+              {t("common.cancel")}
             </Link>
             <button type="submit" className="ph-btn ph-btn--primary" disabled={action.busy !== null}>
-              {action.busy ? "Saving…" : plan ? "Save changes" : "Create plan"}
+              {action.busy ? t("common.saving") : plan ? t("common.saveChanges") : t("supplier.planForm.createPlan")}
             </button>
           </div>
         </form>

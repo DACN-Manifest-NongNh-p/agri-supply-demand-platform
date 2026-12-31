@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bot, Check, Circle, LoaderCircle, MessageCircle, Mic, MousePointer2, Send, Square, Trash2, X } from "lucide-react";
+import { Bot, Check, Circle, LoaderCircle, Mic, MousePointer2, RotateCcw, SendHorizontal, Square, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { ChatWindow } from "@/components/messages/ChatWindow";
+import { ASSISTANT, closeWindow, openWindow, useChatWindows } from "@/components/messages/chatWindows";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api";
 import { AUTH_CALLBACK_PATH, isKeycloakAuthenticated } from "@/lib/keycloak";
+import { cn } from "@/lib/utils";
 import { historyFor, loadMessages, newMessage, resetMessages, saveMessages, suggestionsFor, type ChatMessage, type ChatSource } from "./chatStore";
 import { looksLikeCommand, runCommands } from "./agent/commands";
 import { clearMarkForUser, hideBadges, hideCursor } from "./agent/cursor";
@@ -10,29 +15,30 @@ import { runAgentTurn } from "./agent/runner";
 import { RichText } from "./RichText";
 import { useVoiceInput, type VoicePhase } from "./voice/useVoiceInput";
 import "./chatbot.css";
+import { t } from "@/i18n";
 
 /** Sign-in screens have nothing for the assistant to do. */
 const HIDDEN_ON = ["/login", "/signup", AUTH_CALLBACK_PATH];
 
 /** What the input box says while the microphone is in use. */
 const VOICE_PLACEHOLDER: Record<VoicePhase, string> = {
-  idle: "Hỏi về quy định của Farmora…",
-  starting: "Đang mở micro…",
-  listening: "Đang nghe… hãy nói câu hỏi",
-  hearing: "Đang nghe… dừng nói để kết thúc",
-  recording: "Đang ghi âm… bấm ■ khi nói xong",
-  transcribing: "Đang chuyển giọng nói thành chữ…",
+  idle: t("assistant.askAboutFarmorasRules"),
+  starting: t("assistant.openingTheMicrophone"),
+  listening: t("assistant.listeningSayYourQuestion"),
+  hearing: t("assistant.listeningStopTalkingFinish"),
+  recording: t("assistant.recordingPressWhenDone"),
+  transcribing: t("assistant.turningSpeechIntoText"),
 };
 
 /**
- * Assistant bubble in the bottom-right corner. Opened, it becomes a panel along the right edge
- * (a quarter of the width) and the page shrinks beside it, so what the assistant does stays visible.
+ * The assistant's button in the bottom-right corner, and its window beside it. The window is one of the small chat
+ * windows (components/messages/chatWindows), so conversations with buyers and suppliers line up to its left.
  * Mounted once at the app root, so the conversation survives route changes.
  */
 export function ChatWidget() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const { shown: windows, waiting, phone } = useChatWindows();
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +46,11 @@ export function ChatWidget() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hidden = HIDDEN_ON.includes(pathname);
-  const shown = open && !hidden;
+  const shown = windows.includes(ASSISTANT) && !hidden;
+  /** Messages in the conversation when it was last on screen: more than that is news. */
+  const [seen, setSeen] = useState(messages.length);
+  if (shown && seen !== messages.length) setSeen(messages.length);
+  const unread = messages.length > seen;
   const voice = useVoiceInput(
     // The transcript is put in the box for the user to check; it is not sent.
     (text) => {
@@ -53,16 +63,18 @@ export function ChatWidget() {
 
   useEffect(() => saveMessages(messages), [messages]);
 
-  // The page makes room for the panel (see html.chat-open in chatbot.css).
+  // Toasts share this corner: lift them above the box to write in and the round buttons.
+  const covered = phone && windows.length > 0;
+  const column = `${waiting.length * 3.5 + 4}rem`;
+  const lift = hidden || covered ? "0px" : windows.length ? `max(min(28rem, 100svh - 9rem), ${column})` : column;
   useEffect(() => {
-    document.documentElement.classList.toggle("chat-open", shown);
-    return () => document.documentElement.classList.remove("chat-open");
-  }, [shown]);
+    document.documentElement.style.setProperty("--dock", lift);
+    return () => void document.documentElement.style.removeProperty("--dock");
+  }, [lift]);
 
   useEffect(() => {
-    if (shown) inputRef.current?.focus();
-    // Closing the panel releases the microphone.
-    else cancelVoice();
+    // Closing the window releases the microphone.
+    if (!shown) cancelVoice();
   }, [shown, cancelVoice]);
 
   // Keep the newest message in view.
@@ -86,7 +98,7 @@ export function ChatWidget() {
     setDraft("");
     const command = looksLikeCommand(prompt);
     if (!command && !isKeycloakAuthenticated()) {
-      log("action", "Đăng nhập để hỏi trợ lý.");
+      log("action", t("assistant.signAskAssistant"));
       return;
     }
     const run = new AbortController();
@@ -120,7 +132,7 @@ export function ChatWidget() {
       if (run.signal.aborted) return;
       // Errors are status lines, not answers, so they never go back to the model as history.
       if (error instanceof ApiError) log("action", error.message);
-      else if (error instanceof TypeError) log("action", "Không kết nối được máy chủ. Thử lại sau.");
+      else if (error instanceof TypeError) log("action", t("assistant.couldNotReachServerTryAgain"));
       else log(command ? "assistant" : "action", error instanceof Error ? error.message : String(error));
     } finally {
       if (runRef.current === run) runRef.current = null;
@@ -131,17 +143,17 @@ export function ChatWidget() {
 
   const onMic = () => {
     if (voice.phase === "idle") {
-      if (!isKeycloakAuthenticated()) log("action", "Đăng nhập để hỏi trợ lý bằng giọng nói.");
+      if (!isKeycloakAuthenticated()) log("action", t("assistant.signAskAssistantVoice"));
       else void voice.start();
     } else if (voice.phase === "listening" || voice.phase === "hearing" || voice.phase === "recording") voice.stop();
     else voice.cancel();
   };
   const micLabel =
-    voice.phase === "idle" ? "Nói câu hỏi" : voice.phase === "starting" || voice.phase === "transcribing" ? "Huỷ" : "Dừng ghi âm";
+    voice.phase === "idle" ? t("assistant.sayYourQuestion") : voice.phase === "starting" || voice.phase === "transcribing" ? t("common.cancel") : t("assistant.stopRecording");
 
   const stop = () => {
     runRef.current?.abort();
-    log("action", "Stopped.");
+    log("action", t("assistant.stopped"));
   };
 
   const clear = () => {
@@ -163,133 +175,152 @@ export function ChatWidget() {
     }
   };
 
-  if (!shown) {
-    return (
-      <button type="button" className="cw-bubble" data-react-aria-top-layer="true" aria-label="Open assistant" onClick={() => setOpen(true)}>
-        <MessageCircle size={24} />
-      </button>
-    );
-  }
+  const listening = voice.phase === "listening" || voice.phase === "hearing" || voice.phase === "recording";
 
   return (
-    <aside
-      className="cw-panel"
-      // Keeps the assistant usable while one of the page's dialogs is open.
-      data-react-aria-top-layer="true"
-      aria-label="Assistant"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
-      }}
-    >
-      <header className="cw-head">
-        <span className="cw-avatar">
-          <Bot size={18} />
-        </span>
-        <div className="cw-title">
-          <strong>Farm assistant</strong>
-          <small>{busy ? "Working…" : "Ready"}</small>
-        </div>
-        {busy && (
-          <button type="button" className="cw-icon cw-icon--stop" aria-label="Stop" title="Stop" onClick={stop}>
-            <Square size={14} />
-          </button>
-        )}
-        <button type="button" className="cw-icon" aria-label="Clear chat" title="Clear chat" onClick={clear}>
-          <Trash2 size={16} />
-        </button>
-        <button type="button" className="cw-icon" aria-label="Close assistant" title="Close" onClick={() => setOpen(false)}>
-          <X size={18} />
-        </button>
-      </header>
-
-      <div className="cw-list" ref={listRef} aria-live="polite">
-        {messages.map((message) =>
-          message.role === "plan" && message.plan ? (
-            <ol key={message.id} className="cw-plan" aria-label="Kế hoạch">
-              {message.plan.steps.map((step, index) => {
-                const state = index + 1 < message.plan!.current ? "done" : index + 1 === message.plan!.current ? "now" : "todo";
-                return (
-                  <li key={index} className={`cw-plan-step is-${state}`}>
-                    {state === "done" ? <Check size={14} /> : state === "now" ? <LoaderCircle size={14} className="cw-spin" /> : <Circle size={14} />}
-                    <span>{step}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : message.role === "action" ? (
-            <p key={message.id} className="cw-action">
-              <MousePointer2 size={12} />
-              {message.text}
-            </p>
-          ) : message.role === "assistant" ? (
-            <div key={message.id} className="cw-msg cw-msg--assistant">
-              <RichText text={message.text} />
-              {message.sources && (
-                <details className="cw-sources">
-                  <summary>Nguồn ({message.sources.length})</summary>
-                  <ol>
-                    {message.sources.map((source) => (
-                      <li key={source.n} value={source.n} title={source.text}>
-                        {source.headingPath}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
+    <>
+      {shown && (
+        <ChatWindow
+          id={ASSISTANT}
+          data-react-aria-top-layer="true" // Keeps the assistant usable while one of the page's dialogs is open.
+          className="cw-panel fixed right-19 bottom-0 z-100 max-md:inset-0"
+          label={t("assistant.assistant")}
+          face={
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lime text-lime-foreground">
+              <Bot className="size-5" />
+            </span>
+          }
+          title={t("assistant.farmoraAssistant")}
+          sub={<p className="truncate text-xs text-muted-foreground">{busy ? t("assistant.working") : t("assistant.automaticAnswersWrong")}</p>}
+          tools={
+            <>
+              {busy && (
+                <Button variant="ghost" size={phone ? "icon" : "icon-sm"} className="text-destructive" aria-label={t("assistant.stop")} title={t("assistant.stop")} onClick={stop}>
+                  <Square />
+                </Button>
               )}
-            </div>
-          ) : (
-            <p key={message.id} className={`cw-msg cw-msg--${message.role}`}>
-              {message.text}
-            </p>
-          ),
-        )}
-        {busy && (
-          <p className="cw-msg cw-msg--assistant cw-typing" aria-label="Assistant is typing">
-            <span />
-            <span />
-            <span />
-          </p>
-        )}
-      </div>
+              <Button variant="ghost" size={phone ? "icon" : "icon-sm"} aria-label={t("assistant.clearChat")} title={t("assistant.clearChat")} disabled={messages.length === 1} onClick={clear}>
+                <RotateCcw />
+              </Button>
+            </>
+          }
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain p-3 *:first:mt-auto" ref={listRef} aria-live="polite">
+            {messages.map((message) => (
+              <Line key={message.id} message={message} />
+            ))}
+            {busy && (
+              <p className="flex w-fit gap-1 rounded-lg bg-muted px-3 py-3.5">
+                <span className="sr-only">{t("assistant.assistantIsTyping")}</span>
+                {[0, 150, 300].map((delay) => (
+                  <span key={delay} aria-hidden style={{ animationDelay: `${delay}ms` }} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-bounce" />
+                ))}
+              </p>
+            )}
+            {!busy && (
+              <ul aria-label={t("assistant.suggestedQuestions")} className="mt-2 flex flex-col items-start gap-1.5">
+                {suggestionsFor(pathname)
+                  .filter((text) => !messages.some((message) => message.role === "user" && message.text === text))
+                  .map((text) => (
+                    <li key={text}>
+                      <button type="button" onClick={() => send(text)} className="rounded-lg border bg-card px-3 py-1.5 text-left text-sm font-medium text-primary outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 max-md:py-2.5">
+                        {text}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
 
-      <div className="cw-chips">
-        {suggestionsFor(pathname).map((text) => (
-          <button key={text} type="button" className="cw-chip" disabled={busy} onClick={() => send(text)}>
-            {text}
-          </button>
-        ))}
-      </div>
-
-      <form className="cw-form" onSubmit={onSubmit}>
-        <textarea
-          ref={inputRef}
-          className="cw-input"
-          rows={1}
-          placeholder={VOICE_PLACEHOLDER[voice.phase]}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
+          <form className="flex items-end gap-1.5 border-t p-2.5" onSubmit={onSubmit}>
+            <Textarea
+              ref={inputRef}
+              className="max-h-32 min-h-control"
+              rows={1}
+              aria-label={t("assistant.questionForTheAssistant")}
+              placeholder={VOICE_PLACEHOLDER[voice.phase]}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className={cn(listening && "border-destructive bg-destructive-soft text-destructive", voice.phase === "hearing" && "motion-safe:animate-pulse")}
+              aria-label={micLabel}
+              title={micLabel}
+              disabled={busy && voice.phase === "idle"}
+              onClick={onMic}
+            >
+              {voice.phase === "idle" ? <Mic /> : listening ? <Square /> : <LoaderCircle className="animate-spin" />}
+            </Button>
+            <Button type="submit" size="icon" aria-label={t("common.send")} disabled={busy || !draft.trim()}>
+              <SendHorizontal />
+            </Button>
+          </form>
+        </ChatWindow>
+      )}
+      {!covered && (
         <button
           type="button"
-          className={`cw-mic is-${voice.phase}`}
-          aria-label={micLabel}
-          title={micLabel}
-          disabled={busy && voice.phase === "idle"}
-          onClick={onMic}
+          data-react-aria-top-layer="true"
+          title={t("assistant.assistant")}
+          aria-label={shown ? t("assistant.closeAssistant") : unread ? t("assistant.openAssistantNewAnswer") : t("assistant.openAssistant")}
+          aria-expanded={shown}
+          onClick={() => (shown ? closeWindow(ASSISTANT) : openWindow(ASSISTANT))}
+          className="cw-bubble fixed right-4 bottom-[calc(1rem+var(--bottom-menu,0px))] z-100 grid size-12 place-items-center rounded-full bg-lime text-lime-foreground shadow-md ring-2 ring-card outline-none hover:bg-[color-mix(in_oklab,var(--lime),white_20%)] focus-visible:ring-3 focus-visible:ring-ring"
         >
-          {voice.phase === "idle" ? (
-            <Mic size={16} />
-          ) : voice.phase === "starting" || voice.phase === "transcribing" ? (
-            <LoaderCircle size={16} className="cw-spin" />
-          ) : (
-            <Square size={14} />
-          )}
+          {shown ? <X className="size-5" /> : <Bot className="size-6" />}
+          {unread && <span className="absolute top-0 right-0 size-3 rounded-full bg-mango ring-2 ring-card" />}
         </button>
-        <button type="submit" className="cw-send" aria-label="Send" disabled={busy || !draft.trim()}>
-          <Send size={16} />
-        </button>
-      </form>
-    </aside>
+      )}
+    </>
+  );
+}
+
+/** One line of the conversation: a question, an answer with its sources, the steps of a task, or a note on what was done. */
+function Line({ message }: { message: ChatMessage }) {
+  if (message.role === "plan" && message.plan) {
+    const { steps, current } = message.plan;
+    return (
+      <ol className="flex flex-col gap-1.5 rounded-lg border p-3 text-sm" aria-label={t("assistant.planOfSteps")}>
+        {steps.map((step, index) => {
+          const now = index + 1 === current;
+          return (
+            <li key={index} className={cn("flex items-start gap-2", now ? "font-semibold" : "text-muted-foreground")}>
+              {index + 1 < current ? <Check className="mt-0.5 size-3.5 shrink-0 text-success" /> : now ? <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin" /> : <Circle className="mt-0.5 size-3.5 shrink-0" />}
+              <span>{step}</span>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
+  if (message.role === "action") {
+    return (
+      <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+        <MousePointer2 className="mt-0.5 size-3 shrink-0" />
+        <span className="min-w-0 wrap-anywhere">{message.text}</span>
+      </p>
+    );
+  }
+  if (message.role === "user") return <p className="max-w-4/5 self-end rounded-lg bg-primary px-3 py-2 wrap-anywhere whitespace-pre-wrap text-primary-foreground">{message.text}</p>;
+  return (
+    <div className="cw-answer max-w-[90%] self-start rounded-lg bg-muted px-3 py-2 wrap-anywhere">
+      <RichText text={message.text} />
+      {message.sources && (
+        <details className="mt-2 border-t pt-1.5 text-xs text-muted-foreground">
+          <summary className="cursor-pointer font-semibold text-primary">{t("assistant.sources", { sources: message.sources.length })}</summary>
+          <ol className="mt-1.5 list-decimal pl-5">
+            {message.sources.map((source) => (
+              <li key={source.n} value={source.n} title={source.text}>
+                {source.headingPath}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </div>
   );
 }

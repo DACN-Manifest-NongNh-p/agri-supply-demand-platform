@@ -32,21 +32,22 @@ import { TermSheetForm } from "./TermSheetForm";
 import { TermSheetReadView } from "./TermSheetReadView";
 import { TransactionHeader } from "./TransactionHeader";
 import "./contract.css";
+import { t } from "@/i18n";
 
 type DialogState = { title: string; text: string; label: string; danger?: boolean; run: (note: string) => string | null };
 
 const EDIT_TABS: { id: TermStep; label: string }[] = [
-  { id: "logistics", label: "1. Logistics" },
-  { id: "quality", label: "2. Quality" },
-  { id: "payment", label: "3. Payment" },
-  { id: "summary", label: "4. Summary" },
+  { id: "logistics", label: t("termSheet.part1Logistics") },
+  { id: "quality", label: t("termSheet.part2Quality") },
+  { id: "payment", label: t("termSheet.part3Payment") },
+  { id: "summary", label: t("termSheet.part4Summary") },
 ];
 
 const VIEW_TABS: { id: "summary" | "logistics" | "quality" | "payment"; label: string }[] = [
-  { id: "summary", label: "Summary" },
-  { id: "logistics", label: "Logistics" },
-  { id: "quality", label: "Quality" },
-  { id: "payment", label: "Payment" },
+  { id: "summary", label: t("termSheet.summary") },
+  { id: "logistics", label: t("common.logistics") },
+  { id: "quality", label: t("common.quality") },
+  { id: "payment", label: t("common.payment") },
 ];
 
 function stepForError(key: string): TermStep {
@@ -119,9 +120,9 @@ export function TermSheetPage({ side }: { side: Side }) {
     return (
       <main className="ph-main bf-page">
         <Link to={txBase} className="ph-back">
-          <ArrowLeft size={16} /> Transaction {code}
+          <ArrowLeft size={16} /> {t("common.transactionCode", { code })}
         </Link>
-        <p className="ph-empty">Term sheet for transaction {code} was not found.</p>
+        <p className="ph-empty">{t("termSheet.termSheetTransactionNotFound", { code })}</p>
       </main>
     );
   }
@@ -165,7 +166,7 @@ function TermSheetWorkspace({
     } else {
       setProblem(null);
       setErrors({});
-      setSavedMsg("Draft saved");
+      setSavedMsg(t("termSheet.draftSaved"));
     }
   };
 
@@ -176,7 +177,7 @@ function TermSheetWorkspace({
       setSavedMsg("");
       const firstKey = Object.keys(result)[0];
       if (firstKey && firstKey !== "form") setStep(stepForError(firstKey));
-      setProblem(result.form ?? "Please complete the highlighted required fields.");
+      setProblem(result.form ?? t("termSheet.pleaseCompleteHighlightedRequiredFields"));
     } else {
       setErrors({});
       setProblem(null);
@@ -197,7 +198,7 @@ function TermSheetWorkspace({
             <Pill tone={TERM_SHEET_STATUS_TONE[ts.status]}>{TERM_SHEET_STATUS_LABEL[ts.status]}</Pill>
             {ts.versions.length > 0 && (
               <button type="button" className="ph-btn" onClick={() => setShowHistory(true)}>
-                <History size={14} aria-hidden="true" /> History ({ts.versions.length})
+                <History size={14} aria-hidden="true" /> {t("termSheet.historyVersions", { versions: ts.versions.length })}
               </button>
             )}
             <button
@@ -205,22 +206,22 @@ function TermSheetWorkspace({
               className="ph-btn"
               onClick={() =>
                 setDialog({
-                  title: "Report an issue",
-                  text: "Describe the issue (e.g. snapshot discrepancy or disagreement on terms). A Farmora Coordinator will assist both sides.",
-                  label: "Send report",
+                  title: t("common.reportAnIssue"),
+                  text: t("termSheet.describeIssueEGSnapshotDiscrepancy"),
+                  label: t("common.sendReport"),
                   run: (detail) => raiseContractIssue(code, side, detail),
                 })
               }
             >
-              <Flag size={14} aria-hidden="true" /> Report
+              <Flag size={14} aria-hidden="true" /> {t("common.report")}
             </button>
             {canEdit && (
               <>
                 <button type="button" className="ph-btn" onClick={handleSaveDraft}>
-                  <Save size={14} aria-hidden="true" /> {savedMsg || "Save draft"}
+                  <Save size={14} aria-hidden="true" /> {savedMsg || t("common.saveDraft")}
                 </button>
                 <button type="button" className="ph-btn ph-btn--primary" onClick={handleSubmit}>
-                  <Send size={14} aria-hidden="true" /> {ts.status === "REVISION_REQUESTED" ? `Submit v${ts.versionNumber + 1}` : "Submit"}
+                  <Send size={14} aria-hidden="true" /> {ts.status === "REVISION_REQUESTED" ? t("termSheet.submitV", { versionNumber: ts.versionNumber + 1 }) : t("common.submit")}
                 </button>
               </>
             )}
@@ -231,14 +232,14 @@ function TermSheetWorkspace({
                   className="ph-btn"
                   onClick={() =>
                     setDialog({
-                      title: `Request revision (v${latestVersion.versionNumber})`,
-                      text: "State clearly what needs to change. The supplier will revise and resubmit.",
-                      label: "Send request",
+                      title: t("termSheet.requestRevisionV", { versionNumber: latestVersion.versionNumber }),
+                      text: t("termSheet.stateClearlyNeedsChangeSupplierRevise"),
+                      label: t("common.sendRequest"),
                       run: (comment) => reviewTermSheet(code, latestVersion.versionId, "REVISION_REQUESTED", comment),
                     })
                   }
                 >
-                  <RotateCcw size={14} aria-hidden="true" /> Request revision
+                  <RotateCcw size={14} aria-hidden="true" /> {t("termSheet.requestRevision")}
                 </button>
                 <button
                   type="button"
@@ -249,7 +250,7 @@ function TermSheetWorkspace({
                     else navigate(`/${area}/contracts/${code}`);
                   }}
                 >
-                  <CheckCircle2 size={14} aria-hidden="true" /> Confirm
+                  <CheckCircle2 size={14} aria-hidden="true" /> {t("common.confirm")}
                 </button>
               </>
             )}
@@ -264,20 +265,20 @@ function TermSheetWorkspace({
           <div className={`ct-sla ${sla.overdue ? "ct-sla--overdue" : ""}`} role="status">
             <Clock size={14} aria-hidden="true" />
             <span>
-              <strong>{sla.overdue ? "Overdue" : "Due"}:</strong> {formatDateTime(sla.dueAt)}
+              <strong>{sla.overdue ? t("common.overdue") : t("common.due")}:</strong> {formatDateTime(sla.dueAt)}
             </span>
           </div>
         )}
 
         {ts.status === "REVISION_REQUESTED" && ts.latestReviewComment && (
           <p className="bf-callout bf-callout--warn">
-            <strong>Buyer note:</strong> “{ts.latestReviewComment}”
+            <strong>{t("termSheet.buyerNote")}</strong> “{ts.latestReviewComment}”
           </p>
         )}
 
         {ts.revisionCount >= REVISION_WARNING_THRESHOLD && ts.status !== "CONFIRMED" && ts.status !== "CANCELLED" && (
           <p className="bf-callout bf-callout--warn">
-            {ts.revisionCount} revision rounds so far. Use <strong>Report</strong> above if you need Coordinator assistance.
+            {t("termSheet.revisionRoundsFarUse", { revisionCount: ts.revisionCount })} <strong>{t("common.report")}</strong> {t("termSheet.aboveNeedCoordinatorAssistance")}
           </p>
         )}
 
@@ -288,7 +289,7 @@ function TermSheetWorkspace({
         )}
 
         <section className="ph-card bf-section">
-          <div className="ct-tabs" role="tablist" aria-label="Term sheet sections">
+          <div className="ct-tabs" role="tablist" aria-label={t("termSheet.termSheetSections")}>
             {(canEdit ? EDIT_TABS : VIEW_TABS).map((tab) => {
               const active = step === tab.id;
               const hasErr = canEdit && errorSteps.has(tab.id);
@@ -331,24 +332,24 @@ function TermSheetWorkspace({
       </div>
 
       {/* Version & Review History Popup */}
-      <ModalPopup open={showHistory} title={`Version history (${ts.versions.length})`} onClose={() => setShowHistory(false)}>
+      <ModalPopup open={showHistory} title={t("termSheet.versionHistory", { versions: ts.versions.length })} onClose={() => setShowHistory(false)}>
         <ul className="ct-history-list">
           {[...ts.versions].reverse().map((v) => {
             const review = ts.reviews.find((r) => r.versionId === v.versionId);
             return (
               <li key={v.versionId}>
                 <div className="ct-history-list__head">
-                  <strong>Version {v.versionNumber}</strong>
+                  <strong>{t("termSheet.versionVersionNumber", { versionNumber: v.versionNumber })}</strong>
                   <Pill tone={VERSION_STATUS_TONE[v.status]}>{VERSION_STATUS_LABEL[v.status]}</Pill>
                 </div>
-                <time>{formatDateTime(v.createdAt)} · Supplier</time>
+                <time>{t("termSheet.createdAtSupplier", { createdAt: formatDateTime(v.createdAt) })}</time>
                 <p className="ph-muted">{v.changeReason}</p>
                 {review && (
                   <div className="lc-inset">
                     <div className="ct-history-list__head">
-                      <strong>Buyer</strong>
+                      <strong>{t("common.buyer")}</strong>
                       <Pill tone={review.result === "CONFIRMED" ? "good" : "bad"}>
-                        {review.result === "CONFIRMED" ? "Confirmed" : "Revision requested"}
+                        {review.result === "CONFIRMED" ? t("common.confirmed") : t("common.revisionRequested")}
                       </Pill>
                     </div>
                     <time>{formatDateTime(review.reviewedAt)}</time>
@@ -365,7 +366,7 @@ function TermSheetWorkspace({
         open={!!dialog}
         title={dialog?.title ?? ""}
         text={dialog?.text ?? ""}
-        confirmLabel={dialog?.label ?? "Confirm"}
+        confirmLabel={dialog?.label ?? t("common.confirm")}
         danger={dialog?.danger}
         onClose={() => setDialog(null)}
         onConfirm={(reason) => {

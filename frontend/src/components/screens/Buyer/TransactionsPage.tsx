@@ -18,8 +18,9 @@ import { Facts, PageHead, Pill, Tabs } from "./ui/parts";
 import { kg, perKg, vnd } from "./ui/format";
 import { TRANSACTION_TONE } from "./ui/tones";
 import { MiniSteps } from "./ui/MiniSteps";
+import { dataLabel, t } from "@/i18n";
 
-const FLOW = ["Confirmed", "Term sheet", "Contract", "Active", "Completed"];
+const FLOW = [t("common.confirmed"), t("common.termSheet"), t("common.contract"), t("common.active"), t("common.completed")];
 const FLOW_STEP: Record<TransactionStatus, number> = { CONFIRMED: 0, PENDING_TERM_SHEET: 1, PENDING_CONTRACT: 2, ACTIVE: 3, COMPLETED: 5, CANCELLED: 0 };
 
 const open = (tx: Transaction) =>
@@ -46,36 +47,36 @@ export function TransactionsPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Handshake}
-        title="Confirmed trades"
-        summary={`${inProgress.length} in progress · ${vnd(inProgress.reduce((sum, item) => sum + item.total, 0))}`}
+        title={t("common.confirmedTrades")}
+        summary={t("buyer.transactions.inProgress", { inProgress: inProgress.length, total: vnd(inProgress.reduce((sum, item) => sum + item.total, 0)) })}
         demo={<TransactionDemo />}
-        help="Every result you and the supplier both confirmed becomes a transaction, whatever the channel. The supplier completes the term sheet, you review it, both confirm the contract, agree the transport, record the delivery and acceptance, then confirm the settlement and declare payments. Money is paid outside Farmora."
+        help={t("buyer.transactions.everyResultSupplierBothConfirmedBecomes")}
       />
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="Mechanism"
+          label={t("common.mechanism")}
           value={filter}
           onChange={(id) => setParams(id === "all" ? {} : { via: id }, { replace: true })}
           tabs={[
-            { id: "all", label: "All", count: data.transactions.length },
+            { id: "all", label: t("common.all"), count: data.transactions.length },
             { id: "ORDER_MATCHING", label: MECHANISM_LABEL.ORDER_MATCHING, count: count("ORDER_MATCHING") },
             { id: "BUYER_LED_PROCUREMENT", label: MECHANISM_LABEL.BUYER_LED_PROCUREMENT, count: count("BUYER_LED_PROCUREMENT") },
             { id: "SUPPLIER_LED_AUCTION", label: MECHANISM_LABEL.SUPPLIER_LED_AUCTION, count: count("SUPPLIER_LED_AUCTION") },
           ]}
         />
         {rows.length === 0 ? (
-          <p className="ph-empty">No transactions yet. They appear when a match result, an award or an auction result is confirmed by both sides.</p>
+          <p className="ph-empty">{t("buyer.transactions.noTransactionsYetAppearWhenMatch")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Trade</th>
-                  <th>Supplier</th>
-                  <th className="at-num">Value</th>
-                  <th>Progress</th>
-                  <th aria-label="Action" />
+                  <th>{t("common.trade")}</th>
+                  <th>{t("common.supplier")}</th>
+                  <th className="at-num">{t("common.value")}</th>
+                  <th>{t("common.progress")}</th>
+                  <th aria-label={t("common.action")} />
                 </tr>
               </thead>
               <tbody>
@@ -87,10 +88,10 @@ export function TransactionsPage() {
                       <td>
                         <Link to={`/buyer/transactions/${item.code}`} className="at-product">
                           <strong>
-                            {kg(item.quantity)} {item.crop.toLowerCase()}
+                            {kg(item.quantity)} {dataLabel(item.crop).toLowerCase()}
                           </strong>
                           <span>
-                            {item.variety} · {perKg(item.price)} · {MECHANISM_LABEL[item.mechanism]}
+                            {dataLabel(item.variety)} · {perKg(item.price)} · {MECHANISM_LABEL[item.mechanism]}
                           </span>
                         </Link>
                       </td>
@@ -103,7 +104,7 @@ export function TransactionsPage() {
                       </td>
                       <td className="at-action">
                         <Link to={`/buyer/transactions/${item.code}`} className={next?.who === "BUYER" ? "ph-btn ph-btn--primary" : "ph-btn"} title={next?.text}>
-                          {next?.who === "BUYER" ? "Your turn" : "View"}
+                          {next?.who === "BUYER" ? t("common.yourTurn") : t("common.view")}
                         </Link>
                       </td>
                     </tr>
@@ -131,13 +132,13 @@ export function TransactionDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/buyer/transactions" className="ph-back">
-          <ArrowLeft size={16} /> Transactions
+          <ArrowLeft size={16} /> {t("common.transactions")}
         </Link>
-        <p className="ph-empty">Transaction {code} was not found.</p>
+        <p className="ph-empty">{t("common.transaction")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
-  const sourceLabel = item.mechanism === "BUYER_LED_PROCUREMENT" ? "Award allocation" : item.mechanism === "SUPPLIER_LED_AUCTION" ? "Auction allocation" : "Match result";
+  const sourceLabel = item.mechanism === "BUYER_LED_PROCUREMENT" ? t("buyer.transactions.awardAllocation") : item.mechanism === "SUPPLIER_LED_AUCTION" ? t("buyer.transactions.auctionAllocation") : t("common.matchResult");
 
   return (
     <main className="ph-main bf-page">
@@ -148,21 +149,21 @@ export function TransactionDetailPage() {
           active="overview"
           summary={
             <>
-              From <PartyLink name={item.supplier} role="supplier" /> via {MECHANISM_LABEL[item.mechanism].toLowerCase()} · {vnd(item.total)}
+              {t("common.from")} <PartyLink name={item.supplier} role="supplier" /> {t("buyer.transactions.viaMechanismTotal", { mechanism: MECHANISM_LABEL[item.mechanism].toLowerCase(), total: vnd(item.total) })}
             </>
           }
         />
       ) : (
         <>
           <Link to="/buyer/transactions" className="ph-back">
-            <ArrowLeft size={16} /> Transactions
+            <ArrowLeft size={16} /> {t("common.transactions")}
           </Link>
           <PageHead
-            eyebrow={`Transaction ${item.code}`}
-            title={`${kg(item.quantity)} ${item.crop.toLowerCase()} · ${item.variety}`}
+            eyebrow={t("common.transactionCode", { code: item.code })}
+            title={`${kg(item.quantity)} ${dataLabel(item.crop).toLowerCase()} · ${dataLabel(item.variety)}`}
             summary={
               <>
-                From <PartyLink name={item.supplier} role="supplier" /> via {MECHANISM_LABEL[item.mechanism].toLowerCase()}
+                {t("common.from")} <PartyLink name={item.supplier} role="supplier" /> {t("buyer.transactions.viaMechanism", { mechanism: MECHANISM_LABEL[item.mechanism].toLowerCase() })}
               </>
             }
             actions={<Pill tone={TRANSACTION_TONE[status(item)]}>{TRANSACTION_LABEL[status(item)]}</Pill>}
@@ -175,27 +176,27 @@ export function TransactionDetailPage() {
         </div>
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky">
-            <h2>Where it came from</h2>
+            <h2>{t("common.whereItCameFrom")}</h2>
             <Facts
               items={[
-                ["Mechanism", MECHANISM_LABEL[item.mechanism]],
+                [t("common.mechanism"), MECHANISM_LABEL[item.mechanism]],
                 [sourceLabel, item.sourceRef],
-                ["From", <Link key="src" to={mechanismPath(item.mechanism, item.sourceParent)}>{item.sourceParent}</Link>],
-                ["You confirmed", formatDateTime(item.buyerConfirmedAt)],
-                ["Supplier confirmed", formatDateTime(item.supplierConfirmedAt)],
-                ["Created", formatDateTime(item.createdAt)],
+                [t("common.from"), <Link key="src" to={mechanismPath(item.mechanism, item.sourceParent)}>{item.sourceParent}</Link>],
+                [t("buyer.transactions.youConfirmed"), formatDateTime(item.buyerConfirmedAt)],
+                [t("common.supplierConfirmed"), formatDateTime(item.supplierConfirmedAt)],
+                [t("common.created"), formatDateTime(item.createdAt)],
               ]}
             />
-            <h2>Confirmed terms</h2>
+            <h2>{t("buyer.transactions.confirmedTerms")}</h2>
             <Facts
               items={[
-                ["Quantity", kg(item.quantity)],
-                ["Price", perKg(item.price)],
-                ["Total value", vnd(item.total)],
-                ["Quality", item.qualityTerms],
-                ["Delivery", item.deliveryTerms],
-                ["Other terms", item.additionalTerms],
-                ["Supply lot", <Link key="lot" to={`/buyer/market/${item.lotCode}`}>{item.lotCode}</Link>],
+                [t("common.quantity"), kg(item.quantity)],
+                [t("common.price"), perKg(item.price)],
+                [t("common.totalValue"), vnd(item.total)],
+                [t("common.quality"), item.qualityTerms],
+                [t("common.delivery"), item.deliveryTerms],
+                [t("common.otherTerms"), item.additionalTerms],
+                [t("common.supplyLot"), <Link key="lot" to={`/buyer/market/${item.lotCode}`}>{item.lotCode}</Link>],
               ]}
             />
           </section>

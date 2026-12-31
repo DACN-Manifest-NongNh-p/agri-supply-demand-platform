@@ -1,9 +1,10 @@
+import { LOCALE, t } from "@/i18n";
 // Shared number and date formatting used by every area.
-const kgFormat = new Intl.NumberFormat("en-US");
-const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const kgFormat = new Intl.NumberFormat(LOCALE);
+const dayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short" });
 
 export function formatKg(kg: number) {
-  return `${kgFormat.format(kg)} kg`;
+  return t("time.kg", { kg: kgFormat.format(kg) });
 }
 
 export function dateFromToday(offset: number) {
@@ -14,15 +15,15 @@ export function dateFromToday(offset: number) {
 }
 
 export function formatDay(offset: number) {
-  if (offset === 0) return "Today";
-  if (offset === 1) return "Tomorrow";
-  if (offset === -1) return "Yesterday";
+  if (offset === 0) return t("common.today");
+  if (offset === 1) return t("common.tomorrow");
+  if (offset === -1) return t("common.yesterday");
   return dayFormat.format(dateFromToday(offset));
 }
 
-const fullDateFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
-const shortDateFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
-const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
+const fullDateFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+const shortDateFormat = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric" });
+const monthFormat = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
 
 /** A day offset as a full date: "Sat, 07/11/2026"; without the weekday: "07/11/2026". */
 export function formatDate(offset: number, options: { weekday?: boolean } = {}) {
@@ -63,14 +64,12 @@ export function formatDayInText(offset: number) {
 
 export function greeting() {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return t("time.goodMorning");
+  if (hour < 18) return t("time.goodAfternoon");
+  return t("time.goodEvening");
 }
 
-const VND = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
-
-/** 13000000 → "13.000.000 ₫". */
+/** 13000000 → "13.000.000 ₫" in Vietnamese, "13,000,000 ₫" in English. */
 export function formatVnd(amount: number) {
-  return VND.format(Math.round(amount));
+  return `${Math.round(amount).toLocaleString(LOCALE)}\u00a0₫`;
 }

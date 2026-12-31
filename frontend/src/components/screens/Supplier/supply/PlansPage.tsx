@@ -13,24 +13,25 @@ import { cropName, day, METHOD_LABEL, options, PLAN_STATUS_LABEL, qty, SEASON_LA
 import type { Plan, PlanStatus } from "@/lib/supply/types";
 import { matchesQuery } from "@/lib/text";
 import { useResource } from "@/lib/verification/api";
+import { dataLabel, t } from "@/i18n";
 
 const PAGE_SIZE = 20;
 const FILTER_KEYS = ["area", "season", "year", "method", "harvestFrom", "harvestTo"] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 const TABS: { id: string; label: string; status?: PlanStatus }[] = [
-  { id: "active", label: "Active", status: "ACTIVE" },
-  { id: "closed", label: "Closed", status: "CLOSED" },
-  { id: "cancelled", label: "Cancelled", status: "CANCELLED" },
-  { id: "all", label: "All" },
+  { id: "active", label: t("common.active"), status: "ACTIVE" },
+  { id: "closed", label: t("common.closed"), status: "CLOSED" },
+  { id: "cancelled", label: t("common.cancelled"), status: "CANCELLED" },
+  { id: "all", label: t("common.all") },
 ];
 
 const SORT_OPTIONS = [
-  { value: "-updated", label: "Recently updated" },
-  { value: "updated", label: "Oldest first" },
-  { value: "harvest", label: "Harvest soonest" },
-  { value: "code", label: "Plan code A–Z" },
-  { value: "-expected", label: "Largest expected yield" },
+  { value: "-updated", label: t("supplier.plans.recentlyUpdated") },
+  { value: "updated", label: t("supplier.plans.oldestFirst") },
+  { value: "harvest", label: t("supplier.plans.harvestSoonest") },
+  { value: "code", label: t("supplier.plans.planCodeAZ") },
+  { value: "-expected", label: t("supplier.plans.largestExpectedYield") },
 ];
 
 const STATUS_CLASS: Record<PlanStatus, string> = { ACTIVE: "is-success", CLOSED: "is-neutral", CANCELLED: "is-neutral" };
@@ -90,12 +91,12 @@ export default function PlansPage() {
   const countOf = (status?: PlanStatus) => matching.filter((plan) => !status || plan.status === status).length;
 
   const fields: FilterField[] = [
-    { key: "area", label: "Production area", group: "Place", type: "select", options: areas.map((area) => ({ value: area.id, label: `${area.areaName} (${area.areaCode})` })) },
-    { key: "season", label: "Season", group: "Season", type: "select", options: options(SEASON_LABEL) },
-    { key: "year", label: "Production year", group: "Season", type: "select", options: years.map((year) => ({ value: String(year), label: String(year) })) },
-    { key: "method", label: "Farming method", group: "Farming", type: "select", options: options(METHOD_LABEL) },
-    { key: "harvestFrom", label: "Harvest starts from", group: "Harvest", type: "date" },
-    { key: "harvestTo", label: "Harvest starts until", group: "Harvest", type: "date" },
+    { key: "area", label: t("common.productionArea"), group: t("common.place"), type: "select", options: areas.map((area) => ({ value: area.id, label: `${area.areaName} (${area.areaCode})` })) },
+    { key: "season", label: t("common.season"), group: t("common.season"), type: "select", options: options(SEASON_LABEL) },
+    { key: "year", label: t("supplier.common.productionYear"), group: t("common.season"), type: "select", options: years.map((year) => ({ value: String(year), label: String(year) })) },
+    { key: "method", label: t("common.farmingMethod"), group: t("supplier.plans.farming"), type: "select", options: options(METHOD_LABEL) },
+    { key: "harvestFrom", label: t("supplier.plans.harvestStartsFrom"), group: t("common.harvest"), type: "date" },
+    { key: "harvestTo", label: t("supplier.plans.harvestStartsUntil"), group: t("common.harvest"), type: "date" },
   ];
   const chipValue = (key: FilterKey, value: string) => {
     if (key === "area") return areas.find((area) => area.id === value)?.areaName ?? value;
@@ -127,16 +128,16 @@ export default function PlansPage() {
             <span className="ph-title-icon" aria-hidden="true">
               <Sprout size={22} />
             </span>
-            Production plans
+            {t("supplier.common.productionPlans")}
           </h1>
         </div>
         <Link to="/supplier/plans/new" className="ls-btn ls-btn--primary">
-          <Plus size={16} /> New plan
+          <Plus size={16} /> {t("supplier.plans.newPlan")}
         </Link>
       </header>
 
       <section className="ls-card">
-        <div className="ls-tabs" role="tablist" aria-label="Plan status">
+        <div className="ls-tabs" role="tablist" aria-label={t("supplier.plans.planStatus")}>
           {TABS.map((item) => (
             <button key={item.id} type="button" role="tab" className="ls-tab" aria-selected={item.id === tab.id} onClick={() => list.setTab(item.id)}>
               {item.label}
@@ -148,7 +149,7 @@ export default function PlansPage() {
         <ListToolbar
           q={list.q}
           onQ={list.setQ}
-          placeholder="Search plan code, crop, variety, area"
+          placeholder={t("supplier.plans.searchPlanCodeCropVarietyArea")}
           sort={list.sort}
           sortOptions={SORT_OPTIONS}
           onSort={list.setSort}
@@ -168,7 +169,7 @@ export default function PlansPage() {
           <div className="ls-error" role="alert">
             <span>{plans.error.message}</span>
             <button type="button" className="ls-btn" onClick={() => void plans.reload()}>
-              Retry
+              {t("supplier.plans.retry")}
             </button>
           </div>
         ) : all.length === 0 ? (
@@ -176,9 +177,9 @@ export default function PlansPage() {
             <span className="ls-empty-icon">
               <Sprout size={26} aria-hidden="true" />
             </span>
-            <strong>No production plans yet</strong>
+            <strong>{t("supplier.plans.noProductionPlansYet")}</strong>
             <Link to="/supplier/plans/new" className="ls-btn ls-btn--primary">
-              <Plus size={16} /> New plan
+              <Plus size={16} /> {t("supplier.plans.newPlan")}
             </Link>
           </div>
         ) : rows.length === 0 ? (
@@ -186,7 +187,7 @@ export default function PlansPage() {
             <span className="ls-empty-icon">
               <SearchX size={24} aria-hidden="true" />
             </span>
-            <strong>No results</strong>
+            <strong>{t("supplier.plans.noResults")}</strong>
             {(list.q || list.activeFilters > 0) && (
               <button
                 type="button"
@@ -196,7 +197,7 @@ export default function PlansPage() {
                   list.setQ("");
                 }}
               >
-                Clear filters
+                {t("common.clearFilters")}
               </button>
             )}
           </div>
@@ -206,16 +207,16 @@ export default function PlansPage() {
               <table className="ls-table">
                 <thead>
                   <tr>
-                    {sortHeader("code", "Plan")}
-                    <th>Variety</th>
-                    {sortHeader("area", "Production area")}
-                    <th>Season</th>
-                    <th>Year</th>
-                    {sortHeader("harvest", "Harvest starts")}
-                    {sortHeader("expected", "Expected", true)}
-                    <th className="ls-num">In lots</th>
-                    <th>Status</th>
-                    <th aria-label="Actions" />
+                    {sortHeader("code", t("supplier.common.plan"))}
+                    <th>{t("common.variety")}</th>
+                    {sortHeader("area", t("common.productionArea"))}
+                    <th>{t("common.season")}</th>
+                    <th>{t("supplier.common.year")}</th>
+                    {sortHeader("harvest", t("supplier.plans.harvestStarts"))}
+                    {sortHeader("expected", t("supplier.plans.expected"), true)}
+                    <th className="ls-num">{t("supplier.common.inLots")}</th>
+                    <th>{t("common.status")}</th>
+                    <th aria-label={t("supplier.plans.actions")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -227,7 +228,7 @@ export default function PlansPage() {
                           <span className="ls-sub">{cropName(plan.productName, plan.productNameVi)}</span>
                         </Link>
                       </td>
-                      <td>{plan.varietyName}</td>
+                      <td>{dataLabel(plan.varietyName)}</td>
                       <td>
                         <span className="ls-row-link">
                           <span>{plan.area.areaName}</span>
@@ -252,8 +253,8 @@ export default function PlansPage() {
                           <Link
                             to={`/supplier/lots/new?plan=${plan.id}`}
                             className="ls-icon-btn"
-                            aria-label={`Create a lot from ${plan.planCode}`}
-                            title="Create lot"
+                            aria-label={t("supplier.plans.createALotFrom", { planCode: plan.planCode })}
+                            title={t("supplier.common.createLot")}
                             onClick={(event) => event.stopPropagation()}
                           >
                             <PackagePlus size={17} />
@@ -278,15 +279,15 @@ export default function PlansPage() {
                       <span className={`ls-status ${STATUS_CLASS[plan.status]}`}>{PLAN_STATUS_LABEL[plan.status]}</span>
                     </div>
                     <dl>
-                      <dt>Variety</dt>
-                      <dd>{plan.varietyName}</dd>
-                      <dt>Area</dt>
+                      <dt>{t("common.variety")}</dt>
+                      <dd>{dataLabel(plan.varietyName)}</dd>
+                      <dt>{t("common.area")}</dt>
                       <dd>{plan.area.areaName}</dd>
-                      <dt>Harvest starts</dt>
+                      <dt>{t("supplier.plans.harvestStarts")}</dt>
                       <dd>{day(plan.harvestStart)}</dd>
-                      <dt>Expected</dt>
+                      <dt>{t("supplier.plans.expected")}</dt>
                       <dd>{qty(plan.expectedQuantity, plan.quantityUnit)}</dd>
-                      <dt>In lots</dt>
+                      <dt>{t("supplier.common.inLots")}</dt>
                       <dd>{qty(plan.declaredQuantity, plan.quantityUnit)}</dd>
                     </dl>
                   </Link>

@@ -10,6 +10,7 @@ import { kg, TERM_SHEET_STATUS_LABEL, TERM_SHEET_STATUS_TONE, vnd } from "@/lib/
 import type { TermSheetStatus } from "@/lib/contract/types";
 import { ensureFulfilment, presetFor, useFulfilmentState, type Side } from "@/lib/fulfilmentStore";
 import "./contract.css";
+import { dataLabel, t as tr } from "@/i18n";
 
 type Filter = "all" | "action" | TermSheetStatus;
 
@@ -86,37 +87,37 @@ export function TermSheetsListPage({ side }: { side: Side }) {
     <main className="ph-main bf-page">
       <PageHead
         icon={FileSignature}
-        title="Term sheets"
-        summary={`${actionCount} waiting for you · ${all.length} total`}
+        title={tr("common.termSheets")}
+        summary={tr("termSheet.waitingForYouTotal", { actionCount, all: all.length })}
       />
 
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="Term sheet status"
+          label={tr("termSheet.termSheetStatus")}
           value={filter}
           onChange={(id) => setFilter(id as Filter)}
           tabs={[
-            { id: "all", label: "All", count: all.length },
-            { id: "action", label: "Needs your action", count: actionCount, alert: actionCount > 0 },
-            { id: "PENDING_BUYER_REVIEW", label: "In review", count: all.filter((r) => r.termSheet.status === "PENDING_BUYER_REVIEW").length },
-            { id: "CONFIRMED", label: "Confirmed", count: all.filter((r) => r.termSheet.status === "CONFIRMED").length },
+            { id: "all", label: tr("common.all"), count: all.length },
+            { id: "action", label: tr("common.needsYourAction"), count: actionCount, alert: actionCount > 0 },
+            { id: "PENDING_BUYER_REVIEW", label: tr("common.inReview"), count: all.filter((r) => r.termSheet.status === "PENDING_BUYER_REVIEW").length },
+            { id: "CONFIRMED", label: tr("common.confirmed"), count: all.filter((r) => r.termSheet.status === "CONFIRMED").length },
           ]}
         />
 
         {rows.length === 0 ? (
-          <p className="ph-empty">No term sheets match this filter.</p>
+          <p className="ph-empty">{tr("termSheet.noTermSheetsMatchFilter")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Term sheet</th>
-                  <th>{side === "BUYER" ? "Supplier" : "Buyer"}</th>
-                  <th className="at-num">Value</th>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th aria-label="Action" />
+                  <th>{tr("common.termSheet")}</th>
+                  <th>{side === "BUYER" ? tr("common.supplier") : tr("common.buyer")}</th>
+                  <th className="at-num">{tr("common.value")}</th>
+                  <th>{tr("common.version")}</th>
+                  <th>{tr("common.status")}</th>
+                  <th aria-label={tr("common.action")} />
                 </tr>
               </thead>
               <tbody>
@@ -129,14 +130,14 @@ export function TermSheetsListPage({ side }: { side: Side }) {
                       <td>
                         <Link to={`/${area}/term-sheets/${r.tx.code}`} className="at-product">
                           <strong>
-                            {ts.termSheetCode} · {kg(r.tx.quantity)} {r.tx.crop.toLowerCase()}
+                            {ts.termSheetCode} · {kg(r.tx.quantity)} {dataLabel(r.tx.crop).toLowerCase()}
                           </strong>
                           <span>
-                            {r.tx.code} · {r.tx.variety}
+                            {r.tx.code} · {dataLabel(r.tx.variety)}
                             {sla?.stage === "TERM_SHEET" && sla.overdue && (
                               <>
                                 {" "}
-                                · <Clock size={11} style={{ display: "inline", verticalAlign: "-1px" }} /> Overdue
+                                · <Clock size={11} style={{ display: "inline", verticalAlign: "-1px" }} /> {tr("common.overdue")}
                               </>
                             )}
                           </span>
@@ -146,13 +147,13 @@ export function TermSheetsListPage({ side }: { side: Side }) {
                       <td className="at-num">
                         <strong>{vnd(r.tx.quantity * r.tx.price)}</strong>
                       </td>
-                      <td className="at-plain">{ts.versionNumber > 0 ? `v${ts.versionNumber}` : "Draft"}</td>
+                      <td className="at-plain">{ts.versionNumber > 0 ? tr("common.vVersionNumber", { versionNumber: ts.versionNumber }) : tr("common.draft")}</td>
                       <td>
                         <Pill tone={TERM_SHEET_STATUS_TONE[ts.status]}>{TERM_SHEET_STATUS_LABEL[ts.status]}</Pill>
                       </td>
                       <td className="at-action">
                         <Link to={`/${area}/term-sheets/${r.tx.code}`} className={mine ? "ph-btn ph-btn--primary" : "ph-btn"}>
-                          {mine ? (side === "SUPPLIER" ? "Complete" : "Review") : "View"}
+                          {mine ? (side === "SUPPLIER" ? tr("termSheet.complete") : tr("common.review")) : tr("common.view")}
                         </Link>
                       </td>
                     </tr>

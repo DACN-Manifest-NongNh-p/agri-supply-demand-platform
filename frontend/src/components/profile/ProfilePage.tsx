@@ -13,6 +13,7 @@ import { getKeycloakIdentity, getKeycloakUsername, isKeycloakAuthenticated, open
 import { Avatar } from "./Avatar";
 import { PROFILE_FIELD_LABEL, saveProfile, squarePhoto, useProfile, type Profile, type ProfileArea, type ProfileField } from "./profileStore";
 import "./profile.css";
+import { t } from "@/i18n";
 
 type Props = {
   area: Exclude<ProfileArea, "coordinator">;
@@ -35,8 +36,8 @@ const PHONE = /^(0|\+84)[0-9 ]{9,13}$/;
 
 function problems(profile: Profile) {
   const list: string[] = [];
-  if (profile.email.trim() && !EMAIL.test(profile.email.trim())) list.push("Enter a valid contact email.");
-  if (profile.phone.trim() && !PHONE.test(profile.phone.trim())) list.push("Enter a Vietnamese phone number (0 or +84 followed by 9-10 digits).");
+  if (profile.email.trim() && !EMAIL.test(profile.email.trim())) list.push(t("profile.enterValidContactEmail"));
+  if (profile.phone.trim() && !PHONE.test(profile.phone.trim())) list.push(t("profile.enterVietnamesePhoneNumber084"));
   return list;
 }
 
@@ -44,11 +45,11 @@ function problems(profile: Profile) {
 export function Policy({ review }: { review: boolean }) {
   return review ? (
     <span className="pf-policy pf-policy--review">
-      <ShieldCheck size={12} /> Coordinator review
+      <ShieldCheck size={12} /> {t("common.coordinatorReview")}
     </span>
   ) : (
     <span className="pf-policy">
-      <Pencil size={12} /> Edit anytime
+      <Pencil size={12} /> {t("profile.editAnytime")}
     </span>
   );
 }
@@ -65,7 +66,7 @@ function Tags({ items, placeholder, onChange }: { items: string[]; placeholder: 
       {items.map((item) => (
         <span key={item} className="pf-tag">
           {item}
-          <button type="button" aria-label={`Remove ${item}`} onClick={() => onChange(items.filter((other) => other !== item))}>
+          <button type="button" aria-label={t("common.removeItem", { item })} onClick={() => onChange(items.filter((other) => other !== item))}>
             <X size={12} />
           </button>
         </span>
@@ -97,12 +98,12 @@ function Shown({ field, profile, onChange }: { field: ProfileField; profile: Pro
       type="button"
       className={on ? "pf-vis is-public" : "pf-vis"}
       // Said with the field it belongs to: there are a dozen of these on the page.
-      aria-label={`${PROFILE_FIELD_LABEL[field]}: ${on ? "Public" : "Private"}`}
+      aria-label={`${PROFILE_FIELD_LABEL[field]}: ${on ? t("profile.public") : t("profile.private")}`}
       aria-pressed={on}
-      title={on ? "Buyers and suppliers can see this. Click to keep it private." : "Only you and Farmora coordinators see this. Click to publish it."}
+      title={on ? t("profile.buyersSuppliersSeeClickKeepPrivate") : t("profile.onlyFarmoraCoordinatorsSeeClickPublish")}
       onClick={() => onChange(field, !on)}
     >
-      {on ? <Eye size={12} /> : <EyeOff size={12} />} {on ? "Public" : "Private"}
+      {on ? <Eye size={12} /> : <EyeOff size={12} />} {on ? t("profile.public") : t("profile.private")}
     </button>
   );
 }
@@ -151,7 +152,7 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
     try {
       edit({ photo: await squarePhoto(file) });
     } catch (cause) {
-      setPhotoError(cause instanceof Error ? cause.message : "Could not read that image.");
+      setPhotoError(cause instanceof Error ? cause.message : t("profile.couldNotReadImage"));
     }
   };
 
@@ -171,9 +172,9 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
       const note = onSaveOperating ? await onSaveOperating(clean) : null;
       saveProfile(area, clean);
       setDraft(clean);
-      setStatus(note ? { tone: "note", text: note } : { tone: "ok", text: "Saved" });
+      setStatus(note ? { tone: "note", text: note } : { tone: "ok", text: t("common.saved") });
     } catch (cause) {
-      setErrors([cause instanceof Error ? cause.message : "Could not save your details."]);
+      setErrors([cause instanceof Error ? cause.message : t("profile.couldNotSaveDetails")]);
     } finally {
       setBusy(false);
     }
@@ -182,13 +183,13 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
   return (
     <main className="ph-main pf-page">
       <Link to={`/${area}`} className="ph-back">
-        <ArrowLeft size={16} /> Back to home
+        <ArrowLeft size={16} /> {t("common.backToHome")}
       </Link>
 
       <section className="ph-card pf-hero">
         <div className="pf-photo">
           <Avatar name={draft.name || "?"} photo={draft.photo} size={92} />
-          <button type="button" className="pf-photo-btn" aria-label="Change photo" title="Change photo" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="pf-photo-btn" aria-label={t("profile.changePhoto")} title={t("profile.changePhoto")} onClick={() => fileRef.current?.click()}>
             <Camera size={15} />
           </button>
           <input
@@ -204,12 +205,12 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
         </div>
         <div className="pf-hero-text">
           <p className="ph-eyebrow">{roleLabel}</p>
-          <h1>{draft.name || "Your name"}</h1>
+          <h1>{draft.name || t("profile.yourName")}</h1>
           {(draft.title || draft.org.name) && <p className="pf-hero-sub">{[draft.title, draft.org.name].filter(Boolean).join(" · ")}</p>}
           {badge}
           {draft.photo && (
             <button type="button" className="ph-link-btn pf-remove-photo" onClick={() => edit({ photo: null })}>
-              Remove photo
+              {t("profile.removePhoto")}
             </button>
           )}
           {photoError && <p className="ph-field-error">{photoError}</p>}
@@ -222,36 +223,36 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
           <section className="ph-card pf-section" aria-labelledby="pf-account">
             <div className="pf-section-head">
               <h2 id="pf-account">
-                <UserRound size={18} /> Account
+                <UserRound size={18} /> {t("common.account")}
               </h2>
               <Policy review={false} />
             </div>
-            <p className="ph-muted pf-hint">How you sign in to Farmora. These are yours, not your {supplier ? "farm's" : "company's"}, and change in your account settings.</p>
+            <p className="ph-muted pf-hint">{t("profile.howSignFarmoraYoursNotChange", { owner: supplier ? t("profile.farms") : t("profile.companys") })}</p>
             <dl className="pf-grid">
               <div>
-                <dt>Full name</dt>
+                <dt>{t("common.fullName")}</dt>
                 <dd>{account.name || draft.name || "—"}</dd>
               </div>
               <div>
-                <dt>Username</dt>
-                <dd>{getKeycloakUsername() || "Demo account"}</dd>
+                <dt>{t("profile.username")}</dt>
+                <dd>{getKeycloakUsername() || t("profile.demoAccount")}</dd>
               </div>
               <div>
                 <dt>
-                  <Mail size={12} /> Sign-in email
+                  <Mail size={12} /> {t("profile.signInEmail")}
                 </dt>
                 <dd>{account.email || "—"}</dd>
               </div>
               <div>
                 <dt>
-                  <Phone size={12} /> Account phone
+                  <Phone size={12} /> {t("profile.accountPhone")}
                 </dt>
                 <dd>{account.phone || "—"}</dd>
               </div>
             </dl>
             {authenticated && (
               <button type="button" className="ph-btn" onClick={() => void openAccountConsole()}>
-                <KeyRound size={15} /> Change name, email, phone or password
+                <KeyRound size={15} /> {t("profile.changeNameEmailPhonePassword")}
               </button>
             )}
           </section>
@@ -270,53 +271,52 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
           >
             <div className="pf-section-head">
               <h2 id="pf-operating">
-                <Pencil size={18} /> Operating details
+                <Pencil size={18} /> {t("profile.operatingDetails")}
               </h2>
               <Policy review={false} />
             </div>
             <p className="ph-muted pf-hint">
-              How buyers and suppliers reach you and what you {supplier ? "grow" : "buy"}. Use <strong>Public</strong> / <strong>Private</strong> to choose what
-              appears on your card; private details are shared only once you have a confirmed trade together.
+              {t("profile.howBuyersSuppliersReachUse", { activity: supplier ? t("profile.grow") : t("profile.buy") })} <strong>{t("profile.public")}</strong> / <strong>{t("profile.private")}</strong> {t("profile.chooseAppearsCardPrivateDetailsShared")}
             </p>
             <div className="ph-field-row">
               <label className="ph-field">
-                <Label text="Your job title" field="contact" profile={draft} onChange={setShown} />
-                <input value={draft.title} placeholder={supplier ? "e.g. Farm owner" : "e.g. Purchasing manager"} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
+                <Label text={t("profile.yourJobTitle")} field="contact" profile={draft} onChange={setShown} />
+                <input value={draft.title} placeholder={supplier ? t("profile.eGFarmOwner") : t("profile.eGPurchasingManager")} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
               </label>
               <label className="ph-field">
-                <Label text="Website" field="website" profile={draft} onChange={setShown} />
-                <input value={draft.org.website} placeholder={supplier ? "e.g. hoaphat.coop" : "e.g. greenbasket.vn"} onChange={(event) => editOrg({ website: event.target.value })} autoComplete="url" />
+                <Label text={t("common.website")} field="website" profile={draft} onChange={setShown} />
+                <input value={draft.org.website} placeholder={supplier ? t("profile.eGHoaphatCoop") : t("profile.eGGreenbasketVn")} onChange={(event) => editOrg({ website: event.target.value })} autoComplete="url" />
               </label>
             </div>
             <div className="ph-field-row">
               <label className="ph-field">
-                <Label text="Business contact phone" field="phone" profile={draft} onChange={setShown} />
+                <Label text={t("profile.businessContactPhone")} field="phone" profile={draft} onChange={setShown} />
                 <input type="tel" value={draft.phone} placeholder="e.g. 0912 345 678" onChange={(event) => edit({ phone: event.target.value })} autoComplete="tel" />
               </label>
               <label className="ph-field">
-                <Label text="Business contact email" field="email" profile={draft} onChange={setShown} />
-                <input type="email" value={draft.email} placeholder="e.g. sales@hoaphat.coop" onChange={(event) => edit({ email: event.target.value })} autoComplete="email" />
+                <Label text={t("profile.businessContactEmail")} field="email" profile={draft} onChange={setShown} />
+                <input type="email" value={draft.email} placeholder={t("profile.eGSalesHoaphatCoop")} onChange={(event) => edit({ email: event.target.value })} autoComplete="email" />
               </label>
             </div>
             <div className="ph-field">
-              <Label text={supplier ? "What you grow" : "What you usually buy"} field="products" profile={draft} onChange={setShown} />
-              <Tags items={draft.org.products} placeholder="Add a product…" onChange={(products) => editOrg({ products })} />
+              <Label text={supplier ? t("profile.whatYouGrow") : t("profile.whatYouUsuallyBuy")} field="products" profile={draft} onChange={setShown} />
+              <Tags items={draft.org.products} placeholder={t("profile.addAProduct")} onChange={(products) => editOrg({ products })} />
             </div>
             <div className={supplier ? "ph-field-row" : "ph-field-row pf-row-single"}>
               <label className="ph-field">
-                <Label text={supplier ? "Typical harvest volume" : "Typical order volume"} field="volume" profile={draft} onChange={setShown} />
-                <input value={draft.org.volume} placeholder={supplier ? "e.g. about 25 t a month in season" : "e.g. 40–60 t a month"} onChange={(event) => editOrg({ volume: event.target.value })} />
+                <Label text={supplier ? t("profile.typicalHarvestVolume") : t("profile.typicalOrderVolume")} field="volume" profile={draft} onChange={setShown} />
+                <input value={draft.org.volume} placeholder={supplier ? t("profile.eGAbout25TMonth") : t("profile.eG4060TMonth")} onChange={(event) => editOrg({ volume: event.target.value })} />
               </label>
               {supplier && (
                 <div className="ph-field">
-                  <Label text="Certifications" field="certifications" profile={draft} onChange={setShown} />
-                  <Tags items={draft.org.certifications} placeholder="VietGAP, GlobalGAP…" onChange={(certifications) => editOrg({ certifications })} />
+                  <Label text={t("common.certifications")} field="certifications" profile={draft} onChange={setShown} />
+                  <Tags items={draft.org.certifications} placeholder={t("profile.vietGAPGlobalGAP")} onChange={(certifications) => editOrg({ certifications })} />
                 </div>
               )}
             </div>
             <label className="ph-field">
-              <Label text="About" field="about" profile={draft} onChange={setShown} />
-              <textarea rows={3} value={draft.org.about} placeholder="A line or two about what you do." onChange={(event) => editOrg({ about: event.target.value })} />
+              <Label text={t("common.about")} field="about" profile={draft} onChange={setShown} />
+              <textarea rows={3} value={draft.org.about} placeholder={t("profile.lineTwoAboutDo")} onChange={(event) => editOrg({ about: event.target.value })} />
             </label>
 
             {errors.length > 0 && (
@@ -342,10 +342,10 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
                   setErrors([]);
                 }}
               >
-                Cancel
+                {t("common.cancel")}
               </button>
               <button type="submit" className="ph-btn ph-btn--primary" disabled={!dirty || busy}>
-                {busy ? "Saving…" : "Save changes"}
+                {busy ? t("common.saving") : t("common.saveChanges")}
               </button>
             </div>
           </form>
@@ -356,9 +356,9 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
         <aside className="pf-aside">
           {aside}
           <section className="ph-card pf-section" aria-labelledby="pf-visibility">
-            <h2 id="pf-visibility">What others see</h2>
+            <h2 id="pf-visibility">{t("profile.whatOthersSee")}</h2>
             <p className="ph-muted">
-              {publicCount} of {fields.length} details are public.
+              {t("profile.ofDetailsArePublic", { publicCount, fields: fields.length })}
             </p>
             <ul className="pf-vis-list">
               {fields.map((field) => (
@@ -367,8 +367,8 @@ export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOpe
                 </li>
               ))}
             </ul>
-            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => openParty(supplier ? SELF_SUPPLIER_ID : SELF_BUYER_ID, area)}>
-              <Eye size={15} /> Preview my card
+            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? t("profile.saveYourChangesFirst") : undefined} onClick={() => openParty(supplier ? SELF_SUPPLIER_ID : SELF_BUYER_ID, area)}>
+              <Eye size={15} /> {t("profile.previewMyCard")}
             </button>
           </section>
         </aside>

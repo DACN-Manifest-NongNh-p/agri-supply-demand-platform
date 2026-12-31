@@ -3,6 +3,7 @@
 // These are the "tools" the model will call in a later phase.
 import { elementForRef, labelOf, takeSnapshot, type Snapshot } from "./snapshot";
 import { announce, hideCaption, moveTo, pulse, showCursor, sleep } from "./cursor";
+import { t } from "@/i18n";
 
 /** `caption` is what the bubble says before the action; without one a plain description is shown. */
 export type AgentAction =
@@ -294,14 +295,14 @@ export async function runAction(action: AgentAction, { navigate, signal, caption
         const link = linkTo(action.path);
         if (link) {
           // The pointer goes to the menu link and clicks it, like a person would.
-          await approach(link, `Mở “${nameOf(link) || action.path}”`, action.caption);
+          await approach(link, t("assistant.openName", { name: nameOf(link) || action.path }), action.caption);
           await sleep(120, signal);
           clickLike(link);
           await sleep(150, signal);
         } else if (captionMs > 0) {
           // No link to this page on screen: say where we are going, then go.
           showCursor();
-          await announce(action.caption || `Chuyển tới trang ${action.path}`, captionMs, signal);
+          await announce(action.caption || t("assistant.goToThePage", { path: action.path }), captionMs, signal);
         }
         // The link may only lead nearby (another tab, a redirect); make sure we end up on the page asked for.
         const wanted = new URL(action.path, location.origin);
@@ -314,7 +315,7 @@ export async function runAction(action: AgentAction, { navigate, signal, caption
       case "click": {
         const element = target(action.ref);
         if ((element as HTMLButtonElement).disabled) throw new Error(`${describe(action.ref, element)} is disabled.`);
-        await approach(element, `Nhấp vào “${nameOf(element)}”`, action.caption);
+        await approach(element, t("assistant.clickName", { name: nameOf(element) }), action.caption);
         await sleep(120, signal);
         clickLike(element);
         summary = `Clicked ${describe(action.ref, element)}`;
@@ -331,7 +332,7 @@ export async function runAction(action: AgentAction, { navigate, signal, caption
       }
       case "select": {
         const element = target(action.ref);
-        await approach(element, `Chọn “${action.option}” trong “${nameOf(element)}”`, action.caption);
+        await approach(element, t("assistant.chooseIn", { option: action.option, name: nameOf(element) }), action.caption);
         const chosen = selectOption(element, action.option);
         summary = `Picked "${chosen}" in [${action.ref}]`;
         break;

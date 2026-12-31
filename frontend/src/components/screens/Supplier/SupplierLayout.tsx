@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { FileSignature, FileText, Gavel, Handshake, LayoutDashboard, ListOrdered, MapPin, Megaphone, MessageSquare, Package, ShieldCheck, Sprout } from "lucide-react";
+import { FileSignature, FileText, Gavel, Handshake, House, LayoutDashboard, ListOrdered, MapPin, Megaphone, Package, ShieldCheck, ShoppingBasket, Sprout } from "lucide-react";
 import { STATUS_LABEL } from "@/lib/verification/labels";
-import { AreaTopBar, type NavItem } from "@/components/workspace/AreaTopBar";
+import { AreaShell } from "@/components/workspace/AreaShell";
+import type { NavItem } from "@/components/workspace/nav";
 import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
-import { useMessageSimulation, useUnreadCount } from "@/lib/messageStore";
+import { useMessageSimulation } from "@/lib/messageStore";
 import { supplierApi } from "@/lib/verification/api";
 import { startFulfilmentClock } from "@/lib/fulfilmentStore";
 import { dismissNotice, pendingActions, syncProcurement, syncVerification, SELF, startSupplierClock, useSupplierData } from "./model/store";
@@ -19,15 +20,13 @@ import "../Buyer/styles/BuyerFlow.css";
 import "../Buyer/styles/BuyOrders.css";
 import "@/components/lifecycle/TransactionLifecycle.css";
 import "./Supplier.css";
-import "@/styles/scenes.css";
-import { sceneOf } from "@/lib/scenes";
+import { t } from "@/i18n";
 
-/** Shell for all supplier pages: top bar, banners, the selling gate, and the clocks that drive deadlines. */
+/** Shell for all supplier pages: menu bar, banners, the selling gate, and the clocks that drive deadlines. */
 export default function SupplierLayout() {
   const location = useLocation();
   const data = useSupplierData();
   const pending = pendingActions(data);
-  const unread = useUnreadCount(SELF);
   const txStatus = useTxStatus();
   useMessageSimulation();
 
@@ -69,90 +68,91 @@ export default function SupplierLayout() {
 
   const nav: NavItem[] = [
     {
-      label: "Overview",
+      label: t("common.overview"),
+      icon: House,
       summary: {
-        text: "Your workspace at a glance: today's tasks on the dashboard, and where your verification stands.",
         stats: [
-          { label: "Identity", value: STATUS_LABEL[data.profile.status] ?? data.profile.status, alert: !verified },
-          { label: "Areas verified", value: `${areasVerified} of ${data.areas.length}` },
+          { label: t("common.identity"), value: STATUS_LABEL[data.profile.status] ?? data.profile.status, alert: !verified },
+          { label: t("supplier.navigation.areasVerified"), value: t("supplier.navigation.areasVerifiedOfAreas", { areasVerified, areas: data.areas.length }) },
         ],
-        action: verified ? { label: "Open dashboard", to: "/supplier" } : { label: "Finish verification", to: "/supplier/verification" },
+        action: verified ? { label: t("common.openDashboard"), to: "/supplier" } : { label: t("common.finishVerification"), to: "/supplier/verification" },
       },
       pages: [
-        { label: "Dashboard", hint: "Tasks, figures and recent lots", to: "/supplier", end: true, icon: LayoutDashboard },
-        { label: "Identity verification", hint: "Who you are, checked by a coordinator", to: "/supplier/verification", icon: ShieldCheck, count: pending.identity ? 1 : 0 },
-        { label: "Production areas", hint: "The land you grow on, with its documents", to: "/supplier/areas", icon: MapPin, count: pending.areas.length },
+        { label: t("common.dashboard"), hint: t("supplier.navigation.tasksFiguresRecentLots"), to: "/supplier", end: true, icon: LayoutDashboard },
+        { label: t("supplier.navigation.identityVerification"), hint: t("supplier.navigation.checkedCoordinator"), to: "/supplier/verification", icon: ShieldCheck, count: pending.identity ? 1 : 0 },
+        { label: t("common.productionAreas"), hint: t("supplier.navigation.landGrowDocuments"), to: "/supplier/areas", icon: MapPin, count: pending.areas.length },
       ],
     },
     {
-      label: "Supply",
+      label: t("supplier.navigation.supply"),
+      icon: Package,
       summary: {
-        text: "Plan what you grow, then offer the harvest as supply lots with quality and terms.",
         stats: [
-          { label: "Lots on offer", value: onOffer },
-          { label: "Drafts", value: pending.drafts.length, alert: pending.drafts.length > 0 },
+          { label: t("common.lotsOnOffer"), value: onOffer },
+          { label: t("supplier.common.drafts"), value: pending.drafts.length, alert: pending.drafts.length > 0 },
         ],
-        action: { label: "New supply lot", to: "/supplier/lots/new" },
+        action: { label: t("common.newSupplyLot"), to: "/supplier/lots/new" },
       },
       pages: [
-        { label: "Production plans", hint: "What you will grow, where and when", to: "/supplier/plans", icon: Sprout },
-        { label: "Supply lots", hint: "The lots you offer, with quality and terms", to: "/supplier/lots", icon: Package, count: pending.drafts.length },
+        { label: t("supplier.common.productionPlans"), hint: t("supplier.navigation.growWhereWhen"), to: "/supplier/plans", icon: Sprout },
+        { label: t("common.supplyLots"), hint: t("supplier.navigation.lotsOfferQualityTerms"), to: "/supplier/lots", icon: Package, count: pending.drafts.length },
       ],
     },
     {
-      label: "Sales",
+      label: t("supplier.navigation.sales"),
+      icon: Megaphone,
       summary: {
-        text: "Three ways to sell: answer a buyer's demand, auction a lot, or sell at the session price.",
         stats: [
-          { label: "Open demands", value: openDemands },
-          { label: "Live auctions", value: liveAuctions },
+          { label: t("common.openDemands"), value: openDemands },
+          { label: t("supplier.navigation.liveAuctions"), value: liveAuctions },
         ],
-        action: { label: "Browse buyer demands", to: "/supplier/demands" },
+        action: { label: t("supplier.navigation.browseBuyerDemands"), to: "/supplier/demands" },
       },
       pages: [
-        { label: "Buyer demands", hint: "Send a proposal to a buyer's demand", to: "/supplier/demands", icon: Megaphone, count: pending.awards.length + pending.rounds.length },
-        { label: "Auctions", hint: "Auction a lot to the highest bids", to: "/supplier/auctions", icon: Gavel, count: pending.toAllocate.length },
-        { label: "Sell orders", hint: "Sell at the market price, matched by session", to: "/supplier/sell-orders", icon: ListOrdered, count: pending.matches.length },
+        { label: t("common.buyerDemands"), hint: t("supplier.navigation.sendProposalBuyersDemand"), to: "/supplier/demands", icon: Megaphone, count: pending.awards.length + pending.rounds.length },
+        { label: t("common.auctions"), hint: t("supplier.navigation.auctionLotHighestBids"), to: "/supplier/auctions", icon: Gavel, count: pending.toAllocate.length },
+        { label: t("supplier.common.sellOrders"), hint: t("supplier.navigation.sellMarketPriceMatchedSession"), to: "/supplier/sell-orders", icon: ListOrdered, count: pending.matches.length },
       ],
     },
     {
-      label: "Transactions",
+      label: t("common.transactions"),
+      icon: ShoppingBasket,
       summary: {
-        text: "Every confirmed trade, from the term sheet and contract to delivery and payment.",
         stats: [
-          { label: "In progress", value: openTx },
-          { label: "All trades", value: data.transactions.length },
+          { label: t("common.inProgress"), value: openTx },
+          { label: t("common.allTrades"), value: data.transactions.length },
         ],
-        action: { label: "See transactions", to: "/supplier/transactions" },
+        action: { label: t("common.seeTransactions"), to: "/supplier/transactions" },
       },
       pages: [
-        { label: "All transactions", hint: "Confirmed trades, from terms to payment", to: "/supplier/transactions", icon: Handshake },
-        { label: "Term sheets", hint: "The terms agreed with each buyer", to: "/supplier/term-sheets", icon: FileSignature },
-        { label: "Contracts", hint: "Contracts to confirm and their amendments", to: "/supplier/contracts", icon: FileText },
+        { label: t("common.allTransactions"), hint: t("common.confirmedTradesTermsPayment"), to: "/supplier/transactions", icon: Handshake },
+        { label: t("common.termSheets"), hint: t("supplier.navigation.termsAgreedEachBuyer"), to: "/supplier/term-sheets", icon: FileSignature },
+        { label: t("common.contracts"), hint: t("common.contractsConfirmAmendments"), to: "/supplier/contracts", icon: FileText },
       ],
     },
-    { label: "Messages", to: "/supplier/messages", icon: MessageSquare, count: unread },
   ];
   // The verification pages are where the gate is lifted: no banner pointing to them.
   const onVerification = location.pathname.startsWith("/supplier/verification") || location.pathname.startsWith("/supplier/areas");
 
   return (
-    <div className="producer-home buyer-area ws-scene" id="top" data-scene={sceneOf(location.pathname)}>
-      <AreaTopBar
+    <div className="producer-home buyer-area flex min-h-svh flex-col" id="top">
+      <AreaShell
         area="supplier"
         audience="SUPPLIER"
-        roleLabel="Supplier"
+        roleLabel={t("common.supplier")}
         nav={nav}
         menu={[
-          { label: "Identity verification", to: "/supplier/verification", icon: ShieldCheck },
-          { label: "Production areas", to: "/supplier/areas", icon: MapPin },
+          { label: t("supplier.navigation.identityVerification"), to: "/supplier/verification", icon: ShieldCheck },
+          { label: t("common.productionAreas"), to: "/supplier/areas", icon: MapPin },
         ]}
         notices={data.notices}
         onDismiss={dismissNotice}
-      />
-      <AnnouncementBanner audience="SUPPLIER" />
-      {!onVerification && <SellingBanner />}
-      <Outlet />
+        self={SELF}
+      >
+        <AnnouncementBanner audience="SUPPLIER" />
+        {!onVerification && <SellingBanner />}
+        <Outlet />
+      </AreaShell>
       <PartyDrawer viewer={{ area: "supplier", self: SELF }} />
     </div>
   );

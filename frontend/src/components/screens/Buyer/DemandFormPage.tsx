@@ -14,6 +14,7 @@ import { formatAddress } from "./data/mockBuyer";
 import { AddressPicker } from "./ui/AddressPicker";
 import { Field, FormError, PageHead } from "./ui/parts";
 import { kg, vnd } from "./ui/format";
+import { dataLabel, t } from "@/i18n";
 
 export default function DemandFormPage() {
   const { code } = useParams();
@@ -46,9 +47,9 @@ export default function DemandFormPage() {
     return (
       <main className="ph-main">
         <Link to={code ? `/buyer/demands/${code}` : "/buyer/demands"} className="ph-back">
-          <ArrowLeft size={16} /> Back
+          <ArrowLeft size={16} /> {t("common.back")}
         </Link>
-        <p className="ph-empty">{editing ? "Only a draft can be edited. After publishing, quantity, quality and criteria are fixed." : `Demand ${code} was not found.`}</p>
+        <p className="ph-empty">{editing ? t("buyer.demandForm.onlyDraftEditedAfterPublishingQuantity") : t("buyer.demandForm.demandWasNotFound", { code })}</p>
       </main>
     );
   }
@@ -71,20 +72,20 @@ export default function DemandFormPage() {
   return (
     <main className="ph-main bf-page">
       <Link to={editing ? `/buyer/demands/${editing.code}` : "/buyer/demands"} className="ph-back">
-        <ArrowLeft size={16} /> {editing ? editing.code : "Demands"}
+        <ArrowLeft size={16} /> {editing ? editing.code : t("common.demands")}
       </Link>
       <PageHead
-        eyebrow={editing ? `Edit draft ${editing.code}` : "New demand"}
-        title="What do you need?"
-        summary="Saved as a draft. You publish it on the next step."
+        eyebrow={editing ? t("buyer.demandForm.editDraft", { code: editing.code }) : t("buyer.common.newDemand")}
+        title={t("buyer.demandForm.whatDoYouNeed")}
+        summary={t("buyer.demandForm.savedDraftPublishNextStep")}
       />
 
       <form className="bf-columns" onSubmit={submit} noValidate>
         <div className="bf-col-main">
           <section className="ph-card bf-form-section">
-            <h2>Product</h2>
+            <h2>{t("common.product")}</h2>
             <div className="bf-grid">
-              <Field group label="Product" error={errors.crop} wide>
+              <Field group label={t("common.product")} error={errors.crop} wide>
                 <ProductPicker
                   value={draft.crop}
                   usual={data.profile.procurementCategories}
@@ -95,36 +96,36 @@ export default function DemandFormPage() {
                   }}
                 />
               </Field>
-              <Field label="Variety (optional)" error={errors.variety}>
+              <Field label={t("buyer.demandForm.varietyOptional")} error={errors.variety}>
                 <select value={draft.variety ?? ""} onChange={(event) => set("variety", event.target.value || undefined)} disabled={!draft.crop}>
-                  <option value="">Any variety</option>
+                  <option value="">{t("buyer.common.anyVariety")}</option>
                   {varieties.map((variety) => (
-                    <option key={variety}>{variety}</option>
+                    <option key={variety} value={variety}>{dataLabel(variety)}</option>
                   ))}
                 </select>
               </Field>
-              <Field label="Product description" error={errors.productDescription} wide>
-                <input value={draft.productDescription} placeholder="e.g. Red-flesh dragon fruit, 350 g and up, export packing" onChange={(event) => set("productDescription", event.target.value)} />
+              <Field label={t("buyer.demandForm.productDescription")} error={errors.productDescription} wide>
+                <input value={draft.productDescription} placeholder={t("buyer.demandForm.eGRedFleshDragonFruit")} onChange={(event) => set("productDescription", event.target.value)} />
               </Field>
             </div>
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>Quantity</h2>
+            <h2>{t("common.quantity")}</h2>
             <div className="bf-grid">
-              <Field label="Quantity needed (kg)" error={errors.quantity} hint="Each proposal can offer up to this quantity">
+              <Field label={t("buyer.demandForm.quantityNeededKg")} error={errors.quantity} hint={t("buyer.demandForm.eachProposalOfferUpQuantity")}>
                 <input type="number" min={1} inputMode="numeric" value={draft.quantity || ""} onChange={(event) => set("quantity", Number(event.target.value))} />
               </Field>
             </div>
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>Quality (optional)</h2>
+            <h2>{t("buyer.demandForm.qualityOptional")}</h2>
             <div className="bf-grid">
-              <Field group label="Quality standard">
+              <Field group label={t("buyer.demandForm.qualityStandard")}>
                 <div className="bf-radios">
                   <label>
-                    <input type="radio" name="grade" checked={!draft.qualityStandard} onChange={() => set("qualityStandard", undefined)} /> Not specified
+                    <input type="radio" name="grade" checked={!draft.qualityStandard} onChange={() => set("qualityStandard", undefined)} /> {t("buyer.demandForm.notSpecified")}
                   </label>
                   {GRADES.map((grade) => (
                     <label key={grade}>
@@ -134,43 +135,43 @@ export default function DemandFormPage() {
                   ))}
                 </div>
               </Field>
-              <Field label="Size, ripeness, packing" wide>
+              <Field label={t("buyer.common.sizeRipenessPacking")} wide>
                 <input value={draft.qualityNotes ?? ""} onChange={(event) => set("qualityNotes", event.target.value || undefined)} />
               </Field>
             </div>
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>Delivery</h2>
+            <h2>{t("common.delivery")}</h2>
             <div className="bf-grid">
-              <Field label="Deliver from" error={errors.deliveryFrom}>
+              <Field label={t("buyer.demandForm.deliverFrom")} error={errors.deliveryFrom}>
                 <input type="date" min={addDays(todayIso(), 1)} value={draft.deliveryFrom} onChange={(event) => set("deliveryFrom", event.target.value)} />
               </Field>
-              <Field label="Deliver until" error={errors.deliveryTo}>
+              <Field label={t("buyer.demandForm.deliverUntil")} error={errors.deliveryTo}>
                 <input type="date" min={draft.deliveryFrom} value={draft.deliveryTo} onChange={(event) => set("deliveryTo", event.target.value)} />
               </Field>
-              <Field label="Deliver to" error={errors.deliveryLocation} wide>
+              <Field label={t("buyer.common.deliverTo")} error={errors.deliveryLocation} wide>
                 <AddressPicker value={draft.deliveryLocation} onChange={(address) => set("deliveryLocation", address)} />
               </Field>
             </div>
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>Commercial (optional)</h2>
+            <h2>{t("buyer.demandForm.commercialOptional")}</h2>
             <div className="bf-grid">
-              <Field label="Budget (VND)" error={errors.budget} hint="Shown only to you">
+              <Field label={t("buyer.demandForm.budgetVnd")} error={errors.budget} hint={t("buyer.demandForm.shownOnlyToYou")}>
                 <input type="number" min={0} step={100000} inputMode="numeric" value={draft.budget ?? ""} onChange={(event) => set("budget", event.target.value ? Number(event.target.value) : undefined)} />
               </Field>
-              <Field label="Commercial terms" wide>
-                <input value={draft.commercialTerms ?? ""} placeholder="e.g. Delivered and unloaded at our DC" onChange={(event) => set("commercialTerms", event.target.value || undefined)} />
+              <Field label={t("buyer.common.commercialTerms")} wide>
+                <input value={draft.commercialTerms ?? ""} placeholder={t("buyer.demandForm.eGDeliveredUnloadedDc")} onChange={(event) => set("commercialTerms", event.target.value || undefined)} />
               </Field>
             </div>
           </section>
 
           <section className="ph-card bf-form-section">
-            <h2>Additional requirements (optional)</h2>
+            <h2>{t("buyer.demandForm.additionalRequirementsOptional")}</h2>
             <div className="bf-grid">
-              <Field group label="Certificates proposals must include" wide>
+              <Field group label={t("buyer.demandForm.certificatesProposalsMustInclude")} wide>
                 <div className="bf-checks">
                   {standards.map(({ code: cert, name }) => (
                     <label key={cert} title={name}>
@@ -179,12 +180,12 @@ export default function DemandFormPage() {
                         checked={draft.requiredCertifications.includes(cert)}
                         onChange={() => set("requiredCertifications", draft.requiredCertifications.includes(cert) ? draft.requiredCertifications.filter((item) => item !== cert) : [...draft.requiredCertifications, cert])}
                       />
-                      {name}
+                      {dataLabel(name)}
                     </label>
                   ))}
                 </div>
               </Field>
-              <Field label="Other documents or requirements" wide>
+              <Field label={t("buyer.demandForm.otherDocumentsOrRequirements")} wide>
                 <textarea rows={2} value={draft.additionalRequirements ?? ""} onChange={(event) => set("additionalRequirements", event.target.value || undefined)} />
               </Field>
             </div>
@@ -193,33 +194,33 @@ export default function DemandFormPage() {
 
         <aside className="bf-col-side">
           <div className="ph-card bf-sticky">
-            <h2>Draft</h2>
+            <h2>{t("common.draft")}</h2>
             <dl className="bf-facts">
               <div>
-                <dt>Product</dt>
-                <dd>{draft.crop ? `${draft.crop}${draft.variety ? ` · ${draft.variety}` : ""}` : "—"}</dd>
+                <dt>{t("common.product")}</dt>
+                <dd>{draft.crop ? `${dataLabel(draft.crop)}${draft.variety ? ` · ${dataLabel(draft.variety)}` : ""}` : "—"}</dd>
               </div>
               <div>
-                <dt>Quantity</dt>
+                <dt>{t("common.quantity")}</dt>
                 <dd>{draft.quantity > 0 ? kg(draft.quantity) : "—"}</dd>
               </div>
               <div>
-                <dt>Delivery</dt>
+                <dt>{t("common.delivery")}</dt>
                 <dd>{draft.deliveryFrom && draft.deliveryTo ? formatDateRange(draft.deliveryFrom, draft.deliveryTo) : "—"}</dd>
               </div>
               {draft.budget ? (
                 <div>
-                  <dt>Budget</dt>
+                  <dt>{t("buyer.demandForm.budget")}</dt>
                   <dd>{vnd(draft.budget)}</dd>
                 </div>
               ) : null}
             </dl>
             <FormError errors={errors} />
-            {Object.keys(errors).length > 0 && !errors.form && <p className="bf-error">Fix the highlighted fields.</p>}
+            {Object.keys(errors).length > 0 && !errors.form && <p className="bf-error">{t("buyer.demandForm.fixTheHighlightedFields")}</p>}
             <button type="submit" className="ph-btn ph-btn--primary">
-              Save draft
+              {t("common.saveDraft")}
             </button>
-            <p className="ph-muted bf-small">Next: set the submission deadline, who may propose and how you will compare proposals, then publish.</p>
+            <p className="ph-muted bf-small">{t("buyer.demandForm.nextSetSubmissionDeadlineMayPropose")}</p>
           </div>
         </aside>
       </form>

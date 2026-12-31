@@ -161,7 +161,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 10px;
   color: var(--ph-muted);
-  background: #fff;
+  background: var(--card);
   font-size: 13px;
 }
 
@@ -267,7 +267,7 @@
   padding: 18px 20px;
   border-radius: 14px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
 }
 
 .bu-notice {
@@ -307,7 +307,7 @@
 }
 
 .bu-source--held {
-  border-left-color: #d8c98f;
+  border-left-color: color-mix(in oklab, var(--warning) 35%, transparent);
 }
 
 .bu-source--allocated,
@@ -529,7 +529,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 8px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
   font: inherit;
 }
 
@@ -565,7 +565,7 @@
   padding: 18px;
   border: 1px solid var(--ph-line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--card);
   box-shadow: var(--ph-shadow);
 }
 
@@ -1003,8 +1003,8 @@
 
 /* ---------- Producer trust: plain text, few boxes ---------- */
 .bu-star {
-  color: #c98a1b;
-  fill: #e9b04a;
+  color: var(--warning);
+  fill: var(--warning);
 }
 
 .bu-trust-line {
@@ -1053,7 +1053,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green);
 }
 
@@ -1131,11 +1131,11 @@
 }
 
 .bu-trust-low {
-  color: #9a5f0e !important;
+  color: var(--warning) !important;
 }
 
 .bu-trust-warn {
-  color: #9a5f0e;
+  color: var(--warning);
   font-size: 13px;
 }
 
@@ -1334,7 +1334,7 @@
   flex: none;
   place-items: center;
   border-radius: 50%;
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--g-700);
   font-size: 13px;
   font-weight: 600;
@@ -1350,7 +1350,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 8px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
   font: inherit;
   font-size: 14px;
   resize: vertical;
@@ -1391,7 +1391,7 @@
   padding: 14px 16px;
   border: 1px solid var(--ph-line-strong);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   cursor: pointer;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -1473,7 +1473,7 @@
   gap: 14px;
   padding: 18px;
   border-radius: 12px;
-  background: var(--ph-subtle, #f6f7f4);
+  background: var(--ph-subtle);
 }
 
 .bu-hours {
@@ -1488,7 +1488,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 8px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
   font: inherit;
   font-size: 14px;
 }
@@ -1546,7 +1546,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   color: var(--ph-muted);
-  background: var(--ph-subtle, #f6f7f4);
+  background: var(--ph-subtle);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -1765,7 +1765,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   color: var(--ph-muted);
-  background: var(--ph-subtle, #f3f4f1);
+  background: var(--ph-subtle);
   font-size: 12px;
 }
 
@@ -1791,7 +1791,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 12px;
   color: var(--ph-muted);
-  background: #fff;
+  background: var(--card);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
@@ -1831,7 +1831,7 @@
 
 .bu-search-clear:hover {
   color: var(--ph-ink);
-  background: var(--ph-subtle, #f3f4f1);
+  background: var(--ph-subtle);
 }
 
 .bu-result-count {
@@ -1874,7 +1874,7 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  color: #7f2418;
+  color: var(--destructive);
   background: var(--ph-red-soft);
   font-size: 13px;
 }
@@ -1914,7 +1914,7 @@
 }
 
 .bu-import-table tr.is-error td {
-  background: #fdf3f1;
+  background: var(--muted);
 }
 
 .bu-import-table input[type="checkbox"] {
@@ -1932,12 +1932,12 @@
 .bu-import-warn {
   display: block;
   margin-top: 2px;
-  color: #8a5a10;
+  color: var(--warning);
   font-size: 12px;
 }
 
 .bu-import-error {
-  color: #9b2c1f;
+  color: var(--destructive);
 }
 
 .bu-import-error svg {
@@ -1950,7 +1950,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   color: var(--ph-muted);
-  background: var(--ph-subtle, #f3f4f1);
+  background: var(--ph-subtle);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -2006,8 +2006,8 @@
 }
 
 .bu-stage--offered {
-  color: var(--ph-amber, #6c7f1d);
-  background: var(--ph-amber-soft, #eff4dc);
+  color: var(--ph-amber);
+  background: var(--ph-amber-soft);
 }
 
 .bu-stage--confirmed,
@@ -2023,5 +2023,5 @@
 
 .bu-stage--locked {
   color: var(--ph-ink);
-  background: var(--ph-lime, #b9dd72);
+  background: var(--ph-lime);
 }

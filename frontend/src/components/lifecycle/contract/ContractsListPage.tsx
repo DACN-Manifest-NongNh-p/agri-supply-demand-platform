@@ -17,6 +17,7 @@ import {
 import type { Contract, ContractStatus } from "@/lib/contract/types";
 import { ensureFulfilment, presetFor, useFulfilmentState, type Side } from "@/lib/fulfilmentStore";
 import "./contract.css";
+import { dataLabel, t as tr } from "@/i18n";
 
 type Filter = "all" | "action" | ContractStatus;
 
@@ -96,37 +97,37 @@ export function ContractsListPage({ side }: { side: Side }) {
     <main className="ph-main bf-page">
       <PageHead
         icon={FileText}
-        title="Contracts"
-        summary={`${actionCount} waiting for your confirmation · ${withContracts.length} total`}
+        title={tr("common.contracts")}
+        summary={tr("contract.waitingConfirmationTotal", { actionCount, withContracts: withContracts.length })}
       />
 
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="Contract status"
+          label={tr("contract.contractStatus")}
           value={filter}
           onChange={(id) => setFilter(id as Filter)}
           tabs={[
-            { id: "all", label: "All", count: withContracts.length },
-            { id: "action", label: "Needs your action", count: actionCount, alert: actionCount > 0 },
-            { id: "ACTIVE", label: "Active", count: withContracts.filter((r) => r.contract!.status === "ACTIVE").length },
-            { id: "PARTIALLY_SIGNED", label: "Partially confirmed", count: withContracts.filter((r) => r.contract!.status === "PARTIALLY_SIGNED").length },
+            { id: "all", label: tr("common.all"), count: withContracts.length },
+            { id: "action", label: tr("common.needsYourAction"), count: actionCount, alert: actionCount > 0 },
+            { id: "ACTIVE", label: tr("common.active"), count: withContracts.filter((r) => r.contract!.status === "ACTIVE").length },
+            { id: "PARTIALLY_SIGNED", label: tr("contract.partiallyConfirmed"), count: withContracts.filter((r) => r.contract!.status === "PARTIALLY_SIGNED").length },
           ]}
         />
 
         {rows.length === 0 ? (
-          <p className="ph-empty">No contracts yet. Contracts are generated automatically once a term sheet is confirmed.</p>
+          <p className="ph-empty">{tr("contract.noContractsYetContractsGeneratedAutomatically")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Contract</th>
-                  <th>{side === "BUYER" ? "Supplier" : "Buyer"}</th>
-                  <th className="at-num">Value</th>
-                  <th>Confirmations</th>
-                  <th>Status</th>
-                  <th aria-label="Action" />
+                  <th>{tr("common.contract")}</th>
+                  <th>{side === "BUYER" ? tr("common.supplier") : tr("common.buyer")}</th>
+                  <th className="at-num">{tr("common.value")}</th>
+                  <th>{tr("common.confirmations")}</th>
+                  <th>{tr("common.status")}</th>
+                  <th aria-label={tr("common.action")} />
                 </tr>
               </thead>
               <tbody>
@@ -139,14 +140,14 @@ export function ContractsListPage({ side }: { side: Side }) {
                       <td>
                         <Link to={`/${area}/contracts/${r.tx.code}`} className="at-product">
                           <strong>
-                            {c.contractCode} · {kg(r.tx.quantity)} {r.tx.crop.toLowerCase()}
+                            {c.contractCode} · {kg(r.tx.quantity)} {dataLabel(r.tx.crop).toLowerCase()}
                           </strong>
                           <span>
-                            {r.tx.code} · Valid {formatIsoDate(c.effectiveDate)} → {formatIsoDate(c.expiryDate)}
+                            {tr("contract.codeValidEffectiveDateExpiryDate", { code: r.tx.code, effectiveDate: formatIsoDate(c.effectiveDate), expiryDate: formatIsoDate(c.expiryDate) })}
                             {sla?.stage === "CONTRACT" && sla.overdue && (
                               <>
                                 {" "}
-                                · <Clock size={11} style={{ display: "inline", verticalAlign: "-1px" }} /> Overdue
+                                · <Clock size={11} style={{ display: "inline", verticalAlign: "-1px" }} /> {tr("common.overdue")}
                               </>
                             )}
                           </span>
@@ -164,7 +165,7 @@ export function ContractsListPage({ side }: { side: Side }) {
                       </td>
                       <td className="at-action">
                         <Link to={`/${area}/contracts/${r.tx.code}`} className={mine ? "ph-btn ph-btn--primary" : "ph-btn"}>
-                          {mine ? "Confirm" : "Open"}
+                          {mine ? tr("common.confirm") : tr("common.open")}
                         </Link>
                       </td>
                     </tr>

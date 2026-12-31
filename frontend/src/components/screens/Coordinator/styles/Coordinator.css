@@ -230,15 +230,15 @@
 }
 
 .co-match-warn--soft {
-  border-left-color: #a86a12;
-  background: #fbf1df;
+  border-left-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
 }
 
 /* Why the system stopped for a person on this match. */
 .co-match-why {
   padding: 10px 12px;
-  border-left: 3px solid #a86a12;
-  background: #fbf1df;
+  border-left: 3px solid color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
   font-size: 13px;
 }
 
@@ -252,7 +252,7 @@
 }
 
 .co-match-why svg {
-  color: #a86a12;
+  color: var(--warning);
 }
 
 .co-match-why ul {
@@ -475,7 +475,7 @@
   border: 1px solid var(--ph-line-strong);
   border-radius: 8px;
   color: var(--ph-ink);
-  background: #fff;
+  background: var(--card);
   font: inherit;
   font-size: 13px;
   resize: vertical;
@@ -567,12 +567,12 @@
 
 /* ---------- Shell: sidebar + content, sage background, one lime accent ---------- */
 .producer-home.coordinator-area {
-  --ph-bg: #e7eae0;
-  --co-surface: #f8f9f4;
+  --ph-bg: var(--muted);
+  --co-surface: var(--muted);
   --co-sidebar: #f1f3ec;
   --co-lime: #d9ef6c;
   --co-lime-deep: #c3dc4f;
-  --co-lime-ink: #29350f;
+  --co-lime-ink: var(--foreground);
   --co-glass: rgba(255, 255, 255, 0.5);
   --co-glass-soft: rgba(255, 255, 255, 0.38);
   --co-glass-edge: rgba(255, 255, 255, 0.7);
@@ -601,116 +601,6 @@
   border-radius: var(--co-radius);
   background: var(--co-surface);
   box-shadow: none;
-}
-
-.co-sidebar {
-  position: sticky;
-  top: 0;
-  display: flex;
-  height: 100vh;
-  flex-direction: column;
-  gap: 28px;
-  padding: 22px 14px 18px;
-  border-right: 1px solid var(--ph-line);
-  background: var(--co-sidebar);
-}
-
-.co-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  color: var(--ph-ink);
-  font-size: 19px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.co-brand img {
-  width: 28px;
-  height: 28px;
-}
-
-.co-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.co-nav a {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  color: var(--ph-muted);
-  font-size: 15px;
-  text-decoration: none;
-}
-
-.co-nav a:hover {
-  color: var(--ph-ink);
-  background: rgba(255, 255, 255, 0.6);
-}
-
-.co-nav a.active {
-  color: var(--ph-ink);
-  background: #fff;
-}
-
-.co-nav a.active svg {
-  color: var(--ph-green-dark);
-}
-
-.co-nav em {
-  margin-left: auto;
-  color: var(--ph-muted);
-  font-size: 13px;
-  font-style: normal;
-  text-align: center;
-}
-
-.co-account {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding: 12px 10px 0;
-  border-top: 1px solid var(--ph-line);
-}
-
-.co-account-name {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  overflow: hidden;
-  color: var(--ph-ink);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.co-account-name small {
-  color: var(--ph-muted);
-  font-size: 12px;
-}
-
-.co-logout {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 0;
-  border-radius: 10px;
-  color: var(--ph-muted);
-  background: transparent;
-  cursor: pointer;
-}
-
-.co-logout:hover {
-  color: var(--ph-ink);
-  background: #fff;
 }
 
 /* ---------- Overview: hub map with floating panels ---------- */
@@ -784,7 +674,7 @@
 }
 
 .co-hub-chips a:hover {
-  background: #fff;
+  background: var(--card);
 }
 
 .co-hub-chips small {
@@ -835,7 +725,7 @@
 .co-key--buyer {
   border: 2px solid var(--ph-ink);
   border-radius: 3px;
-  background: #fff;
+  background: var(--card);
 }
 
 .co-key--truck {
@@ -894,7 +784,7 @@
 .co-pin--buyer {
   border: 3px solid var(--ph-ink);
   border-radius: 4px;
-  background: #fff;
+  background: var(--card);
 }
 
 .co-pin-label {
@@ -946,7 +836,7 @@
 }
 
 .co-queue li + li {
-  border-top: 1px solid rgba(29, 40, 32, 0.07);
+  border-top: 1px solid var(--border);
 }
 
 .co-queue-row {
@@ -960,7 +850,7 @@
 }
 
 .co-queue-row:hover {
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--card);
 }
 
 .co-queue-meta {
@@ -1050,7 +940,7 @@
   flex: none;
   padding: 3px;
   border-radius: 999px;
-  background: #eaede4;
+  background: var(--muted);
 }
 
 .co-pills button {
@@ -1081,46 +971,6 @@
 @media (max-width: 900px) {
   .producer-home.coordinator-area {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .co-sidebar {
-    z-index: 20;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--ph-line);
-  }
-
-  .co-brand span,
-  .co-account-name {
-    display: none;
-  }
-
-  .co-brand {
-    padding: 0;
-  }
-
-  .co-nav {
-    flex: 1;
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .co-nav a {
-    flex: none;
-    gap: 8px;
-    padding: 8px 10px;
-    font-size: 14px;
-  }
-
-  .co-account {
-    margin: 0;
-    padding: 0;
-    border: 0;
   }
 
   .co-hub {
@@ -1176,10 +1026,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .co-nav a span {
-    display: none;
-  }
-
   .co-hub-head {
     top: 16px;
     left: 16px;
@@ -1214,7 +1060,6 @@
 }
 
 .coordinator-area .ph-card,
-.co-sidebar,
 .co-hub-panel,
 .co-hub-chips,
 .co-hub-legend,
@@ -1229,58 +1074,24 @@
 /* Over the live map the glass carries more white so text stays readable on dark imagery. */
 .co-hub-panel,
 .co-hub-chips {
-  background: rgba(255, 255, 255, 0.84);
+  background: var(--card);
 }
 
 .co-pin-label,
 .co-hub-legend {
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--card);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
 
 /* The sidebar is a near-solid panel with a real divider: thin white glass on the pale green
    page made it, its border and the active item all disappear in light mode. */
-.co-sidebar {
-  border-width: 0 1px 0 0;
-  border-color: rgba(29, 40, 32, 0.1);
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 4px 0 24px rgba(40, 60, 50, 0.06);
-}
-
-.coordinator-area:not([data-theme="dark"]) .co-nav a {
-  color: #4f5a51;
-}
-
-.coordinator-area:not([data-theme="dark"]) .co-nav a.active {
-  color: var(--co-lime-ink);
-  background: var(--co-lime);
-  box-shadow: none;
-}
-
-.coordinator-area:not([data-theme="dark"]) .co-nav a.active svg {
-  color: var(--co-lime-ink);
-}
-
-.coordinator-area:not([data-theme="dark"]) .co-nav a.active em {
-  color: var(--co-lime-ink);
-}
-
-.coordinator-area:not([data-theme="dark"]) .co-nav a:not(.active):hover,
-.coordinator-area:not([data-theme="dark"]) .co-logout:hover {
-  color: var(--ph-ink);
-  background: rgba(29, 40, 32, 0.06);
-}
 
 .co-queue-row:hover {
   background: rgba(255, 255, 255, 0.5);
 }
 
-.co-account {
-  border-top-color: rgba(29, 40, 32, 0.1);
-}
-
 .coordinator-area .ph-card :is(li + li, .co-balance-rows li + li) {
-  border-top-color: rgba(29, 40, 32, 0.08);
+  border-top-color: var(--border);
 }
 
 .co-pills {
@@ -1290,10 +1101,9 @@
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .coordinator-area .ph-card,
-  .co-sidebar,
-  .co-hub-panel,
-  .co-hub-chips {
-    background: #f6f7f2;
+.co-hub-panel,
+.co-hub-chips {
+    background: var(--muted);
   }
 }
 
@@ -1305,7 +1115,7 @@
 }
 
 .co-hub-chips li + li {
-  border-left: 1px solid rgba(29, 40, 32, 0.1);
+  border-left: 1px solid var(--border);
 }
 
 .co-hub-chips a {
@@ -1317,14 +1127,10 @@
 }
 
 .co-hub-chips a:hover {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--card);
 }
 
 @media (max-width: 900px) {
-  .co-sidebar {
-    border-width: 0 0 1px;
-    background: rgba(255, 255, 255, 0.9);
-  }
 
   .co-hub-chips a {
     background: transparent;
@@ -1388,7 +1194,7 @@
 }
 
 .co-pin-label.co-pin-action:hover {
-  background: #fff;
+  background: var(--card);
 }
 
 /* ---------- Dark mode ----------
@@ -1462,37 +1268,10 @@
   background: rgba(16, 19, 17, 0.86);
 }
 
-[data-theme="dark"] .co-sidebar {
-  border: 0;
-  border-right: 1px solid var(--dk-edge);
-  border-radius: 0;
-  background: var(--dk-sidebar);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-[data-theme="dark"] .co-nav a:hover,
 [data-theme="dark"] .co-queue-row:hover,
-[data-theme="dark"] .co-hub-chips a:hover,
-[data-theme="dark"] .co-logout:hover {
+[data-theme="dark"] .co-hub-chips a:hover {
   color: var(--ph-ink);
   background: var(--dk-hover);
-}
-
-[data-theme="dark"] .co-nav a.active {
-  color: var(--ph-green-dark);
-  background: var(--ph-green-soft);
-  box-shadow: none;
-}
-
-[data-theme="dark"] .co-nav a.active svg,
-[data-theme="dark"] .co-nav a.active em {
-  color: var(--ph-green);
-}
-
-[data-theme="dark"] .co-account {
-  border-top-color: var(--dk-edge);
 }
 
 [data-theme="dark"] .co-hub-chips li + li,
@@ -1544,10 +1323,6 @@
   color: #d3a050;
 }
 
-[data-theme="dark"] .co-brand span {
-  color: var(--ph-ink);
-}
-
 /* Shared producer and buyer components with light colours set directly. */
 [data-theme="dark"] .ph-btn {
   border-color: var(--dk-edge-strong);
@@ -1593,23 +1368,8 @@
 }
 
 /* Brand and notification bell share the top of the sidebar. */
-.co-sidebar-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-@media (max-width: 900px) {
-  .co-sidebar-top {
-    gap: 4px;
-  }
-}
 
 /* The notification panel opens from the sidebar over the page; keep the sidebar above the content. */
-.co-sidebar {
-  z-index: 30;
-}
 
 /* Unsold supply: what must sell soon first, each with why nobody has bought it. */
 .co-unsold-group {
@@ -1633,13 +1393,13 @@
   padding: 1px 8px;
   border-radius: 999px;
   color: var(--ph-muted);
-  background: var(--ph-subtle, #f3f4f1);
+  background: var(--ph-subtle);
   font-size: 11.5px;
 }
 
 .co-unsold-tag--act {
-  color: #8a5a10;
-  background: #fbf1df;
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 [data-theme="dark"] .co-unsold-tag {
@@ -1806,7 +1566,7 @@
 }
 
 .co-rescue-ring--watch .ph-ring-value {
-  stroke: #d29a2a;
+  stroke: var(--warning);
 }
 
 .co-rescue-ring--low .ph-ring-value,
@@ -1919,7 +1679,7 @@
   overflow-y: auto;
   padding: 28px 26px;
   color: var(--ph-ink);
-  background: var(--ph-card, #fff);
+  background: var(--ph-card);
   box-shadow: -18px 0 50px -20px rgba(16, 24, 18, 0.4);
   animation: co-detail-in 200ms ease-out;
 }
@@ -2109,7 +1869,7 @@
   padding: 12px 14px;
   border-radius: 12px;
   color: var(--ph-ink);
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--card);
   box-shadow: 0 18px 40px -12px rgba(20, 40, 30, 0.45);
   font-family: var(--sans, system-ui, sans-serif);
   animation: co-popup-in 140ms ease-out;
@@ -2198,7 +1958,7 @@
 }
 
 .co-map-popup-item--watch {
-  border-left-color: #c9a227;
+  border-left-color: color-mix(in oklab, var(--warning) 35%, transparent);
 }
 
 .co-map-popup-item--high,
@@ -2412,7 +2172,7 @@
 }
 
 .co-relation--partner {
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green);
 }
 
@@ -2470,7 +2230,7 @@
   border: 1px solid rgba(255, 255, 255, 0.75);
   border-radius: 999px;
   color: var(--ph-ink);
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--card);
   box-shadow: 0 10px 28px rgba(20, 40, 30, 0.22);
   font: inherit;
   font-size: 14px;
@@ -2481,7 +2241,7 @@
 }
 
 .co-needs-toggle:hover {
-  background: #fff;
+  background: var(--card);
 }
 
 .co-needs-badge {
@@ -2505,7 +2265,7 @@
   border: 1px solid rgba(255, 255, 255, 0.75);
   border-radius: 18px;
   color: var(--ph-ink);
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--card);
   box-shadow: 0 24px 60px -16px rgba(20, 40, 30, 0.45);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -2701,19 +2461,19 @@
   line-height: 1.1;
 }
 .co-tile span {
-  color: var(--ph-muted, #6b7280);
+  color: var(--ph-muted);
   font-size: 0.86rem;
 }
 .co-tile:hover {
-  border-color: var(--ph-accent, #2f7d4f);
+  border-color: var(--ph-accent);
 }
 .coordinator-area .at-table tr.is-selected td {
-  background: color-mix(in srgb, var(--ph-accent, #2f7d4f) 9%, transparent);
+  background: color-mix(in srgb, var(--ph-accent) 9%, transparent);
 }
 
 /* The coordinator area uses the workspace top bar; only the selected row of the transactions table is its own. */
 .co-area .at-table tr.is-selected td {
-  background: color-mix(in srgb, var(--ph-accent, #2f7d4f) 9%, transparent);
+  background: color-mix(in srgb, var(--ph-accent) 9%, transparent);
 }
 
 /* Matching sessions: today's three sessions and the order book in one strip, then the two tables. */
@@ -2728,21 +2488,21 @@
   display: grid;
   gap: 2px;
   padding: 14px 16px;
-  border: 1px dashed #c9d6c3;
+  border: 1px dashed var(--border);
   border-radius: 14px;
-  background: #fff;
+  background: var(--card);
 }
 
 .co-strip-item.is-done {
   border-style: solid;
-  border-color: #d5e5cd;
-  background: #eef5ea;
+  border-color: var(--border);
+  background: var(--muted);
 }
 
 .co-strip-item--book {
   border-style: solid;
-  border-color: #cfe0f6;
-  background: #eef4fc;
+  border-color: color-mix(in oklab, var(--info) 35%, transparent);
+  background: var(--info-soft);
 }
 
 .co-strip-item small {

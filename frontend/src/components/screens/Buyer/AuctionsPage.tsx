@@ -14,6 +14,7 @@ import { AuctionCard } from "./sections/AuctionCard";
 import { BidCard, BidSummary } from "./sections/BidCard";
 import { Deal, useMarketPrice } from "./sections/Deal";
 import { kg, perKg } from "./ui/format";
+import { dataLabel, t } from "@/i18n";
 
 type Tab = "open" | "mine";
 type Sort = "ending" | "price" | "bidders";
@@ -27,7 +28,7 @@ function EndingSoon({ auctions }: { auctions: Auction[] }) {
   return (
     <section className="at-soon" aria-labelledby="ending-title">
       <h2 id="ending-title">
-        <span className="at-live" aria-hidden="true" /> Ending soon
+        <span className="at-live" aria-hidden="true" /> {t("buyer.auctions.endingSoon")}
       </h2>
       <ol className="at-soon-list">
         {auctions.map((auction) => {
@@ -39,13 +40,13 @@ function EndingSoon({ auctions }: { auctions: Auction[] }) {
               <Link to={`/buyer/auctions/${auction.code}`} className={hot ? "at-soon-item is-hot" : "at-soon-item"}>
                 <span className="at-soon-main">
                   <strong>
-                    {auction.crop} <small>{kg(auction.quantity)}</small>
+                    {dataLabel(auction.crop)} <small>{kg(auction.quantity)}</small>
                   </strong>
                   <span>
                     {perKg(auction.startingPrice)} <Deal start={auction.startingPrice} market={market(auction)} />
                   </span>
                   <small className="at-soon-people">
-                    <Users size={12} aria-hidden="true" /> {participantCount(auction, bids)} bidding
+                    <Users size={12} aria-hidden="true" /> {t("buyer.auctions.auctionBidding", { auction: participantCount(auction, bids) })}
                   </small>
                 </span>
                 <span className="at-soon-clock">{formatClock(left)}</span>
@@ -104,10 +105,10 @@ export default function AuctionsPage() {
     <main className="ph-main bf-page bf-auction-market">
       <PageHead
         icon={Gavel}
-        title="Supplier auctions"
-        summary="Bid on lots that suppliers put up for auction."
+        title={t("buyer.auctions.supplierAuctions")}
+        summary={t("buyer.auctions.bidLotsSuppliersPutUpAuction")}
         demo={<AuctionDemo />}
-        help="Each auction has a starting price and a minimum quantity. Bid a price and a quantity before it ends; you can change or withdraw your bid until then. Other buyers never see your bid. When it ends, the supplier chooses bids and how much each gets, and you confirm within 24 hours."
+        help={t("buyer.auctions.eachAuctionStartingPriceMinimumQuantity")}
       />
 
       {tab === "open" && !crop && !zone && (
@@ -117,47 +118,47 @@ export default function AuctionsPage() {
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="Show"
+          label={t("buyer.common.show")}
           value={tab}
           onChange={(id) => update("tab", id === "open" ? "" : id)}
           tabs={[
-            { id: "open", label: "Open & upcoming", count: open.length },
-            { id: "mine", label: "My bids", count: pending.auctionResults.length || mine.length, alert: pending.auctionResults.length > 0 },
+            { id: "open", label: t("buyer.auctions.openUpcoming"), count: open.length },
+            { id: "mine", label: t("buyer.auctions.myBids"), count: pending.auctionResults.length || mine.length, alert: pending.auctionResults.length > 0 },
           ]}
         />
 
         {tab === "open" && (
           <div className="bf-toolbar">
-            <div className="bf-chips" role="group" aria-label="Product">
+            <div className="bf-chips" role="group" aria-label={t("common.product")}>
               <button type="button" className={!crop ? "ph-chip ph-chip--active" : "ph-chip"} onClick={() => update("crop", "")}>
-                All products
+                {t("buyer.auctions.allProducts")}
               </button>
               {[...new Set(data.auctions.map((auction) => auction.crop))].map((name) => (
                 <button key={name} type="button" className={crop === name ? "ph-chip ph-chip--active" : "ph-chip"} onClick={() => update("crop", name)}>
-                  {name}
+                  {dataLabel(name)}
                 </button>
               ))}
             </div>
             <div className="bf-toolbar-right">
-              <select value={zone} onChange={(event) => update("zone", event.target.value)} aria-label="Ships from">
-                <option value="">Any region</option>
+              <select value={zone} onChange={(event) => update("zone", event.target.value)} aria-label={t("buyer.common.shipsFrom")}>
+                <option value="">{t("buyer.auctions.anyRegion")}</option>
                 {zones.map((code) => (
                   <option key={code} value={code}>
                     {zoneLabel(code)}
                   </option>
                 ))}
               </select>
-              <select value={sort} onChange={(event) => update("sort", event.target.value === "ending" ? "" : event.target.value)} aria-label="Sort">
-                <option value="ending">Ending soonest</option>
-                <option value="price">Lowest starting price</option>
-                <option value="bidders">Most bidders</option>
+              <select value={sort} onChange={(event) => update("sort", event.target.value === "ending" ? "" : event.target.value)} aria-label={t("common.sort")}>
+                <option value="ending">{t("buyer.auctions.endingSoonest")}</option>
+                <option value="price">{t("buyer.auctions.lowestStartingPrice")}</option>
+                <option value="bidders">{t("buyer.auctions.mostBidders")}</option>
               </select>
             </div>
           </div>
         )}
         {tab === "open" ? (
           open.length === 0 ? (
-            <p className="ph-empty">No auction is open or scheduled for this filter.</p>
+            <p className="ph-empty">{t("buyer.auctions.noAuctionOpenScheduledFilter")}</p>
           ) : (
             <ul className="ac-list">
               {open.map((auction) => (
@@ -166,7 +167,7 @@ export default function AuctionsPage() {
             </ul>
           )
         ) : mine.length === 0 ? (
-          <p className="ph-empty">You have not bid on any auction yet.</p>
+          <p className="ph-empty">{t("buyer.auctions.notBidAnyAuctionYet")}</p>
         ) : (
           <>
             <BidSummary items={mine} />

@@ -1,11 +1,11 @@
 /* ===== Showcase sections (one per part of the flow, each with a demo) ===== */
 .showcase {
   padding: 6rem 0;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: var(--background);
+  color: var(--foreground);
 }
 .showcase--tint {
-  background: hsl(var(--secondary));
+  background: var(--secondary);
 }
 /* Fixed colours, like "How it works", so it reads the same in light and dark mode. */
 .showcase--dark {
@@ -46,8 +46,8 @@
   margin-left: 0.75rem;
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
-  background: hsl(var(--lime));
-  color: hsl(var(--lime-foreground));
+  background: var(--lime);
+  color: var(--lime-foreground);
   font-size: 0.75rem;
   font-weight: 700;
   vertical-align: middle;
@@ -62,7 +62,7 @@
 .showcase-intro {
   margin-top: 1.25rem;
   max-width: 34rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 1.05rem;
   line-height: 1.65;
 }
@@ -92,12 +92,12 @@
   margin-top: 0.15rem;
   padding: 2px;
   border-radius: 50%;
-  background: hsl(var(--lime) / 0.35);
-  color: hsl(var(--primary));
+  background: color-mix(in oklab, var(--lime) 35%, transparent);
+  color: var(--primary);
 }
 .showcase--dark .showcase-points svg {
-  background: hsl(var(--lime));
-  color: hsl(var(--lime-foreground));
+  background: var(--lime);
+  color: var(--lime-foreground);
 }
 
 .showcase-demo {

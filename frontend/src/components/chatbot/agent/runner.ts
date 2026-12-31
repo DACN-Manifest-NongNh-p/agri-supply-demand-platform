@@ -7,6 +7,7 @@ import type { ChatSource } from "../chatStore";
 import { pointAt, runAction, type ActionContext, type AgentAction } from "./actions";
 import { markForUser } from "./cursor";
 import { elementForRef, formatSnapshot, takeSnapshot } from "./snapshot";
+import { t } from "@/i18n";
 
 export type TurnCallbacks = {
   /** A log line for the chat: what was just done. */
@@ -28,7 +29,7 @@ export type TurnCallbacks = {
  * "Open 6" are left out: one opens a form, the other is a filter.
  */
 export const CONSEQUENTIAL =
-  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|declare|record|delete|remove|cancel|reopen|mark|move|verify|invite|ask|find me a buyer|make default|turn on|turn off|open auction|start evaluation|match now|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|khai báo|ghi nhận|đăng|xóa|xoá|hủy|huỷ|mở lại|đánh dấu|chuyển sang|xác minh|mời|bật|tắt|mở phiên|bắt đầu đánh giá|khớp ngay|đăng xuất)(?![\p{L}\p{N}])/iu;
+  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|declare|record|delete|remove|cancel|reopen|mark|move|verify|invite|ask|find me a buyer|make default|turn on|turn off|open auction|start evaluation|match now|withdraw|yes|agree|escalate|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|khai|ghi nhận|nộp|rút|gỡ|bỏ|có|đồng ý|yêu cầu thay|yêu cầu bổ sung|yêu cầu sửa|chuyển lên|đăng|xóa|xoá|hủy|huỷ|mở lại|đánh dấu|chuyển sang|xác minh|mời|bật|tắt|mở phiên|bắt đầu đánh giá|khớp ngay|chạy phiên|đăng xuất)(?![\p{L}\p{N}])/iu;
 
 /** Moving between the steps of a form commits nothing, even when the button submits it. */
 const NEXT_STEP = /^(next|back|previous|continue|tiếp|tiếp tục|quay lại|trở lại)(?![\p{L}\p{N}])/iu;
@@ -43,7 +44,7 @@ export function leftForUser(element: HTMLElement) {
   // "Picked up"), whatever words it uses. A button without a type submits its form too.
   const submitsForm =
     (element instanceof HTMLButtonElement || element instanceof HTMLInputElement) && element.type === "submit" && element.form !== null;
-  if (submitsForm && !NEXT_STEP.test(label)) return label || "Gửi biểu mẫu";
+  if (submitsForm && !NEXT_STEP.test(label)) return label || t("assistant.submitTheForm");
   return null;
 }
 
@@ -77,9 +78,9 @@ async function runOne(action: PageAction, context: ActionContext, callbacks: Tur
       const label = element && leftForUser(element);
       if (element && label) {
         // Not clicked: the pointer shows the button, which stays outlined until the user presses it.
-        await pointAt(element, `Bạn kiểm tra rồi tự bấm “${label}”`, context);
+        await pointAt(element, t("assistant.checkPressYourself", { label }), context);
         markForUser(element);
-        callbacks.onAction(`Đã dừng ở nút “${label}”: bạn kiểm tra rồi tự bấm.`);
+        callbacks.onAction(t("assistant.stoppedButtonCheckPressYourself", { label }));
         // Not ok, so the rest of the batch is skipped and the model answers.
         return {
           ok: false,
@@ -93,7 +94,7 @@ async function runOne(action: PageAction, context: ActionContext, callbacks: Tur
   } catch (error) {
     if (context.signal.aborted) throw error;
     const message = error instanceof Error ? error.message : String(error);
-    callbacks.onAction(`Không làm được: ${message}`);
+    callbacks.onAction(t("assistant.couldNotDoIt", { message }));
     return { ok: false, error: message };
   }
 }

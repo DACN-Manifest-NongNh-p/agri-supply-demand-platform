@@ -9,6 +9,7 @@ import type { Demand, DemandStatus } from "./model/types";
 import { PageHead, Tabs } from "./ui/parts";
 import { MiniSteps } from "./ui/MiniSteps";
 import { kg } from "./ui/format";
+import { dataLabel, t } from "@/i18n";
 
 type Tab = "active" | "awarded" | "closed";
 
@@ -22,7 +23,7 @@ const TAB_STATUSES: Record<Tab, DemandStatus[]> = {
 /** Within "In progress": what needs you first, then what is running, drafts last. */
 const STAGE_ORDER: Partial<Record<DemandStatus, number>> = { CLOSED: 0, UNDER_EVALUATION: 0, PUBLISHED: 1, DRAFT: 2 };
 
-const STEPS = ["Draft", "Collecting", "Evaluate", "Awarded"];
+const STEPS = [t("common.draft"), t("buyer.demands.collecting"), t("buyer.demands.evaluate"), t("common.awarded")];
 const STEP_OF: Partial<Record<DemandStatus, number>> = { DRAFT: 0, PUBLISHED: 1, CLOSED: 2, UNDER_EVALUATION: 2, AWARDED: 3, CANCELLED: 1, NO_PROPOSAL: 1 };
 
 function DemandRow({ demand }: { demand: Demand }) {
@@ -34,15 +35,15 @@ function DemandRow({ demand }: { demand: Demand }) {
   const needsYou = demand.status === "CLOSED" || demand.status === "UNDER_EVALUATION" || declined;
   const ended = demand.status === "CANCELLED" || demand.status === "NO_PROPOSAL";
   const to = `/buyer/demands/${demand.code}`;
-  const cta = demand.status === "DRAFT" ? "Publish" : needsYou ? (declined ? "Replace" : "Evaluate") : "View";
+  const cta = demand.status === "DRAFT" ? t("common.publish") : needsYou ? (declined ? t("common.replace") : t("buyer.demands.evaluate")) : t("common.view");
 
   return (
     <tr className={needsYou ? "is-attention" : undefined}>
       <td>
         <Link to={to} className="at-product">
-          <strong>{demand.title ?? `${demand.crop}${demand.variety ? ` · ${demand.variety}` : ""}`}</strong>
+          <strong>{demand.title ?? `${dataLabel(demand.crop)}${demand.variety ? ` · ${dataLabel(demand.variety)}` : ""}`}</strong>
           <span>
-            {kg(demand.quantity)} {demand.crop.toLowerCase()} · {demand.code}
+            {kg(demand.quantity)} {dataLabel(demand.crop).toLowerCase()} · {demand.code}
           </span>
         </Link>
       </td>
@@ -52,7 +53,7 @@ function DemandRow({ demand }: { demand: Demand }) {
       </td>
       <td>
         <MiniSteps steps={STEPS} current={STEP_OF[demand.status] ?? 0} tone={ended ? "stopped" : needsYou ? "attention" : demand.status === "AWARDED" ? "done" : "normal"} />
-        {demand.status === "PUBLISHED" && demand.submissionDeadline && <small className="at-sub">closes in {formatLeft(demand.submissionDeadline - now)}</small>}
+        {demand.status === "PUBLISHED" && demand.submissionDeadline && <small className="at-sub">{t("buyer.demands.closesIn", { submissionDeadline: formatLeft(demand.submissionDeadline - now) })}</small>}
       </td>
       <td className="at-action">
         <Link to={to} className={cta === "View" ? "ph-btn" : "ph-btn ph-btn--primary"}>
@@ -79,13 +80,13 @@ export default function DemandsPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Megaphone}
-        title="Demands"
-        summary="Ask suppliers for offers and pick the best."
+        title={t("common.demands")}
+        summary={t("buyer.demands.askSuppliersOffersPickBest")}
         demo={<ProcurementDemo />}
-        help="Publish what you need with a deadline. Verified suppliers send proposals from their own supply lots. When submissions close you compare them, negotiate if needed, and award one or more suppliers. Each awarded supplier confirms, and each confirmation becomes a transaction."
+        help={t("buyer.demands.publishNeedDeadlineVerifiedSuppliersSend")}
         actions={
           <Link to="/buyer/demands/new" className="ph-btn ph-btn--primary ph-btn--large">
-            <Plus size={18} /> New demand
+            <Plus size={18} /> {t("buyer.common.newDemand")}
           </Link>
         }
       />
@@ -94,27 +95,27 @@ export default function DemandsPage() {
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="Stage"
+          label={t("common.stage")}
           value={tab}
           onChange={(id) => setParams({ tab: id }, { replace: true })}
           tabs={[
-            { id: "active", label: "In progress", count: needsYou || counts.active, alert: needsYou > 0 },
-            { id: "awarded", label: "Awarded", count: counts.awarded, alert: pending.declinedAwards.length > 0 },
-            { id: "closed", label: "Closed", count: counts.closed },
+            { id: "active", label: t("common.inProgress"), count: needsYou || counts.active, alert: needsYou > 0 },
+            { id: "awarded", label: t("common.awarded"), count: counts.awarded, alert: pending.declinedAwards.length > 0 },
+            { id: "closed", label: t("common.closed"), count: counts.closed },
           ]}
         />
         {rows.length === 0 ? (
-          <p className="ph-empty">Nothing here.</p>
+          <p className="ph-empty">{t("buyer.demands.nothingHere")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Demand</th>
-                  <th>Delivery</th>
-                  <th className="at-num">Proposals</th>
-                  <th>Progress</th>
-                  <th aria-label="Action" />
+                  <th>{t("common.demand")}</th>
+                  <th>{t("common.delivery")}</th>
+                  <th className="at-num">{t("buyer.demands.proposals")}</th>
+                  <th>{t("common.progress")}</th>
+                  <th aria-label={t("common.action")} />
                 </tr>
               </thead>
               <tbody>

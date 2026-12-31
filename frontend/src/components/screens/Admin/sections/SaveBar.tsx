@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { t } from "@/i18n";
 
 type Props = {
   dirty: boolean;
@@ -20,21 +21,21 @@ export function SaveBar({ dirty, saving, error, onSave, onDiscard, justSaved }: 
       {dirty || error ? (
         <>
           <span>
-            {dirty ? "You have unsaved changes" : "Not saved"}
+            {dirty ? t("admin.saveBar.youHaveUnsavedChanges") : t("admin.saveBar.notSaved")}
             {error && <span className="lg-savebar-error"> · {error}</span>}
           </span>
           {dirty && (
             <button type="button" className="ph-btn" onClick={onDiscard} disabled={saving}>
-              Discard
+              {t("admin.saveBar.discard")}
             </button>
           )}
           <button type="button" className="ph-btn ph-btn--primary" onClick={onSave} disabled={saving || !dirty}>
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? t("common.saving") : t("common.saveChanges")}
           </button>
         </>
       ) : (
         <span className="lg-savebar-ok">
-          <Check size={16} aria-hidden="true" /> Saved. Everyone sees the change on their next visit.
+          <Check size={16} aria-hidden="true" /> {t("admin.saveBar.savedEveryoneSeesChangeNextVisit")}
         </span>
       )}
     </div>

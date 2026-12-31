@@ -35,6 +35,7 @@ import type {
   SupplyLot,
   TimeInForce,
 } from "./types";
+import { dataLabel, LOCALE, t } from "@/i18n";
 
 export const SELF = seed.SELF;
 export const confirmHours = () => RULES.confirmationHours;
@@ -110,7 +111,7 @@ function notify(title: string, detail: string, to?: string, tone: "info" | "warn
       title,
       detail,
       tone,
-      ...(to ? { link: { label: "Open", to } } : {}),
+      ...(to ? { link: { label: t("common.view"), to } } : {}),
     }, ...current.notices].slice(0, 30),
   }));
 }
@@ -128,8 +129,8 @@ export const verifiedAreas = (data = state) => data.areas.filter((area) => area.
 /** What still blocks selling, in the order the supplier has to fix it (FR-B0-30, FR-B0-32). */
 export function sellingBlockers(data = state): string[] {
   const out: string[] = [];
-  if (data.profile.status !== "VERIFIED") out.push("Your identity is not verified yet.");
-  else if (verifiedAreas(data).length === 0) out.push(data.areas.length ? "None of your production areas is verified yet." : "Declare a production area.");
+  if (data.profile.status !== "VERIFIED") out.push(t("supplier.activity.identityNotVerifiedYet"));
+  else if (verifiedAreas(data).length === 0) out.push(data.areas.length ? t("supplier.activity.noneProductionAreasVerifiedYet") : t("supplier.activity.declareAProductionArea"));
   return out;
 }
 const gate = (): Errors | null => {
@@ -170,7 +171,7 @@ function createTransaction(input: Omit<SupplierTransaction, "code" | "status" | 
   set((current) => ({ ...current, transactions: [{ ...input, code, total: input.quantity * input.price, status: "PENDING_TERM_SHEET", createdAt }, ...current.transactions] }));
   // B4: the system drafts the term sheet straight away (FR-B4-01).
   ensureFulfilment({ code, mechanism: input.mechanism, buyer: input.buyer, supplier: SELF, lotCode: input.lotCode, crop: input.crop, variety: input.variety, quantity: input.quantity, price: input.price, deliveryTerms: input.deliveryTerms, createdAt }, "SUPPLIER");
-  notify("Transaction created", `${input.quantity.toLocaleString("en-GB")} kg ${input.crop.toLowerCase()} with ${input.buyer}. Next: complete the term sheet.`, `/supplier/transactions/${code}`);
+  notify(t("supplier.activity.transactionCreated"), t("supplier.activity.kgNextCompleteTermSheet", { quantity: input.quantity.toLocaleString(LOCALE), crop: dataLabel(input.crop).toLowerCase(), buyer: input.buyer }), `/supplier/transactions/${code}`);
   return code;
 }
 
@@ -269,30 +270,30 @@ export function freeHectares(areaCode: string, from: string, to: string, ignore?
 export function validatePlan(draft: PlanDraft): Errors {
   const errors: Errors = {};
   const area = state.areas.find((item) => item.code === draft.areaCode);
-  if (!area || area.status !== "VERIFIED") errors.areaCode = "Choose one of your verified production areas.";
-  if (!draft.crop || !CROPS.some((crop) => crop.name === draft.crop)) errors.crop = "Choose a crop from the catalog.";
-  else if (area && !area.crops.some((crop) => crop.crop === draft.crop)) errors.crop = `${draft.crop} is not declared for this area (B1-VAL02).`;
-  if (!draft.variety) errors.variety = "Choose the variety.";
-  if (!draft.year || draft.year < new Date().getFullYear()) errors.year = "This year or later.";
-  if (!draft.season) errors.season = "Choose the season.";
-  if (!draft.productionStart) errors.productionStart = "Pick the start.";
-  if (!draft.productionEnd) errors.productionEnd = "Pick the end.";
-  else if (draft.productionStart && draft.productionEnd <= draft.productionStart) errors.productionEnd = "Must be after the start.";
-  if (!draft.plantingDate) errors.plantingDate = "Pick the planting date.";
-  if (!draft.harvestStart || !draft.harvestEnd) errors.harvest = "Pick the harvest window.";
-  else if (!(draft.productionStart <= draft.plantingDate && draft.plantingDate <= draft.harvestStart && draft.harvestStart <= draft.harvestEnd && draft.harvestEnd <= draft.productionEnd)) errors.harvest = "Planting and harvest must fall inside the production period, in order.";
+  if (!area || area.status !== "VERIFIED") errors.areaCode = t("supplier.activity.chooseOneVerifiedProductionAreas");
+  if (!draft.crop || !CROPS.some((crop) => crop.name === draft.crop)) errors.crop = t("supplier.activity.chooseCropCatalog");
+  else if (area && !area.crops.some((crop) => crop.crop === draft.crop)) errors.crop = t("supplier.activity.notDeclaredAreaB1VAL02", { crop: dataLabel(draft.crop) });
+  if (!draft.variety) errors.variety = t("supplier.activity.chooseTheVariety");
+  if (!draft.year || draft.year < new Date().getFullYear()) errors.year = t("supplier.activity.thisYearOrLater");
+  if (!draft.season) errors.season = t("supplier.activity.chooseTheSeason");
+  if (!draft.productionStart) errors.productionStart = t("supplier.activity.pickTheStart");
+  if (!draft.productionEnd) errors.productionEnd = t("supplier.activity.pickTheEnd");
+  else if (draft.productionStart && draft.productionEnd <= draft.productionStart) errors.productionEnd = t("supplier.activity.mustAfterStart");
+  if (!draft.plantingDate) errors.plantingDate = t("supplier.activity.pickThePlantingDate");
+  if (!draft.harvestStart || !draft.harvestEnd) errors.harvest = t("supplier.activity.pickTheHarvestWindow");
+  else if (!(draft.productionStart <= draft.plantingDate && draft.plantingDate <= draft.harvestStart && draft.harvestStart <= draft.harvestEnd && draft.harvestEnd <= draft.productionEnd)) errors.harvest = t("supplier.activity.plantingHarvestMustFallInsideProduction");
   const free = area ? freeHectares(area.code, draft.productionStart, draft.productionEnd) : 0;
-  if (!(draft.hectares > 0)) errors.hectares = "Enter the area to farm.";
-  else if (area && draft.hectares > free) errors.hectares = `Only ${free} ha of this area is free in that period.`;
-  if (!draft.method) errors.method = "Choose the farming method.";
-  if (!draft.productionType) errors.productionType = "Choose how it is grown.";
-  if (!(draft.expectedQuantity > 0)) errors.expectedQuantity = "Enter the expected yield.";
-  if (!UNITS.some((unit) => unit.value === draft.unit)) errors.unit = "Choose a unit.";
+  if (!(draft.hectares > 0)) errors.hectares = t("supplier.activity.enterAreaFarm");
+  else if (area && draft.hectares > free) errors.hectares = t("supplier.activity.onlyHaAreaFreePeriod", { free });
+  if (!draft.method) errors.method = t("supplier.activity.chooseTheFarmingMethod");
+  if (!draft.productionType) errors.productionType = t("supplier.activity.chooseHowGrown");
+  if (!(draft.expectedQuantity > 0)) errors.expectedQuantity = t("supplier.activity.enterTheExpectedYield");
+  if (!UNITS.some((unit) => unit.value === draft.unit)) errors.unit = t("supplier.activity.chooseAUnit");
   return errors;
 }
 
 export function createPlan(draft: PlanDraft): Result<string> {
-  if (verifiedAreas().length === 0) return fail({ gate: "You need a verified production area first (B1.1-E1)." });
+  if (verifiedAreas().length === 0) return fail({ gate: t("supplier.activity.needVerifiedProductionAreaFirstB1") });
   const blocked = failIf(validatePlan(draft));
   if (blocked) return blocked;
   const code = nextId("PP");
@@ -305,16 +306,16 @@ export function createPlan(draft: PlanDraft): Result<string> {
 /** Quality attributes asked for every product (FR-B2-08); the first two are required. */
 export const QUALITY_ATTRIBUTES: { name: string; required: boolean; hint: string }[] = [
   { name: "Average weight", required: true, hint: "e.g. 400–550 g" },
-  { name: "Skin colour", required: true, hint: "Colour and ripeness" },
-  { name: "Uniformity", required: false, hint: "High / medium / mixed" },
-  { name: "Surface", required: false, hint: "Bruises, marks, intact" },
-  { name: "Brix", required: false, hint: "Sweetness, if measured" },
+  { name: "Skin colour", required: true, hint: t("supplier.activity.colourAndRipeness") },
+  { name: "Uniformity", required: false, hint: t("supplier.activity.highMediumMixed") },
+  { name: "Surface", required: false, hint: t("supplier.activity.bruisesMarksIntact") },
+  { name: "Brix", required: false, hint: t("supplier.activity.sweetnessIfMeasured") },
 ];
 export const STANDARDS = ["VietGAP", "GlobalG.A.P.", "Organic"];
 export const DELIVERY_METHODS: { value: DeliveryMethod; label: string }[] = [
-  { value: "SUPPLIER_DELIVERY", label: "I deliver" },
-  { value: "BUYER_PICKUP", label: "Buyer picks up" },
-  { value: "THIRD_PARTY_LOGISTICS", label: "Carrier agreed by both" },
+  { value: "SUPPLIER_DELIVERY", label: t("supplier.activity.iDeliver") },
+  { value: "BUYER_PICKUP", label: t("common.buyerPicksUp") },
+  { value: "THIRD_PARTY_LOGISTICS", label: t("supplier.activity.carrierAgreedByBoth") },
 ];
 
 export type LotDraft = Omit<SupplyLot, "code" | "areaCode" | "crop" | "variety" | "reserved" | "inTransaction" | "status" | "createdAt" | "publishedAt" | "versions">;
@@ -343,33 +344,33 @@ export function validateLot(draft: LotDraft, step: "basics" | "quality" | "terms
   const area = plan && state.areas.find((item) => item.code === plan.areaCode);
   const all = step === "all";
   if (step === "basics" || all) {
-    if (!plan) errors.planCode = "Choose a production plan.";
-    else if (area?.status !== "VERIFIED") errors.planCode = "This plan's area is not verified (B2-VAL02).";
-    if (!draft.description.trim()) errors.description = "Describe the produce.";
-    if (!(draft.total > 0)) errors.total = "Enter the quantity.";
-    if (!draft.harvestDate && !draft.expectedHarvestDate) errors.harvest = "Enter the harvest date (actual or expected).";
+    if (!plan) errors.planCode = t("supplier.activity.chooseAProductionPlan");
+    else if (area?.status !== "VERIFIED") errors.planCode = t("supplier.activity.plansAreaNotVerifiedB2VAL02");
+    if (!draft.description.trim()) errors.description = t("supplier.activity.describeTheProduce");
+    if (!(draft.total > 0)) errors.total = t("supplier.activity.enterTheQuantity");
+    if (!draft.harvestDate && !draft.expectedHarvestDate) errors.harvest = t("supplier.activity.enterHarvestDateActualExpected");
     else if (plan) {
       const harvest = (draft.harvestDate ?? draft.expectedHarvestDate)!;
-      if (harvest < plan.productionStart || harvest > plan.productionEnd) errors.harvest = `Must fall in the plan's production period, ${formatDate(plan.productionStart, false)} – ${formatDate(plan.productionEnd, false)} (B2-VAL08).`;
+      if (harvest < plan.productionStart || harvest > plan.productionEnd) errors.harvest = t("supplier.activity.mustFallPlansProductionPeriodB2", { productionStart: formatDate(plan.productionStart, false), productionEnd: formatDate(plan.productionEnd, false) });
     }
-    if (!draft.availableFrom || !draft.availableUntil) errors.availableFrom = "Pick when it can be sold.";
-    else if (draft.availableFrom > draft.availableUntil) errors.availableFrom = "Ready date must be on or before the sell-by date (B2-VAL07).";
-    if (draft.moq !== undefined && (draft.moq <= 0 || draft.moq > draft.total)) errors.moq = "Between 1 and the lot quantity (B2-VAL11).";
+    if (!draft.availableFrom || !draft.availableUntil) errors.availableFrom = t("supplier.activity.pickWhenSold");
+    else if (draft.availableFrom > draft.availableUntil) errors.availableFrom = t("supplier.activity.readyDateMustBeforeSellDate");
+    if (draft.moq !== undefined && (draft.moq <= 0 || draft.moq > draft.total)) errors.moq = t("supplier.activity.between1LotQuantityB2VAL11");
   }
   if (step === "quality" || all) {
-    QUALITY_ATTRIBUTES.filter((attr) => attr.required && !draft.quality[attr.name]?.trim()).forEach((attr) => (errors[`q:${attr.name}`] = "Required."));
-    if (!draft.packaging.trim()) errors.packaging = "How is it packed?";
-    if (!draft.packSize.trim()) errors.packSize = "Pack size.";
-    if (!draft.storage.trim()) errors.storage = "How is it stored?";
-    if (!draft.evidence.some((item) => item.type === "PRODUCE_PHOTO")) errors.evidence = "Add at least one photo of the produce.";
+    QUALITY_ATTRIBUTES.filter((attr) => attr.required && !draft.quality[attr.name]?.trim()).forEach((attr) => (errors[`q:${attr.name}`] = t("supplier.activity.required")));
+    if (!draft.packaging.trim()) errors.packaging = t("supplier.activity.howIsItPacked");
+    if (!draft.packSize.trim()) errors.packSize = t("supplier.activity.packSize");
+    if (!draft.storage.trim()) errors.storage = t("supplier.activity.howIsItStored");
+    if (!draft.evidence.some((item) => item.type === "PRODUCE_PHOTO")) errors.evidence = t("supplier.activity.addLeastOnePhotoProduce");
     const uncovered = draft.standards.filter((standard) => !draft.evidence.some((item) => item.type === "CERTIFICATE" && item.name.toLowerCase().includes(standard.toLowerCase().slice(0, 4))));
-    if (uncovered.length) errors.standards = `Upload the certificate for ${uncovered.join(", ")}.`;
-    if (!draft.accuracyConfirmedAt) errors.accuracy = "Confirm the information is accurate.";
+    if (uncovered.length) errors.standards = t("supplier.activity.uploadTheCertificateFor", { uncovered: uncovered.join(", ") });
+    if (!draft.accuracyConfirmedAt) errors.accuracy = t("supplier.activity.confirmInformationAccurate");
   }
   if (step === "terms" || all) {
-    if (draft.askingPrice !== undefined && !(draft.askingPrice > 0)) errors.askingPrice = "A price must be above 0, or leave it empty (B2-VAL12).";
-    if (!draft.deliveryLocation.trim()) errors.deliveryLocation = "Where is it handed over?";
-    if (!draft.deliveryMethod) errors.deliveryMethod = "Choose how it is delivered.";
+    if (draft.askingPrice !== undefined && !(draft.askingPrice > 0)) errors.askingPrice = t("supplier.activity.priceMustAbove0LeaveEmpty");
+    if (!draft.deliveryLocation.trim()) errors.deliveryLocation = t("supplier.activity.whereHandedOver");
+    if (!draft.deliveryMethod) errors.deliveryMethod = t("supplier.activity.chooseHowDelivered");
   }
   return errors;
 }
@@ -385,8 +386,8 @@ export function overCapacity(draft: Pick<LotDraft, "planCode" | "total">, code?:
 
 export function saveLotDraft(draft: LotDraft, code?: string): Result<string> {
   const plan = state.plans.find((item) => item.code === draft.planCode);
-  if (!plan) return fail({ planCode: "Choose a production plan." });
-  if (state.areas.find((area) => area.code === plan.areaCode)?.status !== "VERIFIED") return fail({ planCode: "This plan's area is not verified (B2-VAL02)." });
+  if (!plan) return fail({ planCode: t("supplier.activity.chooseAProductionPlan") });
+  if (state.areas.find((area) => area.code === plan.areaCode)?.status !== "VERIFIED") return fail({ planCode: t("supplier.activity.plansAreaNotVerifiedB2VAL02") });
   if (code) {
     set((current) => ({ ...current, lots: current.lots.map((lot) => (lot.code === code && lot.status === "DRAFT" ? { ...lot, ...draft, crop: plan.crop, variety: plan.variety, areaCode: plan.areaCode } : lot)) }));
     return ok(code);
@@ -397,20 +398,20 @@ export function saveLotDraft(draft: LotDraft, code?: string): Result<string> {
   return ok(next);
 }
 
-const snapshot = (lot: Pick<SupplyLot, "total" | "grade" | "askingPrice" | "availableUntil">) => `${lot.total.toLocaleString("en-GB")} kg · Grade ${lot.grade} · ${lot.askingPrice ? `${lot.askingPrice.toLocaleString("en-GB")} ₫/kg` : "no asking price"} · until ${formatDate(lot.availableUntil, false)}`;
+const snapshot = (lot: Pick<SupplyLot, "total" | "grade" | "askingPrice" | "availableUntil">) => t("supplier.activity.kgGradeUntil", { total: lot.total.toLocaleString(LOCALE), grade: lot.grade, price: lot.askingPrice ? t("supplier.activity.perKg", { askingPrice: lot.askingPrice.toLocaleString(LOCALE) }) : t("supplier.activity.noAskingPrice"), availableUntil: formatDate(lot.availableUntil, false) });
 
 export function publishLot(code: string, overReason?: string): Result {
   const blocked = gate();
   if (blocked) return fail(blocked);
   const lot = state.lots.find((item) => item.code === code);
-  if (!lot || lot.status !== "DRAFT") return fail({ form: "Only a draft can be published." });
+  if (!lot || lot.status !== "DRAFT") return fail({ form: t("supplier.activity.onlyDraftPublished") });
   const errors = validateLot(lot);
-  if (overCapacity(lot, code) && !overReason?.trim()) errors.overReason = "This is more than the plan expects. Give a reason to continue.";
+  if (overCapacity(lot, code) && !overReason?.trim()) errors.overReason = t("supplier.activity.morePlanExpectsGiveReasonContinue");
   const failed = failIf(errors);
   if (failed) return failed;
   set((current) => ({
     ...current,
-    lots: current.lots.map((item) => (item.code === code ? { ...item, status: "PUBLISHED", publishedAt: Date.now(), versions: [{ number: 1, at: Date.now(), reason: overReason ? `Published · ${overReason}` : "Published", snapshot: snapshot(item) }] } : item)),
+    lots: current.lots.map((item) => (item.code === code ? { ...item, status: "PUBLISHED", publishedAt: Date.now(), versions: [{ number: 1, at: Date.now(), reason: overReason ? t("supplier.activity.publishedOverReason", { overReason }) : t("common.published"), snapshot: snapshot(item) }] } : item)),
   }));
   return ok(undefined);
 }
@@ -418,14 +419,14 @@ export function publishLot(code: string, overReason?: string): Result {
 /** Editing a published lot saves a version (FR-B2-24); held or sold kilograms cannot be cut (FR-B2-25). */
 export function updateLot(code: string, changes: Partial<Pick<SupplyLot, "total" | "askingPrice" | "availableUntil" | "description" | "deliveryLocation" | "moq">>, reason: string): Result {
   const lot = state.lots.find((item) => item.code === code);
-  if (!lot || !["PUBLISHED", "PARTIALLY_RESERVED", "EXPIRED"].includes(lot.status)) return fail({ form: "This lot cannot be changed now." });
-  if (!reason.trim()) return fail({ reason: "Say why it changed; buyers see the new version." });
+  if (!lot || !["PUBLISHED", "PARTIALLY_RESERVED", "EXPIRED"].includes(lot.status)) return fail({ form: t("supplier.activity.lotCannotChangedNow") });
+  if (!reason.trim()) return fail({ reason: t("supplier.activity.sayWhyChangedBuyersSeeNew") });
   const next = { ...lot, ...changes };
   const errors: Errors = {};
-  if (next.total < lot.reserved + lot.inTransaction) errors.total = `At least ${(lot.reserved + lot.inTransaction).toLocaleString("en-GB")} kg is held or sold.`;
-  if (state.auctions.some((auction) => auction.lotCode === code && ["SCHEDULED", "ACTIVE"].includes(auction.status)) && (changes.total !== undefined && changes.total !== lot.total || changes.availableUntil !== undefined && changes.availableUntil !== lot.availableUntil)) errors.form = "An auction on this lot is open; quantity and dates are locked (BR-B3.2-23).";
-  if (next.availableUntil < next.availableFrom) errors.availableUntil = "Must be after the ready date.";
-  if (next.askingPrice !== undefined && !(next.askingPrice > 0)) errors.askingPrice = "Above 0, or empty.";
+  if (next.total < lot.reserved + lot.inTransaction) errors.total = t("supplier.activity.leastKgHeldSold", { reserved: (lot.reserved + lot.inTransaction).toLocaleString(LOCALE) });
+  if (state.auctions.some((auction) => auction.lotCode === code && ["SCHEDULED", "ACTIVE"].includes(auction.status)) && (changes.total !== undefined && changes.total !== lot.total || changes.availableUntil !== undefined && changes.availableUntil !== lot.availableUntil)) errors.form = t("supplier.activity.auctionLotOpenQuantityDatesLocked");
+  if (next.availableUntil < next.availableFrom) errors.availableUntil = t("supplier.activity.mustAfterReadyDate");
+  if (next.askingPrice !== undefined && !(next.askingPrice > 0)) errors.askingPrice = t("supplier.activity.above0OrEmpty");
   const failed = failIf(errors);
   if (failed) return failed;
   const reopened = lot.status === "EXPIRED" && next.availableUntil >= todayIso();
@@ -442,10 +443,10 @@ export function updateLot(code: string, changes: Partial<Pick<SupplyLot, "total"
 
 export function cancelLot(code: string, reason: string): Result {
   const lot = state.lots.find((item) => item.code === code);
-  if (!lot) return fail({ form: "Lot not found." });
-  if (!reason.trim()) return fail({ reason: "Give a reason." });
-  if (lot.inTransaction > 0) return fail({ form: "Part of this lot is in a confirmed transaction; it cannot be cancelled (A-10)." });
-  if (lot.reserved > 0) return fail({ form: "Release the held quantity first: cancel its auction or sell orders (A-10)." });
+  if (!lot) return fail({ form: t("supplier.activity.lotNotFound") });
+  if (!reason.trim()) return fail({ reason: t("common.giveAReason") });
+  if (lot.inTransaction > 0) return fail({ form: t("supplier.activity.partLotConfirmedTransactionCannotCancelled") });
+  if (lot.reserved > 0) return fail({ form: t("supplier.activity.releaseHeldQuantityFirstCancelAuction") });
   set((current) => ({ ...current, lots: current.lots.map((item) => (item.code === code ? { ...item, status: "CANCELLED", cancelReason: reason } : item)) }));
   return ok(undefined);
 }
@@ -461,12 +462,12 @@ export type SellDraft = { lotCode: string; quantity: number; minPrice: number; a
 export function validateSell(draft: SellDraft): Errors {
   const errors: Errors = {};
   const lot = state.lots.find((item) => item.code === draft.lotCode);
-  if (!lotTradable(lot)) errors.lotCode = "Choose a published lot with kilograms free.";
-  if (!(draft.quantity > 0)) errors.quantity = "Enter how much to sell.";
-  else if (lot && draft.quantity > lotAvailable(lot)) errors.quantity = `Only ${lotAvailable(lot).toLocaleString("en-GB")} kg of this lot is free (B3.3.2-E1).`;
-  if (!(draft.minPrice > 0)) errors.minPrice = "Enter the lowest price you accept.";
-  if (!draft.availableFrom || !draft.availableUntil || draft.availableFrom > draft.availableUntil) errors.availableFrom = "Pick a valid supply window.";
-  if (draft.timeInForce === "GTC" && (!draft.validUntil || draft.validUntil < todayIso())) errors.validUntil = "Pick until when the order stays.";
+  if (!lotTradable(lot)) errors.lotCode = t("supplier.activity.choosePublishedLotKilogramsFree");
+  if (!(draft.quantity > 0)) errors.quantity = t("supplier.activity.enterHowMuchSell");
+  else if (lot && draft.quantity > lotAvailable(lot)) errors.quantity = t("supplier.activity.onlyKgLotFreeB33", { lot: lotAvailable(lot).toLocaleString(LOCALE) });
+  if (!(draft.minPrice > 0)) errors.minPrice = t("supplier.activity.enterLowestPriceAccept");
+  if (!draft.availableFrom || !draft.availableUntil || draft.availableFrom > draft.availableUntil) errors.availableFrom = t("supplier.activity.pickValidSupplyWindow");
+  if (draft.timeInForce === "GTC" && (!draft.validUntil || draft.validUntil < todayIso())) errors.validUntil = t("supplier.activity.pickUntilWhenOrderStays");
   return errors;
 }
 
@@ -479,7 +480,7 @@ export function placeSellOrder(draft: SellDraft): Result<string> {
   const area = state.areas.find((item) => item.code === lot.areaCode);
   const code = nextId("SO");
   reserve(lot.code, draft.quantity);
-  const order: SellOrder = { code, lotCode: lot.code, crop: lot.crop, variety: lot.variety, grade: lot.grade, zone: area?.zone ?? "SC-BTH", offered: draft.quantity, remaining: draft.quantity, minPrice: draft.minPrice, availableFrom: draft.availableFrom, availableUntil: draft.availableUntil, deliveryTerms: draft.deliveryTerms, timeInForce: draft.timeInForce, validUntil: draft.validUntil, priorityTime: Date.now(), status: "OPEN", createdAt: Date.now(), history: [log("SUPPLIER", "Placed", `${draft.quantity.toLocaleString("en-GB")} kg at least ${draft.minPrice.toLocaleString("en-GB")} ₫/kg`)] };
+  const order: SellOrder = { code, lotCode: lot.code, crop: lot.crop, variety: lot.variety, grade: lot.grade, zone: area?.zone ?? "SC-BTH", offered: draft.quantity, remaining: draft.quantity, minPrice: draft.minPrice, availableFrom: draft.availableFrom, availableUntil: draft.availableUntil, deliveryTerms: draft.deliveryTerms, timeInForce: draft.timeInForce, validUntil: draft.validUntil, priorityTime: Date.now(), status: "OPEN", createdAt: Date.now(), history: [log("SUPPLIER", t("supplier.activity.placed"), t("supplier.activity.kgLeastPerKg", { quantity: draft.quantity.toLocaleString(LOCALE), minPrice: draft.minPrice.toLocaleString(LOCALE) }))] };
   set((current) => ({ ...current, sellOrders: [order, ...current.sellOrders] }));
   return ok(code);
 }
@@ -491,16 +492,16 @@ export const sellLocked = (now = Date.now()) => {
 
 export function cancelSellOrder(code: string): Result {
   const order = state.sellOrders.find((item) => item.code === code);
-  if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) return fail({ form: "This order is not open." });
+  if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) return fail({ form: t("supplier.activity.orderNotOpen") });
   release(order.lotCode, order.remaining);
-  set((current) => ({ ...current, sellOrders: current.sellOrders.map((item) => (item.code === code ? { ...item, status: "CANCELLED", history: [...item.history, log("SUPPLIER", "Cancelled", `${item.remaining.toLocaleString("en-GB")} kg back to the lot`)] } : item)) }));
+  set((current) => ({ ...current, sellOrders: current.sellOrders.map((item) => (item.code === code ? { ...item, status: "CANCELLED", history: [...item.history, log("SUPPLIER", t("common.cancelled"), t("supplier.activity.kgBackLot", { remaining: item.remaining.toLocaleString(LOCALE) }))] } : item)) }));
   return ok(undefined);
 }
 
 function settleMatch(match: SupplierMatch) {
   if (match.buyerSide === "CONFIRMED" && match.supplier === "CONFIRMED") {
     commit(match.lotCode, match.quantity);
-    createTransaction({ mechanism: "ORDER_MATCHING", sourceRef: match.code, sourceParent: match.sellOrderCode, buyer: match.buyer, lotCode: match.lotCode, crop: match.crop, variety: match.variety, quantity: match.quantity, price: match.clearingPrice, deliveryTerms: `To ${match.deliveryLocation}, ${match.deliveryWindow}` });
+    createTransaction({ mechanism: "ORDER_MATCHING", sourceRef: match.code, sourceParent: match.sellOrderCode, buyer: match.buyer, lotCode: match.lotCode, crop: match.crop, variety: match.variety, quantity: match.quantity, price: match.clearingPrice, deliveryTerms: t("supplier.activity.toDeliveryLocationDeliveryWindow", { deliveryLocation: match.deliveryLocation, deliveryWindow: match.deliveryWindow }) });
     return "CONFIRMED" as const;
   }
   return "PARTIALLY_CONFIRMED" as const;
@@ -508,8 +509,8 @@ function settleMatch(match: SupplierMatch) {
 
 export function confirmMatch(code: string): Result {
   const match = state.matches.find((item) => item.code === code);
-  if (!match || match.supplier !== "PENDING" || !["PENDING_CONFIRMATION", "PARTIALLY_CONFIRMED"].includes(match.status)) return fail({ form: "This result is not waiting for you." });
-  if (Date.now() > match.deadline) return fail({ form: "The deadline has passed." });
+  if (!match || match.supplier !== "PENDING" || !["PENDING_CONFIRMATION", "PARTIALLY_CONFIRMED"].includes(match.status)) return fail({ form: t("supplier.activity.resultNotWaiting") });
+  if (Date.now() > match.deadline) return fail({ form: t("supplier.activity.theDeadlineHasPassed") });
   const next = { ...match, supplier: "CONFIRMED" as const };
   const status = settleMatch(next);
   set((current) => ({ ...current, matches: current.matches.map((item) => (item.code === code ? { ...next, status } : item)) }));
@@ -526,8 +527,8 @@ function returnMatch(match: SupplierMatch) {
 
 export function rejectMatch(code: string, reason: string): Result {
   const match = state.matches.find((item) => item.code === code);
-  if (!match || match.supplier !== "PENDING") return fail({ form: "This result is not waiting for you." });
-  if (!reason.trim()) return fail({ reason: "Give a reason; the buyer sees it." });
+  if (!match || match.supplier !== "PENDING") return fail({ form: t("supplier.activity.resultNotWaiting") });
+  if (!reason.trim()) return fail({ reason: t("supplier.activity.giveReasonBuyerSees") });
   returnMatch(match);
   set((current) => ({ ...current, matches: current.matches.map((item) => (item.code === code ? { ...item, supplier: "REJECTED", status: "REJECTED", reason } : item)) }));
   return ok(undefined);
@@ -548,14 +549,14 @@ export function runSupplierSession(slot: SessionSlot) {
     const price = Math.max(order.minPrice, market);
     const buyer = BUYERS[(slot.scheduled / HOUR + index) % BUYERS.length | 0];
     const code = nextId("MR");
-    const match: SupplierMatch = { code, sessionCode: slot.code, sellOrderCode: order.code, lotCode: order.lotCode, buyer, crop: order.crop, variety: order.variety, grade: order.grade, quantity, clearingPrice: price, total: quantity * price, deliveryLocation: "Buyer's DC, Ho Chi Minh City", deliveryWindow: `${formatDate(order.availableFrom, false)} – ${formatDate(order.availableUntil, false)}`, buyerSide: "PENDING", supplier: "PENDING", status: "PENDING_CONFIRMATION", createdAt: Date.now(), deadline: Date.now() + confirmHours() * HOUR };
+    const match: SupplierMatch = { code, sessionCode: slot.code, sellOrderCode: order.code, lotCode: order.lotCode, buyer, crop: order.crop, variety: order.variety, grade: order.grade, quantity, clearingPrice: price, total: quantity * price, deliveryLocation: t("supplier.activity.buyersDcHoChiMinhCity"), deliveryWindow: `${formatDate(order.availableFrom, false)} – ${formatDate(order.availableUntil, false)}`, buyerSide: "PENDING", supplier: "PENDING", status: "PENDING_CONFIRMATION", createdAt: Date.now(), deadline: Date.now() + confirmHours() * HOUR };
     const remaining = order.remaining - quantity;
     set((current) => ({
       ...current,
       matches: [match, ...current.matches],
-      sellOrders: current.sellOrders.map((item) => (item.code === order.code ? { ...item, remaining, status: remaining === 0 ? "FILLED" : "PARTIALLY_FILLED", history: [...item.history, log("SYSTEM", `Matched ${quantity.toLocaleString("en-GB")} kg`, `${slot.code} · ${price.toLocaleString("en-GB")} ₫/kg`)] } : item)),
+      sellOrders: current.sellOrders.map((item) => (item.code === order.code ? { ...item, remaining, status: remaining === 0 ? "FILLED" : "PARTIALLY_FILLED", history: [...item.history, log("SYSTEM", t("supplier.activity.matchedKg", { quantity: quantity.toLocaleString(LOCALE) }), t("supplier.activity.codePriceKg", { code: slot.code, price: price.toLocaleString(LOCALE) }))] } : item)),
     }));
-    notify("New match result", `${quantity.toLocaleString("en-GB")} kg ${order.crop.toLowerCase()} to ${buyer} at ${price.toLocaleString("en-GB")} ₫/kg. Confirm it.`, "/supplier/sell-orders?tab=results", "warning");
+    notify(t("supplier.activity.newMatchResult"), t("supplier.activity.kgPerKgConfirm", { quantity: quantity.toLocaleString(LOCALE), crop: dataLabel(order.crop).toLowerCase(), buyer, price: price.toLocaleString(LOCALE) }), "/supplier/sell-orders?tab=results", "warning");
     later(6000, () => {
       const current = state.matches.find((item) => item.code === code);
       if (!current || current.buyerSide !== "PENDING") return;
@@ -596,7 +597,7 @@ function formTransactions(proposals: ProposalView[], demands: DemandView[]) {
         variety: demand.varietyName ?? "",
         quantity: Number(proposal.award.quantity),
         price: Number(proposal.award.price),
-        deliveryTerms: `To ${proposal.deliveryLocation} on ${formatDate(proposal.deliveryDate)}`,
+        deliveryTerms: t("supplier.activity.toOn", { deliveryLocation: proposal.deliveryLocation, deliveryDate: formatDate(proposal.deliveryDate) }),
       },
       code,
     );
@@ -630,7 +631,7 @@ async function proposalCall(call: () => Promise<ProposalView>): Promise<Result<s
 export function submitProposal(demandCode: string, draft: ProposalDraft): Promise<Result<string>> {
   const blocked = gate();
   if (blocked) return Promise.resolve(fail(blocked));
-  if (!draft.lotId) return Promise.resolve(fail({ lotCode: "Choose one of your published lots." }));
+  if (!draft.lotId) return Promise.resolve(fail({ lotCode: t("supplier.activity.chooseOnePublishedLots") }));
   return proposalCall(() => supplierProcurementApi.submit(demandCode, { ...draft, terms: draft.terms?.trim() || undefined }));
 }
 
@@ -668,15 +669,15 @@ export type AuctionDraft = { lotCode: string; name: string; description?: string
 export function validateAuction(draft: AuctionDraft, ignore?: string): Errors {
   const errors: Errors = {};
   const lot = state.lots.find((item) => item.code === draft.lotCode);
-  if (!lotTradable(lot)) errors.lotCode = "Choose a published lot with kilograms free.";
-  if (!draft.name.trim()) errors.name = "Name the auction.";
-  if (!(draft.quantity > 0)) errors.quantity = "Enter the quantity.";
-  else if (lot && draft.quantity > lotAvailable(lot)) errors.quantity = `Only ${lotAvailable(lot).toLocaleString("en-GB")} kg of this lot is free (BR-B3.2-04).`;
-  if (!(draft.minBid > 0) || draft.minBid > draft.quantity) errors.minBid = "Between 1 kg and the auction quantity.";
-  if (!(draft.startingPrice > 0)) errors.startingPrice = "Enter the starting price.";
-  if (!(draft.endTime > draft.startTime)) errors.endTime = "Must end after it starts.";
-  else if (draft.endTime < Date.now() + 10 * MINUTE) errors.endTime = "Leave at least 10 minutes for bids.";
-  if (!draft.deliveryLocation.trim()) errors.deliveryLocation = "Where is it handed over?";
+  if (!lotTradable(lot)) errors.lotCode = t("supplier.activity.choosePublishedLotKilogramsFree");
+  if (!draft.name.trim()) errors.name = t("supplier.activity.nameTheAuction");
+  if (!(draft.quantity > 0)) errors.quantity = t("supplier.activity.enterTheQuantity");
+  else if (lot && draft.quantity > lotAvailable(lot)) errors.quantity = t("supplier.activity.onlyKgLotFreeBrB3", { lot: lotAvailable(lot).toLocaleString(LOCALE) });
+  if (!(draft.minBid > 0) || draft.minBid > draft.quantity) errors.minBid = t("supplier.activity.between1KgAuctionQuantity");
+  if (!(draft.startingPrice > 0)) errors.startingPrice = t("supplier.activity.enterTheStartingPrice");
+  if (!(draft.endTime > draft.startTime)) errors.endTime = t("supplier.activity.mustEndAfterStarts");
+  else if (draft.endTime < Date.now() + 10 * MINUTE) errors.endTime = t("supplier.activity.leaveLeast10MinutesBids");
+  if (!draft.deliveryLocation.trim()) errors.deliveryLocation = t("supplier.activity.whereHandedOver");
   if (ignore === "__") errors.form = "";
   return errors;
 }
@@ -688,11 +689,11 @@ export function saveAuction(draft: AuctionDraft, code?: string): Result<string> 
   if (failed) return failed;
   const lot = state.lots.find((item) => item.code === draft.lotCode)!;
   if (code) {
-    set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code && item.status === "DRAFT" ? { ...item, ...draft, history: [...item.history, log("SUPPLIER", "Edited")] } : item)) }));
+    set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code && item.status === "DRAFT" ? { ...item, ...draft, history: [...item.history, log("SUPPLIER", t("supplier.activity.edited"))] } : item)) }));
     return ok(code);
   }
   const next = nextId("AU");
-  set((current) => ({ ...current, auctions: [{ ...draft, code: next, crop: lot.crop, variety: lot.variety, grade: lot.grade, status: "DRAFT", history: [log("SUPPLIER", "Created")] }, ...current.auctions] }));
+  set((current) => ({ ...current, auctions: [{ ...draft, code: next, crop: lot.crop, variety: lot.variety, grade: lot.grade, status: "DRAFT", history: [log("SUPPLIER", t("common.created"))] }, ...current.auctions] }));
   return ok(next);
 }
 
@@ -704,12 +705,12 @@ export function publishAuction(code: string): Result {
   const blocked = gate();
   if (blocked) return fail(blocked);
   const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || auction.status !== "DRAFT") return fail({ form: "Only a draft can be published." });
+  if (!auction || auction.status !== "DRAFT") return fail({ form: t("supplier.activity.onlyDraftPublished") });
   const failed = failIf(validateAuction(auction));
   if (failed) return failed;
   reserve(auction.lotCode, auction.quantity);
   const status = auction.startTime <= Date.now() ? "ACTIVE" : "SCHEDULED";
-  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status, history: [...item.history, log("SUPPLIER", "Published", `${auction.quantity.toLocaleString("en-GB")} kg held on ${auction.lotCode}`)] } : item)) }));
+  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status, history: [...item.history, log("SUPPLIER", t("common.published"), t("supplier.activity.kgHeldOn", { quantity: auction.quantity.toLocaleString(LOCALE), lotCode: auction.lotCode }))] } : item)) }));
   return ok(undefined);
 }
 
@@ -717,13 +718,13 @@ function closeAuction(code: string, status: "NO_WINNER" | "COMPLETED" | "CANCELL
   const auction = state.auctions.find((item) => item.code === code)!;
   const confirmed = state.allocations.filter((item) => item.auctionCode === code && item.status === "CONFIRMED").reduce((sum, item) => sum + item.quantity, 0);
   release(auction.lotCode, auction.quantity - confirmed);
-  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status, cancelReason: status === "CANCELLED" ? note : item.cancelReason, history: [...item.history, log(status === "CANCELLED" ? "SUPPLIER" : "SYSTEM", status === "CANCELLED" ? "Cancelled" : status === "NO_WINNER" ? "No winner" : "Completed", note)] } : item)) }));
+  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status, cancelReason: status === "CANCELLED" ? note : item.cancelReason, history: [...item.history, log(status === "CANCELLED" ? "SUPPLIER" : "SYSTEM", status === "CANCELLED" ? t("common.cancelled") : status === "NO_WINNER" ? t("common.noWinner") : t("common.completed"), note)] } : item)) }));
 }
 
 export function cancelAuction(code: string, reason: string): Result {
   const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || !["SCHEDULED", "ACTIVE"].includes(auction.status)) return fail({ form: "Only a scheduled or open auction can be cancelled." });
-  if (!reason.trim()) return fail({ reason: "Give a reason; bidders are told." });
+  if (!auction || !["SCHEDULED", "ACTIVE"].includes(auction.status)) return fail({ form: t("supplier.activity.onlyScheduledOpenAuctionCancelled") });
+  if (!reason.trim()) return fail({ reason: t("supplier.activity.giveReasonBiddersTold") });
   closeAuction(code, "CANCELLED", reason);
   set((current) => ({ ...current, bids: current.bids.map((bid) => (bid.auctionCode === code && bid.status === "SUBMITTED" ? { ...bid, status: "REJECTED" } : bid)) }));
   return ok(undefined);
@@ -732,33 +733,33 @@ export function cancelAuction(code: string, reason: string): Result {
 function endAuction(code: string, reason: string, by: Actor) {
   const bids = state.bids.filter((bid) => bid.auctionCode === code && bid.status === "SUBMITTED");
   set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status: "ENDED", endedAt: Date.now(), endReason: reason, history: [...item.history, log(by, reason)] } : item)) }));
-  if (bids.length === 0) closeAuction(code, "NO_WINNER", "No bids");
-  else notify("Auction ended", `${code} has ${bids.length} bid${bids.length === 1 ? "" : "s"}. Choose who gets how much.`, `/supplier/auctions/${code}`, "warning");
+  if (bids.length === 0) closeAuction(code, "NO_WINNER", t("supplier.activity.noBids"));
+  else notify(t("supplier.activity.auctionEnded"), t("supplier.activity.bidsChooseGetsHowMuch", { code, bids: bids.length, pluralSuffix: bids.length === 1 ? "" : "s" }), `/supplier/auctions/${code}`, "warning");
 }
 
 export function endEarly(code: string, reason: string): Result {
   const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || auction.status !== "ACTIVE") return fail({ form: "Only an open auction can end early." });
-  if (!reason.trim()) return fail({ reason: "Give a reason." });
-  endAuction(code, `Ended early · ${reason}`, "SUPPLIER");
+  if (!auction || auction.status !== "ACTIVE") return fail({ form: t("supplier.activity.onlyOpenAuctionEndEarly") });
+  if (!reason.trim()) return fail({ reason: t("common.giveAReason") });
+  endAuction(code, t("supplier.activity.endedEarly", { reason }), "SUPPLIER");
   return ok(undefined);
 }
 
 /** Choose bids and how much each gets (B3.2.4); also used to pick replacement bids (B3.2.5). */
 export function allocate(code: string, split: Record<string, number>): Result {
   const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || !["ENDED", "PENDING_CONFIRMATION"].includes(auction.status)) return fail({ form: "Bids can be chosen once the auction has ended (B3.2-VAL22)." });
+  if (!auction || !["ENDED", "PENDING_CONFIRMATION"].includes(auction.status)) return fail({ form: t("supplier.activity.bidsChosenOnceAuctionEndedB3") });
   const chosen = Object.entries(split).filter(([, kg]) => kg > 0);
-  if (chosen.length === 0) return fail({ form: "Give a quantity to at least one bid." });
+  if (chosen.length === 0) return fail({ form: t("supplier.activity.giveQuantityLeastOneBid") });
   const errors: Errors = {};
   for (const [bidCode, kg] of chosen) {
     const bid = state.bids.find((item) => item.code === bidCode && item.auctionCode === code);
-    if (!bid || !["SUBMITTED", "REJECTED"].includes(bid.status) || bid.submittedAt > (auction.endedAt ?? auction.endTime)) errors[bidCode] = "This bid cannot be chosen (B3.2-VAL24).";
-    else if (kg > bid.quantity) errors[bidCode] = `At most the ${bid.quantity.toLocaleString("en-GB")} kg bid (B3.2-VAL25).`;
+    if (!bid || !["SUBMITTED", "REJECTED"].includes(bid.status) || bid.submittedAt > (auction.endedAt ?? auction.endTime)) errors[bidCode] = t("supplier.activity.bidCannotChosenB32VAL24");
+    else if (kg > bid.quantity) errors[bidCode] = t("supplier.activity.mostKgBidB32VAL25", { quantity: bid.quantity.toLocaleString(LOCALE) });
   }
   const live = state.allocations.filter((item) => item.auctionCode === code && ["PENDING_CONFIRMATION", "CONFIRMED"].includes(item.status)).reduce((sum, item) => sum + item.quantity, 0);
   const total = chosen.reduce((sum, [, kg]) => sum + kg, 0);
-  if (live + total > auction.quantity) errors.form = `Total ${(live + total).toLocaleString("en-GB")} kg is more than the ${auction.quantity.toLocaleString("en-GB")} kg auctioned (B3.2-VAL26).`;
+  if (live + total > auction.quantity) errors.form = t("supplier.activity.totalKgMoreKgAuctionedB3", { live: (live + total).toLocaleString(LOCALE), quantity: auction.quantity.toLocaleString(LOCALE) });
   const failed = failIf(errors);
   if (failed) return failed;
   const deadline = Date.now() + confirmHours() * HOUR;
@@ -771,7 +772,7 @@ export function allocate(code: string, split: Record<string, number>): Result {
     ...current,
     allocations: [...created, ...current.allocations],
     bids: current.bids.map((bid) => (bid.auctionCode !== code ? bid : split[bid.code] > 0 ? { ...bid, status: "ACCEPTED" } : first && bid.status === "SUBMITTED" ? { ...bid, status: "REJECTED" } : bid)),
-    auctions: current.auctions.map((item) => (item.code === code ? { ...item, status: "PENDING_CONFIRMATION", history: [...item.history, log("SUPPLIER", first ? "Chose bids" : "Chose replacement bids", created.map((a) => `${a.buyer}: ${a.quantity.toLocaleString("en-GB")} kg`).join(" · "))] } : item)),
+    auctions: current.auctions.map((item) => (item.code === code ? { ...item, status: "PENDING_CONFIRMATION", history: [...item.history, log("SUPPLIER", first ? t("supplier.activity.choseBids") : t("supplier.activity.choseReplacementBids"), created.map((a) => t("supplier.activity.buyerQuantityKg", { buyer: a.buyer, quantity: a.quantity.toLocaleString(LOCALE) })).join(" · "))] } : item)),
   }));
   // Buyers answer a moment later: the cheapest chosen bid declines in the demo, the others confirm.
   created.forEach((allocation, index) => later(5000 + index * 2500, () => answerAllocation(allocation.id, created.length > 1 && index === created.length - 1 ? "DECLINED" : "CONFIRMED")));
@@ -785,7 +786,7 @@ function answerAllocation(id: string, status: "CONFIRMED" | "DECLINED" | "EXPIRE
   if (status === "CONFIRMED") {
     commit(auction.lotCode, allocation.quantity);
     createTransaction({ mechanism: "SUPPLIER_LED_AUCTION", sourceRef: id, sourceParent: auction.code, buyer: allocation.buyer, lotCode: auction.lotCode, crop: auction.crop, variety: auction.variety, quantity: allocation.quantity, price: allocation.price, deliveryTerms: `${auction.deliveryLocation}${auction.deliveryTerms ? ` · ${auction.deliveryTerms}` : ""}` });
-  } else notify(status === "DECLINED" ? "A buyer declined" : "A result expired", `${allocation.buyer} ${status === "DECLINED" ? "declined" : "did not confirm"} ${allocation.quantity.toLocaleString("en-GB")} kg. You can choose a replacement bid.`, `/supplier/auctions/${auction.code}`, "warning");
+  } else notify(status === "DECLINED" ? t("supplier.activity.aBuyerDeclined") : t("supplier.activity.aResultExpired"), t("supplier.activity.kgChooseReplacementBid", { buyer: allocation.buyer, outcome: status === "DECLINED" ? t("supplier.activity.declined") : t("supplier.activity.didNotConfirm"), quantity: allocation.quantity.toLocaleString(LOCALE) }), `/supplier/auctions/${auction.code}`, "warning");
   set((current) => ({
     ...current,
     allocations: current.allocations.map((item) => (item.id === id ? { ...item, status } : item)),
@@ -807,10 +808,10 @@ function maybeComplete(code: string) {
 /** Close with what is confirmed and give the rest back to the lot. */
 export function finishAuction(code: string): Result {
   const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || auction.status !== "PENDING_CONFIRMATION") return fail({ form: "Nothing to finish." });
-  if (state.allocations.some((item) => item.auctionCode === code && item.status === "PENDING_CONFIRMATION")) return fail({ form: "Wait for the buyers who still have to confirm." });
+  if (!auction || auction.status !== "PENDING_CONFIRMATION") return fail({ form: t("supplier.activity.nothingToFinish") });
+  if (state.allocations.some((item) => item.auctionCode === code && item.status === "PENDING_CONFIRMATION")) return fail({ form: t("supplier.activity.waitBuyersStillConfirm") });
   const confirmed = state.allocations.some((item) => item.auctionCode === code && item.status === "CONFIRMED");
-  closeAuction(code, confirmed ? "COMPLETED" : "NO_WINNER", "Closed by you");
+  closeAuction(code, confirmed ? "COMPLETED" : "NO_WINNER", t("supplier.activity.closedByYou"));
   return ok(undefined);
 }
 
@@ -826,8 +827,8 @@ export function startSupplierClock() {
     tick += 1;
     refreshProcurement(now);
     state.auctions.forEach((auction) => {
-      if (auction.status === "SCHEDULED" && now >= auction.startTime) set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === auction.code ? { ...item, status: "ACTIVE", history: [...item.history, log("SYSTEM", "Opened")] } : item)) }));
-      if (auction.status === "ACTIVE" && now >= auction.endTime) endAuction(auction.code, "Ended on time", "SYSTEM");
+      if (auction.status === "SCHEDULED" && now >= auction.startTime) set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === auction.code ? { ...item, status: "ACTIVE", history: [...item.history, log("SYSTEM", t("common.opened"))] } : item)) }));
+      if (auction.status === "ACTIVE" && now >= auction.endTime) endAuction(auction.code, t("supplier.activity.endedOnTime"), "SYSTEM");
     });
     state.allocations.forEach((item) => item.status === "PENDING_CONFIRMATION" && now > item.deadline && answerAllocation(item.id, "EXPIRED"));
     state.matches.forEach((match) => {
@@ -852,7 +853,7 @@ export function startSupplierClock() {
         if (buyer) {
           const bid: BuyerBid = { code: nextId("BD"), auctionCode: auction.code, buyer, price: auction.startingPrice + 100 * ((tick / 45) % 15), quantity: Math.max(auction.minBid, Math.round(auction.quantity / 3 / 50) * 50), submittedAt: now, status: "SUBMITTED" };
           set((current) => ({ ...current, bids: [...current.bids, bid] }));
-          notify("New bid", `${buyer} bid on ${auction.code}.`, `/supplier/auctions/${auction.code}`);
+          notify(t("supplier.activity.newBid"), t("supplier.activity.bidOn", { buyer, code: auction.code }), `/supplier/auctions/${auction.code}`);
         }
       }
     }

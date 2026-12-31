@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSite, type AnnouncementTone, type Audience } from "@/lib/site";
 import type { Notice } from "./NotificationBell";
+import { LOCALE, t } from "@/i18n";
 
 const DISMISSED_KEY = "farmora-dismissed-announcements";
 const PREFIX = "announcement-";
@@ -26,7 +27,7 @@ function saveDismissed(ids: number[]) {
 const TONE: Record<AnnouncementTone, Notice["tone"]> = { URGENT: "urgent", WARNING: "warning", INFO: "info" };
 const ORDER: Record<AnnouncementTone, number> = { URGENT: 0, WARNING: 1, INFO: 2 };
 
-const until = (value: string) => new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const until = (value: string) => new Date(value).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Live announcements for this audience as bell notices (most serious first), and how to dismiss one. */
 export function useAnnouncementNotices(audience: Audience) {
@@ -40,7 +41,7 @@ export function useAnnouncementNotices(audience: Audience) {
       id: `${PREFIX}${item.id}`,
       tone: TONE[item.tone],
       title: item.message,
-      detail: item.endsAt ? `From Farmora · until ${until(item.endsAt)}` : "From Farmora",
+      detail: item.endsAt ? t("notifications.fromFarmoraUntil", { endsAt: until(item.endsAt) }) : t("notifications.fromFarmora"),
     }));
 
   /** Handles announcement ids and returns true; any other id is left to the caller. */

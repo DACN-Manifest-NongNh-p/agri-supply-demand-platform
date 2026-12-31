@@ -22,6 +22,7 @@ import type {
   SupplierProfileInput,
   Variety,
 } from "./types";
+import { t } from "@/i18n";
 
 const upload = (file: File, documentType: string, description?: string) => {
   const form = new FormData();
@@ -148,7 +149,7 @@ export type Problem = { message: string; fields: Record<string, string> };
 
 export function toProblem(error: unknown): Problem {
   if (error instanceof ApiError) return { message: error.message, fields: error.fields };
-  return { message: error instanceof Error ? error.message : "Something went wrong.", fields: {} };
+  return { message: error instanceof Error ? error.message : t("common.somethingWentWrong"), fields: {} };
 }
 
 type Loaded<T> = { key: string | null; data: T | null; error: Problem | null };

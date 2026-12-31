@@ -1,23 +1,24 @@
-/* Market board: a dark, exchange-style price board (green up, red down, yellow reference/unchanged).
-   Dark in both themes on purpose, like a trading screen; the chart reads its colours from here. */
+/* Market board: prices of every seller, with the move since the last session. The charts read their colours from here. */
 .mb-board {
-  --mb-bg: #0c1510;
-  --mb-panel: #111d16;
-  --mb-raised: #16251c;
-  --mb-line: #233529;
-  --mb-ink: #e7efe9;
-  --mb-muted: #8fa497;
-  --mb-up: #22c55e;
-  --mb-down: #f05252;
-  --mb-flat: #eab308;
-  --mb-select: rgba(185, 221, 114, 0.1);
+  --mb-bg: var(--card);
+  --mb-panel: var(--card);
+  --mb-raised: var(--head);
+  --mb-line: var(--border);
+  --mb-ink: var(--foreground);
+  --mb-muted: var(--muted-foreground);
+  --mb-up: var(--success);
+  --mb-down: var(--destructive);
+  --mb-flat: var(--warning);
+  --mb-select: var(--accent);
+  --mb-offered: var(--bar);
+  --mb-waiting: var(--primary);
   --sl-ink: var(--mb-ink);
   --sl-muted: var(--mb-muted);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--mb-line);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   color: var(--mb-ink);
   background: var(--mb-bg);
   font-variant-numeric: tabular-nums;
@@ -72,9 +73,7 @@
 
 .mb-stats dt {
   color: var(--mb-muted);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 
 .mb-stats dd {
@@ -124,7 +123,7 @@
   align-items: center;
   gap: 6px;
   color: var(--mb-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mb-legend i {
@@ -189,7 +188,7 @@
 
 .mb-chip span {
   color: var(--mb-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mb-chip:hover {
@@ -197,9 +196,9 @@
 }
 
 .mb-chip.is-active {
-  border-color: var(--mb-up);
-  color: #fff;
-  background: rgba(34, 197, 94, 0.16);
+  border-color: var(--primary);
+  font-weight: 600;
+  background: var(--accent);
 }
 
 .mb-check {
@@ -215,7 +214,7 @@
   padding: 9px 18px;
   border-bottom: 1px solid var(--mb-line);
   color: var(--mb-muted);
-  background: rgba(167, 139, 250, 0.08);
+  background: var(--info-soft);
   font-size: 13px;
 }
 
@@ -224,7 +223,7 @@
 }
 
 .mb-position a {
-  color: #c4b5fd;
+  color: var(--info);
 }
 
 /* ---------- Price table ---------- */
@@ -245,13 +244,11 @@
   top: 0;
   padding: 9px 10px;
   border-bottom: 1px solid var(--mb-line);
-  color: var(--mb-muted);
+  color: var(--head-foreground);
   background: var(--mb-raised);
-  font-size: 11px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.04em;
   text-align: right;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -305,18 +302,18 @@
   border: 1px solid var(--mb-line);
   border-radius: 999px;
   color: var(--mb-muted);
-  font-size: 11px;
+  font-size: 12px;
   text-decoration: none;
 }
 
 .mb-tag.is-verified {
-  border-color: rgba(34, 197, 94, 0.5);
+  border-color: color-mix(in oklab, var(--success) 40%, transparent);
   color: var(--mb-up);
 }
 
 .mb-tag.is-auction {
-  border-color: rgba(167, 139, 250, 0.55);
-  color: #c4b5fd;
+  border-color: color-mix(in oklab, var(--info) 40%, transparent);
+  color: var(--info);
 }
 
 .mb-empty {
@@ -331,7 +328,7 @@
 }
 
 .mb-row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--row-hover);
 }
 
 .mb-name {
@@ -341,7 +338,7 @@
 
 .mb-table tbody th small {
   color: var(--mb-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -356,21 +353,20 @@
 
 .mb-buy {
   display: inline-flex;
+  height: var(--spacing-control-sm);
   align-items: center;
   gap: 4px;
-  padding: 5px 10px;
-  border: 1px solid var(--mb-line);
-  border-radius: 8px;
-  color: var(--mb-ink);
-  background: var(--mb-raised);
-  font-size: 12px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 25%, transparent);
+  border-radius: 999px;
+  color: var(--foreground);
+  background: var(--card);
   font-weight: 600;
   text-decoration: none;
 }
 
 .mb-buy:hover {
-  border-color: var(--mb-up);
-  color: var(--mb-up);
+  background: var(--muted);
 }
 
 .mb-foot {

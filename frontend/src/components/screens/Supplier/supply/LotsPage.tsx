@@ -9,6 +9,7 @@ import { cropName, dayRange, price, qty } from "@/lib/supply/labels";
 import type { LotStatus, LotSummary } from "@/lib/supply/types";
 import { useResource } from "@/lib/verification/api";
 import { Empty, LotStatusPill, Stat } from "./parts";
+import { dataLabel, serverText, t } from "@/i18n";
 
 type Filter = "offer" | "drafts" | "committed" | "ended" | "all";
 
@@ -36,59 +37,59 @@ export default function LotsPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Package}
-        title="Supply lots"
-        summary="Real produce you offer: each lot comes from a production plan and carries its quality, evidence and terms."
-        help="Create a lot from an active plan, describe its quality with a photo and any certificates, set the handover terms, then publish. Buyers only see lots that are published, before their deadline, with a verified area and supplier. Once part of a lot is held or sold, its quality and handover terms are locked."
+        title={t("common.supplyLots")}
+        summary={t("supplier.lots.realProduceOfferEachLotComes")}
+        help={t("supplier.lots.createLotActivePlanDescribeQuality")}
         actions={
           <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary">
-            <PackagePlus size={15} /> New lot
+            <PackagePlus size={15} /> {t("supplier.common.newLot")}
           </Link>
         }
       />
 
       {lots.loading && !lots.data ? (
-        <Loading label="Loading your lots…" />
+        <Loading label={t("supplier.lots.loadingYourLots")} />
       ) : lots.error ? (
         <LoadFailed problem={lots.error} onRetry={() => void lots.reload()} />
       ) : (
         <>
           <div className="sm-stats">
-            <Stat label="On offer to buyers" value={String(onOffer.length)} />
-            <Stat label="Drafts to finish" value={String(count("drafts"))} />
-            <Stat label="Held or sold" value={String(list.filter((lot) => lot.reservedQuantity > 0 || lot.inTransactionQuantity > 0).length)} hint="lots with commitments" />
-            <Stat label="Hidden for now" value={String(list.filter((lot) => (lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED") && !lot.offering).length)} />
+            <Stat label={t("supplier.lots.onOfferToBuyers")} value={String(onOffer.length)} />
+            <Stat label={t("supplier.lots.draftsToFinish")} value={String(count("drafts"))} />
+            <Stat label={t("supplier.lots.heldOrSold")} value={String(list.filter((lot) => lot.reservedQuantity > 0 || lot.inTransactionQuantity > 0).length)} hint={t("supplier.lots.lotsWithCommitments")} />
+            <Stat label={t("supplier.lots.hiddenForNow")} value={String(list.filter((lot) => (lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED") && !lot.offering).length)} />
           </div>
 
           <section className="ph-card bo-panel">
             <Tabs
               panel
-              label="Lot status"
+              label={t("supplier.lots.lotStatus")}
               value={filter}
               onChange={(id) => setParams({ tab: id }, { replace: true })}
               tabs={[
-                { id: "offer", label: "On offer", count: count("offer") },
-                { id: "drafts", label: "Drafts", count: count("drafts"), alert: true },
-                { id: "committed", label: "Committed", count: count("committed") },
-                { id: "ended", label: "Ended", count: count("ended") },
-                { id: "all", label: "All", count: list.length },
+                { id: "offer", label: t("common.onOffer"), count: count("offer") },
+                { id: "drafts", label: t("supplier.common.drafts"), count: count("drafts"), alert: true },
+                { id: "committed", label: t("supplier.lots.committed"), count: count("committed") },
+                { id: "ended", label: t("common.ended"), count: count("ended") },
+                { id: "all", label: t("common.all"), count: list.length },
               ]}
             />
             {rows.length === 0 ? (
-              <Empty action={list.length === 0 ? <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary"><PackagePlus size={15} /> Create your first lot</Link> : undefined}>
-                {list.length === 0 ? "No supply lots yet." : "No lots here."}
+              <Empty action={list.length === 0 ? <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary"><PackagePlus size={15} /> {t("supplier.lots.createYourFirstLot")}</Link> : undefined}>
+                {list.length === 0 ? t("supplier.common.noSupplyLotsYet") : t("supplier.lots.noLotsHere")}
               </Empty>
             ) : (
               <div className="ph-table-scroll">
                 <table className="at-table">
                   <thead>
                     <tr>
-                      <th>Lot</th>
-                      <th>Plan · area</th>
-                      <th>On offer</th>
-                      <th className="at-num">Available</th>
-                      <th className="at-num">Held</th>
-                      <th className="at-num">Sold</th>
-                      <th>Status</th>
+                      <th>{t("common.lot")}</th>
+                      <th>{t("supplier.lots.planAndArea")}</th>
+                      <th>{t("common.onOffer")}</th>
+                      <th className="at-num">{t("common.available")}</th>
+                      <th className="at-num">{t("common.held")}</th>
+                      <th className="at-num">{t("supplier.common.sold")}</th>
+                      <th>{t("common.status")}</th>
                     </tr>
                   </thead>
                   <tbody>{rows.map((lot) => <LotRow key={lot.id} lot={lot} />)}</tbody>
@@ -111,7 +112,7 @@ function LotRow({ lot }: { lot: LotSummary }) {
         <Link to={draft ? `/supplier/lots/${lot.id}/edit` : `/supplier/lots/${lot.id}`} className="at-product">
           <strong>{lot.lotCode}</strong>
           <span>
-            {cropName(lot.productName, lot.productNameVi)} · {lot.varietyName}
+            {cropName(lot.productName, lot.productNameVi)} · {dataLabel(lot.varietyName)}
             {lot.askingPrice ? ` · ${price(lot.askingPrice)}` : ""}
           </span>
         </Link>
@@ -133,7 +134,7 @@ function LotRow({ lot }: { lot: LotSummary }) {
         <LotStatusPill status={lot.status} />
         {hidden && (
           <small className="bf-hint">
-            <EyeOff size={12} /> {lot.hiddenReason}
+            <EyeOff size={12} /> {serverText(lot.hiddenReason)}
           </small>
         )}
       </td>

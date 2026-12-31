@@ -5,6 +5,7 @@ import { CONTENT_FIELDS, type ContentField } from "@/lib/siteContent";
 import { saveContent } from "./data/adminApi";
 import { SaveBar } from "./sections/SaveBar";
 import { useJustSaved } from "./data/useJustSaved";
+import { t } from "@/i18n";
 
 const GROUPS = [...new Set(CONTENT_FIELDS.map((field) => field.group))];
 
@@ -16,10 +17,10 @@ function Field({ field, value, changed, onChange }: { field: ContentField; value
     <div className="ad-field">
       <div className="ad-field-head">
         <label htmlFor={id}>{field.label}</label>
-        {changed && <span className="ad-pill">Changed</span>}
+        {changed && <span className="ad-pill">{t("admin.common.changed")}</span>}
         {value !== field.defaultValue && (
-          <button type="button" className="ad-reset" onClick={() => onChange(field.defaultValue)} title="Back to the default text">
-            <RotateCcw size={13} /> Default
+          <button type="button" className="ad-reset" onClick={() => onChange(field.defaultValue)} title={t("admin.content.backDefaultText")}>
+            <RotateCcw size={13} /> {t("common.default")}
           </button>
         )}
       </div>
@@ -56,7 +57,7 @@ export default function ContentPage() {
 
   const save = async () => {
     if (invalid) {
-      setError(`${invalid.group} · ${invalid.label}: ${draft[invalid.key].trim() ? "too long" : "cannot be empty"}`);
+      setError(`${invalid.group} · ${invalid.label}: ${draft[invalid.key].trim() ? t("admin.content.tooLong") : t("admin.content.cannotBeEmpty")}`);
       return;
     }
     setSaving(true);
@@ -66,7 +67,7 @@ export default function ContentPage() {
       await saveContent(Object.fromEntries(changed.map((field) => [field.key, draft[field.key] === field.defaultValue ? null : draft[field.key]])));
       markSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(cause instanceof Error ? cause.message : t("admin.common.couldNotSave"));
     } finally {
       setSaving(false);
     }
@@ -76,15 +77,15 @@ export default function ContentPage() {
     <main className="ph-main lg-page ad-page ad-page--bar">
       <header className="lg-head lg-head--action">
         <div>
-          <h1>Site content</h1>
-          <p>Text on the public landing page. Saved text replaces the default for every visitor.</p>
+          <h1>{t("admin.common.siteContent")}</h1>
+          <p>{t("admin.content.textPublicLandingPageSavedText")}</p>
         </div>
         <a href="/" target="_blank" rel="noreferrer" className="ph-btn">
-          Open the landing page <ExternalLink size={14} />
+          {t("admin.content.openTheLandingPage")} <ExternalLink size={14} />
         </a>
       </header>
 
-      {offline && <p className="ad-offline">The API is not reachable, so changes cannot be saved right now.</p>}
+      {offline && <p className="ad-offline">{t("admin.content.apiNotReachableChangesCannotSaved")}</p>}
 
       <div className="co-stack">
         {GROUPS.map((group) => (
@@ -108,7 +109,7 @@ export default function ContentPage() {
       <SaveBar
         dirty={changed.length > 0}
         saving={saving}
-        error={offline && changed.length > 0 ? "the API is not reachable" : error}
+        error={offline && changed.length > 0 ? t("admin.common.apiNotReachable") : error}
         onSave={() => void save()}
         onDiscard={() => {
           setDraft(Object.fromEntries(CONTENT_FIELDS.map((field) => [field.key, current(field)])));

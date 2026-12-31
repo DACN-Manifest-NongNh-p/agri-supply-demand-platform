@@ -32,6 +32,7 @@ import type {
   TradeMechanism,
   TransactionSnapshot,
 } from "./contract/types";
+import { dataLabel, LOCALE, t as tr } from "@/i18n";
 
 export type Side = PartySide;
 export type Actor = ContractActor;
@@ -181,14 +182,14 @@ type State = { records: Record<string, Fulfilment>; cases: SupportCase[]; tasks:
 export type Stage = "TERM_SHEET" | "CONTRACT" | "TRANSPORT_PLAN" | "IN_TRANSIT" | "ACCEPTANCE" | "SETTLEMENT" | "PAYMENT" | "COMPLETED";
 
 export const STAGES: { id: Stage; label: string; brd: string }[] = [
-  { id: "TERM_SHEET", label: "Term sheet", brd: "B4" },
-  { id: "CONTRACT", label: "Contract", brd: "B4" },
-  { id: "TRANSPORT_PLAN", label: "Transport plan", brd: "B5" },
-  { id: "IN_TRANSIT", label: "Shipment", brd: "B6" },
-  { id: "ACCEPTANCE", label: "Acceptance", brd: "B7" },
-  { id: "SETTLEMENT", label: "Settlement", brd: "B8" },
-  { id: "PAYMENT", label: "Payment", brd: "B8" },
-  { id: "COMPLETED", label: "Completed", brd: "" },
+  { id: "TERM_SHEET", label: tr("common.termSheet"), brd: "B4" },
+  { id: "CONTRACT", label: tr("common.contract"), brd: "B4" },
+  { id: "TRANSPORT_PLAN", label: tr("fulfilment.transportPlan"), brd: "B5" },
+  { id: "IN_TRANSIT", label: tr("common.shipment"), brd: "B6" },
+  { id: "ACCEPTANCE", label: tr("common.acceptance"), brd: "B7" },
+  { id: "SETTLEMENT", label: tr("common.settlement"), brd: "B8" },
+  { id: "PAYMENT", label: tr("common.payment"), brd: "B8" },
+  { id: "COMPLETED", label: tr("common.completed"), brd: "" },
 ];
 
 const HOUR = 3_600_000;
@@ -208,7 +209,7 @@ export function useFulfilment(code: string | undefined) {
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 const other = (side: Side): Side => (side === "BUYER" ? "SUPPLIER" : "BUYER");
-const fmt = (value: number) => value.toLocaleString("en-GB");
+const fmt = (value: number) => value.toLocaleString(LOCALE);
 
 function nextId(prefix: string) {
   let id = "";
@@ -265,71 +266,71 @@ export const isOverdue = (item: Obligation, now = Date.now()) => item.status ===
 
 export function nextStep(record: Fulfilment): { who: Side | "COORDINATOR" | null; text: string } {
   if (record.cancelled || record.termSheet.status === "CANCELLED" || record.contract?.status === "CANCELLED") {
-    return { who: null, text: "Transaction cancelled" };
+    return { who: null, text: tr("common.transactionCancelled") };
   }
   const ts = record.termSheet;
   if (ts.status === "PENDING_SUPPLIER_INPUT" || ts.status === "REVISION_REQUESTED") {
-    return { who: "SUPPLIER", text: ts.status === "PENDING_SUPPLIER_INPUT" ? "Supplier completes the term sheet" : "Supplier revises the term sheet" };
+    return { who: "SUPPLIER", text: ts.status === "PENDING_SUPPLIER_INPUT" ? tr("fulfilment.supplierCompletesTermSheet") : tr("fulfilment.supplierRevisesTermSheet") };
   }
-  if (ts.status === "PENDING_BUYER_REVIEW") return { who: "BUYER", text: "Buyer reviews the term sheet" };
+  if (ts.status === "PENDING_BUYER_REVIEW") return { who: "BUYER", text: tr("fulfilment.buyerReviewsTermSheet") };
 
   const c = record.contract;
   if (c) {
-    if (c.status === "TERMINATED") return { who: null, text: "Contract terminated" };
-    if (c.status === "EXPIRED") return { who: null, text: "Contract expired" };
+    if (c.status === "TERMINATED") return { who: null, text: tr("fulfilment.contractTerminated") };
+    if (c.status === "EXPIRED") return { who: null, text: tr("fulfilment.contractExpired") };
     if (c.signings.BUYER.status === "REJECTED" || c.signings.SUPPLIER.status === "REJECTED") {
-      return { who: "COORDINATOR", text: "Contract confirmation rejected — coordinator review needed" };
+      return { who: "COORDINATOR", text: tr("fulfilment.contractConfirmationRejectedCoordinatorReviewNeeded") };
     }
     if (c.status !== "ACTIVE") {
       const buyerSigned = c.signings.BUYER.status === "SIGNED";
       const supplierSigned = c.signings.SUPPLIER.status === "SIGNED";
-      if (!buyerSigned && !supplierSigned) return { who: null, text: "Both sides confirm the contract" };
-      return { who: supplierSigned ? "BUYER" : "SUPPLIER", text: `${supplierSigned ? "Buyer" : "Supplier"} confirms the contract` };
+      if (!buyerSigned && !supplierSigned) return { who: null, text: tr("fulfilment.bothSidesConfirmContract") };
+      return { who: supplierSigned ? "BUYER" : "SUPPLIER", text: tr("fulfilment.confirmsTheContract", { party: supplierSigned ? tr("common.buyer") : tr("common.supplier") }) };
     }
     const pendingAmendment = c.amendments.find((item) => item.status === "PENDING_APPROVAL");
-    if (pendingAmendment) return { who: other(pendingAmendment.proposedBy), text: "Answer the contract amendment" };
+    if (pendingAmendment) return { who: other(pendingAmendment.proposedBy), text: tr("fulfilment.answerTheContractAmendment") };
   }
 
   const plan = record.plan;
-  if (!plan) return { who: null, text: "Agree the transportation plan" };
+  if (!plan) return { who: null, text: tr("fulfilment.agreeTheTransportationPlan") };
   if (plan.status !== "CONFIRMED") {
     return {
       who: plan.status === "PENDING_CONFIRMATION" ? other(plan.proposedBy) : plan.proposedBy,
-      text: plan.status === "PENDING_CONFIRMATION" ? "Confirm the transportation plan" : "Revise the transportation plan",
+      text: plan.status === "PENDING_CONFIRMATION" ? tr("fulfilment.confirmTheTransportationPlan") : tr("fulfilment.reviseTheTransportationPlan"),
     };
   }
-  if (record.shipment.status === "PLANNED") return { who: "SUPPLIER", text: "Record the departure" };
-  if (record.shipment.status === "DEPARTED") return { who: null, text: "On the way" };
+  if (record.shipment.status === "PLANNED") return { who: "SUPPLIER", text: tr("fulfilment.recordTheDeparture") };
+  if (record.shipment.status === "DEPARTED") return { who: null, text: tr("common.onTheWay") };
 
   const a = record.acceptance;
-  if (!a) return { who: "BUYER", text: "Buyer records delivery and acceptance" };
-  if (a.status === "INSPECTED") return { who: "SUPPLIER", text: "Supplier answers the acceptance result" };
-  if (a.status === "DISCREPANCY_PROCESSING") return { who: "COORDINATOR", text: "Coordinator resolves the acceptance dispute" };
+  if (!a) return { who: "BUYER", text: tr("fulfilment.buyerRecordsDeliveryAcceptance") };
+  if (a.status === "INSPECTED") return { who: "SUPPLIER", text: tr("fulfilment.supplierAnswersAcceptanceResult") };
+  if (a.status === "DISCREPANCY_PROCESSING") return { who: "COORDINATOR", text: tr("fulfilment.coordinatorResolvesAcceptanceDispute") };
 
   const s = record.settlement;
-  if (s && s.status === "DISPUTED") return { who: "COORDINATOR", text: "Coordinator resolves the settlement dispute" };
+  if (s && s.status === "DISPUTED") return { who: "COORDINATOR", text: tr("fulfilment.coordinatorResolvesSettlementDispute") };
   if (s && s.status !== "CONFIRMED") {
-    if (s.adjustments.some((item) => item.status === "PROPOSED")) return { who: null, text: "Answer the proposed adjustment" };
-    if (!s.buyerConfirmedAt && !s.supplierConfirmedAt) return { who: null, text: "Both sides confirm the settlement" };
-    return { who: s.buyerConfirmedAt ? "SUPPLIER" : "BUYER", text: `${s.buyerConfirmedAt ? "Supplier" : "Buyer"} confirms the settlement` };
+    if (s.adjustments.some((item) => item.status === "PROPOSED")) return { who: null, text: tr("fulfilment.answerTheProposedAdjustment") };
+    if (!s.buyerConfirmedAt && !s.supplierConfirmedAt) return { who: null, text: tr("fulfilment.bothSidesConfirmSettlement") };
+    return { who: s.buyerConfirmedAt ? "SUPPLIER" : "BUYER", text: tr("fulfilment.confirmsTheSettlement", { party: s.buyerConfirmedAt ? tr("common.supplier") : tr("common.buyer") }) };
   }
 
   const due = record.obligations.find((item) => item.status !== "PAID");
   if (due) {
     return due.status === "PENDING"
-      ? { who: "BUYER", text: `Buyer pays “${due.label}” and declares it` }
-      : { who: "SUPPLIER", text: `Supplier confirms receipt of “${due.label}”` };
+      ? { who: "BUYER", text: tr("fulfilment.buyerPaysDeclares", { label: due.label }) }
+      : { who: "SUPPLIER", text: tr("fulfilment.supplierConfirmsReceiptOf", { label: due.label }) };
   }
-  return { who: null, text: "Completed" };
+  return { who: null, text: tr("common.completed") };
 }
 
 // ── B4 Term Sheet & Contract (SRD-04) ──────────────────────────────────────
 
 const DEFAULT_CRITERIA = [
-  "Delivered quantity matches the delivery note",
-  "Grade and size match the Supply Lot declaration",
-  "No mould, rot, or crushed produce beyond the agreed tolerance",
-  "Packaging is intact and labelled with the lot code",
+  tr("fulfilment.deliveredQuantityMatchesDeliveryNote"),
+  tr("fulfilment.gradeSizeMatchSupplyLotDeclaration"),
+  tr("fulfilment.noMouldRotCrushedProduceBeyond"),
+  tr("fulfilment.packagingIntactLabelledLotCode"),
 ];
 
 function buildSnapshot(tx: TxInfo): TransactionSnapshot {
@@ -349,7 +350,7 @@ function buildSnapshot(tx: TxInfo): TransactionSnapshot {
     priceUnit: "VND/kg",
     currency: "VND",
     totalAmount: Math.round(tx.quantity * tx.price),
-    qualitySummary: tx.qualityTerms ?? `${tx.crop}, ${tx.variety}, as declared on supply lot ${tx.lotCode}`,
+    qualitySummary: tx.qualityTerms ?? tr("fulfilment.declaredSupplyLot", { crop: dataLabel(tx.crop), variety: dataLabel(tx.variety), lotCode: tx.lotCode }),
     basicDeliveryTerms: tx.deliveryTerms,
   };
 }
@@ -360,12 +361,12 @@ function draftAdditionalTerms(tx: TxInfo): AdditionalTerms {
     packaging: {
       specification: "",
       material: "",
-      unitWeight: "20 kg / crate",
-      labelling: `Lot code ${tx.lotCode}, harvest date, net weight`,
+      unitWeight: tr("common.crateOf20Kg"),
+      labelling: tr("fulfilment.lotCodeHarvestDateNetWeight", { lotCode: tx.lotCode }),
     },
     storage: {
       temperature: "",
-      humidityAndVentilation: "85–90% RH, ventilated",
+      humidityAndVentilation: tr("common.humidity85To90Ventilated"),
       preHandoverRequirement: "",
     },
     transportation: {
@@ -374,30 +375,30 @@ function draftAdditionalTerms(tx: TxInfo): AdditionalTerms {
       deliveryTo: days(4),
       deliveryMethod: "THIRD_PARTY_LOGISTICS",
       transportCostBy: "SUPPLIER",
-      vehicleAndLoading: "Insulated/refrigerated truck; supplier loads at packhouse, buyer unloads at receiving dock",
+      vehicleAndLoading: tr("fulfilment.insulatedRefrigeratedTruckSupplierLoadsPackhouse"),
     },
     inspection: {
-      method: "Visual inspection and random sampling (5% of crates)",
-      timingAndLocation: "Upon arrival at buyer's receiving dock",
+      method: tr("fulfilment.visualInspectionRandomSampling5Crates"),
+      timingAndLocation: tr("fulfilment.uponArrivalBuyersReceivingDock"),
       evaluationNotes: "",
     },
     acceptance: {
       criteria: DEFAULT_CRITERIA,
       tolerancePercent: RULES.quantityTolerancePercent,
-      acceptanceWindow: `Within ${RULES.acceptanceWindowHours} hours of arrival`,
+      acceptanceWindow: tr("fulfilment.withinHoursOfArrival", { acceptanceWindowHours: RULES.acceptanceWindowHours }),
     },
     rejection: {
       conditions: "",
       handlingProcedure: "",
     },
     settlement: {
-      paymentMethod: "Bank transfer",
-      instalments: [{ label: "Payment on acceptance", percent: 100, dueDays: 7 }],
-      requiredDocuments: "Signed delivery note, acceptance record, and bank transfer slip",
+      paymentMethod: tr("common.bankTransfer"),
+      instalments: [{ label: tr("fulfilment.paymentOnAcceptance"), percent: 100, dueDays: 7 }],
+      requiredDocuments: tr("fulfilment.signedDeliveryNoteAcceptanceRecordBank"),
     },
     otherTerms: {
       penalties: "",
-      disputeResolution: "Negotiation first with Farmora Coordinator support; then the competent court.",
+      disputeResolution: tr("common.negotiationFirstFarmoraCoordinatorSupportCompetent"),
       notes: "",
     },
   };
@@ -409,21 +410,21 @@ function completedSampleTerms(tx: TxInfo): AdditionalTerms {
     ...base,
     packaging: {
       ...base.packaging,
-      specification: "20 kg lined crates, stacked max 5 high with corner protectors",
-      material: "Food-grade ventilated plastic crates",
+      specification: tr("fulfilment.quantity20KgLinedCratesStackedMax"),
+      material: tr("fulfilment.foodGradeVentilatedPlasticCrates"),
     },
     storage: {
       ...base.storage,
       temperature: "8–12 °C",
-      preHandoverRequirement: "Pre-cooled at packhouse within 4 hours of harvest",
+      preHandoverRequirement: tr("fulfilment.preCooledPackhouseWithin4Hours"),
     },
     rejection: {
-      conditions: "Rejected if damaged/rotten ratio exceeds 10% or wrong variety/grade is delivered",
-      handlingProcedure: "Buyer records discrepancy with photo evidence on Farmora; supplier collects rejected crates within 24 hours",
+      conditions: tr("fulfilment.rejectedDamagedRottenRatioExceeds10"),
+      handlingProcedure: tr("fulfilment.buyerRecordsDiscrepancyPhotoEvidenceFarmora"),
     },
     otherTerms: {
       ...base.otherTerms,
-      penalties: "0.1% of contract value per day of late delivery without prior notice",
+      penalties: tr("fulfilment.value01ContractValuePerDay"),
     },
   };
 }
@@ -484,8 +485,8 @@ export function ensureFulfilment(tx: TxInfo, self: Side, preset?: Preset) {
       {
         at: tx.createdAt,
         by: "SYSTEM",
-        action: `Term sheet ${termSheet.termSheetCode} drafted`,
-        note: `${fmt(tx.quantity)} kg at ${fmt(tx.price)} ₫/kg locked in transaction snapshot`,
+        action: tr("fulfilment.termSheetDrafted", { termSheetCode: termSheet.termSheetCode }),
+        note: tr("fulfilment.kgPerKgLockedTransactionSnapshot", { quantity: fmt(tx.quantity), price: fmt(tx.price) }),
       },
     ],
   };
@@ -505,7 +506,7 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
     versionNumber: 1,
     transactionSnapshot: record.termSheet.transactionSnapshot,
     additionalTerms: terms,
-    changeReason: "Initial term sheet submission",
+    changeReason: tr("fulfilment.initialTermSheetSubmission"),
     status: "CONFIRMED",
     submittedBy: "SUPPLIER",
     createdAt: t + 2 * HOUR,
@@ -516,7 +517,7 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
     versionNumber: 1,
     reviewedBy: "BUYER",
     result: "CONFIRMED",
-    comment: "Agreed with all commercial and operational terms.",
+    comment: tr("fulfilment.agreedAllCommercialOperationalTerms"),
     reviewedAt: t + 4 * HOUR,
   };
   const confirmedTs: TermSheet = {
@@ -552,9 +553,9 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
       contract: partialContract,
       history: [
         ...record.history,
-        { at: t + 2 * HOUR, by: "SUPPLIER", action: "Submitted term sheet v1" },
-        { at: t + 4 * HOUR, by: "BUYER", action: `Confirmed term sheet v1; contract ${partialContract.contractCode} drafted` },
-        { at: t + 5 * HOUR, by: "SUPPLIER", action: "Confirmed the contract" },
+        { at: t + 2 * HOUR, by: "SUPPLIER", action: tr("fulfilment.submittedTermSheetV1") },
+        { at: t + 4 * HOUR, by: "BUYER", action: tr("fulfilment.confirmedTermSheetV1ContractDrafted", { contractCode: partialContract.contractCode }) },
+        { at: t + 5 * HOUR, by: "SUPPLIER", action: tr("fulfilment.confirmedTheContract") },
       ],
     };
   }
@@ -589,10 +590,10 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
       status: "CONFIRMED",
       proposedBy: "SUPPLIER",
       carrierSource: "THIRD_PARTY",
-      carrierName: "Delta Cold Chain",
-      vehicle: "Refrigerated truck 51C-482.19",
-      driverContact: "Tran Van Hung · 0908 551 220",
-      pickupLocation: "Supplier packhouse",
+      carrierName: tr("fulfilment.deltaColdChain"),
+      vehicle: tr("fulfilment.refrigeratedTruck51C48219"),
+      driverContact: tr("fulfilment.tranVanHung0908551220"),
+      pickupLocation: tr("fulfilment.supplierPackhouse"),
       pickupAt: t + 20 * HOUR,
       deliveryLocation: terms.transportation.deliveryLocation,
       etaAt: t + 30 * HOUR,
@@ -601,17 +602,17 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
     shipment: {
       status: "DEPARTED",
       events: [
-        { id: "EV-1", at: t + 20 * HOUR, by: "SUPPLIER", kind: "DEPARTED", note: "Loaded and left the packhouse" },
-        { id: "EV-2", at: t + 24 * HOUR, by: "SUPPLIER", kind: "IN_TRANSIT", note: "Passed Dau Giay toll station" },
+        { id: "EV-1", at: t + 20 * HOUR, by: "SUPPLIER", kind: "DEPARTED", note: tr("fulfilment.loadedLeftPackhouse") },
+        { id: "EV-2", at: t + 24 * HOUR, by: "SUPPLIER", kind: "IN_TRANSIT", note: tr("fulfilment.passedDauGiayTollStation") },
       ],
       incidents: [],
     },
     history: [
       ...record.history,
-      { at: t + 4 * HOUR, by: "BUYER", action: `Confirmed term sheet v1; contract ${activeContract.contractCode} drafted` },
-      { at: t + 6 * HOUR, by: "SYSTEM", action: `Contract ${activeContract.contractCode} active (both sides confirmed)` },
-      { at: t + 12 * HOUR, by: "BUYER", action: "Transportation plan confirmed" },
-      { at: t + 20 * HOUR, by: "SUPPLIER", action: "Departed" },
+      { at: t + 4 * HOUR, by: "BUYER", action: tr("fulfilment.confirmedTermSheetV1ContractDrafted", { contractCode: activeContract.contractCode }) },
+      { at: t + 6 * HOUR, by: "SYSTEM", action: tr("fulfilment.contractActiveBothSidesConfirmed", { contractCode: activeContract.contractCode }) },
+      { at: t + 12 * HOUR, by: "BUYER", action: tr("fulfilment.transportationPlanConfirmed") },
+      { at: t + 20 * HOUR, by: "SUPPLIER", action: tr("fulfilment.departed") },
     ],
   };
 
@@ -622,7 +623,7 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
     shipment: {
       ...out.shipment,
       status: "ARRIVED",
-      events: [...out.shipment.events, { id: "EV-3", at: t + 30 * HOUR, by: "BUYER", kind: "ARRIVED", note: "Arrived at the receiving dock" }],
+      events: [...out.shipment.events, { id: "EV-3", at: t + 30 * HOUR, by: "BUYER", kind: "ARRIVED", note: tr("fulfilment.arrivedReceivingDock") }],
     },
     acceptance: {
       receivedAt: t + 31 * HOUR,
@@ -646,11 +647,11 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
     obligations: [
       {
         id: "PO-1",
-        label: "Payment on acceptance",
+        label: tr("fulfilment.paymentOnAcceptance"),
         amount: total,
         dueAt: t + 9 * DAY,
         status: "PAID",
-        declaration: { amount: total, paidAt: t + 4 * DAY, reference: "UNC 004512", evidence: "unc-004512.pdf" },
+        declaration: { amount: total, paidAt: t + 4 * DAY, reference: tr("fulfilment.unc004512"), evidence: "unc-004512.pdf" },
         confirmedAt: t + 4 * DAY + 3 * HOUR,
       },
     ],
@@ -661,16 +662,16 @@ function advanced(record: Fulfilment, preset: Preset): Fulfilment {
 export function saveTermSheetDraft(code: string, terms: AdditionalTerms): string | null {
   const record = store.get().records[code];
   if (!record || !["PENDING_SUPPLIER_INPUT", "REVISION_REQUESTED"].includes(record.termSheet.status)) {
-    return "The term sheet cannot be edited in its current state.";
+    return tr("fulfilment.termSheetCannotEditedCurrentState");
   }
-  patch(code, (r) => ({ termSheet: { ...r.termSheet, additionalTerms: terms } }), "SUPPLIER", "Saved term sheet draft");
+  patch(code, (r) => ({ termSheet: { ...r.termSheet, additionalTerms: terms } }), "SUPPLIER", tr("fulfilment.savedTermSheetDraft"));
   return null;
 }
 
 /** B4.2 – Validate & submit Term Sheet to Buyer, creating an immutable TermSheetVersion (SRD04-FR-09 → FR-11). */
 export function submitTermSheet(code: string, terms: AdditionalTerms, changeReason?: string): Record<string, string> | null {
   const record = store.get().records[code];
-  if (!record) return { form: "Transaction not found." };
+  if (!record) return { form: tr("fulfilment.transactionNotFound") };
   const errors = validateTermSheetSubmit(record.termSheet, terms, changeReason);
   if (Object.keys(errors).length > 0) return errors;
 
@@ -678,7 +679,7 @@ export function submitTermSheet(code: string, terms: AdditionalTerms, changeReas
   const nextVersionNumber = record.termSheet.versionNumber + 1;
   const reason =
     record.termSheet.status === "PENDING_SUPPLIER_INPUT"
-      ? changeReason?.trim() || "Initial term sheet submission"
+      ? changeReason?.trim() || tr("fulfilment.initialTermSheetSubmission")
       : changeReason!.trim();
 
   const newVersion: TermSheetVersion = {
@@ -711,7 +712,7 @@ export function submitTermSheet(code: string, terms: AdditionalTerms, changeReas
       },
     }),
     "SUPPLIER",
-    `Submitted term sheet v${nextVersionNumber} for buyer review`,
+    tr("fulfilment.submittedTermSheetVBuyerReview", { nextVersionNumber }),
     reason
   );
 
@@ -722,7 +723,7 @@ export function submitTermSheet(code: string, terms: AdditionalTerms, changeReas
 /** B4.3 – Buyer reviews the latest TermSheetVersion: CONFIRMED or REVISION_REQUESTED (SRD04-F03). */
 export function reviewTermSheet(code: string, versionId: string, result: TermSheetReviewResult, comment?: string): string | null {
   const record = store.get().records[code];
-  if (!record) return "Transaction not found.";
+  if (!record) return tr("fulfilment.transactionNotFound");
   const error = validateTermSheetReview(record.termSheet, versionId, result, comment);
   if (error) return error;
 
@@ -752,7 +753,7 @@ export function reviewTermSheet(code: string, versionId: string, result: TermShe
         },
       }),
       "BUYER",
-      `Requested revision on term sheet v${latest.versionNumber}`,
+      tr("fulfilment.requestedRevisionTermSheetV", { versionNumber: latest.versionNumber }),
       review.comment
     );
     if (simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_REVISES_TERMS");
@@ -775,7 +776,7 @@ export function reviewTermSheet(code: string, versionId: string, result: TermShe
     code,
     () => ({ termSheet: confirmedTs, contract }),
     "BUYER",
-    `Confirmed term sheet v${latest.versionNumber}; contract ${contract.contractCode} drafted`,
+    tr("fulfilment.confirmedTermSheetVContractDrafted", { versionNumber: latest.versionNumber, contractCode: contract.contractCode }),
     review.comment || undefined
   );
 
@@ -789,13 +790,13 @@ export function confirmContract(code: string, side: Side): string | null {
   const record = store.get().records[code];
   const contract = record?.contract;
   if (!contract || !["PENDING_REVIEW", "PARTIALLY_SIGNED"].includes(contract.status)) {
-    return "The contract is not waiting for confirmation.";
+    return tr("fulfilment.contractNotWaitingConfirmation");
   }
   if (contract.signings.BUYER.status === "REJECTED" || contract.signings.SUPPLIER.status === "REJECTED") {
-    return "Cannot activate a contract that has been rejected by a party. Resolve with Coordinator first.";
+    return tr("fulfilment.cannotActivateContractBeenRejectedParty");
   }
   if (contract.signings[side].status === "SIGNED") {
-    return "You have already confirmed this contract.";
+    return tr("fulfilment.alreadyConfirmedContract");
   }
 
   const now = Date.now();
@@ -824,7 +825,7 @@ export function confirmContract(code: string, side: Side): string | null {
       },
     }),
     side,
-    bothSigned ? `Confirmed contract ${contract.contractCode}; contract is now ACTIVE` : `Confirmed contract ${contract.contractCode} (waiting for ${other(side).toLowerCase()})`
+    bothSigned ? tr("fulfilment.confirmedContractContractNowActive", { contractCode: contract.contractCode }) : tr("fulfilment.confirmedContractWaitingFor", { contractCode: contract.contractCode, side: other(side).toLowerCase() })
   );
 
   if (bothSigned && simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_PROPOSES_PLAN");
@@ -836,9 +837,9 @@ export function rejectContract(code: string, side: Side, reason: string): string
   const record = store.get().records[code];
   const contract = record?.contract;
   if (!contract || !["PENDING_REVIEW", "PARTIALLY_SIGNED"].includes(contract.status)) {
-    return "The contract is not waiting for confirmation.";
+    return tr("fulfilment.contractNotWaitingConfirmation");
   }
-  if (!reason.trim()) return "Provide a reason for rejecting the contract.";
+  if (!reason.trim()) return tr("fulfilment.provideReasonRejectingContract");
 
   const now = Date.now();
   patch(
@@ -859,10 +860,10 @@ export function rejectContract(code: string, side: Side, reason: string): string
       },
     }),
     side,
-    `Rejected contract ${contract.contractCode}`,
+    tr("fulfilment.rejectedContract", { contractCode: contract.contractCode }),
     reason.trim()
   );
-  openCase(code, "CONTRACT", contract.contractCode, `Contract ${contract.contractCode} rejected`, reason.trim(), side);
+  openCase(code, "CONTRACT", contract.contractCode, tr("fulfilment.contractRejected", { contractCode: contract.contractCode }), reason.trim(), side);
   return null;
 }
 
@@ -870,7 +871,7 @@ export function rejectContract(code: string, side: Side, reason: string): string
 export function proposeAmendment(code: string, by: Side, description: string, documentName?: string): string | null {
   const record = store.get().records[code];
   const contract = record?.contract;
-  if (!contract) return "Contract not found.";
+  if (!contract) return tr("fulfilment.contractNotFound");
   const error = validateAmendmentProposal(contract, description);
   if (error) return error;
 
@@ -889,7 +890,7 @@ export function proposeAmendment(code: string, by: Side, description: string, do
     code,
     (r) => ({ contract: { ...r.contract!, amendments: [...r.contract!.amendments, amendment] } }),
     by,
-    `Proposed amendment ${amendment.amendmentCode}`,
+    tr("fulfilment.proposedAmendment", { amendmentCode: amendment.amendmentCode }),
     amendment.description
   );
 
@@ -902,9 +903,9 @@ export function answerAmendment(code: string, id: string, by: Side, approve: boo
   const record = store.get().records[code];
   const amendment = record?.contract?.amendments.find((item) => item.amendmentId === id);
   if (!amendment || amendment.status !== "PENDING_APPROVAL" || amendment.proposedBy === by) {
-    return "This amendment is not waiting for your response.";
+    return tr("fulfilment.amendmentNotWaitingResponse");
   }
-  if (!approve && !reason?.trim()) return "Provide a reason for rejecting the amendment.";
+  if (!approve && !reason?.trim()) return tr("fulfilment.provideReasonRejectingAmendment");
 
   const now = Date.now();
   patch(
@@ -928,7 +929,7 @@ export function answerAmendment(code: string, id: string, by: Side, approve: boo
       },
     }),
     by,
-    approve ? `Approved amendment ${amendment.amendmentCode}` : `Rejected amendment ${amendment.amendmentCode}`,
+    approve ? tr("fulfilment.approvedAmendment", { amendmentCode: amendment.amendmentCode }) : tr("fulfilment.rejectedAmendment", { amendmentCode: amendment.amendmentCode }),
     reason?.trim()
   );
   return null;
@@ -939,7 +940,7 @@ export function cancelAmendment(code: string, id: string, by: Side): string | nu
   const record = store.get().records[code];
   const amendment = record?.contract?.amendments.find((item) => item.amendmentId === id);
   if (!amendment || amendment.status !== "PENDING_APPROVAL" || amendment.proposedBy !== by) {
-    return "Only the proposing party can cancel a pending amendment.";
+    return tr("fulfilment.onlyProposingPartyCancelPendingAmendment");
   }
   patch(
     code,
@@ -952,7 +953,7 @@ export function cancelAmendment(code: string, id: string, by: Side): string | nu
       },
     }),
     by,
-    `Cancelled amendment ${amendment.amendmentCode}`
+    tr("fulfilment.cancelledAmendment", { amendmentCode: amendment.amendmentCode })
   );
   return null;
 }
@@ -961,9 +962,9 @@ export function cancelAmendment(code: string, id: string, by: Side): string | nu
 export function terminateContract(code: string, by: Actor, reason: string): string | null {
   const record = store.get().records[code];
   if (!record?.contract || record.contract.status !== "ACTIVE") {
-    return "Only an active contract can be terminated.";
+    return tr("fulfilment.onlyActiveContractTerminated");
   }
-  if (!reason.trim()) return "Provide a reason for termination.";
+  if (!reason.trim()) return tr("fulfilment.provideReasonTermination");
 
   const now = Date.now();
   patch(
@@ -977,7 +978,7 @@ export function terminateContract(code: string, by: Actor, reason: string): stri
       },
     }),
     by,
-    `Terminated contract ${record.contract.contractCode}`,
+    tr("fulfilment.terminatedContract", { contractCode: record.contract.contractCode }),
     reason.trim()
   );
   return null;
@@ -986,11 +987,11 @@ export function terminateContract(code: string, by: Actor, reason: string): stri
 /** B4 – Cancel pre-ACTIVE transaction, cascading to TermSheet & Contract (SRD04-FR-31, FR-32). */
 export function cancelTransactionInB4(code: string, by: Actor, reason: string): string | null {
   const record = store.get().records[code];
-  if (!record) return "Transaction not found.";
+  if (!record) return tr("fulfilment.transactionNotFound");
   if (record.contract?.status === "ACTIVE") {
-    return "Cannot cancel after the contract is active; use contract termination instead.";
+    return tr("fulfilment.cannotCancelAfterContractActiveUse");
   }
-  if (!reason.trim()) return "Provide a reason for cancelling the transaction.";
+  if (!reason.trim()) return tr("fulfilment.provideReasonCancellingTransaction");
 
   const now = Date.now();
   patch(
@@ -1001,7 +1002,7 @@ export function cancelTransactionInB4(code: string, by: Actor, reason: string): 
       contract: r.contract && r.contract.status !== "ACTIVE" ? { ...r.contract, status: "CANCELLED", cancelledAt: now } : r.contract,
     }),
     by,
-    "Cancelled transaction before contract activation (supply lot quantity released)",
+    tr("fulfilment.cancelledTransactionBeforeContractActivationSupply"),
     reason.trim()
   );
   return null;
@@ -1013,23 +1014,23 @@ export type PlanDraft = Omit<TransportPlan, "status" | "proposedBy" | "requestNo
 
 export function validatePlan(draft: PlanDraft): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!draft.carrierName.trim()) errors.carrierName = draft.carrierSource === "THIRD_PARTY" ? "Choose a carrier from the directory." : "Name who carries the goods.";
-  if (!draft.vehicle.trim()) errors.vehicle = "Describe the vehicle (type and plate if known).";
-  if (!draft.driverContact.trim()) errors.driverContact = "Give a contact for the day.";
-  if (!draft.pickupLocation.trim()) errors.pickupLocation = "Enter the pickup location.";
-  if (!draft.deliveryLocation.trim()) errors.deliveryLocation = "Enter the delivery location.";
-  if (!(draft.pickupAt > 0) || !(draft.etaAt > draft.pickupAt)) errors.etaAt = "The expected arrival is after the pickup.";
+  if (!draft.carrierName.trim()) errors.carrierName = draft.carrierSource === "THIRD_PARTY" ? tr("fulfilment.chooseCarrierDirectory") : tr("fulfilment.nameCarriesGoods");
+  if (!draft.vehicle.trim()) errors.vehicle = tr("fulfilment.describeVehicleTypePlateKnown");
+  if (!draft.driverContact.trim()) errors.driverContact = tr("fulfilment.giveContactDay");
+  if (!draft.pickupLocation.trim()) errors.pickupLocation = tr("fulfilment.enterThePickupLocation");
+  if (!draft.deliveryLocation.trim()) errors.deliveryLocation = tr("common.enterTheDeliveryLocation");
+  if (!(draft.pickupAt > 0) || !(draft.etaAt > draft.pickupAt)) errors.etaAt = tr("fulfilment.expectedArrivalAfterPickup");
   return errors;
 }
 
 export function proposePlan(code: string, by: Side, draft: PlanDraft): Record<string, string> | null {
   const record = store.get().records[code];
-  if (record?.contract?.status !== "ACTIVE") return { form: "Plan the transport once the contract is active." };
-  if (record.plan?.status === "CONFIRMED") return { form: "The plan is already confirmed." };
+  if (record?.contract?.status !== "ACTIVE") return { form: tr("fulfilment.planTransportOnceContractActive") };
+  if (record.plan?.status === "CONFIRMED") return { form: tr("fulfilment.planAlreadyConfirmed") };
   const errors = validatePlan(draft);
   if (Object.keys(errors).length) return errors;
   const version = (record.plan?.version ?? 0) + 1;
-  patch(code, () => ({ plan: { ...draft, status: "PENDING_CONFIRMATION", proposedBy: by, version } }), by, `Proposed transportation plan v${version}`, `${draft.carrierName} · ${draft.vehicle}`);
+  patch(code, () => ({ plan: { ...draft, status: "PENDING_CONFIRMATION", proposedBy: by, version } }), by, tr("fulfilment.proposedTransportationPlanV", { version }), `${draft.carrierName} · ${draft.vehicle}`);
   if (simulated(record, other(by))) schedule(code, "CONFIRM_PLAN", REPLY_MS, other(by));
   return null;
 }
@@ -1037,9 +1038,9 @@ export function proposePlan(code: string, by: Side, draft: PlanDraft): Record<st
 export function answerPlan(code: string, by: Side, confirm: boolean, note?: string) {
   const record = store.get().records[code];
   const plan = record?.plan;
-  if (!plan || plan.status !== "PENDING_CONFIRMATION" || plan.proposedBy === by) return "The plan is not waiting for you.";
-  if (!confirm && !note?.trim()) return "Say what should change.";
-  patch(code, (r) => ({ plan: { ...r.plan!, status: confirm ? "CONFIRMED" : "REVISION_REQUESTED", requestNote: confirm ? undefined : note!.trim() } }), by, confirm ? "Confirmed the transportation plan" : "Asked for changes to the plan", note);
+  if (!plan || plan.status !== "PENDING_CONFIRMATION" || plan.proposedBy === by) return tr("fulfilment.planNotWaiting");
+  if (!confirm && !note?.trim()) return tr("fulfilment.sayWhatShouldChange");
+  patch(code, (r) => ({ plan: { ...r.plan!, status: confirm ? "CONFIRMED" : "REVISION_REQUESTED", requestNote: confirm ? undefined : note!.trim() } }), by, confirm ? tr("fulfilment.confirmedTheTransportationPlan") : tr("fulfilment.askedChangesPlan"), note);
   if (confirm && simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_DEPARTS", 6000);
   if (!confirm && simulated(record, plan.proposedBy)) schedule(code, "REVISE_PLAN", REPLY_MS, plan.proposedBy);
   return null;
@@ -1049,15 +1050,15 @@ export function answerPlan(code: string, by: Side, confirm: boolean, note?: stri
 
 export function recordEvent(code: string, by: Side, kind: TrackingEvent["kind"], note: string) {
   const record = store.get().records[code];
-  if (record?.plan?.status !== "CONFIRMED") return "Tracking starts once the transportation plan is confirmed.";
+  if (record?.plan?.status !== "CONFIRMED") return tr("fulfilment.trackingStartsOnceTransportationPlanConfirmed");
   const status = record.shipment.status;
-  if (kind === "DEPARTED" && status !== "PLANNED") return "The departure is already recorded.";
-  if (kind !== "DEPARTED" && status === "PLANNED") return "Record the departure first.";
-  if (status === "ARRIVED") return "The shipment has arrived.";
-  if (kind !== "DEPARTED" && kind !== "ARRIVED" && !note.trim()) return "Add a short note.";
+  if (kind === "DEPARTED" && status !== "PLANNED") return tr("fulfilment.departureAlreadyRecorded");
+  if (kind !== "DEPARTED" && status === "PLANNED") return tr("fulfilment.recordTheDepartureFirst");
+  if (status === "ARRIVED") return tr("fulfilment.theShipmentHasArrived");
+  if (kind !== "DEPARTED" && kind !== "ARRIVED" && !note.trim()) return tr("fulfilment.addAShortNote");
   const id = nextId("EV");
   const next: ShipmentStatus = kind === "DEPARTED" ? "DEPARTED" : kind === "ARRIVED" ? "ARRIVED" : status;
-  const label = { DEPARTED: "Departed", IN_TRANSIT: "Progress update", DELAYED: "Delay reported", ARRIVED: "Arrived" }[kind];
+  const label = { DEPARTED: tr("fulfilment.departed"), IN_TRANSIT: tr("fulfilment.progressUpdate"), DELAYED: tr("fulfilment.delayReported"), ARRIVED: tr("fulfilment.arrived") }[kind];
   patch(code, (r) => ({ shipment: { ...r.shipment, status: next, events: [...r.shipment.events, { id, at: Date.now(), by, kind, note: note.trim() || label }] } }), by, label, note.trim() || undefined);
   if (kind === "DEPARTED" && simulated(record, "SUPPLIER")) schedule(code, "ARRIVE", 15000);
   if (kind === "DEPARTED" && simulated(record, "BUYER")) schedule(code, "ARRIVE", 15000);
@@ -1067,25 +1068,25 @@ export function recordEvent(code: string, by: Side, kind: TrackingEvent["kind"],
 
 export function reportIncident(code: string, by: Side, input: Pick<Incident, "type" | "severity" | "description" | "evidence">) {
   const record = store.get().records[code];
-  if (!record?.plan || record.plan.status !== "CONFIRMED") return "Incidents are reported once transport is planned.";
-  if (!input.description.trim()) return "Describe what happened.";
+  if (!record?.plan || record.plan.status !== "CONFIRMED") return tr("fulfilment.incidentsReportedOnceTransportPlanned");
+  if (!input.description.trim()) return tr("fulfilment.describeWhatHappened");
   const id = nextId("IN");
-  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: [...r.shipment.incidents, { ...input, description: input.description.trim(), id, at: Date.now(), by, status: "OPEN" }] } }), by, `Reported an incident (${INCIDENT_LABEL[input.type].toLowerCase()})`, input.description.trim());
+  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: [...r.shipment.incidents, { ...input, description: input.description.trim(), id, at: Date.now(), by, status: "OPEN" }] } }), by, tr("fulfilment.reportedAnIncident", { incident: INCIDENT_LABEL[input.type].toLowerCase() }), input.description.trim());
   return null;
 }
 
 export function resolveIncident(code: string, id: string, by: Side, resolution: string) {
-  if (!resolution.trim()) return "Say how it was handled.";
-  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((item) => (item.id === id ? { ...item, status: "RESOLVED", resolution: resolution.trim() } : item)) } }), by, "Incident resolved", resolution.trim());
+  if (!resolution.trim()) return tr("fulfilment.sayHowHandled");
+  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((item) => (item.id === id ? { ...item, status: "RESOLVED", resolution: resolution.trim() } : item)) } }), by, tr("fulfilment.incidentResolved"), resolution.trim());
   return null;
 }
 
 export function escalateIncident(code: string, id: string, by: Side) {
   const record = store.get().records[code];
   const incident = record?.shipment.incidents.find((item) => item.id === id);
-  if (!incident || incident.status !== "OPEN") return "Only an open incident can be escalated.";
-  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((item) => (item.id === id ? { ...item, status: "IN_PROGRESS" } : item)) } }), by, "Escalated an incident to the coordinator");
-  openCase(code, "INCIDENT", id, `Incident: ${INCIDENT_LABEL[incident.type]}`, incident.description, by);
+  if (!incident || incident.status !== "OPEN") return tr("fulfilment.onlyOpenIncidentEscalated");
+  patch(code, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((item) => (item.id === id ? { ...item, status: "IN_PROGRESS" } : item)) } }), by, tr("fulfilment.escalatedIncidentCoordinator"));
+  openCase(code, "INCIDENT", id, tr("fulfilment.incident", { incident: INCIDENT_LABEL[incident.type] }), incident.description, by);
   return null;
 }
 
@@ -1096,38 +1097,38 @@ export type AcceptanceDraft = Pick<Acceptance, "deliveredQty" | "checks" | "resu
 export function validateAcceptance(record: Fulfilment, draft: AcceptanceDraft): Record<string, string> {
   const errors: Record<string, string> = {};
   const tolerancePercent = record.termSheet.additionalTerms.acceptance.tolerancePercent;
-  if (!(draft.deliveredQty >= 0) || draft.deliveredQty > record.tx.quantity * 1.2) errors.deliveredQty = "Enter the quantity that arrived.";
-  if (!(draft.acceptedQty >= 0) || draft.acceptedQty > draft.deliveredQty) errors.acceptedQty = "The accepted quantity is at most what arrived.";
-  if (draft.result === "FULLY_ACCEPTED" && draft.acceptedQty !== draft.deliveredQty) errors.result = "Accepting everything means accepted = delivered.";
-  if (draft.result === "REJECTED" && draft.acceptedQty !== 0) errors.result = "Rejecting means accepting 0 kg.";
-  if (draft.result === "PARTIALLY_ACCEPTED" && !(draft.acceptedQty > 0 && draft.acceptedQty < draft.deliveredQty)) errors.result = "A partial acceptance is between 0 and what arrived.";
-  if (draft.checks.some((item) => !item.passed) && draft.result === "FULLY_ACCEPTED") errors.result = "A criterion failed; accept part, reject, or tick it as met.";
+  if (!(draft.deliveredQty >= 0) || draft.deliveredQty > record.tx.quantity * 1.2) errors.deliveredQty = tr("fulfilment.enterQuantityArrived");
+  if (!(draft.acceptedQty >= 0) || draft.acceptedQty > draft.deliveredQty) errors.acceptedQty = tr("fulfilment.acceptedQuantityMostArrived");
+  if (draft.result === "FULLY_ACCEPTED" && draft.acceptedQty !== draft.deliveredQty) errors.result = tr("fulfilment.acceptingEverythingMeansAcceptedDelivered");
+  if (draft.result === "REJECTED" && draft.acceptedQty !== 0) errors.result = tr("fulfilment.rejectingMeansAccepting0Kg");
+  if (draft.result === "PARTIALLY_ACCEPTED" && !(draft.acceptedQty > 0 && draft.acceptedQty < draft.deliveredQty)) errors.result = tr("fulfilment.partialAcceptanceBetween0Arrived");
+  if (draft.checks.some((item) => !item.passed) && draft.result === "FULLY_ACCEPTED") errors.result = tr("fulfilment.criterionFailedAcceptPartRejectTick");
   const tolerance = (tolerancePercent / 100) * record.tx.quantity;
   const shortfall = record.tx.quantity - draft.acceptedQty;
-  if (shortfall > tolerance && draft.discrepancies.length === 0) errors.discrepancies = `The accepted quantity is ${fmt(shortfall)} kg short, more than the ${tolerancePercent} % tolerance: record the discrepancy.`;
-  if (draft.discrepancies.some((item) => !item.description.trim())) errors.discrepancies = "Describe each discrepancy.";
-  if (draft.discrepancies.length > 0 && draft.evidence.length === 0) errors.evidence = "Attach evidence for the discrepancies (photos, delivery note).";
+  if (shortfall > tolerance && draft.discrepancies.length === 0) errors.discrepancies = tr("fulfilment.acceptedQuantityKgShortMoreTolerance", { shortfall: fmt(shortfall), tolerancePercent });
+  if (draft.discrepancies.some((item) => !item.description.trim())) errors.discrepancies = tr("fulfilment.describeEachDiscrepancy");
+  if (draft.discrepancies.length > 0 && draft.evidence.length === 0) errors.evidence = tr("fulfilment.attachEvidenceDiscrepanciesPhotosDeliveryNote");
   return errors;
 }
 
 export function recordAcceptance(code: string, draft: AcceptanceDraft): Record<string, string> | null {
   const record = store.get().records[code];
-  if (!record || record.shipment.status !== "ARRIVED") return { form: "Record acceptance once the shipment has arrived." };
-  if (record.acceptance) return { form: "Acceptance is already recorded." };
+  if (!record || record.shipment.status !== "ARRIVED") return { form: tr("fulfilment.recordAcceptanceOnceShipmentArrived") };
+  if (record.acceptance) return { form: tr("fulfilment.acceptanceIsAlreadyRecorded") };
   const errors = validateAcceptance(record, draft);
   if (Object.keys(errors).length) return errors;
-  patch(code, () => ({ acceptance: { ...draft, receivedAt: Date.now(), status: "INSPECTED" } }), "BUYER", `Recorded acceptance: ${ACCEPTANCE_LABEL[draft.result].toLowerCase()}`, `${fmt(draft.acceptedQty)} of ${fmt(draft.deliveredQty)} kg accepted`);
+  patch(code, () => ({ acceptance: { ...draft, receivedAt: Date.now(), status: "INSPECTED" } }), "BUYER", tr("fulfilment.recordedAcceptance", { acceptance: ACCEPTANCE_LABEL[draft.result].toLowerCase() }), tr("fulfilment.ofKgAccepted", { acceptedQty: fmt(draft.acceptedQty), deliveredQty: fmt(draft.deliveredQty) }));
   if (simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_AGREES_ACCEPTANCE");
   return null;
 }
 
 export function answerAcceptance(code: string, agree: boolean, note?: string) {
   const record = store.get().records[code];
-  if (record?.acceptance?.status !== "INSPECTED") return "The acceptance result is not waiting for you.";
-  if (!agree && !note?.trim()) return "Explain why you dispute it.";
-  patch(code, (r) => ({ acceptance: { ...r.acceptance!, status: agree ? "CONFIRMED" : "DISCREPANCY_PROCESSING", supplierNote: note?.trim() || undefined } }), "SUPPLIER", agree ? "Agreed with the acceptance result" : "Disputed the acceptance result", note);
+  if (record?.acceptance?.status !== "INSPECTED") return tr("fulfilment.acceptanceResultNotWaiting");
+  if (!agree && !note?.trim()) return tr("fulfilment.explainWhyDispute");
+  patch(code, (r) => ({ acceptance: { ...r.acceptance!, status: agree ? "CONFIRMED" : "DISCREPANCY_PROCESSING", supplierNote: note?.trim() || undefined } }), "SUPPLIER", agree ? tr("fulfilment.agreedAcceptanceResult") : tr("fulfilment.disputedTheAcceptanceResult"), note);
   if (agree) startSettlement(code);
-  else openCase(code, "ACCEPTANCE", undefined, "Acceptance disputed", note!.trim(), "SUPPLIER");
+  else openCase(code, "ACCEPTANCE", undefined, tr("fulfilment.acceptanceDisputed"), note!.trim(), "SUPPLIER");
   return null;
 }
 
@@ -1137,17 +1138,17 @@ function startSettlement(code: string) {
   const record = store.get().records[code];
   if (!record?.acceptance || record.settlement) return;
   const acceptedQty = record.acceptance.acceptedQty;
-  patch(code, () => ({ settlement: { acceptedQty, unitPrice: record.tx.price, gross: acceptedQty * record.tx.price, adjustments: [], status: "PENDING_CONFIRMATION" } }), "SYSTEM", "Settlement drafted", `${fmt(acceptedQty)} kg × ${fmt(record.tx.price)} ₫/kg`);
+  patch(code, () => ({ settlement: { acceptedQty, unitPrice: record.tx.price, gross: acceptedQty * record.tx.price, adjustments: [], status: "PENDING_CONFIRMATION" } }), "SYSTEM", tr("fulfilment.settlementDrafted"), tr("fulfilment.kgPerKg", { acceptedQty: fmt(acceptedQty), price: fmt(record.tx.price) }));
 }
 
 export function proposeAdjustment(code: string, by: Side, input: Pick<Adjustment, "kind" | "amount" | "reason">) {
   const record = store.get().records[code];
   const settlement = record?.settlement;
-  if (!settlement || settlement.status !== "PENDING_CONFIRMATION") return "Adjustments are proposed before the settlement is confirmed.";
-  if (!(input.amount > 0)) return "Enter an amount above 0.";
-  if (!input.reason.trim()) return "Give the reason.";
+  if (!settlement || settlement.status !== "PENDING_CONFIRMATION") return tr("fulfilment.adjustmentsProposedBeforeSettlementConfirmed");
+  if (!(input.amount > 0)) return tr("fulfilment.enterAmountAbove0");
+  if (!input.reason.trim()) return tr("fulfilment.giveTheReason");
   const id = nextId("AD");
-  patch(code, (r) => ({ settlement: { ...r.settlement!, buyerConfirmedAt: undefined, supplierConfirmedAt: undefined, adjustments: [...r.settlement!.adjustments, { ...input, reason: input.reason.trim(), id, by, status: "PROPOSED" }] } }), by, `Proposed ${input.kind === "DEDUCTION" ? "a deduction" : "an addition"} of ${fmt(input.amount)} ₫`, input.reason.trim());
+  patch(code, (r) => ({ settlement: { ...r.settlement!, buyerConfirmedAt: undefined, supplierConfirmedAt: undefined, adjustments: [...r.settlement!.adjustments, { ...input, reason: input.reason.trim(), id, by, status: "PROPOSED" }] } }), by, tr("fulfilment.proposedOf", { adjustment: input.kind === "DEDUCTION" ? tr("fulfilment.aDeduction") : tr("fulfilment.anAddition"), amount: fmt(input.amount) }), input.reason.trim());
   if (simulated(record, other(by))) schedule(code, "ACCEPT_ADJUSTMENT", REPLY_MS, id);
   return null;
 }
@@ -1155,17 +1156,17 @@ export function proposeAdjustment(code: string, by: Side, input: Pick<Adjustment
 export function answerAdjustment(code: string, id: string, by: Side, accept: boolean) {
   const record = store.get().records[code];
   const item = record?.settlement?.adjustments.find((entry) => entry.id === id);
-  if (!item || item.status !== "PROPOSED" || item.by === by) return "This adjustment is not waiting for you.";
-  patch(code, (r) => ({ settlement: { ...r.settlement!, adjustments: r.settlement!.adjustments.map((entry) => (entry.id === id ? { ...entry, status: accept ? "ACCEPTED" : "REJECTED" } : entry)) } }), by, accept ? "Accepted the adjustment" : "Rejected the adjustment");
+  if (!item || item.status !== "PROPOSED" || item.by === by) return tr("fulfilment.adjustmentNotWaiting");
+  patch(code, (r) => ({ settlement: { ...r.settlement!, adjustments: r.settlement!.adjustments.map((entry) => (entry.id === id ? { ...entry, status: accept ? "ACCEPTED" : "REJECTED" } : entry)) } }), by, accept ? tr("fulfilment.acceptedTheAdjustment") : tr("fulfilment.rejectedTheAdjustment"));
   return null;
 }
 
 export function confirmSettlement(code: string, side: Side) {
   const record = store.get().records[code];
   const settlement = record?.settlement;
-  if (!settlement || settlement.status !== "PENDING_CONFIRMATION") return "The settlement is not waiting for confirmation.";
-  if (settlement.adjustments.some((item) => item.status === "PROPOSED")) return "Answer the proposed adjustments first.";
-  if (side === "BUYER" ? settlement.buyerConfirmedAt : settlement.supplierConfirmedAt) return "You already confirmed it.";
+  if (!settlement || settlement.status !== "PENDING_CONFIRMATION") return tr("fulfilment.settlementNotWaitingConfirmation");
+  if (settlement.adjustments.some((item) => item.status === "PROPOSED")) return tr("fulfilment.answerProposedAdjustmentsFirst");
+  if (side === "BUYER" ? settlement.buyerConfirmedAt : settlement.supplierConfirmedAt) return tr("fulfilment.youAlreadyConfirmedIt");
   const next = { ...settlement, [side === "BUYER" ? "buyerConfirmedAt" : "supplierConfirmedAt"]: Date.now() };
   const done = !!next.buyerConfirmedAt && !!next.supplierConfirmedAt;
   const net = netAmount(next);
@@ -1179,7 +1180,7 @@ export function confirmSettlement(code: string, side: Side) {
       return { id: `PO-${index + 1}`, label: item.label, amount, dueAt: Date.now() + item.dueDays * DAY, status: "PENDING" };
     });
   }
-  patch(code, () => ({ settlement: { ...next, status: done ? "CONFIRMED" : "PENDING_CONFIRMATION" }, obligations }), side, done ? `Confirmed the settlement; ${obligations.length} payment obligation${obligations.length === 1 ? "" : "s"} created` : "Confirmed the settlement", done ? `${fmt(net)} ₫` : undefined);
+  patch(code, () => ({ settlement: { ...next, status: done ? "CONFIRMED" : "PENDING_CONFIRMATION" }, obligations }), side, done ? tr("fulfilment.confirmedSettlementPaymentObligationsCreated", { obligations: obligations.length, pluralSuffix: obligations.length === 1 ? "" : "s" }) : tr("fulfilment.confirmedTheSettlement"), done ? `${fmt(net)} ₫` : undefined);
   if (!done && simulated(record, other(side))) schedule(code, "CONFIRM_SETTLEMENT", REPLY_MS, other(side));
   if (done && simulated(record, "BUYER")) schedule(code, "BUYER_PAYS", 6000);
   return null;
@@ -1187,22 +1188,22 @@ export function confirmSettlement(code: string, side: Side) {
 
 export function disputeSettlement(code: string, side: Side, reason: string) {
   const record = store.get().records[code];
-  if (record?.settlement?.status !== "PENDING_CONFIRMATION") return "Only an unconfirmed settlement can be disputed.";
-  if (!reason.trim()) return "Explain what is wrong.";
-  patch(code, (r) => ({ settlement: { ...r.settlement!, status: "DISPUTED" } }), side, "Disputed the settlement", reason.trim());
-  openCase(code, "SETTLEMENT", undefined, "Settlement disputed", reason.trim(), side);
+  if (record?.settlement?.status !== "PENDING_CONFIRMATION") return tr("fulfilment.onlyUnconfirmedSettlementDisputed");
+  if (!reason.trim()) return tr("fulfilment.explainWhatIsWrong");
+  patch(code, (r) => ({ settlement: { ...r.settlement!, status: "DISPUTED" } }), side, tr("fulfilment.disputedTheSettlement"), reason.trim());
+  openCase(code, "SETTLEMENT", undefined, tr("fulfilment.settlementDisputed"), reason.trim(), side);
   return null;
 }
 
 export function declarePayment(code: string, id: string, input: { amount: number; paidAt: number; reference: string; evidence: string }) {
   const record = store.get().records[code];
   const item = record?.obligations.find((entry) => entry.id === id);
-  if (!item || item.status !== "PENDING") return "This payment is not waiting to be declared.";
-  if (!(input.amount > 0)) return "Enter the amount paid.";
-  if (input.amount !== item.amount) return `Declare the full instalment, ${fmt(item.amount)} ₫.`;
-  if (!input.reference.trim()) return "Enter the bank reference.";
-  if (!input.evidence.trim()) return "Attach the transfer slip.";
-  patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? { ...entry, declaration: { ...input, reference: input.reference.trim() } } : entry)) }), "BUYER", `Declared payment of ${fmt(input.amount)} ₫`, input.reference.trim());
+  if (!item || item.status !== "PENDING") return tr("fulfilment.paymentNotWaitingDeclared");
+  if (!(input.amount > 0)) return tr("fulfilment.enterTheAmountPaid");
+  if (input.amount !== item.amount) return tr("fulfilment.declareTheFullInstalment", { amount: fmt(item.amount) });
+  if (!input.reference.trim()) return tr("fulfilment.enterTheBankReference");
+  if (!input.evidence.trim()) return tr("fulfilment.attachTheTransferSlip");
+  patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? { ...entry, declaration: { ...input, reference: input.reference.trim() } } : entry)) }), "BUYER", tr("fulfilment.declaredPaymentOf", { amount: fmt(input.amount) }), input.reference.trim());
   if (simulated(record, "SUPPLIER")) schedule(code, "SUPPLIER_CONFIRMS_PAYMENT", REPLY_MS, id);
   return null;
 }
@@ -1210,11 +1211,11 @@ export function declarePayment(code: string, id: string, input: { amount: number
 export function confirmPayment(code: string, id: string, received: boolean, note?: string) {
   const record = store.get().records[code];
   const item = record?.obligations.find((entry) => entry.id === id);
-  if (!item || item.status !== "PENDING" || !item.declaration) return "No declared payment waits for confirmation.";
-  if (!received && !note?.trim()) return "Say what does not match.";
-  patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? (received ? { ...entry, status: "PAID", confirmedAt: Date.now() } : { ...entry, status: "PENDING", declaration: undefined }) : entry)) }), "SUPPLIER", received ? `Confirmed receipt of ${fmt(item.amount)} ₫` : "Did not find the payment", note);
+  if (!item || item.status !== "PENDING" || !item.declaration) return tr("fulfilment.noDeclaredPaymentWaitsConfirmation");
+  if (!received && !note?.trim()) return tr("fulfilment.sayDoesNotMatch");
+  patch(code, (r) => ({ obligations: r.obligations.map((entry) => (entry.id === id ? (received ? { ...entry, status: "PAID", confirmedAt: Date.now() } : { ...entry, status: "PENDING", declaration: undefined }) : entry)) }), "SUPPLIER", received ? tr("fulfilment.confirmedReceiptOf", { amount: fmt(item.amount) }) : tr("fulfilment.didNotFindPayment"), note);
   const after = store.get().records[code];
-  if (after && stageOf(after) === "COMPLETED") patch(code, () => ({}), "SYSTEM", "Transaction completed");
+  if (after && stageOf(after) === "COMPLETED") patch(code, () => ({}), "SYSTEM", tr("fulfilment.transactionCompleted"));
   if (!received && simulated(record, "BUYER")) schedule(code, "BUYER_PAYS", 6000);
   return null;
 }
@@ -1227,26 +1228,26 @@ function openCase(code: string, kind: CaseKind, ref: string | undefined, title: 
 }
 
 export function raiseContractIssue(code: string, by: Side, detail: string) {
-  if (!detail.trim()) return "Describe the problem.";
-  openCase(code, "CONTRACT", undefined, "Contract / Term sheet issue", detail.trim(), by);
-  patch(code, () => ({}), by, "Asked the coordinator for help with term sheet / contract", detail.trim());
+  if (!detail.trim()) return tr("fulfilment.describeTheProblem");
+  openCase(code, "CONTRACT", undefined, tr("fulfilment.contractTermSheetIssue"), detail.trim(), by);
+  patch(code, () => ({}), by, tr("fulfilment.askedCoordinatorHelpTermSheetContract"), detail.trim());
   return null;
 }
 
 export function resolveCase(id: string, resolution: string, input: { acceptedQty?: number } = {}) {
   const item = store.get().cases.find((entry) => entry.id === id);
-  if (!item || item.status !== "OPEN") return "This case is closed.";
-  if (!resolution.trim()) return "Write the outcome; both sides see it.";
+  if (!item || item.status !== "OPEN") return tr("fulfilment.thisCaseIsClosed");
+  if (!resolution.trim()) return tr("fulfilment.writeOutcomeBothSidesSee");
   const record = store.get().records[item.txCode];
   if (item.kind === "ACCEPTANCE" && record?.acceptance) {
     const qty = input.acceptedQty ?? record.acceptance.acceptedQty;
-    if (!(qty >= 0 && qty <= record.acceptance.deliveredQty)) return `The accepted quantity is between 0 and ${fmt(record.acceptance.deliveredQty)} kg.`;
-    patch(item.txCode, (r) => ({ acceptance: { ...r.acceptance!, acceptedQty: qty, status: "CONFIRMED_WITH_DISPUTE", resolution: resolution.trim() } }), "COORDINATOR", "Resolved the acceptance dispute", `${fmt(qty)} kg accepted · ${resolution.trim()}`);
+    if (!(qty >= 0 && qty <= record.acceptance.deliveredQty)) return tr("fulfilment.acceptedQuantityBetween0Kg", { deliveredQty: fmt(record.acceptance.deliveredQty) });
+    patch(item.txCode, (r) => ({ acceptance: { ...r.acceptance!, acceptedQty: qty, status: "CONFIRMED_WITH_DISPUTE", resolution: resolution.trim() } }), "COORDINATOR", tr("fulfilment.resolvedTheAcceptanceDispute"), tr("fulfilment.kgAccepted", { qty: fmt(qty), resolution: resolution.trim() }));
     startSettlement(item.txCode);
   }
-  if (item.kind === "SETTLEMENT" && record?.settlement) patch(item.txCode, (r) => ({ settlement: { ...r.settlement!, status: "PENDING_CONFIRMATION", buyerConfirmedAt: undefined, supplierConfirmedAt: undefined } }), "COORDINATOR", "Resolved the settlement dispute", resolution.trim());
-  if (item.kind === "INCIDENT" && item.ref) patch(item.txCode, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((entry) => (entry.id === item.ref ? { ...entry, status: "RESOLVED", resolution: resolution.trim() } : entry)) } }), "COORDINATOR", "Resolved an escalated incident", resolution.trim());
-  if (item.kind === "CONTRACT") patch(item.txCode, () => ({}), "COORDINATOR", "Answered the contract issue", resolution.trim());
+  if (item.kind === "SETTLEMENT" && record?.settlement) patch(item.txCode, (r) => ({ settlement: { ...r.settlement!, status: "PENDING_CONFIRMATION", buyerConfirmedAt: undefined, supplierConfirmedAt: undefined } }), "COORDINATOR", tr("fulfilment.resolvedTheSettlementDispute"), resolution.trim());
+  if (item.kind === "INCIDENT" && item.ref) patch(item.txCode, (r) => ({ shipment: { ...r.shipment, incidents: r.shipment.incidents.map((entry) => (entry.id === item.ref ? { ...entry, status: "RESOLVED", resolution: resolution.trim() } : entry)) } }), "COORDINATOR", tr("fulfilment.resolvedAnEscalatedIncident"), resolution.trim());
+  if (item.kind === "CONTRACT") patch(item.txCode, () => ({}), "COORDINATOR", tr("fulfilment.answeredTheContractIssue"), resolution.trim());
   store.set((state) => ({ ...state, cases: state.cases.map((entry) => (entry.id === id ? { ...entry, status: "RESOLVED", resolution: resolution.trim(), resolvedAt: Date.now() } : entry)) }));
   return null;
 }
@@ -1287,14 +1288,14 @@ function run(task: Task) {
       submitTermSheet(
         task.code,
         merged,
-        task.kind === "SUPPLIER_REVISES_TERMS" ? `Updated per buyer note: ${record.termSheet.latestReviewComment ?? "clarified terms"}` : undefined
+        task.kind === "SUPPLIER_REVISES_TERMS" ? tr("fulfilment.updatedPerBuyerNote", { latestReviewComment: record.termSheet.latestReviewComment ?? tr("fulfilment.clarifiedTerms") }) : undefined
       );
       break;
     }
     case "BUYER_CONFIRMS_TERMS": {
       const latest = record.termSheet.versions[record.termSheet.versions.length - 1];
       if (latest && latest.status === "SUBMITTED") {
-        reviewTermSheet(task.code, latest.versionId, "CONFIRMED", "Confirmed all terms.");
+        reviewTermSheet(task.code, latest.versionId, "CONFIRMED", tr("fulfilment.confirmedAllTerms"));
       }
       break;
     }
@@ -1302,7 +1303,7 @@ function run(task: Task) {
       confirmContract(task.code, task.arg as Side);
       break;
     case "ACCEPT_AMENDMENT":
-      answerAmendment(task.code, task.arg!, other(record.self), true, "Approved");
+      answerAmendment(task.code, task.arg!, other(record.self), true, tr("common.approved"));
       break;
     case "SUPPLIER_PROPOSES_PLAN":
     case "REVISE_PLAN": {
@@ -1311,14 +1312,14 @@ function run(task: Task) {
       const pickupAt = Date.now() + DAY;
       proposePlan(task.code, side, {
         carrierSource: "THIRD_PARTY",
-        carrierName: "Delta Cold Chain",
-        vehicle: "Refrigerated truck 51C-482.19",
-        driverContact: "Tran Van Hung · 0908 551 220",
-        pickupLocation: `${tx.supplier} packhouse`,
+        carrierName: tr("fulfilment.deltaColdChain"),
+        vehicle: tr("fulfilment.refrigeratedTruck51C48219"),
+        driverContact: tr("fulfilment.tranVanHung0908551220"),
+        pickupLocation: tr("fulfilment.packhouseOf", { supplier: tx.supplier }),
         pickupAt,
         deliveryLocation: record.termSheet.additionalTerms.transportation.deliveryLocation,
         etaAt: pickupAt + 10 * HOUR,
-        note: task.kind === "REVISE_PLAN" ? `Revised: ${record.plan?.requestNote ?? ""}` : undefined,
+        note: task.kind === "REVISE_PLAN" ? tr("fulfilment.revisedRequestNote", { requestNote: record.plan?.requestNote ?? "" }) : undefined,
       });
       break;
     }
@@ -1326,10 +1327,10 @@ function run(task: Task) {
       answerPlan(task.code, task.arg as Side, true);
       break;
     case "SUPPLIER_DEPARTS":
-      recordEvent(task.code, "SUPPLIER", "DEPARTED", "Loaded and left the packhouse");
+      recordEvent(task.code, "SUPPLIER", "DEPARTED", tr("fulfilment.loadedLeftPackhouse"));
       break;
     case "ARRIVE":
-      if (record.shipment.status === "DEPARTED") recordEvent(task.code, other(record.self), "ARRIVED", "Arrived at the delivery point");
+      if (record.shipment.status === "DEPARTED") recordEvent(task.code, other(record.self), "ARRIVED", tr("fulfilment.arrivedDeliveryPoint"));
       break;
     case "BUYER_ACCEPTS": {
       const short = Math.round(tx.quantity * 0.015);
@@ -1339,14 +1340,14 @@ function run(task: Task) {
         checks,
         result: "PARTIALLY_ACCEPTED",
         acceptedQty: tx.quantity - short,
-        discrepancies: [{ type: "QUALITY_DEFECT", quantity: short, description: `${fmt(short)} kg crushed or soft on arrival` }],
+        discrepancies: [{ type: "QUALITY_DEFECT", quantity: short, description: tr("fulfilment.kgCrushedSoftArrival", { short: fmt(short) }) }],
         evidence: ["dock-photos.zip", "delivery-note-signed.pdf"],
-        note: "Rest of the load in good condition.",
+        note: tr("fulfilment.restLoadGoodCondition"),
       });
       break;
     }
     case "SUPPLIER_AGREES_ACCEPTANCE":
-      answerAcceptance(task.code, true, "Agreed");
+      answerAcceptance(task.code, true, tr("fulfilment.agreed"));
       break;
     case "ACCEPT_ADJUSTMENT":
       answerAdjustment(task.code, task.arg!, other(record.self), true);
@@ -1357,7 +1358,7 @@ function run(task: Task) {
     case "BUYER_PAYS": {
       const due = record.obligations.find((item) => item.status === "PENDING");
       if (due) {
-        declarePayment(task.code, due.id, { amount: due.amount, paidAt: Date.now(), reference: `UNC ${String(Date.now()).slice(-6)}`, evidence: "transfer-slip.pdf" });
+        declarePayment(task.code, due.id, { amount: due.amount, paidAt: Date.now(), reference: tr("fulfilment.uncNow", { now: String(Date.now()).slice(-6) }), evidence: "transfer-slip.pdf" });
         if (record.obligations.filter((item) => item.status === "PENDING").length > 1) schedule(task.code, "BUYER_PAYS", 12000);
       }
       break;
@@ -1385,10 +1386,10 @@ export function startFulfilmentClock() {
 export const TERM_SHEET_LABEL = TERM_SHEET_STATUS_LABEL;
 export { DELIVERY_METHOD_LABEL };
 export const COST_BY_LABEL = COST_BEARER_LABEL;
-export const CARRIER_SOURCE_LABEL: Record<CarrierSource, string> = { THIRD_PARTY: "Carrier from the Farmora directory", SUPPLIER: "Supplier's own vehicle", BUYER: "Buyer collects" };
-export const PLAN_LABEL: Record<PlanStatus, string> = { PENDING_CONFIRMATION: "Waiting for confirmation", REVISION_REQUESTED: "Changes requested", CONFIRMED: "Confirmed" };
-export const SHIPMENT_LABEL: Record<ShipmentStatus, string> = { PLANNED: "Not departed", DEPARTED: "On the way", ARRIVED: "Arrived" };
-export const INCIDENT_LABEL: Record<IncidentType, string> = { DELIVERY_DELAY: "Delay", VEHICLE_BREAKDOWN: "Vehicle breakdown", CARGO_DAMAGE: "Damage to goods", TEMPERATURE_ISSUE: "Temperature out of range", ROUTE_DISRUPTION: "Route disrupted (weather, roadworks)", OTHER: "Other" };
-export const ACCEPTANCE_LABEL: Record<AcceptanceResult, string> = { FULLY_ACCEPTED: "Accepted in full", PARTIALLY_ACCEPTED: "Accepted in part", REJECTED: "Rejected" };
-export const DISCREPANCY_LABEL: Record<DiscrepancyType, string> = { QUANTITY_DISCREPANCY: "Short quantity", PRODUCT_DISCREPANCY: "Not the product agreed", QUALITY_DEFECT: "Quality below the contract", PACKAGING_DEFECT: "Packaging", DELIVERY_CONDITION_ISSUE: "Damaged in transit", OTHER: "Other" };
-export const CASE_KIND_LABEL: Record<CaseKind, string> = { CONTRACT: "Contract / Term sheet (B4)", INCIDENT: "Transport incident (B6)", ACCEPTANCE: "Acceptance dispute (B7)", SETTLEMENT: "Settlement dispute (B8)" };
+export const CARRIER_SOURCE_LABEL: Record<CarrierSource, string> = { THIRD_PARTY: tr("fulfilment.carrierFarmoraDirectory"), SUPPLIER: tr("fulfilment.suppliersOwnVehicle"), BUYER: tr("fulfilment.buyerCollects") };
+export const PLAN_LABEL: Record<PlanStatus, string> = { PENDING_CONFIRMATION: tr("fulfilment.waitingForConfirmation"), REVISION_REQUESTED: tr("fulfilment.changesRequested"), CONFIRMED: tr("common.confirmed") };
+export const SHIPMENT_LABEL: Record<ShipmentStatus, string> = { PLANNED: tr("fulfilment.notDeparted"), DEPARTED: tr("common.onTheWay"), ARRIVED: tr("fulfilment.arrived") };
+export const INCIDENT_LABEL: Record<IncidentType, string> = { DELIVERY_DELAY: tr("fulfilment.delay"), VEHICLE_BREAKDOWN: tr("fulfilment.vehicleBreakdown"), CARGO_DAMAGE: tr("fulfilment.damageToGoods"), TEMPERATURE_ISSUE: tr("fulfilment.temperatureOutOfRange"), ROUTE_DISRUPTION: tr("fulfilment.routeDisruptedWeatherRoadworks"), OTHER: tr("common.other") };
+export const ACCEPTANCE_LABEL: Record<AcceptanceResult, string> = { FULLY_ACCEPTED: tr("fulfilment.acceptedInFull"), PARTIALLY_ACCEPTED: tr("fulfilment.acceptedInPart"), REJECTED: tr("common.rejected") };
+export const DISCREPANCY_LABEL: Record<DiscrepancyType, string> = { QUANTITY_DISCREPANCY: tr("fulfilment.shortQuantity"), PRODUCT_DISCREPANCY: tr("fulfilment.notTheProductAgreed"), QUALITY_DEFECT: tr("fulfilment.qualityBelowTheContract"), PACKAGING_DEFECT: tr("common.packaging"), DELIVERY_CONDITION_ISSUE: tr("fulfilment.damagedInTransit"), OTHER: tr("common.other") };
+export const CASE_KIND_LABEL: Record<CaseKind, string> = { CONTRACT: tr("fulfilment.contractTermSheetB4"), INCIDENT: tr("fulfilment.transportIncidentB6"), ACCEPTANCE: tr("fulfilment.acceptanceDisputeB7"), SETTLEMENT: tr("fulfilment.settlementDisputeB8") };

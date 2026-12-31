@@ -3,33 +3,34 @@ import { useEffect, type ReactNode } from "react";
 import { Lock, X } from "lucide-react";
 import { COST_BEARER_LABEL, DELIVERY_METHOD_LABEL, formatIsoDate, kg, perKg, vnd } from "@/lib/contract/labels";
 import type { AdditionalTerms, TransactionSnapshot } from "@/lib/contract/types";
+import { dataLabel, t } from "@/i18n";
 
 export type TermStep = "logistics" | "quality" | "payment" | "summary";
 
 export function TradeKpiBar({ snapshot, extra }: { snapshot: TransactionSnapshot; extra?: { label: string; value: string } }) {
   return (
-    <div className="ct-kpi-bar" aria-label="Locked transaction summary">
+    <div className="ct-kpi-bar" aria-label={t("contract.lockedTransactionSummary")}>
       <div className="ct-kpi">
         <span className="ct-kpi__label">
-          <Lock size={11} aria-hidden="true" /> Quantity
+          <Lock size={11} aria-hidden="true" /> {t("common.quantity")}
         </span>
         <span className="ct-kpi__value">{kg(snapshot.quantity)}</span>
       </div>
       <div className="ct-kpi">
         <span className="ct-kpi__label">
-          <Lock size={11} aria-hidden="true" /> Unit price
+          <Lock size={11} aria-hidden="true" /> {t("contract.unitPrice")}
         </span>
         <span className="ct-kpi__value">{perKg(snapshot.agreedPrice)}</span>
       </div>
       <div className="ct-kpi">
         <span className="ct-kpi__label">
-          <Lock size={11} aria-hidden="true" /> Total value
+          <Lock size={11} aria-hidden="true" /> {t("common.totalValue")}
         </span>
         <span className="ct-kpi__value">{vnd(snapshot.totalAmount)}</span>
       </div>
       <div className="ct-kpi">
         <span className="ct-kpi__label">
-          <Lock size={11} aria-hidden="true" /> {extra ? extra.label : "Supply lot"}
+          <Lock size={11} aria-hidden="true" /> {extra ? extra.label : t("common.supplyLot")}
         </span>
         <span className="ct-kpi__value">{extra ? extra.value : snapshot.lotCode}</span>
       </div>
@@ -53,7 +54,7 @@ export function ModalPopup({ open, title, onClose, children }: { open: boolean; 
       <div className="ct-modal" onClick={(e) => e.stopPropagation()}>
         <header className="ct-modal__head">
           <h2>{title}</h2>
-          <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.close")} onClick={onClose}>
             <X size={16} />
           </button>
         </header>
@@ -63,7 +64,7 @@ export function ModalPopup({ open, title, onClose, children }: { open: boolean; 
   );
 }
 
-const val = (text: string | undefined) => (text?.trim() ? text : <span className="ct-missing">Not filled</span>);
+const val = (text: string | undefined) => (text?.trim() ? text : <span className="ct-missing">{t("contract.notFilled")}</span>);
 
 /** Compact scannable summary of ALL entered terms + locked trade snapshot (used on Summary step & Buyer review). */
 export function TermSummaryGrid({
@@ -79,26 +80,26 @@ export function TermSummaryGrid({
     <div className="ct-summary-grid">
       <div className="ct-summary-card">
         <div className="ct-summary-card__head">
-          <h3>Trade &amp; Parties (Locked)</h3>
+          <h3>{t("contract.tradePartiesLocked")}</h3>
           <Lock size={13} aria-hidden="true" />
         </div>
         <dl className="ct-kv">
           <div className="ct-kv__row">
-            <dt>Supplier</dt>
+            <dt>{t("common.supplier")}</dt>
             <dd>{snapshot.supplierName}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Buyer</dt>
+            <dt>{t("common.buyer")}</dt>
             <dd>{snapshot.buyerName}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Produce</dt>
+            <dt>{t("common.produce")}</dt>
             <dd>
-              {snapshot.crop} · {snapshot.variety} ({snapshot.lotCode})
+              {dataLabel(snapshot.crop)} · {dataLabel(snapshot.variety)} ({snapshot.lotCode})
             </dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Value</dt>
+            <dt>{t("common.value")}</dt>
             <dd>
               {kg(snapshot.quantity)} × {perKg(snapshot.agreedPrice)} = <strong>{vnd(snapshot.totalAmount)}</strong>
             </dd>
@@ -108,31 +109,31 @@ export function TermSummaryGrid({
 
       <div className="ct-summary-card">
         <div className="ct-summary-card__head">
-          <h3>Packaging &amp; Storage</h3>
+          <h3>{t("contract.packagingStorage")}</h3>
           {onEditStep && (
             <button type="button" className="ph-link-btn" onClick={() => onEditStep("logistics")}>
-              Edit
+              {t("common.edit")}
             </button>
           )}
         </div>
         <dl className="ct-kv">
           <div className="ct-kv__row">
-            <dt>Specification</dt>
+            <dt>{t("common.specification")}</dt>
             <dd>{val(terms.packaging.specification)}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Material</dt>
+            <dt>{t("common.material")}</dt>
             <dd>
               {val(terms.packaging.material)}
               {terms.packaging.unitWeight ? ` · ${terms.packaging.unitWeight}` : ""}
             </dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Temperature</dt>
+            <dt>{t("common.temperature")}</dt>
             <dd>{val(terms.storage.temperature)}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Pre-handover</dt>
+            <dt>{t("common.preHandover")}</dt>
             <dd>{val(terms.storage.preHandoverRequirement)}</dd>
           </div>
         </dl>
@@ -140,28 +141,28 @@ export function TermSummaryGrid({
 
       <div className="ct-summary-card">
         <div className="ct-summary-card__head">
-          <h3>Transportation</h3>
+          <h3>{t("common.transportation")}</h3>
           {onEditStep && (
             <button type="button" className="ph-link-btn" onClick={() => onEditStep("logistics")}>
-              Edit
+              {t("common.edit")}
             </button>
           )}
         </div>
         <dl className="ct-kv">
           <div className="ct-kv__row">
-            <dt>Location</dt>
+            <dt>{t("common.location")}</dt>
             <dd>{val(terms.transportation.deliveryLocation)}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Window</dt>
+            <dt>{t("common.window")}</dt>
             <dd>
               {formatIsoDate(terms.transportation.deliveryFrom)} → {formatIsoDate(terms.transportation.deliveryTo)}
             </dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Method</dt>
+            <dt>{t("common.method")}</dt>
             <dd>
-              {DELIVERY_METHOD_LABEL[terms.transportation.deliveryMethod]} · Paid by {COST_BEARER_LABEL[terms.transportation.transportCostBy]}
+              {t("contract.deliveryMethodPaidByCostBearer", { deliveryMethod: DELIVERY_METHOD_LABEL[terms.transportation.deliveryMethod], costBearer: COST_BEARER_LABEL[terms.transportation.transportCostBy] })}
             </dd>
           </div>
         </dl>
@@ -169,26 +170,26 @@ export function TermSummaryGrid({
 
       <div className="ct-summary-card">
         <div className="ct-summary-card__head">
-          <h3>Quality, Acceptance &amp; Rejection</h3>
+          <h3>{t("contract.qualityAcceptanceRejection")}</h3>
           {onEditStep && (
             <button type="button" className="ph-link-btn" onClick={() => onEditStep("quality")}>
-              Edit
+              {t("common.edit")}
             </button>
           )}
         </div>
         <dl className="ct-kv">
           <div className="ct-kv__row">
-            <dt>Inspection</dt>
+            <dt>{t("common.inspection")}</dt>
             <dd>{val(terms.inspection.method)}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Tolerance</dt>
+            <dt>{t("common.tolerance")}</dt>
             <dd>
-              {terms.acceptance.tolerancePercent}% · {terms.acceptance.criteria.filter((c) => c.trim()).length} criteria
+              {t("contract.tolerancePercentCriteria", { tolerancePercent: terms.acceptance.tolerancePercent, criteria: terms.acceptance.criteria.filter((c) => c.trim()).length })}
             </dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Rejection</dt>
+            <dt>{t("common.rejection")}</dt>
             <dd>{val(terms.rejection.conditions)}</dd>
           </div>
         </dl>
@@ -196,20 +197,20 @@ export function TermSummaryGrid({
 
       <div className="ct-summary-card">
         <div className="ct-summary-card__head">
-          <h3>Payment &amp; Other Terms</h3>
+          <h3>{t("contract.paymentOtherTerms")}</h3>
           {onEditStep && (
             <button type="button" className="ph-link-btn" onClick={() => onEditStep("payment")}>
-              Edit
+              {t("common.edit")}
             </button>
           )}
         </div>
         <dl className="ct-kv">
           <div className="ct-kv__row">
-            <dt>Method</dt>
+            <dt>{t("common.method")}</dt>
             <dd>{val(terms.settlement.paymentMethod)}</dd>
           </div>
           <div className="ct-kv__row">
-            <dt>Instalments</dt>
+            <dt>{t("common.instalments")}</dt>
             <dd>
               {terms.settlement.instalments.map((item, i) => (
                 <div key={i}>
@@ -220,7 +221,7 @@ export function TermSummaryGrid({
           </div>
           {terms.otherTerms.penalties && (
             <div className="ct-kv__row">
-              <dt>Penalties</dt>
+              <dt>{t("common.penalties")}</dt>
               <dd>{terms.otherTerms.penalties}</dd>
             </div>
           )}

@@ -2,6 +2,7 @@
 // contact one. Carriers have no Farmora account and Farmora does not book or dispatch them; the two
 // sides agree on the carrier themselves and record it in their transportation plan.
 import { createStore } from "./store";
+import { t } from "@/i18n";
 
 export type LogisticsPartner = {
   id: string;
@@ -33,10 +34,10 @@ const seed = (): LogisticsPartner[] => [
     serviceZones: ["SC-BTH", "SE-HCM", "MK-CTO"],
     vehicleTypes: ["Refrigerated truck", "Medium truck (5–8 t)"],
     capacityTonnes: 8,
-    contactName: "Dispatch desk",
+    contactName: t("logistics.dispatchDesk"),
     phone: "028 3812 4455",
     email: "dispatch@deltacold.vn",
-    note: "Daily Binh Thuan – Ho Chi Minh City runs.",
+    note: t("logistics.dailyBinhThuanHoChiMinh"),
     active: true,
     updatedAt: now - 20 * DAY,
     updatedBy: "Le Thu Ha",
@@ -60,10 +61,10 @@ const seed = (): LogisticsPartner[] => [
     serviceZones: ["SE-HCM", "N-HNI", "SE-DNI"],
     vehicleTypes: ["Container (20/40 ft)", "Heavy truck (15 t+)"],
     capacityTonnes: 25,
-    contactName: "Customer service",
+    contactName: t("logistics.customerService"),
     phone: "1900 6868",
     email: "cs@nscl.vn",
-    note: "Rail and road, 3–4 days to Ha Noi.",
+    note: t("logistics.railRoad34DaysHa"),
     active: true,
     updatedAt: now - 5 * DAY,
     updatedBy: "Le Thu Ha",
@@ -78,7 +79,7 @@ const seed = (): LogisticsPartner[] => [
     phone: "0263 3822 901",
     email: "duc@highlandagri.vn",
     active: false,
-    note: "Paused: licence renewal pending.",
+    note: t("logistics.pausedLicenceRenewalPending"),
     updatedAt: now - 2 * DAY,
     updatedBy: "Le Thu Ha",
   },
@@ -93,12 +94,12 @@ export type PartnerDraft = Omit<LogisticsPartner, "id" | "updatedAt" | "updatedB
 
 export function validatePartner(draft: PartnerDraft): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!draft.name.trim()) errors.name = "Enter the carrier's name.";
-  if (draft.serviceZones.length === 0) errors.serviceZones = "Choose at least one zone it serves.";
-  if (draft.vehicleTypes.length === 0) errors.vehicleTypes = "Choose at least one vehicle type.";
-  if (!(draft.capacityTonnes > 0)) errors.capacityTonnes = "Above 0.";
-  if (!/^[0-9 +]{8,14}$/.test(draft.phone.trim())) errors.phone = "Enter a valid phone number.";
-  if (draft.email.trim() && !/^\S+@\S+\.\S+$/.test(draft.email.trim())) errors.email = "Enter a valid email.";
+  if (!draft.name.trim()) errors.name = t("logistics.enterTheCarriersName");
+  if (draft.serviceZones.length === 0) errors.serviceZones = t("logistics.chooseLeastOneZoneServes");
+  if (draft.vehicleTypes.length === 0) errors.vehicleTypes = t("logistics.chooseLeastOneVehicleType");
+  if (!(draft.capacityTonnes > 0)) errors.capacityTonnes = t("logistics.above0");
+  if (!/^[0-9 +]{8,14}$/.test(draft.phone.trim())) errors.phone = t("logistics.enterValidPhoneNumber");
+  if (draft.email.trim() && !/^\S+@\S+\.\S+$/.test(draft.email.trim())) errors.email = t("logistics.enterAValidEmail");
   const clash = store.get().find((item) => item.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
   if (clash && clash.name !== draft.name) errors.name = errors.name ?? "";
   return errors;
@@ -107,7 +108,7 @@ export function validatePartner(draft: PartnerDraft): Record<string, string> {
 export function savePartner(draft: PartnerDraft, by: string, id?: string): Record<string, string> | null {
   const errors = validatePartner(draft);
   const duplicate = store.get().find((item) => item.id !== id && item.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
-  if (duplicate) errors.name = "This carrier is already in the directory.";
+  if (duplicate) errors.name = t("logistics.carrierAlreadyDirectory");
   Object.keys(errors).forEach((key) => !errors[key] && delete errors[key]);
   if (Object.keys(errors).length) return errors;
   store.set((all) =>

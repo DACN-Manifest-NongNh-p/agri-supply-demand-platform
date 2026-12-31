@@ -1,6 +1,7 @@
 import { zoneLabel } from "./catalog";
 import { DAY, todayIso } from "./time";
 import type { Auction, BookOrder, BuyOrder, ClearingPrice, QualityGrade, SupplyLot } from "./types";
+import { t } from "@/i18n";
 
 /** Latest published price per group, newest first. */
 export function latestPrices(prices: ClearingPrice[]) {
@@ -15,7 +16,7 @@ export function latestPrices(prices: ClearingPrice[]) {
 /** "Ho Chi Minh City area" once in a heading, instead of on every row, when all rows share a zone. */
 export function priceZoneNote(prices: ClearingPrice[]) {
   const zones = new Set(prices.map((price) => price.zone));
-  return zones.size === 1 ? `Delivered to ${zoneLabel([...zones][0])}` : "All delivery zones";
+  return zones.size === 1 ? t("buyer.prices.deliveredTo", { zone: zoneLabel([...zones][0]) }) : t("buyer.prices.allDeliveryZones");
 }
 
 /** One sell order on the market board: a seller's offer of kilograms of a lot at an asking price. */

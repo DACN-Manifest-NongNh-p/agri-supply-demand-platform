@@ -7,6 +7,7 @@ import { AMENDMENT_STATUS_LABEL, AMENDMENT_STATUS_TONE } from "@/lib/contract/la
 import type { Contract, PartySide } from "@/lib/contract/types";
 import { answerAmendment, cancelAmendment, proposeAmendment } from "@/lib/fulfilmentStore";
 import { ModalPopup } from "./ContractParts";
+import { codeLabel, t } from "@/i18n";
 
 type Props = {
   code: string;
@@ -42,17 +43,17 @@ export function ContractAmendmentsPanel({ code, contract, side, onAskReject }: P
       <div className="ct-group__head" style={{ marginBottom: 0 }}>
         <span className="ph-muted" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.86rem" }}>
           <Lock size={13} aria-hidden="true" />
-          {isActive ? "Active contracts are locked; changes require an approved amendment." : "Amendments open once the contract is active."}
+          {isActive ? t("contract.activeContractsLockedChangesRequireApproved") : t("contract.amendmentsOpenOnceContractActive")}
         </span>
         {isActive && !pending && (
           <button type="button" className="ph-btn ph-btn--primary" onClick={() => setOpenModal(true)}>
-            <Plus size={14} aria-hidden="true" /> Propose amendment
+            <Plus size={14} aria-hidden="true" /> {t("contract.proposeAmendment")}
           </button>
         )}
       </div>
 
       {contract.amendments.length === 0 ? (
-        <p className="ph-empty">No amendments recorded.</p>
+        <p className="ph-empty">{t("contract.noAmendmentsRecorded")}</p>
       ) : (
         <ul className="lc-items" style={{ marginTop: 0 }}>
           {[...contract.amendments].reverse().map((a) => {
@@ -62,15 +63,15 @@ export function ContractAmendmentsPanel({ code, contract, side, onAskReject }: P
               <li key={a.amendmentId}>
                 <div className="ct-history-list__head">
                   <strong>
-                    {a.amendmentCode} · {a.proposedBy === side ? "You" : a.proposedBy.toLowerCase()}
+                    {a.amendmentCode} · {a.proposedBy === side ? t("common.you") : codeLabel(a.proposedBy)}
                   </strong>
                   <Pill tone={AMENDMENT_STATUS_TONE[a.status]}>{AMENDMENT_STATUS_LABEL[a.status]}</Pill>
                 </div>
                 <p>{a.description}</p>
-                {a.documentName && <small className="lc-block">Attachment: {a.documentName}</small>}
+                {a.documentName && <small className="lc-block">{t("contract.attachmentDocumentName", { documentName: a.documentName })}</small>}
                 <small className="lc-block">
                   {formatDateTime(a.createdAt)}
-                  {a.approvedAt ? ` · Approved ${formatDateTime(a.approvedAt)}` : ""}
+                  {a.approvedAt ? t("contract.approvedApprovedAt", { approvedAt: formatDateTime(a.approvedAt) }) : ""}
                   {a.responseNote ? ` · ${a.responseNote}` : ""}
                 </small>
                 {(canRespond || canCancel) && (
@@ -78,7 +79,7 @@ export function ContractAmendmentsPanel({ code, contract, side, onAskReject }: P
                     {canRespond && (
                       <>
                         <button type="button" className="ph-btn" onClick={() => onAskReject(a.amendmentId, a.description)}>
-                          Reject
+                          {t("common.reject")}
                         </button>
                         <button
                           type="button"
@@ -88,7 +89,7 @@ export function ContractAmendmentsPanel({ code, contract, side, onAskReject }: P
                             if (err) setError(err);
                           }}
                         >
-                          Approve
+                          {t("contract.approve")}
                         </button>
                       </>
                     )}
@@ -101,7 +102,7 @@ export function ContractAmendmentsPanel({ code, contract, side, onAskReject }: P
                           if (err) setError(err);
                         }}
                       >
-                        Withdraw
+                        {t("common.withdraw")}
                       </button>
                     )}
                   </div>
@@ -112,25 +113,25 @@ export function ContractAmendmentsPanel({ code, contract, side, onAskReject }: P
         </ul>
       )}
 
-      <ModalPopup open={openModal} title="Propose contract amendment" onClose={() => { setOpenModal(false); setError(null); }}>
+      <ModalPopup open={openModal} title={t("contract.proposeContractAmendment")} onClose={() => { setOpenModal(false); setError(null); }}>
         <form className="lc-form" onSubmit={handlePropose}>
-          <Field label="Description & reason" required error={error ?? undefined} wide>
+          <Field label={t("contract.descriptionReason")} required error={error ?? undefined} wide>
             <textarea
               rows={3}
               value={description}
-              placeholder="e.g. Extend delivery window by 2 days due to weather"
+              placeholder={t("contract.eGExtendDeliveryWindow2")}
               onChange={(e) => setDescription(e.target.value)}
             />
           </Field>
-          <Field label="Attachment filename (optional)" wide>
-            <input value={documentName} placeholder="e.g. addendum-01.pdf" onChange={(e) => setDocumentName(e.target.value)} />
+          <Field label={t("contract.attachmentFilenameOptional")} wide>
+            <input value={documentName} placeholder={t("contract.eGAddendum01Pdf")} onChange={(e) => setDocumentName(e.target.value)} />
           </Field>
           <div className="bf-actions">
             <button type="button" className="ph-btn" onClick={() => { setOpenModal(false); setError(null); }}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button type="submit" className="ph-btn ph-btn--primary">
-              Submit proposal
+              {t("common.submitProposal")}
             </button>
           </div>
         </form>

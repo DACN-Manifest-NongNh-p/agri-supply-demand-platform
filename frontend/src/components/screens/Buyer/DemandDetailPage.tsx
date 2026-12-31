@@ -15,18 +15,19 @@ import { Facts, Field, FormError, GateNote, History, PageHead, Pill, ReasonDialo
 import { kg, perKg, useVerified, vnd } from "./ui/format";
 import { AWARD_TONE, DEMAND_TONE } from "./ui/tones";
 import { ProductIcon } from "./ui/ProductIcon";
+import { dataLabel, t } from "@/i18n";
 
-const STEPS = ["Draft", "Receiving proposals", "Closed", "Evaluation", "Awarded"];
+const STEPS = [t("common.draft"), t("buyer.common.receivingProposals"), t("common.closed"), t("common.evaluation"), t("common.awarded")];
 const STEP_OF: Record<Demand["status"], number> = { DRAFT: 0, PUBLISHED: 1, CLOSED: 2, UNDER_EVALUATION: 3, AWARDED: 5, CANCELLED: 1, NO_PROPOSAL: 2 };
 
 /** The demand at a glance: product, three key figures, where it goes, who may propose, and how bids are scored. */
 function Requirements({ demand }: { demand: Demand }) {
   const [place, ...rest] = demand.deliveryLocation.split(",");
   const extras = [
-    ["Quality notes", demand.qualityNotes],
-    ["Budget (only you see it)", demand.budget ? vnd(demand.budget) : undefined],
-    ["Commercial terms", demand.commercialTerms],
-    ["Other requirements", demand.additionalRequirements],
+    [t("buyer.demandDetail.qualityNotes"), demand.qualityNotes],
+    [t("buyer.demandDetail.budgetOnlySee"), demand.budget ? vnd(demand.budget) : undefined],
+    [t("buyer.common.commercialTerms"), demand.commercialTerms],
+    [t("buyer.demandDetail.otherRequirements"), demand.additionalRequirements],
   ].filter(([, value]) => value) as [string, string][];
 
   return (
@@ -34,10 +35,10 @@ function Requirements({ demand }: { demand: Demand }) {
       <div className="rq-head">
         <ProductIcon crop={demand.crop} size={44} />
         <div>
-          <p className="rq-eyebrow">Requirements</p>
+          <p className="rq-eyebrow">{t("buyer.demandDetail.requirements")}</p>
           <h2>
-            {demand.crop}
-            {demand.variety && <span> · {demand.variety}</span>}
+            {dataLabel(demand.crop)}
+            {demand.variety && <span> · {dataLabel(demand.variety)}</span>}
           </h2>
         </div>
       </div>
@@ -46,17 +47,17 @@ function Requirements({ demand }: { demand: Demand }) {
       <div className="rq-stats">
         <div>
           <Package size={15} aria-hidden="true" />
-          <small>Quantity</small>
+          <small>{t("common.quantity")}</small>
           <strong>{kg(demand.quantity)}</strong>
         </div>
         <div>
           <BadgeCheck size={15} aria-hidden="true" />
-          <small>Quality</small>
-          <strong>{demand.qualityStandard ? GRADE_LABEL[demand.qualityStandard] : "Any"}</strong>
+          <small>{t("common.quality")}</small>
+          <strong>{demand.qualityStandard ? GRADE_LABEL[demand.qualityStandard] : t("common.any")}</strong>
         </div>
         <div>
           <CalendarDays size={15} aria-hidden="true" />
-          <small>Delivery</small>
+          <small>{t("common.delivery")}</small>
           <strong>{formatDateRange(demand.deliveryFrom, demand.deliveryTo).replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /g, "")}</strong>
         </div>
       </div>
@@ -72,19 +73,19 @@ function Requirements({ demand }: { demand: Demand }) {
       <div className="rq-tags">
         <span className="rq-tag">
           <Users size={13} aria-hidden="true" />
-          {demand.scope && demand.scope.kind !== "ALL" ? `Suppliers in ${demand.scope.regions.join(", ")}` : "All verified suppliers"}
+          {demand.scope && demand.scope.kind !== "ALL" ? t("buyer.demandDetail.suppliersIn", { regions: demand.scope.regions.join(", ") }) : t("buyer.common.allVerifiedSuppliers")}
         </span>
         {demand.requiredCertifications.map((cert) => (
           <span key={cert} className="rq-tag rq-tag--cert">
             <BadgeCheck size={13} aria-hidden="true" />
-            {cert}
+            {dataLabel(cert)}
           </span>
         ))}
       </div>
 
       {demand.criteria.length > 0 && (
         <div className="rq-criteria">
-          <small>How proposals are scored</small>
+          <small>{t("buyer.demandDetail.howProposalsAreScored")}</small>
           {demand.criteria.map((item) => (
             <div key={item.type} className="rq-crit">
               <span>{CRITERIA_LABEL[item.type]}</span>
@@ -108,12 +109,12 @@ function ReopenForm({ demand }: { demand: Demand }) {
   const [errors, setErrors] = useState<Errors>({});
   return (
     <details className="bf-reopen">
-      <summary>Reopen submissions</summary>
+      <summary>{t("buyer.demandDetail.reopenSubmissions")}</summary>
       <div className="bf-grid">
-        <Field label="New deadline" error={errors.deadline}>
+        <Field label={t("buyer.demandDetail.newDeadline")} error={errors.deadline}>
           <input type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
         </Field>
-        <Field label="Reason" error={errors.reason}>
+        <Field label={t("common.reason")} error={errors.reason}>
           <input value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>
       </div>
@@ -123,7 +124,7 @@ function ReopenForm({ demand }: { demand: Demand }) {
         className="ph-btn"
         onClick={() => void reopenDemand(demand.code, fromLocalInput(deadline), reason).then((result) => setErrors(result.ok ? {} : result.errors))}
       >
-        Reopen
+        {t("buyer.demandDetail.reopen")}
       </button>
     </details>
   );
@@ -141,9 +142,9 @@ export default function DemandDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/buyer/demands" className="ph-back">
-          <ArrowLeft size={16} /> Demands
+          <ArrowLeft size={16} /> {t("common.demands")}
         </Link>
-        <p className="ph-empty">Demand {code} was not found.</p>
+        <p className="ph-empty">{t("common.demand")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -159,16 +160,16 @@ export default function DemandDetailPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/buyer/demands" className="ph-back">
-        <ArrowLeft size={16} /> Demands
+        <ArrowLeft size={16} /> {t("common.demands")}
       </Link>
       <PageHead
-        eyebrow={`Demand ${demand.code}`}
-        title={demand.title ?? `${kg(demand.quantity)} ${demand.crop.toLowerCase()}`}
-        summary={`${kg(demand.quantity)} ${demand.crop.toLowerCase()}${demand.variety ? ` (${demand.variety})` : ""} · deliver ${formatDateRange(demand.deliveryFrom, demand.deliveryTo)}`}
+        eyebrow={t("buyer.demandDetail.demandCode", { code: demand.code })}
+        title={demand.title ?? `${kg(demand.quantity)} ${dataLabel(demand.crop).toLowerCase()}`}
+        summary={t("buyer.demandDetail.quantityCropVarietyDeliverDeliveryFrom", { quantity: kg(demand.quantity), crop: dataLabel(demand.crop).toLowerCase(), variety: demand.variety ? ` (${dataLabel(demand.variety)})` : "", deliveryFrom: formatDateRange(demand.deliveryFrom, demand.deliveryTo) })}
         actions={<Pill tone={DEMAND_TONE[demand.status]}>{DEMAND_LABEL[demand.status]}</Pill>}
       />
       <section className="ph-card bf-verify">
-        <Steps steps={STEPS} current={STEP_OF[demand.status]} stopped={demand.status === "CANCELLED" ? "Cancelled" : demand.status === "NO_PROPOSAL" ? "No proposals" : undefined} />
+        <Steps steps={STEPS} current={STEP_OF[demand.status]} stopped={demand.status === "CANCELLED" ? t("common.cancelled") : demand.status === "NO_PROPOSAL" ? t("buyer.common.noProposals") : undefined} />
       </section>
 
       <div className="bf-columns">
@@ -176,9 +177,9 @@ export default function DemandDetailPage() {
           {demand.status === "DRAFT" && (
             <>
               <section className="ph-card bf-section bf-actions">
-                <span className="ph-muted">Only you can see a draft. Edit it as much as you like, then publish.</span>
+                <span className="ph-muted">{t("buyer.demandDetail.onlySeeDraftEditMuchLike")}</span>
                 <Link to={`/buyer/demands/${demand.code}/edit`} className="ph-btn">
-                  <Pencil size={15} /> Edit draft
+                  <Pencil size={15} /> {t("common.editDraft")}
                 </Link>
               </section>
               <PublishPanel demand={demand} />
@@ -187,17 +188,17 @@ export default function DemandDetailPage() {
 
           {demand.status === "PUBLISHED" && (
             <section className="ph-card bf-section">
-              <h2>Receiving proposals</h2>
+              <h2>{t("buyer.common.receivingProposals")}</h2>
               <p className="bf-big">
-                {live} proposal{live === 1 ? "" : "s"} so far · closes in <TimeLeft until={demand.submissionDeadline!} /> ({formatDateTime(demand.submissionDeadline!)})
+                {t("buyer.demandDetail.proposalsFarCloses", { live, pluralSuffix: live === 1 ? "" : "s" })} <TimeLeft until={demand.submissionDeadline!} /> ({formatDateTime(demand.submissionDeadline!)})
               </p>
               <p className="ph-muted">
-                Suppliers can still change or withdraw their proposals until the deadline, so you compare them once submissions close. Suppliers never see each other's proposals.
+                {t("buyer.demandDetail.suppliersStillChangeWithdrawProposalsUntil")}
               </p>
               <GateNote />
               <div className="bf-actions">
                 <button type="button" className="ph-btn" onClick={() => setDialog("close")}>
-                  Close early
+                  {t("buyer.demandDetail.closeEarly")}
                 </button>
               </div>
             </section>
@@ -205,13 +206,13 @@ export default function DemandDetailPage() {
 
           {demand.status === "CLOSED" && (
             <section className="ph-card bf-section">
-              <h2>Submissions closed</h2>
+              <h2>{t("buyer.demandDetail.submissionsClosed")}</h2>
               <p className="bf-big">
-                {live} proposal{live === 1 ? "" : "s"} to evaluate
+                {t("buyer.demandDetail.proposalsToEvaluate", { live, pluralSuffix: live === 1 ? "" : "s" })}
               </p>
               <p className="ph-muted">
-                Closed {demand.closedAt && formatDateTime(demand.closedAt)}
-                {demand.closeReason && ` · ${demand.closeReason}`}. Proposals are locked: suppliers can no longer change or withdraw them.
+                {t("common.closed")} {demand.closedAt && formatDateTime(demand.closedAt)}
+                {demand.closeReason && ` · ${demand.closeReason}`}{t("buyer.demandDetail.proposalsLockedSuppliersNoLongerChange")}
               </p>
               <FormError errors={errors} />
               <div className="bf-actions">
@@ -220,7 +221,7 @@ export default function DemandDetailPage() {
                   className="ph-btn ph-btn--primary"
                   onClick={() => void startEvaluation(demand.code).then((result) => setErrors(result.ok ? {} : result.errors))}
                 >
-                  Start evaluation
+                  {t("buyer.demandDetail.startEvaluation")}
                 </button>
               </div>
               <ReopenForm demand={demand} />
@@ -231,8 +232,8 @@ export default function DemandDetailPage() {
 
           {demand.status === "AWARDED" && (
             <section className="ph-card bf-section">
-              <h2>Award</h2>
-              <p className="ph-muted">Each chosen supplier confirms they can deliver on the agreed terms. A confirmed one becomes a transaction, then a term sheet.</p>
+              <h2>{t("common.award")}</h2>
+              <p className="ph-muted">{t("buyer.demandDetail.eachChosenSupplierConfirmsDeliverAgreed")}</p>
               <ul className="bf-rows">
                 {allocations.map((allocation) => {
                   const transaction = data.transactions.find((item) => item.sourceRef === allocation.id);
@@ -240,15 +241,14 @@ export default function DemandDetailPage() {
                     <li key={allocation.id} className="bf-row bf-row--static">
                       <span>
                         <strong>
-                          <PartyLink name={allocation.supplier} role="supplier" /> · {kg(allocation.quantity)} at {perKg(allocation.price)}
-                          {allocation.negotiated && <small> (negotiated)</small>}
+                          <PartyLink name={allocation.supplier} role="supplier" /> {t("buyer.demandDetail.quantityAtPrice", { quantity: kg(allocation.quantity), price: perKg(allocation.price) })}
+                          {allocation.negotiated && <small> {t("buyer.demandDetail.negotiated")}</small>}
                         </strong>
                         <small>
-                          {allocation.proposalCode} · lot {allocation.lotCode} · {vnd(allocation.quantity * allocation.price)}
+                          {t("buyer.demandDetail.proposalCodeLotLotCodeQuantity", { proposalCode: allocation.proposalCode, lotCode: allocation.lotCode, quantity: vnd(allocation.quantity * allocation.price) })}
                           {allocation.status === "PENDING_SUPPLIER_CONFIRMATION" && (
                             <>
-                              {" "}
-                              · answer due in <TimeLeft until={allocation.deadline} />
+                              {t("buyer.demandDetail.answerDueIn")} <TimeLeft until={allocation.deadline} />
                             </>
                           )}
                           {allocation.declineReason && ` · “${allocation.declineReason}”`}
@@ -271,14 +271,14 @@ export default function DemandDetailPage() {
 
           {(demand.status === "NO_PROPOSAL" || demand.status === "CANCELLED") && (
             <section className="ph-card bf-section">
-              <h2>{demand.status === "NO_PROPOSAL" ? "No supplier sent a proposal" : "Demand cancelled"}</h2>
-              {demand.cancelReason && <p className="ph-muted">Reason: {demand.cancelReason}</p>}
+              <h2>{demand.status === "NO_PROPOSAL" ? t("buyer.demandDetail.noSupplierSentProposal") : t("buyer.demandDetail.demandCancelled")}</h2>
+              {demand.cancelReason && <p className="ph-muted">{t("buyer.demandDetail.reasonCancelReason", { cancelReason: demand.cancelReason })}</p>}
               <div className="bf-actions">
                 <Link to={`/buyer/demands/new?${similar}`} className="ph-btn ph-btn--primary">
-                  Post a similar demand
+                  {t("buyer.demandDetail.postASimilarDemand")}
                 </Link>
                 <Link to={`/buyer/orders/new?${similar}`} className="ph-btn">
-                  Place a buy order instead
+                  {t("buyer.demandDetail.placeBuyOrderInstead")}
                 </Link>
               </div>
             </section>
@@ -287,7 +287,7 @@ export default function DemandDetailPage() {
           {cancellable && (
             <p className="bf-actions bf-actions--end">
               <button type="button" className="ph-text-btn" onClick={() => setDialog("cancel")}>
-                Cancel this demand
+                {t("buyer.demandDetail.cancelThisDemand")}
               </button>
             </p>
           )}
@@ -302,9 +302,9 @@ export default function DemandDetailPage() {
 
       <ReasonDialog
         open={dialog === "close"}
-        title="Close submissions early?"
-        text={live > 0 ? `You will evaluate the ${live} proposal${live === 1 ? "" : "s"} received so far. Suppliers can no longer send or change proposals.` : "No proposal has arrived yet: the demand ends without proposals."}
-        confirmLabel="Close now"
+        title={t("buyer.demandDetail.closeSubmissionsEarly")}
+        text={live > 0 ? t("buyer.demandDetail.evaluateProposalsReceivedFarSuppliersNo", { live, pluralSuffix: live === 1 ? "" : "s" }) : t("buyer.demandDetail.noProposalArrivedYetDemandEnds")}
+        confirmLabel={t("buyer.demandDetail.closeNow")}
         onClose={() => setDialog(null)}
         onConfirm={async (reason) => {
           const result = await closeDemandEarly(demand.code, reason);
@@ -313,9 +313,9 @@ export default function DemandDetailPage() {
       />
       <ReasonDialog
         open={dialog === "cancel"}
-        title={`Cancel ${demand.code}?`}
-        text={proposals.length ? "Every supplier that sent a proposal is told, and all proposals are marked not selected." : "The demand is withdrawn."}
-        confirmLabel="Cancel demand"
+        title={t("buyer.common.cancelCode", { code: demand.code })}
+        text={proposals.length ? t("buyer.demandDetail.everySupplierSentProposalToldAll") : t("buyer.demandDetail.theDemandIsWithdrawn")}
+        confirmLabel={t("buyer.demandDetail.cancelDemand")}
         danger
         onClose={() => setDialog(null)}
         onConfirm={async (reason) => {

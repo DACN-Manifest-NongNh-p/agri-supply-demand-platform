@@ -6,6 +6,7 @@ import { COST_BEARER_LABEL, DELIVERY_METHOD_LABEL } from "@/lib/contract/labels"
 import type { AdditionalTerms, DeliveryMethod, TermSheet, TransportCostBearer } from "@/lib/contract/types";
 import { RULES } from "@/lib/site";
 import { TermSummaryGrid, type TermStep } from "./ContractParts";
+import { t } from "@/i18n";
 
 type Props = {
   termSheet: TermSheet;
@@ -46,34 +47,34 @@ export function TermSheetForm({
         <>
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Packaging</h3>
+              <h3>{t("common.packaging")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Specification" required error={errors["packaging.specification"]} wide>
+              <Field label={t("common.specification")} required error={errors["packaging.specification"]} wide>
                 <input
                   value={terms.packaging.specification}
-                  placeholder="e.g. 20 kg lined crates, stacked max 5 high"
+                  placeholder={t("termSheet.eG20KgLinedCrates")}
                   onChange={(e) => updateGroup("packaging", { specification: e.target.value })}
                 />
               </Field>
-              <Field label="Material" required error={errors["packaging.material"]}>
+              <Field label={t("common.material")} required error={errors["packaging.material"]}>
                 <input
                   value={terms.packaging.material}
-                  placeholder="e.g. Ventilated plastic crates"
+                  placeholder={t("termSheet.eGVentilatedPlasticCrates")}
                   onChange={(e) => updateGroup("packaging", { material: e.target.value })}
                 />
               </Field>
-              <Field label="Unit weight">
+              <Field label={t("common.unitWeight")}>
                 <input
                   value={terms.packaging.unitWeight}
-                  placeholder="20 kg / crate"
+                  placeholder={t("common.crateOf20Kg")}
                   onChange={(e) => updateGroup("packaging", { unitWeight: e.target.value })}
                 />
               </Field>
-              <Field label="Labelling" wide>
+              <Field label={t("common.labelling")} wide>
                 <input
                   value={terms.packaging.labelling}
-                  placeholder="Lot code, harvest date, net weight"
+                  placeholder={t("termSheet.lotCodeHarvestDateNetWeight")}
                   onChange={(e) => updateGroup("packaging", { labelling: e.target.value })}
                 />
               </Field>
@@ -82,27 +83,27 @@ export function TermSheetForm({
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Storage</h3>
+              <h3>{t("common.storage")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Temperature" required error={errors["storage.temperature"]}>
+              <Field label={t("common.temperature")} required error={errors["storage.temperature"]}>
                 <input
                   value={terms.storage.temperature}
                   placeholder="e.g. 8–12 °C"
                   onChange={(e) => updateGroup("storage", { temperature: e.target.value })}
                 />
               </Field>
-              <Field label="Humidity & ventilation">
+              <Field label={t("common.humidityVentilation")}>
                 <input
                   value={terms.storage.humidityAndVentilation}
-                  placeholder="85–90% RH, ventilated"
+                  placeholder={t("common.humidity85To90Ventilated")}
                   onChange={(e) => updateGroup("storage", { humidityAndVentilation: e.target.value })}
                 />
               </Field>
-              <Field label="Pre-handover storage" required error={errors["storage.preHandoverRequirement"]} wide>
+              <Field label={t("termSheet.preHandoverStorage")} required error={errors["storage.preHandoverRequirement"]} wide>
                 <input
                   value={terms.storage.preHandoverRequirement}
-                  placeholder="e.g. Pre-cooled at packhouse within 4h of harvest"
+                  placeholder={t("termSheet.eGPreCooledPackhouseWithin")}
                   onChange={(e) => updateGroup("storage", { preHandoverRequirement: e.target.value })}
                 />
               </Field>
@@ -111,30 +112,30 @@ export function TermSheetForm({
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Transportation</h3>
+              <h3>{t("common.transportation")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Delivery location" required error={errors["transportation.deliveryLocation"]} wide>
+              <Field label={t("common.deliveryLocation")} required error={errors["transportation.deliveryLocation"]} wide>
                 <input
                   value={terms.transportation.deliveryLocation}
                   onChange={(e) => updateGroup("transportation", { deliveryLocation: e.target.value })}
                 />
               </Field>
-              <Field label="Delivery from" required error={errors["transportation.deliveryWindow"]}>
+              <Field label={t("termSheet.deliveryFrom")} required error={errors["transportation.deliveryWindow"]}>
                 <input
                   type="date"
                   value={terms.transportation.deliveryFrom}
                   onChange={(e) => updateGroup("transportation", { deliveryFrom: e.target.value })}
                 />
               </Field>
-              <Field label="Delivery to" required>
+              <Field label={t("termSheet.deliveryTo")} required>
                 <input
                   type="date"
                   value={terms.transportation.deliveryTo}
                   onChange={(e) => updateGroup("transportation", { deliveryTo: e.target.value })}
                 />
               </Field>
-              <Field label="Delivery method" required>
+              <Field label={t("common.deliveryMethod")} required>
                 <select
                   value={terms.transportation.deliveryMethod}
                   onChange={(e) => updateGroup("transportation", { deliveryMethod: e.target.value as DeliveryMethod })}
@@ -146,7 +147,7 @@ export function TermSheetForm({
                   ))}
                 </select>
               </Field>
-              <Field label="Transport paid by" required>
+              <Field label={t("termSheet.transportPaidBy")} required>
                 <select
                   value={terms.transportation.transportCostBy}
                   onChange={(e) => updateGroup("transportation", { transportCostBy: e.target.value as TransportCostBearer })}
@@ -158,10 +159,10 @@ export function TermSheetForm({
                   ))}
                 </select>
               </Field>
-              <Field label="Vehicle & loading" wide>
+              <Field label={t("termSheet.vehicleLoading")} wide>
                 <input
                   value={terms.transportation.vehicleAndLoading}
-                  placeholder="e.g. Refrigerated truck; supplier loads, buyer unloads"
+                  placeholder={t("termSheet.eGRefrigeratedTruckSupplierLoads")}
                   onChange={(e) => updateGroup("transportation", { vehicleAndLoading: e.target.value })}
                 />
               </Field>
@@ -174,20 +175,20 @@ export function TermSheetForm({
         <>
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Inspection</h3>
+              <h3>{t("common.inspection")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Method" required error={errors["inspection.method"]} wide>
+              <Field label={t("common.method")} required error={errors["inspection.method"]} wide>
                 <input
                   value={terms.inspection.method}
-                  placeholder="e.g. Visual check + 5% random sampling"
+                  placeholder={t("termSheet.eGVisualCheck5Random")}
                   onChange={(e) => updateGroup("inspection", { method: e.target.value })}
                 />
               </Field>
-              <Field label="Timing & location" required error={errors["inspection.timingAndLocation"]} wide>
+              <Field label={t("termSheet.timingLocation")} required error={errors["inspection.timingAndLocation"]} wide>
                 <input
                   value={terms.inspection.timingAndLocation}
-                  placeholder="e.g. Upon arrival at buyer's receiving dock"
+                  placeholder={t("termSheet.eGUponArrivalBuyersReceiving")}
                   onChange={(e) => updateGroup("inspection", { timingAndLocation: e.target.value })}
                 />
               </Field>
@@ -196,10 +197,10 @@ export function TermSheetForm({
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Acceptance</h3>
+              <h3>{t("common.acceptance")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Criteria (one per line)" required error={errors["acceptance.criteria"]} wide>
+              <Field label={t("termSheet.criteriaOnePerLine")} required error={errors["acceptance.criteria"]} wide>
                 <textarea
                   rows={4}
                   value={terms.acceptance.criteria.join("\n")}
@@ -207,10 +208,10 @@ export function TermSheetForm({
                 />
               </Field>
               <Field
-                label="Quantity tolerance (%)"
+                label={t("termSheet.quantityTolerance")}
                 required
                 error={errors["acceptance.tolerancePercent"]}
-                hint={`0–20% · Default ${RULES.quantityTolerancePercent}%`}
+                hint={t("termSheet.toleranceRange", { quantityTolerancePercent: RULES.quantityTolerancePercent })}
               >
                 <input
                   type="number"
@@ -221,10 +222,10 @@ export function TermSheetForm({
                   onChange={(e) => updateGroup("acceptance", { tolerancePercent: Number(e.target.value) })}
                 />
               </Field>
-              <Field label="Acceptance window" required error={errors["acceptance.acceptanceWindow"]}>
+              <Field label={t("common.acceptanceWindow")} required error={errors["acceptance.acceptanceWindow"]}>
                 <input
                   value={terms.acceptance.acceptanceWindow}
-                  placeholder="Within 24h of arrival"
+                  placeholder={t("termSheet.within24hOfArrival")}
                   onChange={(e) => updateGroup("acceptance", { acceptanceWindow: e.target.value })}
                 />
               </Field>
@@ -233,22 +234,22 @@ export function TermSheetForm({
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Rejection</h3>
+              <h3>{t("common.rejection")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Conditions" required error={errors["rejection.conditions"]} wide>
+              <Field label={t("common.conditions")} required error={errors["rejection.conditions"]} wide>
                 <textarea
                   rows={2}
                   value={terms.rejection.conditions}
-                  placeholder="When partial or full rejection applies"
+                  placeholder={t("termSheet.whenPartialFullRejectionApplies")}
                   onChange={(e) => updateGroup("rejection", { conditions: e.target.value })}
                 />
               </Field>
-              <Field label="Handling procedure" required error={errors["rejection.handlingProcedure"]} wide>
+              <Field label={t("termSheet.handlingProcedure")} required error={errors["rejection.handlingProcedure"]} wide>
                 <textarea
                   rows={2}
                   value={terms.rejection.handlingProcedure}
-                  placeholder="Discrepancy record & return responsibility"
+                  placeholder={t("termSheet.discrepancyRecordReturnResponsibility")}
                   onChange={(e) => updateGroup("rejection", { handlingProcedure: e.target.value })}
                 />
               </Field>
@@ -261,30 +262,30 @@ export function TermSheetForm({
         <>
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Settlement &amp; Payment</h3>
-              <small className="ph-muted">Total: {totalPercent}%</small>
+              <h3>{t("termSheet.settlementPayment")}</h3>
+              <small className="ph-muted">{t("termSheet.totalTotalPercent", { totalPercent })}</small>
             </div>
             <div className="bf-grid">
-              <Field label="Payment method" required error={errors["settlement.paymentMethod"]}>
+              <Field label={t("termSheet.paymentMethod")} required error={errors["settlement.paymentMethod"]}>
                 <input
                   value={terms.settlement.paymentMethod}
-                  placeholder="Bank transfer"
+                  placeholder={t("common.bankTransfer")}
                   onChange={(e) => updateGroup("settlement", { paymentMethod: e.target.value })}
                 />
               </Field>
-              <Field label="Required documents">
+              <Field label={t("termSheet.requiredDocuments")}>
                 <input
                   value={terms.settlement.requiredDocuments}
-                  placeholder="Delivery note, acceptance record, transfer slip"
+                  placeholder={t("common.deliveryNoteAcceptanceRecordTransferSlip")}
                   onChange={(e) => updateGroup("settlement", { requiredDocuments: e.target.value })}
                 />
               </Field>
-              <Field label="Instalments (must total 100%)" required error={errors["settlement.instalments"]} wide group>
+              <Field label={t("termSheet.instalmentsMustTotal100")} required error={errors["settlement.instalments"]} wide group>
                 <div className="lc-rows">
                   {instalments.map((item, i) => (
                     <div key={i} className="lc-row">
                       <input
-                        aria-label="Instalment name"
+                        aria-label={t("termSheet.instalmentName")}
                         value={item.label}
                         onChange={(e) =>
                           updateGroup("settlement", {
@@ -293,7 +294,7 @@ export function TermSheetForm({
                         }
                       />
                       <input
-                        aria-label="Share (%)"
+                        aria-label={t("termSheet.share")}
                         type="number"
                         min={1}
                         max={100}
@@ -306,7 +307,7 @@ export function TermSheetForm({
                       />
                       <span>%</span>
                       <input
-                        aria-label="Due days"
+                        aria-label={t("termSheet.dueDays")}
                         type="number"
                         min={0}
                         value={item.dueDays}
@@ -316,12 +317,12 @@ export function TermSheetForm({
                           })
                         }
                       />
-                      <span>days</span>
+                      <span>{t("common.days")}</span>
                       {instalments.length > 1 && (
                         <button
                           type="button"
                           className="ph-btn ph-btn--icon"
-                          aria-label="Remove instalment"
+                          aria-label={t("termSheet.removeInstalment")}
                           onClick={() => updateGroup("settlement", { instalments: instalments.filter((_, j) => j !== i) })}
                         >
                           <Trash2 size={14} />
@@ -334,11 +335,11 @@ export function TermSheetForm({
                     className="ph-link-btn"
                     onClick={() =>
                       updateGroup("settlement", {
-                        instalments: [...instalments, { label: `Instalment ${instalments.length + 1}`, percent: 0, dueDays: 14 }],
+                        instalments: [...instalments, { label: t("termSheet.instalmentInstalments", { instalments: instalments.length + 1 }), percent: 0, dueDays: 14 }],
                       })
                     }
                   >
-                    <Plus size={14} /> Add instalment
+                    <Plus size={14} /> {t("termSheet.addInstalment")}
                   </button>
                 </div>
               </Field>
@@ -347,23 +348,23 @@ export function TermSheetForm({
 
           <div className="ct-group">
             <div className="ct-group__head">
-              <h3>Other terms (Optional)</h3>
+              <h3>{t("termSheet.otherTermsOptional")}</h3>
             </div>
             <div className="bf-grid">
-              <Field label="Penalties" wide>
+              <Field label={t("common.penalties")} wide>
                 <input
                   value={terms.otherTerms.penalties}
-                  placeholder="e.g. 0.1% per day of late delivery"
+                  placeholder={t("termSheet.eG01PerDay")}
                   onChange={(e) => updateGroup("otherTerms", { penalties: e.target.value })}
                 />
               </Field>
-              <Field label="Dispute resolution" wide>
+              <Field label={t("common.disputeResolution")} wide>
                 <input
                   value={terms.otherTerms.disputeResolution}
                   onChange={(e) => updateGroup("otherTerms", { disputeResolution: e.target.value })}
                 />
               </Field>
-              <Field label="Additional notes" wide>
+              <Field label={t("termSheet.additionalNotes")} wide>
                 <textarea rows={2} value={terms.otherTerms.notes} onChange={(e) => updateGroup("otherTerms", { notes: e.target.value })} />
               </Field>
             </div>
@@ -377,13 +378,13 @@ export function TermSheetForm({
           {isRevision && (
             <div className="ct-group">
               <div className="ct-group__head">
-                <h3>Revision note (Version {termSheet.versionNumber + 1})</h3>
+                <h3>{t("termSheet.revisionNoteVersion", { versionNumber: termSheet.versionNumber + 1 })}</h3>
               </div>
-              <Field label="Summary of changes" required error={errors.changeReason} wide>
+              <Field label={t("termSheet.summaryOfChanges")} required error={errors.changeReason} wide>
                 <textarea
                   rows={2}
                   value={changeReason}
-                  placeholder="Briefly state what was updated"
+                  placeholder={t("termSheet.brieflyStateUpdated")}
                   onChange={(e) => onChangeReason(e.target.value)}
                 />
               </Field>
@@ -396,14 +397,14 @@ export function TermSheetForm({
         <div>
           {idx > 0 && (
             <button type="button" className="ph-btn" onClick={() => onStepChange(STEP_ORDER[idx - 1])}>
-              <ArrowLeft size={14} aria-hidden="true" /> Previous
+              <ArrowLeft size={14} aria-hidden="true" /> {t("common.previous")}
             </button>
           )}
         </div>
         <div>
           {idx < STEP_ORDER.length - 1 && (
             <button type="button" className="ph-btn ph-btn--primary" onClick={() => onStepChange(STEP_ORDER[idx + 1])}>
-              Next <ArrowRight size={14} aria-hidden="true" />
+              {t("common.next")} <ArrowRight size={14} aria-hidden="true" />
             </button>
           )}
         </div>

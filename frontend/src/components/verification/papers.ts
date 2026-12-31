@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { fieldsOf, missingFields } from "@/lib/verification/documentFields";
 import type { DecisionRecord, Doc, Review } from "@/lib/verification/types";
+import { t } from "@/i18n";
 
 /**
  * A form's draft, reset to `saved` whenever `version` changes (by default, whenever `saved` is a new value).
@@ -52,7 +53,7 @@ export function usePapers(types: string[], documents: Doc[]) {
     showMissing: () => setShown(true),
     /** This document's field errors: the server's when its save failed, and the empty ones once shown. */
     errorsFor: (type: string, server: Record<string, string>) => ({
-      ...(shown && incomplete.includes(type) ? Object.fromEntries(missingOf(type).map((key) => [`fields.${key}`, "Required"])) : {}),
+      ...(shown && incomplete.includes(type) ? Object.fromEntries(missingOf(type).map((key) => [`fields.${key}`, t("common.required")])) : {}),
       ...(failed === type ? server : {}),
     }),
     /** Sends every changed, complete document; returns the last answer, or null when one failed. */

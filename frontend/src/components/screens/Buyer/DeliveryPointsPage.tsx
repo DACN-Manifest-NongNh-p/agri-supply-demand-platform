@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AddressForm } from "./sections/AddressForm";
 import type { DeliveryAddress } from "./data/mockBuyer";
 import { addAddress, makeDefaultAddress, removeAddress, updateAddress, useBuyerData } from "./model/store";
+import { t } from "@/i18n";
 
 /** Only same-app paths are followed after saving. */
 function safeReturn(value: string | null) {
@@ -17,7 +18,7 @@ function PointCard({ address, isDefault, onEdit }: { address: DeliveryAddress; i
       <div className="bu-point-main">
         <p className="bu-point-title">
           <strong>{address.label}</strong>
-          {isDefault && <span className="bu-point-default">Default</span>}
+          {isDefault && <span className="bu-point-default">{t("common.default")}</span>}
         </p>
         <p className="bu-address-line">
           <MapPin size={13} aria-hidden="true" /> {[address.street, address.ward, address.district, address.province].filter(Boolean).join(", ")}
@@ -27,25 +28,25 @@ function PointCard({ address, isDefault, onEdit }: { address: DeliveryAddress; i
             <User size={12} aria-hidden="true" /> {address.contactName} · {address.phone}
           </span>
           <span>
-            <Clock size={12} aria-hidden="true" /> Receives {address.receivingHours}
+            <Clock size={12} aria-hidden="true" /> {t("buyer.deliveryPoints.receivesReceivingHours", { receivingHours: address.receivingHours })}
           </span>
         </p>
         {address.note && <p className="bu-point-note">{address.note}</p>}
       </div>
       <div className="bu-point-actions">
         <button type="button" className="ph-btn" onClick={onEdit}>
-          <Pencil size={14} /> Edit
+          <Pencil size={14} /> {t("common.edit")}
         </button>
         {!isDefault && (
           <button type="button" className="ph-btn" onClick={() => makeDefaultAddress(address.id)}>
-            <Star size={14} /> Make default
+            <Star size={14} /> {t("buyer.deliveryPoints.makeDefault")}
           </button>
         )}
         <button
           type="button"
           className="ph-btn ph-btn--icon"
-          aria-label={`Remove ${address.label}`}
-          title={addresses.length === 1 ? "Keep at least one delivery point" : `Remove ${address.label}`}
+          aria-label={t("common.removeLabel", { label: address.label })}
+          title={addresses.length === 1 ? t("buyer.deliveryPoints.keepLeastOneDeliveryPoint") : t("common.removeLabel", { label: address.label })}
           disabled={addresses.length === 1}
           onClick={() => removeAddress(address.id)}
         >
@@ -68,7 +69,7 @@ export default function DeliveryPointsPage() {
   return (
     <main className="ph-main bu-company">
       <Link to={returnTo ?? "/buyer"} state={returnTo ? { resume: true } : undefined} className="ph-back">
-        <ArrowLeft size={16} /> {returnTo ? "Back to your form" : "Back to home"}
+        <ArrowLeft size={16} /> {returnTo ? t("buyer.deliveryPoints.backToYourForm") : t("common.backToHome")}
       </Link>
 
       <section className="ph-page-head ph-page-head--icon">
@@ -77,11 +78,11 @@ export default function DeliveryPointsPage() {
             <span className="ph-title-icon" aria-hidden="true">
               <MapPin size={22} />
             </span>
-            Delivery points
+            {t("buyer.common.deliveryPoints")}
           </h1>
           <p className="ph-hello-summary">
-            Demands and buy orders take their delivery location from these. Your registered business address is part of the{" "}
-            <Link to="/buyer/company">business profile</Link>.
+            {t("buyer.deliveryPoints.demandsBuyOrdersTakeDeliveryLocation")}
+            <Link to="/buyer/company">{t("buyer.deliveryPoints.businessProfile")}</Link>.
           </p>
         </div>
       </section>
@@ -89,21 +90,21 @@ export default function DeliveryPointsPage() {
       <section className="ph-card" aria-labelledby="points-title">
         <div className="ph-section-head">
           <div>
-            <h2 id="points-title">Saved points</h2>
-            <p className="ph-section-sub">The default is picked first on new demands and buy orders.</p>
+            <h2 id="points-title">{t("buyer.deliveryPoints.savedPoints")}</h2>
+            <p className="ph-section-sub">{t("buyer.deliveryPoints.defaultPickedFirstNewDemandsBuy")}</p>
           </div>
           {!adding && (
             <button type="button" className="ph-btn ph-btn--primary" onClick={() => setAdding(true)}>
-              <Plus size={16} /> Add delivery point
+              <Plus size={16} /> {t("buyer.deliveryPoints.addDeliveryPoint")}
             </button>
           )}
         </div>
 
         {adding && (
           <div className="bu-point-editor">
-            <h3>New delivery point</h3>
+            <h3>{t("buyer.deliveryPoints.newDeliveryPoint")}</h3>
             <AddressForm
-              submitLabel={returnTo ? "Save and use it" : "Save delivery point"}
+              submitLabel={returnTo ? t("buyer.deliveryPoints.saveAndUseIt") : t("buyer.deliveryPoints.saveDeliveryPoint")}
               onCancel={() => (returnTo ? navigate(returnTo, { state: { resume: true } }) : setAdding(false))}
               onSave={(address) => {
                 const id = addAddress(address);
@@ -119,10 +120,10 @@ export default function DeliveryPointsPage() {
           {addresses.map((address, index) =>
             editing === address.id ? (
               <li key={address.id} className="bu-point-editor">
-                <h3>Edit {address.label}</h3>
+                <h3>{t("buyer.deliveryPoints.editLabel", { label: address.label })}</h3>
                 <AddressForm
                   address={address}
-                  submitLabel="Save changes"
+                  submitLabel={t("common.saveChanges")}
                   onCancel={() => setEditing(null)}
                   onSave={(changed) => {
                     updateAddress({ ...changed, id: address.id });

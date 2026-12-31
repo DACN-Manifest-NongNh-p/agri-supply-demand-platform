@@ -4,28 +4,29 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ECharts } from "echarts/core";
 import type { CropStat } from "../model/prices";
 import { kg } from "../ui/format";
+import { dataLabel, LOCALE, t as tr } from "@/i18n";
 
-type Palette = { bg: string; up: string; down: string; flat: string; ink: string; muted: string; line: string };
+type Palette = { bg: string; up: string; down: string; flat: string; ink: string; muted: string; line: string; offered: string; waiting: string; font: string };
 
 // Read from CSS so the charts follow the board's colours (see MarketBoard.css).
 function readPalette(element: HTMLElement): Palette {
   const style = getComputedStyle(element);
   const read = (name: string) => style.getPropertyValue(name).trim();
-  return { bg: read("--mb-bg"), up: read("--mb-up"), down: read("--mb-down"), flat: read("--mb-flat"), ink: read("--mb-ink"), muted: read("--mb-muted"), line: read("--mb-line") };
+  return { bg: read("--mb-bg"), up: read("--mb-up"), down: read("--mb-down"), flat: read("--mb-flat"), ink: read("--mb-ink"), muted: read("--mb-muted"), line: read("--mb-line"), offered: read("--mb-offered"), waiting: read("--mb-waiting"), font: style.fontFamily };
 }
 
 const esc = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 const signed = (value: number, digits = 2) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}%`;
-const tonnes = (value: number) => (value >= 1000 ? `${+(value / 1000).toFixed(1)}t` : `${value}`);
+const tonnes = (value: number) => (value >= 1000 ? tr("buyer.marketOverview.tonnesT", { tonnes: +(value / 1000).toFixed(1) }) : `${value}`);
 
 type Rgb = [number, number, number];
 const mix = (from: Rgb, to: Rgb, t: number) => `rgb(${from.map((channel, index) => Math.round(channel + (to[index] - channel) * t)).join(",")})`;
 
-/** Box colour for a price move: grey when still, deeper green or red the bigger the move (full at ±2%, since sessions move produce prices by a percent or so). */
+/** Box colour for a price move: pale when still, deeper green or red the bigger the move (full at ±2%, since sessions move produce prices by a percent or so). */
 function heat(pct: number) {
-  if (Math.abs(pct) < 0.05) return "#34453a";
+  if (Math.abs(pct) < 0.05) return "#eff5e1";
   const t = Math.min(Math.abs(pct) / 2, 1);
-  return pct > 0 ? mix([31, 92, 58], [34, 197, 94], t) : mix([92, 35, 35], [240, 82, 82], t);
+  return pct > 0 ? mix([223, 238, 203], [158, 198, 122], t) : mix([251, 231, 225], [236, 160, 146], t);
 }
 
 /** An ECharts chart that loads on demand and redraws when `build` changes (keep it memoised). */
@@ -71,7 +72,7 @@ function EChart({ build, onPick, label }: { build: (colors: Palette) => Record<s
 
   return (
     <div className="mb-chart" role="img" aria-label={label}>
-      {failed ? <p className="mb-chart-empty">The chart could not load.</p> : <div ref={host} className="mb-chart-canvas" />}
+      {failed ? <p className="mb-chart-empty">{tr("buyer.marketOverview.chartCouldNotLoad")}</p> : <div ref={host} className="mb-chart-canvas" />}
     </div>
   );
 }
@@ -79,17 +80,18 @@ function EChart({ build, onPick, label }: { build: (colors: Palette) => Record<s
 export function MarketOverview({ stats, onPick }: { stats: CropStat[]; onPick: (crop: string) => void }) {
   const heatmap = useMemo(
     () => (colors: Palette) => ({
+      textStyle: { fontFamily: colors.font },
       tooltip: {
-        backgroundColor: "rgba(10, 18, 13, 0.95)",
+        backgroundColor: colors.bg,
         borderColor: colors.line,
         textStyle: { color: colors.ink },
         formatter: (params: { dataIndex: number }) => {
           const stat = stats[params.dataIndex];
           return [
-            `<strong>${esc(stat.crop)}</strong>`,
-            stat.last ? `Last ${stat.last.toLocaleString("en-GB")} ₫/kg (${signed(stat.changePct)})` : "No session price yet",
-            `Matched ${kg(stat.volume)}`,
-            `Offered ${kg(stat.supply)} · Waiting ${kg(stat.demand)}`,
+            `<strong>${esc(dataLabel(stat.crop))}</strong>`,
+            stat.last ? tr("buyer.marketOverview.lastPerKg", { last: stat.last.toLocaleString(LOCALE), changePct: signed(stat.changePct) }) : tr("buyer.marketOverview.noSessionPriceYet"),
+            tr("buyer.marketOverview.matchedVolume", { volume: kg(stat.volume) }),
+            tr("buyer.marketOverview.offeredWaiting", { supply: kg(stat.supply), demand: kg(stat.demand) }),
           ].join("<br/>");
         },
       },
@@ -109,16 +111,16 @@ export function MarketOverview({ stats, onPick }: { stats: CropStat[]; onPick: (
             show: true,
             position: "inside",
             formatter: (params: { data: { name: string; pct: number; last?: number } }) =>
-              `{name|${params.data.name}}\n{pct|${signed(params.data.pct)}}${params.data.last ? `\n{last|${params.data.last.toLocaleString("en-GB")}}` : ""}`,
+              `{name|${params.data.name}}\n{pct|${signed(params.data.pct)}}${params.data.last ? `\n{last|${params.data.last.toLocaleString(LOCALE)}}` : ""}`,
             rich: {
-              name: { color: "#fff", fontSize: 15, fontWeight: 700, lineHeight: 22 },
-              pct: { color: "#fff", fontSize: 13, fontWeight: 600, lineHeight: 18 },
-              last: { color: "rgba(255,255,255,0.75)", fontSize: 11, lineHeight: 16 },
+              name: { color: colors.ink, fontSize: 15, fontWeight: 700, lineHeight: 22 },
+              pct: { color: colors.ink, fontSize: 13, fontWeight: 600, lineHeight: 18 },
+              last: { color: colors.ink, fontSize: 11, lineHeight: 16 },
             },
           },
           // Sized by kilograms matched; a product with no session yet still gets a small box.
           data: stats.map((stat) => ({
-            name: stat.crop,
+            name: dataLabel(stat.crop),
             value: stat.volume || Math.max(stat.supply * 0.15, 1),
             pct: stat.changePct,
             last: stat.last,
@@ -132,29 +134,30 @@ export function MarketOverview({ stats, onPick }: { stats: CropStat[]; onPick: (
 
   const balance = useMemo(
     () => (colors: Palette) => ({
+      textStyle: { fontFamily: colors.font },
       legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: colors.muted } },
       grid: { left: 48, right: 8, top: 34, bottom: 28 },
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "rgba(10, 18, 13, 0.95)",
+        backgroundColor: colors.bg,
         borderColor: colors.line,
         textStyle: { color: colors.ink },
         formatter: (items: { dataIndex: number }[]) => {
           const stat = stats[items[0].dataIndex];
           return [
-            `<strong>${esc(stat.crop)}</strong>`,
-            `Offered ${kg(stat.supply)} (${stat.offers} offer${stat.offers === 1 ? "" : "s"})`,
-            `Waiting to buy ${kg(stat.demand)}`,
-            stat.ratio === undefined ? "No buyer waiting" : `Supply ÷ demand ${stat.ratio.toFixed(2)}${stat.ratio < 1 ? " · scarce" : stat.ratio > 1.5 ? " · plentiful" : ""}`,
+            `<strong>${esc(dataLabel(stat.crop))}</strong>`,
+            tr("buyer.marketOverview.offeredOffers", { supply: kg(stat.supply), offers: stat.offers, pluralSuffix: stat.offers === 1 ? "" : "s" }),
+            tr("buyer.marketOverview.waitingToBuy", { demand: kg(stat.demand) }),
+            stat.ratio === undefined ? tr("buyer.marketOverview.noBuyerWaiting") : tr("buyer.marketOverview.supplyDemand", { ratio: stat.ratio.toFixed(2), balance: stat.ratio < 1 ? tr("buyer.marketOverview.scarce") : stat.ratio > 1.5 ? tr("buyer.marketOverview.plentiful") : "" }),
           ].join("<br/>");
         },
       },
-      xAxis: { type: "category", data: stats.map((stat) => stat.crop), axisLabel: { color: colors.muted, interval: 0 }, axisLine: { lineStyle: { color: colors.line } } },
+      xAxis: { type: "category", data: stats.map((stat) => dataLabel(stat.crop)), axisLabel: { color: colors.muted, interval: 0 }, axisLine: { lineStyle: { color: colors.line } } },
       yAxis: { type: "value", axisLabel: { color: colors.muted, formatter: tonnes }, splitLine: { lineStyle: { color: colors.line } } },
       series: [
-        { name: "Offered (kg)", type: "bar", data: stats.map((stat) => stat.supply), itemStyle: { color: "#2dd4bf", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
-        { name: "Waiting to buy (kg)", type: "bar", data: stats.map((stat) => stat.demand), itemStyle: { color: "#a78bfa", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
+        { name: tr("buyer.marketOverview.offeredKg"), type: "bar", data: stats.map((stat) => stat.supply), itemStyle: { color: colors.offered, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
+        { name: tr("buyer.marketOverview.waitingToBuyKg"), type: "bar", data: stats.map((stat) => stat.demand), itemStyle: { color: colors.waiting, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
       ],
     }),
     [stats],
@@ -164,24 +167,24 @@ export function MarketOverview({ stats, onPick }: { stats: CropStat[]; onPick: (
 
   return (
     <div className="mb-overview">
-      <section className="mb-panel" aria-label="Products by volume and price move">
+      <section className="mb-panel" aria-label={tr("buyer.marketOverview.productsVolumePriceMove")}>
         <header>
-          <h3>What is moving</h3>
+          <h3>{tr("buyer.marketOverview.whatIsMoving")}</h3>
           <span className="mb-legend" aria-hidden="true">
             <i style={{ background: heat(-2) }} /> −2%
             <i style={{ background: heat(0) }} /> 0
             <i style={{ background: heat(2) }} /> +2%
           </span>
         </header>
-        <small className="mb-panel-sub">Box size = kg matched. Colour = price move since the previous session. Click a box to filter.</small>
-        <EChart build={heatmap} onPick={pick} label="Heatmap of products: size is kilograms matched, colour is the price move" />
+        <small className="mb-panel-sub">{tr("buyer.marketOverview.boxSizeKgMatchedColourPrice")}</small>
+        <EChart build={heatmap} onPick={pick} label={tr("buyer.marketOverview.heatmapProductsSizeKilogramsMatchedColour")} />
       </section>
-      <section className="mb-panel" aria-label="Supply and demand by product">
+      <section className="mb-panel" aria-label={tr("buyer.marketOverview.supplyDemandProduct")}>
         <header>
-          <h3>Supply and demand</h3>
+          <h3>{tr("buyer.marketOverview.supplyAndDemand")}</h3>
         </header>
-        <small className="mb-panel-sub">Kilograms offered by sellers against kilograms buyers are waiting to buy. Below 1× the product is scarce.</small>
-        <EChart build={balance} onPick={pick} label="Kilograms offered against kilograms waiting to be bought, per product" />
+        <small className="mb-panel-sub">{tr("buyer.marketOverview.kilogramsOfferedSellersAgainstKilogramsBuyers")}</small>
+        <EChart build={balance} onPick={pick} label={tr("buyer.marketOverview.kilogramsOfferedAgainstKilogramsWaitingBought")} />
       </section>
     </div>
   );

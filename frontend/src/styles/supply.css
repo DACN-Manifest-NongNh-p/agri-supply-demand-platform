@@ -105,7 +105,7 @@
 }
 .sm-steps button[aria-current="step"] b {
   background: var(--ph-green);
-  color: #fff;
+  color: var(--primary-foreground);
 }
 
 .sm-files {
@@ -306,14 +306,14 @@
   font-size: 14px;
 }
 .sm-callout.is-warn {
-  border-color: #efd39a;
-  background: #fff7e6;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
 }
 .sm-callout.is-bad {
-  border-color: #f1c2bb;
+  border-color: color-mix(in oklab, var(--destructive) 35%, transparent);
   background: var(--ph-red-soft);
 }
 .sm-callout.is-good {
-  border-color: #cfe3d2;
+  border-color: var(--border);
   background: var(--ph-green-soft);
 }

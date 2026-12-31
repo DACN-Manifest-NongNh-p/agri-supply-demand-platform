@@ -10,14 +10,15 @@ import type { SupplyLot } from "./model/types";
 import { askRows, cropStats } from "./model/prices";
 import { MarketBoard } from "./sections/MarketBoard";
 import { PageHead, Pill } from "./ui/parts";
+import { dataLabel, t } from "@/i18n";
 
 export function LotEvidence({ lot }: { lot: Pick<SupplyLot, "qualityEvidence" | "certifications" | "puc"> }) {
   return (
     <span className="bf-evidence">
-      <Pill tone={lot.qualityEvidence === "DOCUMENT_VERIFIED" ? "good" : "neutral"}>{lot.qualityEvidence === "DOCUMENT_VERIFIED" ? "Quality document-verified" : "Quality self-declared"}</Pill>
+      <Pill tone={lot.qualityEvidence === "DOCUMENT_VERIFIED" ? "good" : "neutral"}>{lot.qualityEvidence === "DOCUMENT_VERIFIED" ? t("buyer.market.qualityDocumentVerified") : t("buyer.market.qualitySelfDeclared")}</Pill>
       {lot.certifications.map((cert) => (
         <Pill key={cert} tone="info">
-          {cert}
+          {dataLabel(cert)}
         </Pill>
       ))}
       {lot.puc && <Pill tone="muted">{lot.puc}</Pill>}
@@ -42,17 +43,17 @@ export default function MarketPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={ChartLine}
-        title="Supply on Farmora"
-        summary="What sellers offer, at what price, and how the market is moving."
+        title={t("buyer.market.supplyOnFarmora")}
+        summary={t("buyer.market.sellersOfferPriceHowMarketMoving")}
         demo={<OverviewDemo />}
-        help="Each row is a seller's offer at an asking price. Pick a product, choose an offer, and place a buy order: it joins the next matching session, and it can match when your price is at or above the ask. Trades in a session happen at one clearing price."
+        help={t("buyer.market.eachRowSellersOfferAskingPrice")}
         actions={
           <>
             <Link to={`/buyer/orders/new${crop ? `?crop=${encodeURIComponent(crop)}` : ""}`} className="ph-btn ph-btn--primary">
-              <ListPlus size={16} /> Place a buy order
+              <ListPlus size={16} /> {t("buyer.common.placeABuyOrder")}
             </Link>
             <Link to={`/buyer/demands/new${crop ? `?crop=${encodeURIComponent(crop)}` : ""}`} className="ph-btn">
-              <Megaphone size={16} /> Post a demand
+              <Megaphone size={16} /> {t("buyer.common.postADemand")}
             </Link>
           </>
         }

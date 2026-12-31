@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { Dialog, Heading } from "react-aria-components";
 import { AreaModal } from "@/components/ui/AreaModal";
 import "./datagrid.css";
+import { t } from "@/i18n";
 
 export function SideDrawer({ open, title, onClose, children }: { open: boolean; title: ReactNode; onClose: () => void; children: ReactNode }) {
   return (
@@ -13,7 +14,7 @@ export function SideDrawer({ open, title, onClose, children }: { open: boolean; 
           <Heading slot="title" className="dg-drawer-title">
             {title}
           </Heading>
-          <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.close")} onClick={onClose}>
             <X size={16} />
           </button>
         </header>

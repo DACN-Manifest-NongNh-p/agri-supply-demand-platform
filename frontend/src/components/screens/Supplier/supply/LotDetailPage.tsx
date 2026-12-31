@@ -10,6 +10,7 @@ import type { Lot } from "@/lib/supply/types";
 import { useAction, useResource } from "@/lib/verification/api";
 import { LotDetailPage as DemoLotDetailPage } from "../LotsPages";
 import { ConfirmButton, Empty, LotStatusPill } from "./parts";
+import { dataLabel, serverText, t as tr } from "@/i18n";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,7 +22,7 @@ export default function LotDetailRoute() {
 
 type HistoryTab = "versions" | "quantities";
 
-const yesNo = (value: boolean) => (value ? "Yes" : "No");
+const yesNo = (value: boolean) => (value ? tr("supplier.common.yes") : tr("supplier.common.no"));
 
 function LotDetail({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -31,8 +32,8 @@ function LotDetail({ id }: { id: string }) {
   const [extendTo, setExtendTo] = useState("");
   const [cancelReason, setCancelReason] = useState("");
 
-  if (lot.loading && !lot.data) return <main className="ph-main"><Loading label="Loading the lot…" /></main>;
-  if (lot.error || !lot.data) return <main className="ph-main"><LoadFailed problem={lot.error ?? { message: "Not found", fields: {} }} onRetry={() => void lot.reload()} /></main>;
+  if (lot.loading && !lot.data) return <main className="ph-main"><Loading label={tr("common.loadingTheLot")} /></main>;
+  if (lot.error || !lot.data) return <main className="ph-main"><LoadFailed problem={lot.error ?? { message: tr("supplier.common.notFound"), fields: {} }} onRetry={() => void lot.reload()} /></main>;
   const l = lot.data;
   const t = l.terms;
   const draft = l.status === "DRAFT";
@@ -48,27 +49,27 @@ function LotDetail({ id }: { id: string }) {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/lots" className="ph-back">
-        <ArrowLeft size={16} /> Supply lots
+        <ArrowLeft size={16} /> {tr("common.supplyLots")}
       </Link>
       <PageHead
-        eyebrow={`Supply lot ${l.lotCode}`}
-        title={`${cropName(l.productName, l.productNameVi)} · ${l.varietyName}`}
+        eyebrow={tr("supplier.lotDetail.supplyLot", { lotCode: l.lotCode })}
+        title={`${cropName(l.productName, l.productNameVi)} · ${dataLabel(l.varietyName)}`}
         actions={
           <div className="sm-actions">
             <LotStatusPill status={l.status} />
             {draft && (
               <>
                 <Link to={`/supplier/lots/${l.id}/edit`} className="ph-btn">
-                  <Pencil size={14} /> Continue
+                  <Pencil size={14} /> {tr("supplier.lotDetail.continue")}
                 </Link>
                 <Link to={`/supplier/lots/${l.id}/edit?step=review`} className="ph-btn ph-btn--primary">
-                  <Send size={14} /> Check & publish
+                  <Send size={14} /> {tr("supplier.common.checkPublish")}
                 </Link>
               </>
             )}
             {live && (
               <Link to={`/supplier/lots/${l.id}/edit`} className="ph-btn ph-btn--primary">
-                <Pencil size={14} /> Change
+                <Pencil size={14} /> {tr("common.change")}
               </Link>
             )}
             <button
@@ -80,7 +81,7 @@ function LotDetail({ id }: { id: string }) {
                 if (copy) navigate(`/supplier/lots/${copy.id}/edit`);
               }}
             >
-              <Copy size={14} /> Copy
+              <Copy size={14} /> {tr("supplier.lotDetail.copy")}
             </button>
           </div>
         }
@@ -90,52 +91,52 @@ function LotDetail({ id }: { id: string }) {
       <div className="bf-columns">
         <div className="bf-col-main">
           <section className="ph-card bf-section">
-            <h2>Quantity</h2>
+            <h2>{tr("common.quantity")}</h2>
             <Facts
               items={[
-                ["Total", qty(l.totalQuantity, l.quantityUnit)],
-                ["Available", qty(l.availableQuantity, l.quantityUnit)],
-                ["Held", qty(l.reservedQuantity, l.quantityUnit)],
-                ["In transactions", qty(l.inTransactionQuantity, l.quantityUnit)],
-                ["Minimum order", l.minimumOrderQuantity ? qty(l.minimumOrderQuantity, l.quantityUnit) : null],
+                [tr("common.total"), qty(l.totalQuantity, l.quantityUnit)],
+                [tr("common.available"), qty(l.availableQuantity, l.quantityUnit)],
+                [tr("common.held"), qty(l.reservedQuantity, l.quantityUnit)],
+                [tr("supplier.common.inTransactions"), qty(l.inTransactionQuantity, l.quantityUnit)],
+                [tr("common.minimumOrder"), l.minimumOrderQuantity ? qty(l.minimumOrderQuantity, l.quantityUnit) : null],
               ]}
             />
           </section>
 
           <section className="ph-card bf-section">
-            <h2>Lot</h2>
+            <h2>{tr("common.lot")}</h2>
             <Facts
               items={[
-                ["Lot name", l.lotName],
-                ["Description", l.description],
-                ["Expected harvest", l.expectedHarvestDate ? day(l.expectedHarvestDate) : null],
-                ["Harvested on", l.harvestDate ? day(l.harvestDate) : null],
-                ["Ready from", l.availableFrom ? day(l.availableFrom) : null],
-                ["Supply deadline", l.availableUntil ? day(l.availableUntil) : null],
-                ["Extra supply", l.additionalSupply],
-                ["Other information", l.additionalInfo],
+                [tr("supplier.common.lotName"), l.lotName],
+                [tr("common.description"), l.description],
+                [tr("supplier.common.expectedHarvest"), l.expectedHarvestDate ? day(l.expectedHarvestDate) : null],
+                [tr("supplier.common.harvestedOn"), l.harvestDate ? day(l.harvestDate) : null],
+                [tr("supplier.common.readyFrom"), l.availableFrom ? day(l.availableFrom) : null],
+                [tr("supplier.common.supplyDeadline"), l.availableUntil ? day(l.availableUntil) : null],
+                [tr("supplier.lotDetail.extraSupply"), l.additionalSupply],
+                [tr("supplier.common.otherInformation"), l.additionalInfo],
               ]}
             />
           </section>
 
           <section className="ph-card bf-section">
-            <h2>Quality</h2>
+            <h2>{tr("common.quality")}</h2>
             <Facts
               items={[
                 ...l.quality.filter((item) => item.value).map((item): [string, string] => [item.attribute, `${item.value}${item.unit ? ` ${item.unit}` : ""}`]),
-                ["Packaging", l.packagingType ? PACKAGING_LABEL[l.packagingType] : null],
-                ["Pack size", l.packagingSpec],
-                ["Storage", l.storageCondition],
-                ["Storage temperature", l.storageTemperature],
-                ...l.standards.map((standard): [string, string] => ["Standard", standard.name]),
+                [tr("common.packaging"), l.packagingType ? PACKAGING_LABEL[l.packagingType] : null],
+                [tr("supplier.common.packSize"), l.packagingSpec],
+                [tr("common.storage"), l.storageCondition],
+                [tr("supplier.common.storageTemperature"), l.storageTemperature],
+                ...l.standards.map((standard): [string, string] => [tr("common.standard"), standard.name]),
               ]}
             />
           </section>
 
           <section className="ph-card bf-section">
-            <h2>Evidence</h2>
+            <h2>{tr("common.evidence")}</h2>
             {l.evidence.length === 0 ? (
-              <Empty>No files.</Empty>
+              <Empty>{tr("supplier.lotDetail.noFiles")}</Empty>
             ) : (
               <div className="sm-files">
                 {l.evidence.map((item) => (
@@ -143,7 +144,7 @@ function LotDetail({ id }: { id: string }) {
                     <Pill tone={item.evidenceType === "PRODUCT_IMAGE" ? "good" : "neutral"}>{EVIDENCE_LABEL[item.evidenceType]}</Pill>
                     <span title={item.fileName}>{item.fileName}</span>
                     <small className="bf-hint">{when(item.uploadedAt)}</small>
-                    <button type="button" className="ph-btn ph-btn--icon" aria-label={`Open ${item.fileName}`} onClick={() => void lotApi.openEvidence(l.id, item.id)}>
+                    <button type="button" className="ph-btn ph-btn--icon" aria-label={tr("common.openFileName", { fileName: item.fileName })} onClick={() => void lotApi.openEvidence(l.id, item.id)}>
                       <ExternalLink size={14} />
                     </button>
                   </div>
@@ -153,21 +154,21 @@ function LotDetail({ id }: { id: string }) {
           </section>
 
           <section className="ph-card bf-section">
-            <h2>Supply terms</h2>
+            <h2>{tr("common.supplyTerms")}</h2>
             <Facts
               items={[
-                ["Asking price", price(t?.askingPrice, t?.priceUnit)],
-                ["Price note", t?.priceNote ?? null],
-                ["Offer valid until", t?.offerValidUntil ? day(t.offerValidUntil) : null],
-                ["Delivery", t?.deliveryMethod ? DELIVERY_LABEL[t.deliveryMethod] : null],
-                ["Handover address", t?.deliveryAddress ?? null],
-                ["Ward", t?.deliveryWard ?? null],
-                ["Province", t?.deliveryProvince ?? null],
-                ["Delivery zone", t?.deliveryZoneName ?? null],
-                ["Partial orders", t ? (t.partialSupplyAllowed ? "Allowed" : "Whole lot only") : null],
-                ["Transport", t?.transportConditions ?? null],
-                ["Storage in transport", t?.transitStorageConditions ?? null],
-                ["Other conditions", t?.termsDescription ?? null],
+                [tr("common.askingPrice"), price(t?.askingPrice, t?.priceUnit)],
+                [tr("common.priceNote"), t?.priceNote ?? null],
+                [tr("common.offerValidUntil"), t?.offerValidUntil ? day(t.offerValidUntil) : null],
+                [tr("common.delivery"), t?.deliveryMethod ? DELIVERY_LABEL[t.deliveryMethod] : null],
+                [tr("supplier.lotDetail.handoverAddress"), t?.deliveryAddress ?? null],
+                [tr("supplier.lotDetail.ward"), t?.deliveryWard ?? null],
+                [tr("common.province"), t?.deliveryProvince ?? null],
+                [tr("common.deliveryZone"), t?.deliveryZoneName ?? null],
+                [tr("common.partialOrders"), t ? (t.partialSupplyAllowed ? tr("common.allowed") : tr("common.wholeLotOnly")) : null],
+                [tr("common.transport"), t?.transportConditions ?? null],
+                [tr("common.storageInTransport"), t?.transitStorageConditions ?? null],
+                [tr("common.otherConditions"), t?.termsDescription ?? null],
               ]}
             />
           </section>
@@ -175,12 +176,12 @@ function LotDetail({ id }: { id: string }) {
           <section className="ph-card bo-panel">
             <Tabs
               panel
-              label="History"
+              label={tr("common.history")}
               value={history}
               onChange={setHistory}
               tabs={[
-                { id: "versions", label: "Versions", count: l.currentVersion },
-                { id: "quantities", label: "Quantity history" },
+                { id: "versions", label: tr("supplier.common.versions"), count: l.currentVersion },
+                { id: "quantities", label: tr("supplier.lotDetail.quantityHistory") },
               ]}
             />
             <div className="bf-section">{history === "versions" ? <VersionsTab id={l.id} /> : <QuantitiesTab id={l.id} unit={l.quantityUnit} />}</div>
@@ -189,59 +190,59 @@ function LotDetail({ id }: { id: string }) {
 
         <aside className="bf-col-side">
           <section className="ph-card bf-section">
-            <h2>Status</h2>
+            <h2>{tr("common.status")}</h2>
             <Facts
               items={[
-                ["Status", LOT_STATUS_LABEL[l.status]],
-                ["Visible to buyers", draft ? null : yesNo(l.offering)],
-                ["Hidden because", !draft && !l.offering ? l.hiddenReason : null],
-                ["Version", l.currentVersion ? String(l.currentVersion) : null],
-                ["Published", l.publishedAt ? when(l.publishedAt) : null],
-                ["Accuracy confirmed", l.accuracyConfirmedAt ? when(l.accuracyConfirmedAt) : "No"],
-                ["Cancelled", l.cancelledAt ? when(l.cancelledAt) : null],
-                ["Cancel reason", l.cancelReason],
-                ["Above the plan because", l.overPlanReason],
+                [tr("common.status"), LOT_STATUS_LABEL[l.status]],
+                [tr("supplier.lotDetail.visibleToBuyers"), draft ? null : yesNo(l.offering)],
+                [tr("supplier.lotDetail.hiddenBecause"), !draft && !l.offering ? serverText(l.hiddenReason) : null],
+                [tr("common.version"), l.currentVersion ? String(l.currentVersion) : null],
+                [tr("common.published"), l.publishedAt ? when(l.publishedAt) : null],
+                [tr("supplier.lotDetail.accuracyConfirmed"), l.accuracyConfirmedAt ? when(l.accuracyConfirmedAt) : tr("supplier.common.no")],
+                [tr("common.cancelled"), l.cancelledAt ? when(l.cancelledAt) : null],
+                [tr("supplier.lotDetail.cancelReason"), l.cancelReason],
+                [tr("supplier.lotDetail.aboveThePlanBecause"), l.overPlanReason],
               ]}
             />
           </section>
 
           <section className="ph-card bf-section">
-            <h2>Origin</h2>
+            <h2>{tr("common.origin")}</h2>
             <Facts
               items={[
-                ["Plan", <Link key="plan" to={`/supplier/plans/${l.origin.planId}`}>{l.origin.planCode}</Link>],
-                ["Season", SEASON_LABEL[l.origin.season]],
-                ["Year", String(l.origin.productionYear)],
-                ["Farming method", METHOD_LABEL[l.origin.cultivationMethod]],
-                ["Area code", l.origin.areaCode],
-                ["Area name", l.origin.areaName],
-                ["Ward", l.origin.ward],
-                ["Province", l.origin.province],
+                [tr("supplier.common.plan"), <Link key="plan" to={`/supplier/plans/${l.origin.planId}`}>{l.origin.planCode}</Link>],
+                [tr("common.season"), SEASON_LABEL[l.origin.season]],
+                [tr("supplier.common.year"), String(l.origin.productionYear)],
+                [tr("common.farmingMethod"), METHOD_LABEL[l.origin.cultivationMethod]],
+                [tr("supplier.lotDetail.areaCode"), l.origin.areaCode],
+                [tr("supplier.common.areaName"), l.origin.areaName],
+                [tr("supplier.lotDetail.ward"), l.origin.ward],
+                [tr("common.province"), l.origin.province],
                 ["PUC", l.origin.puc],
-                ["PUC verified", l.origin.puc ? yesNo(l.origin.pucVerified) : null],
+                [tr("supplier.lotDetail.pucVerified"), l.origin.puc ? yesNo(l.origin.pucVerified) : null],
               ]}
             />
           </section>
 
           {live && !expired && (
             <section className="ph-card bf-section">
-              <h2>Extend deadline</h2>
-              <Field label="New supply deadline" error={action.problem?.fields["basics.availableUntil"]}>
+              <h2>{tr("supplier.lotDetail.extendDeadline")}</h2>
+              <Field label={tr("supplier.lotDetail.newSupplyDeadline")} error={action.problem?.fields["basics.availableUntil"]}>
                 <input type="date" min={l.availableUntil ?? undefined} value={extendTo} onChange={(event) => setExtendTo(event.target.value)} />
               </Field>
               <button type="button" className="ph-btn" disabled={!extendTo || action.busy !== null} onClick={() => void run("extend", () => lotApi.extend(l.id, extendTo))}>
-                <CalendarPlus size={14} /> Extend
+                <CalendarPlus size={14} /> {tr("supplier.lotDetail.extend")}
               </button>
             </section>
           )}
 
           {(live || draft) && (
             <section className="ph-card bf-section">
-              <h2>Cancel lot</h2>
-              <Field label="Reason">
+              <h2>{tr("supplier.common.cancelLot")}</h2>
+              <Field label={tr("common.reason")}>
                 <input value={cancelReason} disabled={committed} onChange={(event) => setCancelReason(event.target.value)} />
               </Field>
-              <ConfirmButton label="Cancel lot" confirmLabel="Cancel it" danger disabled={committed} onConfirm={() => void run("cancel", () => lotApi.cancel(l.id, cancelReason))} />
+              <ConfirmButton label={tr("supplier.common.cancelLot")} confirmLabel={tr("supplier.common.cancelIt")} danger disabled={committed} onConfirm={() => void run("cancel", () => lotApi.cancel(l.id, cancelReason))} />
             </section>
           )}
         </aside>
@@ -252,16 +253,15 @@ function LotDetail({ id }: { id: string }) {
 
 function VersionsTab({ id }: { id: string }) {
   const versions = useResource(() => lotApi.versions(id), [id]);
-  if (versions.loading && !versions.data) return <Loading label="Loading versions…" />;
+  if (versions.loading && !versions.data) return <Loading label={tr("supplier.lotDetail.loadingVersions")} />;
   const list = versions.data ?? [];
-  if (list.length === 0) return <Empty>No versions.</Empty>;
+  if (list.length === 0) return <Empty>{tr("supplier.lotDetail.noVersions")}</Empty>;
   return (
     <ol className="sm-timeline">
       {list.map((version) => (
         <li key={version.versionNumber}>
           <strong>
-            Version {version.versionNumber}
-            {version.versionNumber === 1 ? " · published" : ""}
+            {tr("supplier.lotDetail.versionVersionNumberNote", { versionNumber: version.versionNumber, note: version.versionNumber === 1 ? tr("supplier.lotDetail.published") : "" })}
           </strong>
           <small>
             {when(version.createdAt)}
@@ -269,7 +269,7 @@ function VersionsTab({ id }: { id: string }) {
           </small>
           {version.changeReason && <div>{version.changeReason}</div>}
           <small>
-            {qty(version.snapshot.totalQuantity, version.snapshot.quantityUnit)} · {LOT_STATUS_LABEL[version.snapshot.status]} · {price(version.snapshot.terms?.askingPrice, version.snapshot.terms?.priceUnit)} · until {day(version.snapshot.availableUntil)}
+            {tr("supplier.lotDetail.totalQuantityLotStatusAskingPriceUntilAvailableUntil", { totalQuantity: qty(version.snapshot.totalQuantity, version.snapshot.quantityUnit), lotStatus: LOT_STATUS_LABEL[version.snapshot.status], askingPrice: price(version.snapshot.terms?.askingPrice, version.snapshot.terms?.priceUnit), availableUntil: day(version.snapshot.availableUntil) })}
           </small>
         </li>
       ))}
@@ -279,21 +279,21 @@ function VersionsTab({ id }: { id: string }) {
 
 function QuantitiesTab({ id, unit }: { id: string; unit: string }) {
   const events = useResource(() => lotApi.quantityEvents(id), [id]);
-  if (events.loading && !events.data) return <Loading label="Loading the history…" />;
+  if (events.loading && !events.data) return <Loading label={tr("supplier.lotDetail.loadingTheHistory")} />;
   const list = events.data ?? [];
-  if (list.length === 0) return <Empty>No movements.</Empty>;
+  if (list.length === 0) return <Empty>{tr("supplier.lotDetail.noMovements")}</Empty>;
   return (
     <div className="ph-table-scroll">
       <table className="at-table">
         <thead>
           <tr>
-            <th>When</th>
-            <th>What</th>
-            <th className="at-num">Quantity</th>
-            <th className="at-num">Available</th>
-            <th className="at-num">Held</th>
-            <th className="at-num">Sold</th>
-            <th>From</th>
+            <th>{tr("common.when")}</th>
+            <th>{tr("supplier.lotDetail.what")}</th>
+            <th className="at-num">{tr("common.quantity")}</th>
+            <th className="at-num">{tr("common.available")}</th>
+            <th className="at-num">{tr("common.held")}</th>
+            <th className="at-num">{tr("supplier.common.sold")}</th>
+            <th>{tr("common.from")}</th>
           </tr>
         </thead>
         <tbody>

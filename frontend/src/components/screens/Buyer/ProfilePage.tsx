@@ -7,20 +7,21 @@ import { buyerApi, useResource } from "@/lib/verification/api";
 import { BUSINESS_TYPE_LABEL, ownerCanEdit, STATUS_LABEL } from "@/lib/verification/labels";
 import type { BusinessType, BuyerProfile, BuyerProfileInput, Frequency, RepType } from "@/lib/verification/types";
 import { useBuyerData } from "./model/store";
+import { t } from "@/i18n";
 
-const REP_LABEL: Record<string, string> = { LEGAL_REPRESENTATIVE: "Legal representative", AUTHORIZED_REPRESENTATIVE: "Authorized representative" };
+const REP_LABEL: Record<string, string> = { LEGAL_REPRESENTATIVE: t("common.legalRepresentative"), AUTHORIZED_REPRESENTATIVE: t("buyer.profile.authorizedRepresentative") };
 
 function identityRows(profile: BuyerProfile | null): IdentityRow[] {
   if (!profile) return [];
   const rep = [profile.repName, profile.repPosition].filter(Boolean).join(" · ");
   return [
-    { label: "Business name", value: profile.businessName },
-    { label: "Business type", value: profile.businessType ? BUSINESS_TYPE_LABEL[profile.businessType as BusinessType] : null },
-    { label: "Registration number", value: profile.businessRegNo },
-    { label: "Tax code", value: profile.taxCode },
-    { label: profile.repType ? REP_LABEL[profile.repType] ?? "Representative" : "Representative", value: rep },
-    { label: "Representative's contact", value: [profile.repEmail, profile.repPhone].filter(Boolean).join(" · ") },
-    { label: "Head office", value: [profile.streetAddress, profile.ward, profile.province].filter(Boolean).join(", "), wide: true },
+    { label: t("common.businessName"), value: profile.businessName },
+    { label: t("buyer.common.businessType"), value: profile.businessType ? BUSINESS_TYPE_LABEL[profile.businessType as BusinessType] : null },
+    { label: t("common.registrationNumber"), value: profile.businessRegNo },
+    { label: t("common.taxCode"), value: profile.taxCode },
+    { label: profile.repType ? REP_LABEL[profile.repType] ?? t("common.representative") : t("common.representative"), value: rep },
+    { label: t("buyer.profile.representativesContact"), value: [profile.repEmail, profile.repPhone].filter(Boolean).join(" · ") },
+    { label: t("buyer.profile.headOffice"), value: [profile.streetAddress, profile.ward, profile.province].filter(Boolean).join(", "), wide: true },
   ];
 }
 
@@ -31,16 +32,15 @@ function DeliveryPointsCard() {
     <section className="ph-card pf-section" aria-labelledby="pf-points">
       <div className="pf-section-head">
         <h2 id="pf-points">
-          <MapPin size={18} /> Delivery points
+          <MapPin size={18} /> {t("buyer.common.deliveryPoints")}
         </h2>
       </div>
       <p className="ph-muted">
-        {addresses.length} {addresses.length === 1 ? "point" : "points"}
-        {main && ` · default ${main.label}`}. Where suppliers deliver; change them anytime.
+        {t("buyer.profile.whereSuppliersDeliverChangeAnytime", { addresses: addresses.length, points: addresses.length === 1 ? t("buyer.profile.point") : t("buyer.profile.points"), main: main && t("buyer.profile.defaultLabel", { label: main.label }) })}
       </p>
       <div className="pf-aside-actions">
         <Link to="/buyer/delivery-points" className="ph-btn">
-          Manage delivery points <ArrowRight size={15} />
+          {t("buyer.common.manageDeliveryPoints")} <ArrowRight size={15} />
         </Link>
       </div>
     </section>
@@ -93,7 +93,7 @@ export default function BuyerProfilePage() {
     };
     if ((Object.keys(operating) as (keyof typeof operating)[]).every((key) => current[key] === operating[key])) return null;
     if (!ownerCanEdit(profile.review.status)) {
-      return `Saved on your profile. Your verification record keeps the old details while it is ${STATUS_LABEL[profile.review.status].toLowerCase()}.`;
+      return t("buyer.profile.savedProfileVerificationRecordKeepsOld", { status: STATUS_LABEL[profile.review.status].toLowerCase() });
     }
     await buyerApi.save({ ...current, ...operating });
     await record.reload();
@@ -103,11 +103,11 @@ export default function BuyerProfilePage() {
   return (
     <ProfilePage
       area="buyer"
-      roleLabel="Buyer"
-      badge={status && <p className="pf-hero-badge">Business <StatusBadge status={status} /></p>}
+      roleLabel={t("common.buyer")}
+      badge={status && <p className="pf-hero-badge">{t("common.business")} <StatusBadge status={status} /></p>}
       identity={
         <IdentityCard
-          title="Business identity"
+          title={t("common.businessIdentity")}
           status={status}
           rows={identityRows(profile)}
           to="/buyer/company"

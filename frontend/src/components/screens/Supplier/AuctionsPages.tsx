@@ -22,6 +22,7 @@ import {
 } from "./model/store";
 import { FormProblem, SellingGate } from "./ui";
 import { MY_AUCTION_LABEL, MY_AUCTION_TONE } from "./labels";
+import { codeLabel, dataLabel, t } from "@/i18n";
 
 export function AuctionsPage() {
   const data = useSupplierData();
@@ -29,29 +30,29 @@ export function AuctionsPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Gavel}
-        title="Your auctions"
-        summary={`${data.auctions.filter((item) => item.status === "ACTIVE").length} taking bids · ${data.auctions.filter((item) => item.status === "ENDED").length} to allocate`}
-        help="Put part of a published lot up for auction with a starting price and minimum bid. Buyers bid without seeing each other's bids. When it ends, choose which bids win and how much each gets; buyers confirm and transactions are created."
+        title={t("supplier.auctions.yourAuctions")}
+        summary={t("supplier.auctions.takingBidsToAllocate", { active: data.auctions.filter((item) => item.status === "ACTIVE").length, ended: data.auctions.filter((item) => item.status === "ENDED").length })}
+        help={t("supplier.auctions.putPartPublishedLotUpAuction")}
         actions={
           <Link to="/supplier/auctions/new" className="ph-btn ph-btn--primary">
-            <Plus size={15} /> New auction
+            <Plus size={15} /> {t("supplier.auctions.newAuction")}
           </Link>
         }
       />
       <section className="ph-card bo-panel">
         {data.auctions.length === 0 ? (
-          <p className="ph-empty">No auctions yet.</p>
+          <p className="ph-empty">{t("supplier.auctions.noAuctionsYet")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Auction</th>
-                  <th className="at-num">Quantity</th>
-                  <th className="at-num">Starting</th>
-                  <th>Timing</th>
-                  <th className="at-num">Bids</th>
-                  <th>Status</th>
+                  <th>{t("common.auction")}</th>
+                  <th className="at-num">{t("common.quantity")}</th>
+                  <th className="at-num">{t("supplier.auctions.starting")}</th>
+                  <th>{t("supplier.auctions.timing")}</th>
+                  <th className="at-num">{t("supplier.auctions.bids")}</th>
+                  <th>{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -61,13 +62,13 @@ export function AuctionsPage() {
                       <Link to={`/supplier/auctions/${auction.code}`} className="at-product">
                         <strong>{auction.name}</strong>
                         <span>
-                          {auction.code} · {auction.crop} {auction.variety} · Grade {auction.grade} · {auction.lotCode}
+                          {t("supplier.auctions.codeCropVarietyGradeLotCode", { code: auction.code, crop: dataLabel(auction.crop), variety: dataLabel(auction.variety), grade: auction.grade, lotCode: auction.lotCode })}
                         </span>
                       </Link>
                     </td>
                     <td className="at-num">{kg(auction.quantity)}</td>
                     <td className="at-num">{perKg(auction.startingPrice)}</td>
-                    <td className="at-plain">{auction.status === "ACTIVE" ? <TimeLeft until={auction.endTime} prefix="Ends in " /> : auction.status === "SCHEDULED" ? `Opens ${formatDateTime(auction.startTime)}` : formatDateTime(auction.endedAt ?? auction.endTime)}</td>
+                    <td className="at-plain">{auction.status === "ACTIVE" ? <TimeLeft until={auction.endTime} prefix={t("supplier.auctions.endsIn")} /> : auction.status === "SCHEDULED" ? t("supplier.auctions.opensStartTime", { startTime: formatDateTime(auction.startTime) }) : formatDateTime(auction.endedAt ?? auction.endTime)}</td>
                     <td className="at-num">{data.bids.filter((bid) => bid.auctionCode === auction.code).length}</td>
                     <td>
                       <Pill tone={MY_AUCTION_TONE[auction.status]}>{MY_AUCTION_LABEL[auction.status]}</Pill>
@@ -102,9 +103,9 @@ export function AuctionFormPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/auctions" className="ph-back">
-        <ArrowLeft size={16} /> Auctions
+        <ArrowLeft size={16} /> {t("common.auctions")}
       </Link>
-      <PageHead eyebrow={existing ? `Draft ${existing.code}` : "New auction"} title={draft.name || "Auction details"} summary="Saved as a draft; the quantity is held on the lot when you publish." />
+      <PageHead eyebrow={existing ? t("supplier.common.draftCode", { code: existing.code }) : t("supplier.auctions.newAuction")} title={draft.name || t("common.auctionDetails")} summary={t("supplier.auctions.savedDraftQuantityHeldLotWhen")} />
       <form
         className="ph-card bf-section lc-form"
         onSubmit={(event) => {
@@ -116,47 +117,47 @@ export function AuctionFormPage() {
       >
         <SellingGate />
         <div className="bf-grid">
-          <Field label="Supply lot" error={errors.lotCode}>
+          <Field label={t("common.supplyLot")} error={errors.lotCode}>
             <select value={draft.lotCode} onChange={(e) => set("lotCode", e.target.value)}>
-              <option value="">Choose…</option>
-              {lots.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.crop} {item.variety} · {kg(lotAvailable(item))} free</option>)}
+              <option value="">{t("common.choose")}</option>
+              {lots.map((item) => <option key={item.code} value={item.code}>{t("supplier.common.codeCropVarietyItemFree", { code: item.code, crop: dataLabel(item.crop), variety: dataLabel(item.variety), item: kg(lotAvailable(item)) })}</option>)}
             </select>
           </Field>
-          <Field label="Auction name" error={errors.name}>
+          <Field label={t("supplier.auctions.auctionName")} error={errors.name}>
             <input value={draft.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <Field label="Quantity (kg)" error={errors.quantity} hint={lot ? `${kg(lotAvailable(lot))} free` : undefined}>
+          <Field label={t("common.quantityKg")} error={errors.quantity} hint={lot ? t("supplier.auctions.lotFree", { lot: kg(lotAvailable(lot)) }) : undefined}>
             <input type="number" min={0} value={draft.quantity || ""} onChange={(e) => set("quantity", Number(e.target.value))} />
           </Field>
-          <Field label="Minimum bid (kg)" error={errors.minBid}>
+          <Field label={t("supplier.auctions.minimumBidKg")} error={errors.minBid}>
             <input type="number" min={1} value={draft.minBid || ""} onChange={(e) => set("minBid", Number(e.target.value))} />
           </Field>
-          <Field label="Starting price (₫/kg)" error={errors.startingPrice}>
+          <Field label={t("supplier.auctions.startingPricePerKg")} error={errors.startingPrice}>
             <input type="number" min={0} value={draft.startingPrice || ""} onChange={(e) => set("startingPrice", Number(e.target.value))} />
           </Field>
-          <Field label="Opens">
+          <Field label={t("common.opens")}>
             <input type="datetime-local" value={toLocalInput(draft.startTime)} onChange={(e) => set("startTime", fromLocalInput(e.target.value))} />
           </Field>
-          <Field label="Closes" error={errors.endTime}>
+          <Field label={t("common.closes")} error={errors.endTime}>
             <input type="datetime-local" value={toLocalInput(draft.endTime)} onChange={(e) => set("endTime", fromLocalInput(e.target.value))} />
           </Field>
-          <Field label="Handover location" error={errors.deliveryLocation}>
+          <Field label={t("supplier.common.handoverLocation")} error={errors.deliveryLocation}>
             <input value={draft.deliveryLocation} onChange={(e) => set("deliveryLocation", e.target.value)} />
           </Field>
-          <Field label="Delivery terms" wide>
+          <Field label={t("supplier.auctions.deliveryTerms")} wide>
             <input value={draft.deliveryTerms ?? ""} onChange={(e) => set("deliveryTerms", e.target.value)} />
           </Field>
-          <Field label="Description" wide>
+          <Field label={t("common.description")} wide>
             <textarea rows={2} value={draft.description ?? ""} onChange={(e) => set("description", e.target.value)} />
           </Field>
-          <Field label="Conditions for bidders" wide>
+          <Field label={t("supplier.auctions.conditionsForBidders")} wide>
             <input value={draft.conditions ?? ""} onChange={(e) => set("conditions", e.target.value)} />
           </Field>
         </div>
         <FormProblem errors={errors} />
         <div className="bf-actions">
           <button type="submit" className="ph-btn ph-btn--primary">
-            Save draft
+            {t("common.saveDraft")}
           </button>
         </div>
       </form>
@@ -176,9 +177,9 @@ export function AuctionDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/supplier/auctions" className="ph-back">
-          <ArrowLeft size={16} /> Auctions
+          <ArrowLeft size={16} /> {t("common.auctions")}
         </Link>
-        <p className="ph-empty">Auction {code} was not found.</p>
+        <p className="ph-empty">{t("common.auction")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -192,14 +193,14 @@ export function AuctionDetailPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/auctions" className="ph-back">
-        <ArrowLeft size={16} /> Auctions
+        <ArrowLeft size={16} /> {t("common.auctions")}
       </Link>
-      <PageHead eyebrow={`Auction ${auction.code}`} title={auction.name} summary={`${kg(auction.quantity)} ${auction.crop.toLowerCase()} · from ${perKg(auction.startingPrice)} · lot ${auction.lotCode}`} actions={<Pill tone={MY_AUCTION_TONE[auction.status]}>{MY_AUCTION_LABEL[auction.status]}</Pill>} />
+      <PageHead eyebrow={t("common.auctionCode", { code: auction.code })} title={auction.name} summary={t("supplier.auctions.fromLot", { quantity: kg(auction.quantity), crop: dataLabel(auction.crop).toLowerCase(), startingPrice: perKg(auction.startingPrice), lotCode: auction.lotCode })} actions={<Pill tone={MY_AUCTION_TONE[auction.status]}>{MY_AUCTION_LABEL[auction.status]}</Pill>} />
       <div className="bf-columns">
         <div className="bf-col-main">
           {auction.status === "DRAFT" && (
             <section className="ph-card bf-section">
-              <h2>Publish</h2>
+              <h2>{t("common.publish")}</h2>
               <SellingGate />
               <div className="bf-actions">
                 <button
@@ -210,27 +211,27 @@ export function AuctionDetailPage() {
                     navigate("/supplier/auctions");
                   }}
                 >
-                  Delete draft
+                  {t("supplier.auctions.deleteDraft")}
                 </button>
                 <Link to={`/supplier/auctions/${auction.code}/edit`} className="ph-btn">
-                  Edit
+                  {t("common.edit")}
                 </Link>
                 <button type="button" className="ph-btn ph-btn--primary" onClick={() => result(publishAuction(auction.code))}>
-                  Publish auction
+                  {t("supplier.auctions.publishAuction")}
                 </button>
               </div>
             </section>
           )}
           {(auction.status === "SCHEDULED" || auction.status === "ACTIVE") && (
             <section className="ph-card bf-section">
-              <h2>{auction.status === "ACTIVE" ? <>Taking bids · <TimeLeft until={auction.endTime} prefix="ends in " /></> : `Opens ${formatDateTime(auction.startTime)}`}</h2>
+              <h2>{auction.status === "ACTIVE" ? <>{t("supplier.auctions.takingBids")} <TimeLeft until={auction.endTime} prefix={t("supplier.auctions.endsInInline")} /></> : t("supplier.auctions.opensStartTime", { startTime: formatDateTime(auction.startTime) })}</h2>
               <div className="bf-actions">
                 <button type="button" className="ph-btn ph-btn--warn" onClick={() => setAsking("cancel")}>
-                  Cancel auction
+                  {t("supplier.auctions.cancelAuction")}
                 </button>
                 {auction.status === "ACTIVE" && (
                   <button type="button" className="ph-btn" onClick={() => setAsking("end")}>
-                    End early
+                    {t("supplier.auctions.endEarly")}
                   </button>
                 )}
               </div>
@@ -238,19 +239,19 @@ export function AuctionDetailPage() {
           )}
           <FormProblem errors={errors} />
           <section className="ph-card bf-section">
-            <h2>Bids ({bids.length})</h2>
+            <h2>{t("supplier.auctions.bidsCount", { bids: bids.length })}</h2>
             {bids.length === 0 ? (
-              <p className="ph-empty">No bids yet.</p>
+              <p className="ph-empty">{t("supplier.auctions.noBidsYet")}</p>
             ) : (
               <table className="at-table">
                 <thead>
                   <tr>
-                    <th>Buyer</th>
-                    <th className="at-num">Price</th>
-                    <th className="at-num">Quantity</th>
-                    <th>Submitted</th>
-                    <th>Status</th>
-                    {choosing && <th>Give (kg)</th>}
+                    <th>{t("common.buyer")}</th>
+                    <th className="at-num">{t("common.price")}</th>
+                    <th className="at-num">{t("common.quantity")}</th>
+                    <th>{t("common.submitted")}</th>
+                    <th>{t("common.status")}</th>
+                    {choosing && <th>{t("supplier.auctions.giveKg")}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -264,13 +265,13 @@ export function AuctionDetailPage() {
                       <td className="at-num">{kg(bid.quantity)}</td>
                       <td className="at-plain">{formatDateTime(bid.submittedAt)}</td>
                       <td>
-                        <Pill tone={bid.status === "CONFIRMED" ? "good" : bid.status === "ACCEPTED" ? "info" : bid.status === "SUBMITTED" ? "neutral" : "muted"}>{bid.status.toLowerCase()}</Pill>
+                        <Pill tone={bid.status === "CONFIRMED" ? "good" : bid.status === "ACCEPTED" ? "info" : bid.status === "SUBMITTED" ? "neutral" : "muted"}>{codeLabel(bid.status)}</Pill>
                       </td>
                       {choosing && (
                         <td>
                           {["SUBMITTED", "REJECTED"].includes(bid.status) && (
                             <>
-                              <input type="number" min={0} max={bid.quantity} className="sp-split" value={split[bid.code] ?? ""} onChange={(e) => setSplit({ ...split, [bid.code]: Number(e.target.value) })} aria-label={`Kilograms for ${bid.buyer}`} />
+                              <input type="number" min={0} max={bid.quantity} className="sp-split" value={split[bid.code] ?? ""} onChange={(e) => setSplit({ ...split, [bid.code]: Number(e.target.value) })} aria-label={t("supplier.auctions.kilogramsFor", { buyer: bid.buyer })} />
                               {errors[bid.code] && <small className="bf-error">{errors[bid.code]}</small>}
                             </>
                           )}
@@ -284,11 +285,11 @@ export function AuctionDetailPage() {
             {choosing && bids.length > 0 && (
               <div className="bf-actions">
                 <span className="ph-muted">
-                  {kg(chosen)} chosen · {kg(Math.max(0, auction.quantity - live))} left to allocate
+                  {t("supplier.auctions.chosenLeftToAllocate", { chosen: kg(chosen), remaining: kg(Math.max(0, auction.quantity - live)) })}
                 </span>
                 {auction.status === "PENDING_CONFIRMATION" && (
                   <button type="button" className="ph-btn" onClick={() => result(finishAuction(auction.code))}>
-                    Finish with what is confirmed
+                    {t("supplier.auctions.finishConfirmed")}
                   </button>
                 )}
                 <button
@@ -300,14 +301,14 @@ export function AuctionDetailPage() {
                     if (r.ok) setSplit({});
                   }}
                 >
-                  {auction.status === "ENDED" ? "Send results to buyers" : "Offer to replacement bids"}
+                  {auction.status === "ENDED" ? t("supplier.auctions.sendResultsToBuyers") : t("supplier.auctions.offerToReplacementBids")}
                 </button>
               </div>
             )}
           </section>
           {allocations.length > 0 && (
             <section className="ph-card bf-section">
-              <h2>Results</h2>
+              <h2>{t("supplier.auctions.results")}</h2>
               <table className="at-table">
                 <tbody>
                   {allocations.map((item) => (
@@ -319,7 +320,7 @@ export function AuctionDetailPage() {
                         {kg(item.quantity)} · {vnd(item.quantity * item.price)}
                       </td>
                       <td>
-                        <Pill tone={item.status === "CONFIRMED" ? "good" : item.status === "PENDING_CONFIRMATION" ? "info" : "muted"}>{item.status === "PENDING_CONFIRMATION" ? "Waiting for the buyer" : item.status.toLowerCase()}</Pill>
+                        <Pill tone={item.status === "CONFIRMED" ? "good" : item.status === "PENDING_CONFIRMATION" ? "info" : "muted"}>{item.status === "PENDING_CONFIRMATION" ? t("supplier.common.waitingForTheBuyer") : codeLabel(item.status)}</Pill>
                         {item.status === "PENDING_CONFIRMATION" && <TimeLeft until={item.deadline} prefix=" · " />}
                       </td>
                     </tr>
@@ -331,20 +332,20 @@ export function AuctionDetailPage() {
         </div>
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky">
-            <h2>Terms</h2>
+            <h2>{t("common.terms")}</h2>
             <Facts
               items={[
-                ["Lot", <Link key="l" to={`/supplier/lots/${auction.lotCode}`}>{auction.lotCode}</Link>],
-                ["Quantity", kg(auction.quantity)],
-                ["Minimum bid", kg(auction.minBid)],
-                ["Starting price", perKg(auction.startingPrice)],
-                ["Opens", formatDateTime(auction.startTime)],
-                ["Closes", formatDateTime(auction.endTime)],
-                ["Handover", auction.deliveryLocation],
-                ["Delivery terms", auction.deliveryTerms],
-                ["Conditions", auction.conditions],
-                ["Ended", auction.endReason],
-                ["Cancelled", auction.cancelReason],
+                [t("common.lot"), <Link key="l" to={`/supplier/lots/${auction.lotCode}`}>{auction.lotCode}</Link>],
+                [t("common.quantity"), kg(auction.quantity)],
+                [t("supplier.auctions.minimumBid"), kg(auction.minBid)],
+                [t("common.startingPrice"), perKg(auction.startingPrice)],
+                [t("common.opens"), formatDateTime(auction.startTime)],
+                [t("common.closes"), formatDateTime(auction.endTime)],
+                [t("supplier.common.handover"), auction.deliveryLocation],
+                [t("supplier.auctions.deliveryTerms"), auction.deliveryTerms],
+                [t("common.conditions"), auction.conditions],
+                [t("common.ended"), auction.endReason && dataLabel(auction.endReason)],
+                [t("common.cancelled"), auction.cancelReason],
               ]}
             />
           </section>
@@ -353,9 +354,9 @@ export function AuctionDetailPage() {
       </div>
       <ReasonDialog
         open={asking === "cancel"}
-        title={`Cancel ${auction.code}`}
-        text="Bids are rejected and the held quantity goes back to the lot. Bidders see the reason."
-        confirmLabel="Cancel auction"
+        title={t("supplier.common.cancelCode", { code: auction.code })}
+        text={t("supplier.auctions.bidsRejectedHeldQuantityGoesBack")}
+        confirmLabel={t("supplier.auctions.cancelAuction")}
         danger
         onClose={() => setAsking(null)}
         onConfirm={(reason) => {
@@ -365,9 +366,9 @@ export function AuctionDetailPage() {
       />
       <ReasonDialog
         open={asking === "end"}
-        title={`End ${auction.code} now`}
-        text="No more bids are taken; you then choose the winners."
-        confirmLabel="End auction"
+        title={t("supplier.auctions.endNow", { code: auction.code })}
+        text={t("supplier.auctions.noMoreBidsTakenChooseWinners")}
+        confirmLabel={t("supplier.auctions.endAuction")}
         onClose={() => setAsking(null)}
         onConfirm={(reason) => {
           const r = endEarly(auction.code, reason);

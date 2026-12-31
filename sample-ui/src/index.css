@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource/anton";
-@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -38,10 +38,6 @@
   --text-5xl: 3.5rem; /* 56px: chỉ ở trang đăng nhập */
   --text-5xl--line-height: 4.5rem;
 
-  /* Montserrat nét mảnh hơn Poppins, nên chữ thường và chữ vừa đậm thêm nửa bậc. */
-  --font-weight-normal: 450;
-  --font-weight-medium: 550;
-
   /* Bo góc: ô nhập 10px, thẻ và hộp thoại 16px. Nút và nhãn bo tròn hai đầu bằng rounded-full. */
   --radius-sm: 4px;
   --radius-md: 7px;
@@ -71,8 +67,8 @@
 }
 
 @theme inline {
-  --font-sans: "Montserrat Variable", system-ui, sans-serif;
-  --font-heading: "Anton", "Montserrat Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-heading: "Anton", "Inter Variable", system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

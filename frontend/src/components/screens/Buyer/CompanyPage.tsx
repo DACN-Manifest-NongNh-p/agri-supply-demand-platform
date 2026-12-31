@@ -26,8 +26,9 @@ import { Field, PageHead } from "./ui/parts";
 import { Combobox } from "@/components/ui/Combobox";
 import { toOptions } from "@/components/ui/options";
 import { syncBuyerProfile } from "./model/store";
+import { dataLabel, t } from "@/i18n";
 
-const STEPS = ["Details", "Submitted", "Business check", "Representative check", "Verified"];
+const STEPS = [t("common.details"), t("common.submitted"), t("common.businessCheck"), t("common.representativeCheck"), t("common.verified")];
 
 const CRITICAL: (keyof BuyerProfileInput)[] = ["businessName", "businessType", "businessRegNo", "taxCode", "country", "province", "ward", "streetAddress", "repName", "repPosition", "repEmail", "repPhone", "repType"];
 
@@ -74,7 +75,7 @@ const toInput = (profile: BuyerProfile): BuyerProfileInput => {
   };
 };
 
-const COUNTRIES: Record<string, string> = { VN: "Vietnam", KH: "Cambodia", LA: "Laos", TH: "Thailand", CN: "China", SG: "Singapore", JP: "Japan", KR: "South Korea", US: "United States" };
+const COUNTRIES: Record<string, string> = { VN: t("buyer.company.vietnam"), KH: t("buyer.company.cambodia"), LA: t("buyer.company.laos"), TH: t("buyer.company.thailand"), CN: t("buyer.company.china"), SG: t("buyer.company.singapore"), JP: t("buyer.company.japan"), KR: t("buyer.company.southKorea"), US: t("buyer.company.unitedStates") };
 /** Companies, cooperatives and the like use their enterprise code as tax code; the others have their own. */
 const OWN_TAX_CODE: BusinessType[] = ["HOUSEHOLD_BUSINESS", "OTHER"];
 
@@ -107,7 +108,7 @@ export default function CompanyPage() {
   return (
     <main className="ph-main bf-page vf-page">
       <Link to="/buyer" className="ph-back">
-        <ArrowLeft size={16} /> Home
+        <ArrowLeft size={16} /> {t("common.home")}
       </Link>
       {resource.error && !resource.data ? (
         <LoadFailed problem={resource.error} onRetry={resource.reload} />
@@ -152,7 +153,7 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
   const server = problem?.fields ?? {};
   const keys = requiredKeys(draft);
   const empty = keys.filter((key) => !String(draft[key]).trim());
-  const errors: Record<string, string> = { ...(tried ? Object.fromEntries(empty.map((key) => [key, "Required"])) : {}), ...server };
+  const errors: Record<string, string> = { ...(tried ? Object.fromEntries(empty.map((key) => [key, t("common.required")])) : {}), ...server };
   const done = (...fields: (keyof BuyerProfileInput)[]) => fields.every((key) => !keys.includes(key) || String(draft[key]).trim());
   const paperDone = (doc: string) => !papers.incomplete.includes(doc);
 
@@ -187,7 +188,7 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
     setTried(true);
     papers.showMissing();
     if (empty.length > 0 || papers.incomplete.length > 0) {
-      setProblem({ message: "Fill in the fields marked in red.", fields: {} });
+      setProblem({ message: t("common.fillFieldsMarkedRed"), fields: {} });
       return;
     }
     if (dirty && !(await save())) return;
@@ -199,8 +200,8 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
     <>
       <PageHead
         icon={Building2}
-        title={profile.businessName || "Your business"}
-        actions={<HeadActions status={status} editable={editable} busy={busy} dirty={dirty} canSend={canSubmit(status)} saveLabel={critical ? "Save and re-verify" : undefined} onSave={() => void save()} onSubmit={() => void submit()} />}
+        title={profile.businessName || t("buyer.company.yourBusiness")}
+        actions={<HeadActions status={status} editable={editable} busy={busy} dirty={dirty} canSend={canSubmit(status)} saveLabel={critical ? t("common.saveAndReVerify") : undefined} onSave={() => void save()} onSubmit={() => void submit()} />}
       />
 
       <section className="ph-card vf-section">
@@ -211,39 +212,39 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
         <CoordinatorAsk review={profile.review} decisions={profile.decisions} />
         {(status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW") && (
           <p className="vf-meta">
-            Submitted {formatWhen(profile.review.submittedAt)}
-            {profile.review.assignedCoordinatorName && ` · reviewing: ${profile.review.assignedCoordinatorName}`}
+            {t("common.submittedSubmittedAt", { submittedAt: formatWhen(profile.review.submittedAt) })}
+            {profile.review.assignedCoordinatorName && t("common.reviewingAssignedCoordinatorName", { assignedCoordinatorName: profile.review.assignedCoordinatorName })}
           </p>
         )}
-        {status === "VERIFIED" && profile.review.verifiedAt && <p className="vf-meta">Verified {formatWhen(profile.review.verifiedAt)}</p>}
-        {critical && <p className="bf-callout bf-callout--warn">Saving sends the profile for re-verification. New trades pause until then.</p>}
+        {status === "VERIFIED" && profile.review.verifiedAt && <p className="vf-meta">{t("common.verifiedVerifiedAt", { verifiedAt: formatWhen(profile.review.verifiedAt) })}</p>}
+        {critical && <p className="bf-callout bf-callout--warn">{t("buyer.company.savingSendsProfileReVerificationNew")}</p>}
         <ServerProblem problem={problem} />
 
-        <FormSection title="Business" done={done("businessName", "businessType", "industry", "businessRegNo", "businessEmail", "businessPhone") && (!registered || paperDone("BUSINESS_REGISTRATION"))}>
+        <FormSection title={t("common.business")} done={done("businessName", "businessType", "industry", "businessRegNo", "businessEmail", "businessPhone") && (!registered || paperDone("BUSINESS_REGISTRATION"))}>
           <div className="bf-grid">
-            {text("businessName", "Business name", { wide: true, autoComplete: "organization" })}
-            <Field label="Business type" required error={errors.businessType}>
-              <Combobox value={draft.businessType} options={toOptions(BUSINESS_TYPE_LABEL)} disabled={!editable} ariaLabel="Business type" onChange={(value) => set("businessType", value as BusinessType)} />
+            {text("businessName", t("common.businessName"), { wide: true, autoComplete: "organization" })}
+            <Field label={t("buyer.common.businessType")} required error={errors.businessType}>
+              <Combobox value={draft.businessType} options={toOptions(BUSINESS_TYPE_LABEL)} disabled={!editable} ariaLabel={t("buyer.common.businessType")} onChange={(value) => set("businessType", value as BusinessType)} />
             </Field>
-            {text("industry", "Industry", { placeholder: "e.g. Fruit processing" })}
-            {registered && text("businessRegNo", ownTax ? "Registration number" : "Enterprise code", { inputMode: ownTax ? undefined : "numeric", placeholder: ownTax ? undefined : "10 digits" })}
-            {ownTax && text("taxCode", "Tax code", { inputMode: "numeric", placeholder: "10 or 13 digits" })}
+            {text("industry", t("common.industry"), { placeholder: t("buyer.company.eGFruitProcessing") })}
+            {registered && text("businessRegNo", ownTax ? t("common.registrationNumber") : t("common.enterpriseCode"), { inputMode: ownTax ? undefined : "numeric", placeholder: ownTax ? undefined : t("common.tenDigits") })}
+            {ownTax && text("taxCode", t("common.taxCode"), { inputMode: "numeric", placeholder: t("buyer.company.tenOrThirteenDigits") })}
             {registered && paper("BUSINESS_REGISTRATION")}
-            {text("businessEmail", "Business email", { type: "email", inputMode: "email", autoComplete: "email" })}
-            {text("businessPhone", "Business phone", { type: "tel", inputMode: "tel", autoComplete: "tel" })}
-            {text("website", "Website", { inputMode: "url", placeholder: "https://" })}
-            <Field label="Description" wide error={errors.businessDescription}>
+            {text("businessEmail", t("buyer.company.businessEmail"), { type: "email", inputMode: "email", autoComplete: "email" })}
+            {text("businessPhone", t("buyer.company.businessPhone"), { type: "tel", inputMode: "tel", autoComplete: "tel" })}
+            {text("website", t("common.website"), { inputMode: "url", placeholder: "https://" })}
+            <Field label={t("common.description")} wide error={errors.businessDescription}>
               <textarea rows={2} value={draft.businessDescription} disabled={!editable} onChange={(event) => set("businessDescription", event.target.value)} />
             </Field>
           </div>
         </FormSection>
 
-        <FormSection title="Registered address" done={done("country", "province", "ward", "streetAddress")}>
+        <FormSection title={t("common.registeredAddress")} done={done("country", "province", "ward", "streetAddress")}>
           <div className="bf-grid">
             {editable && (
               <div className="bf-field--wide">
                 <AddressSearch
-                  placeholder="Search the head office address"
+                  placeholder={t("buyer.company.searchHeadOfficeAddress")}
                   onPick={(place) =>
                     setDraft((current) => ({
                       ...current,
@@ -256,47 +257,47 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
                 />
               </div>
             )}
-            <Field label="Country" required error={errors.country}>
-              <Combobox value={draft.country} options={toOptions(COUNTRIES)} disabled={!editable} ariaLabel="Country" onChange={(value) => set("country", value)} />
+            <Field label={t("buyer.company.country")} required error={errors.country}>
+              <Combobox value={draft.country} options={toOptions(COUNTRIES)} disabled={!editable} ariaLabel={t("buyer.company.country")} onChange={(value) => set("country", value)} />
             </Field>
-            <Field label="Province" required error={errors.province}>
+            <Field label={t("common.province")} required error={errors.province}>
               <ProvinceInput id="buyer-province" value={draft.province} disabled={!editable} onChange={(value) => set("province", value)} />
             </Field>
-            {text("ward", "Ward / commune")}
-            {text("streetAddress", "Street address", { autoComplete: "street-address" })}
+            {text("ward", t("common.wardCommune"))}
+            {text("streetAddress", t("buyer.company.streetAddress"), { autoComplete: "street-address" })}
           </div>
         </FormSection>
 
-        <FormSection title="Representative" done={done("repType", "repName", "repPosition", "repEmail", "repPhone") && paperDone("REPRESENTATIVE_DOCUMENT") && (!authorized || paperDone("AUTHORIZATION_DOCUMENT"))}>
-          <div className="vf-types vf-types--2" role="group" aria-label="Representative type">
+        <FormSection title={t("common.representative")} done={done("repType", "repName", "repPosition", "repEmail", "repPhone") && paperDone("REPRESENTATIVE_DOCUMENT") && (!authorized || paperDone("AUTHORIZATION_DOCUMENT"))}>
+          <div className="vf-types vf-types--2" role="group" aria-label={t("buyer.company.representativeType")}>
             {(Object.keys(REP_TYPE_LABEL) as RepType[]).map((type) => (
               <button key={type} type="button" className="vf-type" aria-pressed={draft.repType === type} disabled={!editable} onClick={() => set("repType", type)}>
                 <strong>{REP_TYPE_LABEL[type]}</strong>
-                <small>{type === "AUTHORIZED_REPRESENTATIVE" ? "Acts under a letter of authorisation" : "Named on the registration"}</small>
+                <small>{type === "AUTHORIZED_REPRESENTATIVE" ? t("buyer.company.actsUnderLetterAuthorisation") : t("buyer.company.namedOnTheRegistration")}</small>
               </button>
             ))}
           </div>
           {errors.repType && <small className="bf-error">{errors.repType}</small>}
           <div className="bf-grid">
-            {text("repName", "Full name", { autoComplete: "name" })}
-            {text("repPosition", "Position", { autoComplete: "organization-title" })}
+            {text("repName", t("common.fullName"), { autoComplete: "name" })}
+            {text("repPosition", t("buyer.company.position"), { autoComplete: "organization-title" })}
             {paper("REPRESENTATIVE_DOCUMENT")}
-            {text("repEmail", "Email", { type: "email", inputMode: "email", autoComplete: "email" })}
-            {text("repPhone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel" })}
+            {text("repEmail", t("common.email"), { type: "email", inputMode: "email", autoComplete: "email" })}
+            {text("repPhone", t("common.phone"), { type: "tel", inputMode: "tel", autoComplete: "tel" })}
             {authorized && paper("AUTHORIZATION_DOCUMENT", true)}
           </div>
-          {profile.authorizationExpiryDate && <p className="vf-meta">Authorisation valid until {formatDay(profile.authorizationExpiryDate)}</p>}
+          {profile.authorizationExpiryDate && <p className="vf-meta">{t("buyer.company.authorisationValidUntil", { authorizationExpiryDate: formatDay(profile.authorizationExpiryDate) })}</p>}
         </FormSection>
 
         {extra.length > 0 && (
-          <FormSection title="Requested by the coordinator" done={extra.every(paperDone)}>
+          <FormSection title={t("common.requestedByTheCoordinator")} done={extra.every(paperDone)}>
             <div className="bf-grid">{extra.map((doc) => paper(doc, true))}</div>
           </FormSection>
         )}
 
-        <FormSection title="Procurement">
+        <FormSection title={t("common.procurement")}>
           <div className="bf-grid">
-            <Field group label="Products" wide>
+            <Field group label={t("common.products")} wide>
               <div className="bf-checks">
                 {products.map((product) => (
                   <label key={product.id}>
@@ -318,13 +319,13 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
                 ))}
               </div>
             </Field>
-            <Field group label="Sourcing regions" wide error={errors.preferredProvinces}>
+            <Field group label={t("buyer.company.sourcingRegions")} wide error={errors.preferredProvinces}>
               <div className="bf-chips">
                 {draft.preferredProvinces.map((item) => (
                   <span key={item} className="ph-chip ph-chip--active">
-                    {item}
+                    {dataLabel(item)}
                     {editable && (
-                      <button type="button" className="ph-link-btn" aria-label={`Remove ${item}`} onClick={() => set("preferredProvinces", draft.preferredProvinces.filter((p) => p !== item))}>
+                      <button type="button" className="ph-link-btn" aria-label={t("common.removeItem", { item })} onClick={() => set("preferredProvinces", draft.preferredProvinces.filter((p) => p !== item))}>
                         <X size={12} />
                       </button>
                     )}
@@ -335,8 +336,8 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
                     <Combobox
                       value=""
                       options={toOptions(PROVINCES.filter((item) => !draft.preferredProvinces.includes(item)))}
-                      placeholder="+ Add region"
-                      ariaLabel="Add a region"
+                      placeholder={t("buyer.company.addRegion")}
+                      ariaLabel={t("buyer.company.addARegion")}
                       onChange={(value) => {
                         if (value && !draft.preferredProvinces.includes(value)) set("preferredProvinces", [...draft.preferredProvinces, value]);
                       }}
@@ -345,15 +346,15 @@ function ProfileForm({ profile, onChange }: { profile: BuyerProfile; onChange: (
                 )}
               </div>
             </Field>
-            {text("expectedPurchaseVolume", "Expected volume", { placeholder: "e.g. 20 t / month" })}
-            <Field label="How often you buy" error={errors.procurementFrequency}>
-              <Combobox value={draft.procurementFrequency} options={toOptions(FREQUENCY_LABEL)} clearable disabled={!editable} ariaLabel="How often you buy" onChange={(value) => set("procurementFrequency", value as Frequency)} />
+            {text("expectedPurchaseVolume", t("buyer.company.expectedVolume"), { placeholder: t("buyer.company.eG20TMonth") })}
+            <Field label={t("buyer.company.howOftenYouBuy")} error={errors.procurementFrequency}>
+              <Combobox value={draft.procurementFrequency} options={toOptions(FREQUENCY_LABEL)} clearable disabled={!editable} ariaLabel={t("buyer.company.howOftenYouBuy")} onChange={(value) => set("procurementFrequency", value as Frequency)} />
             </Field>
           </div>
         </FormSection>
 
         {(profile.decisions.length > 0 || profile.history.length > 0) && (
-          <FormSection title="History">
+          <FormSection title={t("common.history")}>
             <Timeline decisions={profile.decisions} history={profile.history} />
           </FormSection>
         )}

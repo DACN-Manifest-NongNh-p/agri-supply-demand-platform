@@ -12,12 +12,12 @@
   overflow: hidden;
   border: 1px solid var(--ph-line);
   border-radius: 14px;
-  background: var(--ph-card, #fff);
+  background: var(--ph-card);
 }
 
 .ac-card.is-won {
-  border-color: #e7c36b;
-  background: #fffaf0;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
 }
 
 .ac-head {
@@ -84,7 +84,7 @@
 }
 
 .ac-clock.is-soon {
-  color: var(--ph-red, #bf3a2b);
+  color: var(--ph-red);
 }
 
 .ac-clock.is-later {
@@ -108,7 +108,7 @@
 }
 
 .ac-drain.is-soon i {
-  background: var(--ph-red, #bf3a2b);
+  background: var(--ph-red);
 }
 
 .ac-note {
@@ -178,7 +178,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #1f7a3d;
+  color: var(--primary);
   font-weight: 600;
 }
 
@@ -254,7 +254,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #8a5a00;
+  color: var(--warning);
   font-weight: 700;
 }
 

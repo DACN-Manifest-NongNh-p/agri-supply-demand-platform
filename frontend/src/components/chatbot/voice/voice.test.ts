@@ -211,11 +211,11 @@ describe("listen", () => {
 });
 
 describe("voiceErrorMessage", () => {
-  it("explains each failure in Vietnamese, and passes the server's explanation through", () => {
-    expect(voiceErrorMessage(new VoiceError("denied"))).toMatch(/cho phép dùng micro/);
-    expect(voiceErrorMessage(new VoiceError("no-mic"))).toMatch(/Không tìm thấy micro/);
-    expect(voiceErrorMessage(new VoiceError("unsupported"))).toMatch(/không hỗ trợ ghi âm/);
+  it("explains each failure in the page's language, and passes the server's explanation through", () => {
+    expect(voiceErrorMessage(new VoiceError("denied"))).toMatch(/does not allow the microphone/);
+    expect(voiceErrorMessage(new VoiceError("no-mic"))).toMatch(/No microphone was found/);
+    expect(voiceErrorMessage(new VoiceError("unsupported"))).toMatch(/cannot record sound/);
     expect(voiceErrorMessage(new ApiError("Too many recordings; wait a minute.", 429))).toBe("Too many recordings; wait a minute.");
-    expect(voiceErrorMessage(new TypeError("Failed to fetch"))).toMatch(/Không kết nối được máy chủ/);
+    expect(voiceErrorMessage(new TypeError("Failed to fetch"))).toMatch(/Could not reach the server/);
   });
 });

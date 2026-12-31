@@ -5,10 +5,10 @@
    The coordinator's frosted glass is for its map overview. A work tool used all day reads better
    flat: solid page, solid cards with a hairline border, no blur. */
 .producer-home.logistics-area {
-  --lg-card: #fff;
-  --lg-edge: #e2e6de;
+  --lg-card: var(--card);
+  --lg-edge: var(--border);
   --lg-soft: rgba(29, 40, 32, 0.045);
-  background: #eef1eb;
+  background: var(--muted);
 }
 
 .producer-home.logistics-area[data-theme="dark"] {
@@ -19,7 +19,6 @@
 }
 
 .producer-home.logistics-area .ph-card,
-.producer-home.logistics-area .co-sidebar,
 .producer-home.logistics-area .co-pills {
   border: 1px solid var(--lg-edge);
   background: var(--lg-card);
@@ -28,11 +27,6 @@
   -webkit-backdrop-filter: none;
 }
 
-.producer-home.logistics-area .co-sidebar {
-  border-width: 0 1px 0 0;
-}
-
-.producer-home.logistics-area .co-account,
 .producer-home.logistics-area .ph-card :is(li + li) {
   border-top-color: var(--lg-edge);
 }
@@ -49,12 +43,6 @@
 .producer-home.logistics-area .ph-map-panel .ph-carrier {
   border: 1px solid var(--lg-edge);
   background: var(--lg-soft);
-}
-
-@media (max-width: 900px) {
-  .producer-home.logistics-area .co-sidebar {
-    border-width: 0 0 1px;
-  }
 }
 
 /* ---------- Page frame: a title and one line of figures, nothing else ---------- */
@@ -433,8 +421,8 @@
 }
 
 .lg-status--wait {
-  color: #8a5a10;
-  background: #fbf1df;
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 .lg-status--ok {
@@ -548,7 +536,7 @@
 }
 
 .lg-cold {
-  color: #2f7fa0;
+  color: var(--info);
 }
 
 .lg-note,
@@ -559,14 +547,14 @@
 }
 
 .lg-flag {
-  color: #8a5a10;
+  color: var(--warning);
 }
 
 /* No vehicle fits: a title, then one row per reason with the vehicles it applies to. */
 .lg-nofit {
   padding: 12px 14px;
   border-radius: 10px;
-  background: #fbf1df;
+  background: var(--warning-soft);
 }
 
 .lg-nofit-title {
@@ -574,7 +562,7 @@
   align-items: center;
   gap: 6px;
   margin: 0 0 8px;
-  color: #8a5a10;
+  color: var(--warning);
   font-size: 14px;
   font-weight: 500;
 }

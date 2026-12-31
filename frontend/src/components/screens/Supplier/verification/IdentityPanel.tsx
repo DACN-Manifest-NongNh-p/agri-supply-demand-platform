@@ -9,12 +9,13 @@ import { supplierApi, useAction } from "@/lib/verification/api";
 import { canSubmit, formatWhen, ownerCanEdit, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
 import type { SupplierProfile, SupplierProfileInput, SupplierType } from "@/lib/verification/types";
 import { getKeycloakIdentity } from "@/lib/keycloak";
+import { t } from "@/i18n";
 
 const TYPES: { type: SupplierType; hint: string }[] = [
-  { type: "INDIVIDUAL_FARMER", hint: "Citizen ID" },
-  { type: "HOUSEHOLD_BUSINESS", hint: "Household registration · owner's ID" },
-  { type: "COOPERATIVE", hint: "Cooperative registration · representative's ID" },
-  { type: "ENTERPRISE", hint: "Business registration · representative's ID" },
+  { type: "INDIVIDUAL_FARMER", hint: t("common.citizenId") },
+  { type: "HOUSEHOLD_BUSINESS", hint: t("supplier.identityPanel.householdRegistrationOwnersId") },
+  { type: "COOPERATIVE", hint: t("supplier.identityPanel.cooperativeRegistrationRepresentativesId") },
+  { type: "ENTERPRISE", hint: t("supplier.identityPanel.businessRegistrationRepresentativesId") },
 ];
 
 const CRITICAL: (keyof SupplierProfileInput)[] = ["supplierType", "legalName", "identityDocNo", "taxCode", "businessRegNo", "representative"];
@@ -83,7 +84,7 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
   const server = problem?.fields ?? {};
   const keys = requiredKeys(type);
   const empty = keys.filter((key) => !draft[key].trim());
-  const errors: Record<string, string> = { ...(tried ? Object.fromEntries(empty.map((key) => [key, "Required"])) : {}), ...server };
+  const errors: Record<string, string> = { ...(tried ? Object.fromEntries(empty.map((key) => [key, t("common.required")])) : {}), ...server };
   const done = (...fields: (keyof SupplierProfileInput)[]) => fields.every((key) => !keys.includes(key) || draft[key].trim());
   const paperDone = (doc?: string) => !doc || !papers.incomplete.includes(doc);
 
@@ -119,7 +120,7 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
     setTried(true);
     papers.showMissing();
     if (!type || empty.length > 0 || papers.incomplete.length > 0) {
-      setProblem({ message: "Fill in the fields marked in red.", fields: {} });
+      setProblem({ message: t("common.fillFieldsMarkedRed"), fields: {} });
       return;
     }
     if (dirty && !(await save())) return;
@@ -134,43 +135,43 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
       busy={busy}
       dirty={dirty}
       canSend={canSubmit(status) && !!type}
-      saveLabel={critical ? "Save and re-verify" : canSubmit(status) ? "Save draft" : "Save changes"}
+      saveLabel={critical ? t("common.saveAndReVerify") : canSubmit(status) ? t("common.saveDraft") : t("common.saveChanges")}
       onSave={() => void save()}
       onSubmit={() => void submit()}
     />
   );
   const contact = (
     <>
-      {text("contactPhone", "Phone", { type: "tel", inputMode: "tel", placeholder: "0912 345 678", autoComplete: "tel" })}
-      {text("contactEmail", "Email", { type: "email", inputMode: "email", autoComplete: "email" })}
+      {text("contactPhone", t("common.phone"), { type: "tel", inputMode: "tel", placeholder: "0912 345 678", autoComplete: "tel" })}
+      {text("contactEmail", t("common.email"), { type: "email", inputMode: "email", autoComplete: "email" })}
     </>
   );
 
   return (
     <main className="ph-main bf-page vf-page">
-      <PageHead icon={ShieldCheck} title="Your identity" actions={actions} />
+      <PageHead icon={ShieldCheck} title={t("supplier.common.yourIdentity")} actions={actions} />
     <div className="vf-page vf-identity">
       <CoordinatorAsk review={profile.review} decisions={profile.decisions} />
       {(status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW") && (
         <p className="vf-meta">
-          Submitted {formatWhen(profile.review.submittedAt)}
-          {profile.review.assignedCoordinatorName && ` · reviewing: ${profile.review.assignedCoordinatorName}`}
+          {t("common.submittedSubmittedAt", { submittedAt: formatWhen(profile.review.submittedAt) })}
+          {profile.review.assignedCoordinatorName && t("common.reviewingAssignedCoordinatorName", { assignedCoordinatorName: profile.review.assignedCoordinatorName })}
         </p>
       )}
-      {status === "VERIFIED" && profile.review.verifiedAt && <p className="vf-meta">Verified {formatWhen(profile.review.verifiedAt)}</p>}
+      {status === "VERIFIED" && profile.review.verifiedAt && <p className="vf-meta">{t("common.verifiedVerifiedAt", { verifiedAt: formatWhen(profile.review.verifiedAt) })}</p>}
       {status !== "NOT_SUBMITTED" && (
         <p className="bf-callout">
-          <MapPin size={15} aria-hidden="true" /> {status === "VERIFIED" ? "Your identity is verified." : "Your identity is with a coordinator."} Production areas are declared and sent one by one.{" "}
+          <MapPin size={15} aria-hidden="true" /> {t("supplier.identityPanel.productionAreasDeclaredSentOneOne", { identityNote: status === "VERIFIED" ? t("supplier.identityPanel.yourIdentityIsVerified") : t("supplier.identityPanel.identityCoordinator") })}
           <Link to="/supplier/areas" className="ph-link-btn">
-            Production areas <ArrowRight size={13} aria-hidden="true" />
+            {t("common.productionAreas")} <ArrowRight size={13} aria-hidden="true" />
           </Link>
         </p>
       )}
-      {critical && <p className="bf-callout bf-callout--warn">Saving sends your identity for re-verification.</p>}
+      {critical && <p className="bf-callout bf-callout--warn">{t("supplier.identityPanel.savingSendsIdentityReVerification")}</p>}
       <ServerProblem problem={problem} />
 
-      <FormSection title="Supplier type" done={!!type}>
-        <div className="vf-types" role="group" aria-label="Supplier type">
+      <FormSection title={t("supplier.identityPanel.supplierType")} done={!!type}>
+        <div className="vf-types" role="group" aria-label={t("supplier.identityPanel.supplierType")}>
           {TYPES.map((item) => (
             <button key={item.type} type="button" className="vf-type" aria-pressed={type === item.type} disabled={!editable} onClick={() => set("supplierType", item.type)}>
               <strong>{SUPPLIER_TYPE_LABEL[item.type]}</strong>
@@ -182,12 +183,12 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
       </FormSection>
 
       {farmer && (
-        <FormSection title="Personal details" done={done(...keys) && paperDone("IDENTITY_CARD")}>
+        <FormSection title={t("supplier.identityPanel.personalDetails")} done={done(...keys) && paperDone("IDENTITY_CARD")}>
           <div className="bf-grid">
-            {text("legalName", "Full name", { autoComplete: "name" })}
-            {text("identityDocNo", "Citizen ID number", { inputMode: "numeric", placeholder: "12 digits", digits: true })}
+            {text("legalName", t("common.fullName"), { autoComplete: "name" })}
+            {text("identityDocNo", t("common.citizenIdNumber"), { inputMode: "numeric", placeholder: t("common.value12Digits"), digits: true })}
             {paper("IDENTITY_CARD")}
-            {text("address", "Permanent address", { wide: true, autoComplete: "street-address" })}
+            {text("address", t("supplier.identityPanel.permanentAddress"), { wide: true, autoComplete: "street-address" })}
             {contact}
           </div>
         </FormSection>
@@ -195,28 +196,28 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
 
       {type && !farmer && certificate && (
         <>
-          <FormSection title={type === "HOUSEHOLD_BUSINESS" ? "Household business" : type === "COOPERATIVE" ? "Cooperative" : "Company"} done={done("legalName", "businessRegNo", "taxCode", "address") && paperDone(certificate)}>
+          <FormSection title={type === "HOUSEHOLD_BUSINESS" ? t("common.householdBusiness") : type === "COOPERATIVE" ? t("common.cooperative") : t("supplier.identityPanel.company")} done={done("legalName", "businessRegNo", "taxCode", "address") && paperDone(certificate)}>
             <div className="bf-grid">
-              {text("legalName", type === "HOUSEHOLD_BUSINESS" ? "Business name" : type === "COOPERATIVE" ? "Cooperative name" : "Company name", { wide: true, autoComplete: "organization" })}
+              {text("legalName", type === "HOUSEHOLD_BUSINESS" ? t("common.businessName") : type === "COOPERATIVE" ? t("supplier.identityPanel.cooperativeName") : t("supplier.identityPanel.companyName"), { wide: true, autoComplete: "organization" })}
               {type === "HOUSEHOLD_BUSINESS"
-                ? text("businessRegNo", "Registration number")
-                : text("taxCode", type === "COOPERATIVE" ? "Cooperative code" : "Enterprise code", { inputMode: "numeric", placeholder: "10 digits", digits: true })}
+                ? text("businessRegNo", t("common.registrationNumber"))
+                : text("taxCode", type === "COOPERATIVE" ? t("supplier.identityPanel.cooperativeCode") : t("common.enterpriseCode"), { inputMode: "numeric", placeholder: t("common.tenDigits"), digits: true })}
               {paper(certificate)}
-              {text("address", type === "HOUSEHOLD_BUSINESS" ? "Business address" : "Head office address", { wide: true, autoComplete: "street-address" })}
+              {text("address", type === "HOUSEHOLD_BUSINESS" ? t("common.businessAddress") : t("supplier.identityPanel.headOfficeAddress"), { wide: true, autoComplete: "street-address" })}
             </div>
           </FormSection>
 
-          <FormSection title={type === "HOUSEHOLD_BUSINESS" ? "Owner" : "Legal representative"} done={done("representative", "identityDocNo") && paperDone("IDENTITY_CARD")}>
+          <FormSection title={type === "HOUSEHOLD_BUSINESS" ? t("supplier.identityPanel.owner") : t("common.legalRepresentative")} done={done("representative", "identityDocNo") && paperDone("IDENTITY_CARD")}>
             <div className="bf-grid">
-              {text("representative", "Full name", { autoComplete: "name" })}
-              {text("identityDocNo", "Citizen ID number", { inputMode: "numeric", placeholder: "12 digits", digits: true })}
+              {text("representative", t("common.fullName"), { autoComplete: "name" })}
+              {text("identityDocNo", t("common.citizenIdNumber"), { inputMode: "numeric", placeholder: t("common.value12Digits"), digits: true })}
               {paper("IDENTITY_CARD")}
             </div>
           </FormSection>
 
-          <FormSection title="Contact" done={done("contactPhone")}>
+          <FormSection title={t("common.contact")} done={done("contactPhone")}>
             <div className="bf-grid bf-grid--3">
-              {text("contactName", "Contact person", { autoComplete: "name" })}
+              {text("contactName", t("common.contactPerson"), { autoComplete: "name" })}
               {contact}
             </div>
           </FormSection>
@@ -224,13 +225,13 @@ export function IdentityPanel({ profile, onChange }: { profile: SupplierProfile;
       )}
 
       {extra.length > 0 && (
-        <FormSection title="Requested by the coordinator" done={extra.every(paperDone)}>
+        <FormSection title={t("common.requestedByTheCoordinator")} done={extra.every(paperDone)}>
           <div className="bf-grid">{extra.map((doc) => paper(doc, true))}</div>
         </FormSection>
       )}
 
       {(profile.decisions.length > 0 || profile.history.length > 0) && (
-        <FormSection title="History">
+        <FormSection title={t("common.history")}>
           <Timeline decisions={profile.decisions} history={profile.history} />
         </FormSection>
       )}

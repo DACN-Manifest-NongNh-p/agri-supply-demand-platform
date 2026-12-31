@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { getKeycloakIdentity, getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { buyer } from "@/components/screens/Buyer/data/mockBuyer";
+import { t } from "@/i18n";
 
 export type ProfileArea = "buyer" | "supplier" | "coordinator";
 
@@ -21,17 +22,17 @@ export type ProfileField =
   | "about";
 
 export const PROFILE_FIELD_LABEL: Record<ProfileField, string> = {
-  contact: "Contact person and job title",
-  email: "Email",
-  phone: "Phone",
-  address: "Business address",
-  taxId: "Tax / business registration number",
-  website: "Website",
-  volume: "Typical volume",
-  certifications: "Certifications",
-  hectares: "Growing area",
-  products: "Products",
-  about: "About",
+  contact: t("profile.contactPersonJobTitle"),
+  email: t("common.email"),
+  phone: t("common.phone"),
+  address: t("common.businessAddress"),
+  taxId: t("profile.taxBusinessRegistrationNumber"),
+  website: t("common.website"),
+  volume: t("profile.typicalVolume"),
+  certifications: t("common.certifications"),
+  hectares: t("profile.growingArea"),
+  products: t("common.products"),
+  about: t("common.about"),
 };
 
 /** True = buyers and suppliers can see it; false = only you, the coordinator and Farmora see it. */
@@ -99,7 +100,7 @@ function defaults(area: ProfileArea): Profile {
   if (area === "supplier") {
     return {
       name: "Nguyen Thi Hoa",
-      title: "Cooperative manager",
+      title: t("profile.cooperativeManager"),
       email: "hoa@hoaphat.coop",
       phone: "0912 345 678",
       photo: null,
@@ -109,16 +110,17 @@ function defaults(area: ProfileArea): Profile {
         region: "Ham Thuan Nam, Binh Thuan",
         hectares: 42,
         products: ["Dragon fruit", "Mango", "Pomelo"],
-        about: "Family cooperative growing VietGAP dragon fruit, mango and pomelo for supermarkets and exporters.",
-        address: "Hamlet 3, Ham Thuan Nam, Binh Thuan",
+        about: t("profile.familyCooperativeGrowingVietGAPDragonFruit"),
+        address: t("profile.hamlet3HamThuanNamBinh"),
         taxId: "3400 112 857",
         website: "hoaphat.coop",
-        volume: "About 25 t a month in season",
+        volume: t("profile.about25TMonthSeason"),
         certifications: ["VietGAP", "GlobalGAP"],
       },
       visibility: { ...DEFAULT_VISIBILITY },
     };
   }
+  if (area === "coordinator") return { ...blank(), name: t("profile.demoCoordinator") };
   return {
     name: buyer.contact,
     title: buyer.role,
@@ -131,7 +133,7 @@ function defaults(area: ProfileArea): Profile {
       region: "District 7, Ho Chi Minh City",
       hectares: null,
       products: buyer.products,
-      about: "Supermarket chain with 24 stores in Ho Chi Minh City, buying fresh fruit direct from growers.",
+      about: t("profile.supermarketChain24StoresHoChi"),
       address: "12 Nguyen Huu Tho, Tan Hung, District 7, Ho Chi Minh City",
       taxId: "0313 554 201",
       website: "greenbasket.vn",
@@ -259,7 +261,7 @@ export function squarePhoto(file: File, size = 240): Promise<string> {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Could not read that image."));
+      reject(new Error(t("profile.couldNotReadImage")));
     };
     image.src = url;
   });

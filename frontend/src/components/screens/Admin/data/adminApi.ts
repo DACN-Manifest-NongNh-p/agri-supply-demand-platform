@@ -2,6 +2,7 @@
 // the app (and the landing page opened from here) shows it straight away.
 import { apiJson } from "@/lib/api";
 import { normalizeRules, updateSite, type Announcement, type Audience, type AnnouncementTone, type CatalogProduct, type Rule } from "@/lib/site";
+import { t } from "@/i18n";
 
 export async function saveContent(values: Record<string, string | null>) {
   const content = await apiJson<Record<string, string>>("api/admin/content", "PUT", { values });
@@ -94,10 +95,10 @@ export const KEYCLOAK_CONSOLE = `${KEYCLOAK_URL}/admin/${KEYCLOAK_REALM}/console
 export const keycloakUserUrl = (id: string) => `${KEYCLOAK_CONSOLE}#/${KEYCLOAK_REALM}/users/${id}/settings`;
 
 export const AUDIENCE_LABEL: Record<Audience, string> = {
-  PUBLIC: "Public website",
-  SUPPLIER: "Suppliers",
-  BUYER: "Buyers",
-  COORDINATOR: "Coordinators",
+  PUBLIC: t("admin.common.publicWebsite"),
+  SUPPLIER: t("common.suppliers"),
+  BUYER: t("common.buyers"),
+  COORDINATOR: t("admin.common.coordinators"),
 };
 
-export const TONE_LABEL: Record<AnnouncementTone, string> = { INFO: "Information", WARNING: "Warning", URGENT: "Urgent" };
+export const TONE_LABEL: Record<AnnouncementTone, string> = { INFO: t("admin.common.information"), WARNING: t("admin.common.warning"), URGENT: t("admin.common.urgent") };

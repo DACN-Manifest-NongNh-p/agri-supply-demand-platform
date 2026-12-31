@@ -2,6 +2,7 @@
 // (NFR-B3-02); this demo uses the browser clock shifted to UTC+7.
 import { RULES } from "@/lib/site";
 import type { SessionType } from "./types";
+import { LOCALE, t } from "@/i18n";
 
 const VN_OFFSET = 7 * 3_600_000;
 export const HOUR = 3_600_000;
@@ -35,7 +36,7 @@ export const SESSION_TIMES: { type: SessionType; hour: number }[] = [
 ];
 
 /** Distinct per session (MORNING and MIDDAY share a first letter). */
-const SESSION_CODE: Record<SessionType, string> = { MORNING: "AM", MIDDAY: "MD", AFTERNOON: "PM" };
+const SESSION_CODE: Record<SessionType, string> = { MORNING: t("buyer.time.am"), MIDDAY: t("buyer.time.md"), AFTERNOON: t("buyer.time.pm") };
 
 export type SessionSlot = { code: string; date: string; type: SessionType; cutoff: number; scheduled: number };
 
@@ -63,7 +64,7 @@ export function lockedSlot(now: number): SessionSlot | undefined {
 // ── Formatting ─────────────────────────────────────────────────────────────
 
 export function formatDate(date: string, withWeekday = true) {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(LOCALE, {
     weekday: withWeekday ? "short" : undefined,
     day: "numeric",
     month: "short",
@@ -81,19 +82,19 @@ export function formatTime(ms: number) {
 
 export function formatDateTime(ms: number) {
   const date = vnDate(ms);
-  const prefix = date === todayIso() ? "Today" : date === addDays(todayIso(), 1) ? "Tomorrow" : date === addDays(todayIso(), -1) ? "Yesterday" : formatDate(date);
+  const prefix = date === todayIso() ? t("common.today") : date === addDays(todayIso(), 1) ? t("common.tomorrow") : date === addDays(todayIso(), -1) ? t("common.yesterday") : formatDate(date);
   return `${prefix}, ${formatTime(ms)}`;
 }
 
 /** "2 h 15 min", "45 min", "30 s"; "now" once passed. */
 export function formatLeft(ms: number) {
-  if (ms <= 0) return "now";
+  if (ms <= 0) return t("buyer.time.now");
   const minutes = Math.floor(ms / MINUTE);
-  if (minutes < 1) return `${Math.ceil(ms / 1000)} s`;
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1) return t("buyer.time.secondsS", { seconds: Math.ceil(ms / 1000) });
+  if (minutes < 60) return t("buyer.time.minutesMin", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
-  return `${Math.round(hours / 24)} days`;
+  if (hours < 48) return minutes % 60 ? t("buyer.time.hMin", { hours, minutes: minutes % 60 }) : t("common.hoursH", { hours });
+  return t("common.hoursDays", { hours: Math.round(hours / 24) });
 }
 
 /** "01:23:45" for a live clock; "2 days" past a day. */

@@ -2,10 +2,10 @@
    flat solid surfaces like the logistics area; only admin-specific pieces (ad-*) live here. */
 
 .producer-home.admin-area {
-  --lg-card: #fff;
-  --lg-edge: #e2e6de;
+  --lg-card: var(--card);
+  --lg-edge: var(--border);
   --lg-soft: rgba(29, 40, 32, 0.045);
-  background: #eef1eb;
+  background: var(--muted);
 }
 
 .producer-home.admin-area[data-theme="dark"] {
@@ -15,27 +15,12 @@
   background: var(--dk-page);
 }
 
-.producer-home.admin-area .ph-card,
-.producer-home.admin-area .co-sidebar {
+.producer-home.admin-area .ph-card {
   border: 1px solid var(--lg-edge);
   background: var(--lg-card);
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-
-.producer-home.admin-area .co-sidebar {
-  border-width: 0 1px 0 0;
-}
-
-.producer-home.admin-area .co-account {
-  border-top-color: var(--lg-edge);
-}
-
-@media (max-width: 900px) {
-  .producer-home.admin-area .co-sidebar {
-    border-width: 0 0 1px;
-  }
 }
 
 .ad-page--bar {
@@ -52,7 +37,7 @@
   margin: 0 0 16px;
   padding: 10px 14px;
   border-radius: 10px;
-  color: #7f2418;
+  color: var(--destructive);
   background: var(--ph-red-soft);
   font-size: 14px;
 }
@@ -80,14 +65,14 @@
 }
 
 .ad-status--up .ad-status-dot {
-  background: #2f9a52;
+  background: var(--primary);
   box-shadow: 0 0 0 4px rgba(47, 154, 82, 0.15);
 }
 
 .ad-status--down {
-  border-color: #f2c4bd;
-  color: #7f2418;
-  background: #fdeeeb;
+  border-color: color-mix(in oklab, var(--destructive) 35%, transparent);
+  color: var(--destructive);
+  background: var(--destructive-soft);
 }
 
 .ad-status--down .ad-status-dot {
@@ -222,7 +207,7 @@
   width: 100%;
   min-height: 40px;
   padding: 9px 12px;
-  border: 1px solid var(--ph-line-strong, #d5dbd2);
+  border: 1px solid var(--ph-line-strong);
   border-radius: 10px;
   color: var(--ph-ink);
   background: var(--lg-card);
@@ -234,7 +219,7 @@
 
 .ad-input:focus {
   border-color: var(--ph-green);
-  outline: 3px solid var(--g-100, rgba(47, 99, 64, 0.12));
+  outline: 3px solid var(--g-100);
 }
 
 .ad-input[aria-invalid="true"] {
@@ -262,8 +247,8 @@
 .ad-pill {
   padding: 1px 8px;
   border-radius: 999px;
-  color: #8a5a10;
-  background: #fbf1df;
+  color: var(--warning);
+  background: var(--warning-soft);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -352,7 +337,7 @@
   width: 130px;
   min-height: 40px;
   padding: 0 52px 0 12px;
-  border: 1px solid var(--ph-line-strong, #d5dbd2);
+  border: 1px solid var(--ph-line-strong);
   border-radius: 10px;
   color: var(--ph-ink);
   background: var(--lg-card);
@@ -415,7 +400,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid var(--ph-line-strong, #d5dbd2);
+  border: 1px solid var(--ph-line-strong);
   border-radius: 999px;
   color: var(--ph-ink);
   font-size: 13px;
@@ -423,12 +408,12 @@
 }
 
 .ad-choice label.is-on {
-  border-color: var(--g-700, #2f6340);
+  border-color: var(--g-700);
   background: var(--ph-green-soft);
 }
 
 .ad-choice input {
-  accent-color: var(--g-700, #2f6340);
+  accent-color: var(--g-700);
 }
 
 .ad-switch {
@@ -444,7 +429,7 @@
 .ad-switch input {
   width: 16px;
   height: 16px;
-  accent-color: var(--g-700, #2f6340);
+  accent-color: var(--g-700);
 }
 
 .ad-preview {
@@ -515,8 +500,8 @@
 }
 
 .ad-state--later {
-  color: #1f5f7a;
-  background: #e1f0f6;
+  color: var(--info);
+  background: var(--info-soft);
 }
 
 .ad-state--off {
@@ -525,18 +510,18 @@
 }
 
 .ad-tone--info {
-  color: #1f3b57;
-  background: #eef5fc;
+  color: var(--info);
+  background: var(--info-soft);
 }
 
 .ad-tone--warning {
-  color: #6b4508;
-  background: #fbf1df;
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 .ad-tone--urgent {
-  color: #7f2418;
-  background: #fdeeeb;
+  color: var(--destructive);
+  background: var(--destructive-soft);
 }
 
 .ad-row-actions {

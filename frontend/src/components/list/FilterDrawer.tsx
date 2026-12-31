@@ -6,6 +6,7 @@ import { Dialog, Heading } from "react-aria-components";
 import { AreaModal } from "@/components/ui/AreaModal";
 import { DateField } from "@/components/ui/DateField";
 import "./list.css";
+import { t } from "@/i18n";
 
 export type FilterField =
   | { key: string; label: string; group: string; type: "select"; options: { value: string; label: string }[] }
@@ -26,8 +27,8 @@ export function FilterDrawer({ fields, values, onApply, onClose }: Props) {
     <AreaModal open onClose={onClose} placement="side" overlayClassName="ls-overlay" className="ls-drawer">
       <Dialog className="ls-drawer-panel">
         <header className="ls-drawer-head">
-          <Heading slot="title">Filters</Heading>
-          <button type="button" className="ls-icon-btn" aria-label="Close" onClick={onClose}>
+          <Heading slot="title">{t("common.filters")}</Heading>
+          <button type="button" className="ls-icon-btn" aria-label={t("common.close")} onClick={onClose}>
             <X size={18} />
           </button>
         </header>
@@ -46,7 +47,7 @@ export function FilterDrawer({ fields, values, onApply, onClose }: Props) {
                       <span>{field.label}</span>
                       {field.type === "select" ? (
                         <select value={value} onChange={(event) => set(event.target.value)}>
-                          <option value="">Any</option>
+                          <option value="">{t("common.any")}</option>
                           {field.options.map((option) => (
                             <option key={option.value} value={option.value}>
                               {option.label}
@@ -64,7 +65,7 @@ export function FilterDrawer({ fields, values, onApply, onClose }: Props) {
         </div>
         <footer className="ls-drawer-foot">
           <button type="button" className="ls-btn" onClick={() => setDraft(Object.fromEntries(fields.map((field) => [field.key, ""])))}>
-            Reset
+            {t("dataTable.reset")}
           </button>
           <button
             type="button"
@@ -74,7 +75,7 @@ export function FilterDrawer({ fields, values, onApply, onClose }: Props) {
               onClose();
             }}
           >
-            Apply
+            {t("dataTable.apply")}
           </button>
         </footer>
       </Dialog>

@@ -11,7 +11,7 @@
   border: 1px solid rgba(20, 30, 20, 0.12);
   border-radius: 16px;
   background: #fff;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-lg);
 }
 
 .demo-chrome {
@@ -175,7 +175,7 @@
   height: 18px;
   place-items: center;
   border-radius: 50%;
-  background: hsl(var(--foreground) / 0.12);
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
   font-size: 10px;
 }
 .showcase--dark .demo-step-label b {
@@ -192,7 +192,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 999px;
-  background: hsl(var(--foreground) / 0.15);
+  background: color-mix(in oklab, var(--foreground) 15%, transparent);
 }
 .showcase--dark .demo-step-track {
   background: rgba(255, 255, 255, 0.2);

@@ -4,6 +4,7 @@ import { Pill } from "../../Buyer/ui/parts";
 import { LOT_STATUS_LABEL, LOT_STATUS_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, qty } from "@/lib/supply/labels";
 import type { LotStatus, PlanStatus } from "@/lib/supply/types";
 import type { Problem } from "@/lib/verification/api";
+import { t } from "@/i18n";
 
 export function LotStatusPill({ status }: { status: LotStatus }) {
   return <Pill tone={LOT_STATUS_TONE[status]}>{LOT_STATUS_LABEL[status]}</Pill>;
@@ -18,7 +19,7 @@ export function QuantityMeter({ total, available, reserved, inTransaction, unit 
   const part = (value: number) => `${total > 0 ? (value / total) * 100 : 0}%`;
   return (
     <div>
-      <div className="sm-meter" role="img" aria-label={`${qty(available, unit)} available, ${qty(reserved, unit)} held, ${qty(inTransaction, unit)} in transactions`}>
+      <div className="sm-meter" role="img" aria-label={t("supplier.labels.availableHeldInTransactions", { available: qty(available, unit), reserved: qty(reserved, unit), inTransaction: qty(inTransaction, unit) })}>
         <span className="is-sold" style={{ width: part(inTransaction) }} />
         <span className="is-held" style={{ width: part(reserved) }} />
         <span className="is-available" style={{ width: part(available) }} />
@@ -26,15 +27,15 @@ export function QuantityMeter({ total, available, reserved, inTransaction, unit 
       <div className="sm-legend">
         <span>
           <i style={{ background: "var(--ph-green)" }} />
-          Available {qty(available, unit)}
+          {t("supplier.labels.available", { available: qty(available, unit) })}
         </span>
         <span>
           <i style={{ background: "#e19a1f" }} />
-          Held {qty(reserved, unit)}
+          {t("supplier.labels.heldReserved", { reserved: qty(reserved, unit) })}
         </span>
         <span>
           <i style={{ background: "#2f6fd6" }} />
-          In transactions {qty(inTransaction, unit)}
+          {t("supplier.labels.inTransactions", { inTransaction: qty(inTransaction, unit) })}
         </span>
       </div>
     </div>
@@ -52,7 +53,7 @@ export function PlanMeter({ expected, declared, unit }: { expected: number; decl
       </div>
       <div className="sm-legend">
         <span>
-          {qty(declared, unit)} in lots of {qty(expected, unit)} expected{over ? " · above the plan" : ""}
+          {t("supplier.labels.inLotsOfExpected", { declared: qty(declared, unit), expected: qty(expected, unit), warning: over ? t("supplier.labels.aboveThePlan") : "" })}
         </span>
       </div>
     </div>
@@ -104,7 +105,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, danger, disabled
         {confirmLabel}
       </button>
       <button type="button" className="ph-btn" onClick={() => setAsking(false)}>
-        Keep
+        {t("supplier.labels.keep")}
       </button>
     </span>
   );

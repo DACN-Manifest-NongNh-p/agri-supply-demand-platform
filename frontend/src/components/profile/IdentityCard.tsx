@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { STATUS_LABEL } from "@/lib/verification/labels";
 import type { Status } from "@/lib/verification/types";
 import { Policy } from "./ProfilePage";
+import { t } from "@/i18n";
 
 export type IdentityRow = { label: string; value: string | null | undefined; wide?: boolean };
 
@@ -32,16 +33,16 @@ const TONE: Record<Status, string> = {
 function next(status: Status): { text: string; action: string } {
   switch (status) {
     case "NOT_SUBMITTED":
-      return { text: "Declare who you trade as and send it for verification. Selling and buying open once a coordinator verifies it.", action: "Start verification" };
+      return { text: t("profile.declareTradeSendVerificationSellingBuying"), action: t("profile.startVerification") };
     case "PENDING_VERIFICATION":
     case "UNDER_REVIEW":
-      return { text: "A coordinator is checking these details. They are locked until the review ends.", action: "View the request" };
+      return { text: t("profile.coordinatorCheckingDetailsLockedUntilReview"), action: t("profile.viewTheRequest") };
     case "NEEDS_ADDITIONAL_INFORMATION":
-      return { text: "The coordinator asked for more information. Update the details or papers and send them back.", action: "Update and resubmit" };
+      return { text: t("profile.coordinatorAskedMoreInformationUpdateDetails"), action: t("profile.updateAndResubmit") };
     case "REJECTED":
-      return { text: "The verification was turned down. Read the reason, correct the details and send a new request.", action: "See the reason" };
+      return { text: t("profile.verificationTurnedDownReadReasonCorrect"), action: t("profile.seeTheReason") };
     default:
-      return { text: "Verified by a Farmora coordinator. A change to the name, type, representative, ID, tax code or legal address is checked again before it applies.", action: "Request a change" };
+      return { text: t("profile.verifiedFarmoraCoordinatorChangeNameType"), action: t("profile.requestAChange") };
   }
 }
 
@@ -68,11 +69,11 @@ export function IdentityCard({ title, status, rows, to, loading, error }: Props)
       </div>
 
       {loading ? (
-        <p className="ph-muted">Loading your verification record…</p>
+        <p className="ph-muted">{t("profile.loadingYourVerificationRecord")}</p>
       ) : error ? (
-        <p className="ph-muted">Your verification record could not be loaded right now. {error}</p>
+        <p className="ph-muted">{t("profile.verificationRecordCouldNotLoadedRight", { error })}</p>
       ) : shown.length === 0 ? (
-        <p className="ph-muted">Nothing declared yet.</p>
+        <p className="ph-muted">{t("profile.nothingDeclaredYet")}</p>
       ) : (
         <dl className="pf-grid pf-grid--locked">
           {shown.map((row) => (

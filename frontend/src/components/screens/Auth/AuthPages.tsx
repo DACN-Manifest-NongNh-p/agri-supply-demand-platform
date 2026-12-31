@@ -3,27 +3,32 @@ import { Link } from "react-router-dom";
 import { Leaf } from "lucide-react";
 import logoImage from "@/assets/logo.png";
 import { loginWithKeycloak, registerWithKeycloak } from "@/lib/keycloak";
+import { LanguageSwitch } from "@/components/workspace/LanguageSwitch";
 import "./auth.css";
+import { t } from "@/i18n";
 
 function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className="auth-page">
-      <section className="auth-shell" aria-label="Farmora account access">
+      <section className="auth-shell" aria-label={t("auth.farmoraAccountAccess")}>
         <div className="auth-visual">
-          <Link to="/" className="auth-brand" aria-label="Farmora home">
+          <Link to="/" className="auth-brand" aria-label={t("auth.farmoraHome")}>
             <img src={logoImage} alt="" />
-            <span>Farmora</span>
+            <span>{t("common.farmora")}</span>
           </Link>
           <div className="auth-visual-copy">
-            <span className="auth-kicker"><Leaf size={15} /> GROW TOGETHER</span>
-            <h2>Good things grow when we work together.</h2>
-            <p>One place to bring agricultural supply, demand, and delivery into sync.</p>
+            <span className="auth-kicker"><Leaf size={15} /> {t("auth.growTogether")}</span>
+            <h2>{t("auth.goodThingsGrowWhenWorkTogether")}</h2>
+            <p>{t("auth.onePlaceBringAgriculturalSupplyDemand")}</p>
           </div>
-          <span className="auth-visual-caption">Supply · Demand · Coordination</span>
+          <span className="auth-visual-caption">{t("auth.supplyDemandCoordination")}</span>
         </div>
-        <div className="auth-content">{children}</div>
+        <div className="auth-content">
+          <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
+          {children}
+        </div>
       </section>
-      <p className="auth-footer">© {new Date().getFullYear()} Farmora</p>
+      <p className="auth-footer">{t("common.yearFarmora", { year: new Date().getFullYear() })}</p>
     </main>
   );
 }
@@ -38,7 +43,7 @@ function AuthRedirectPage({ registration }: { registration: boolean }) {
     try {
       await (registration ? registerWithKeycloak() : loginWithKeycloak());
     } catch {
-      setError("Keycloak is unavailable. Start the local services and try again.");
+      setError(t("auth.keycloakUnavailableStartLocalServicesTry"));
       setLoading(false);
     }
   }
@@ -46,17 +51,17 @@ function AuthRedirectPage({ registration }: { registration: boolean }) {
   return (
     <AuthShell>
       <div className="auth-heading">
-        <span className="auth-step">YOUR FARMORA ACCOUNT</span>
-        <h1>{registration ? "Create your account" : "Log in to Farmora"}</h1>
-        <p>{registration ? "Create your secure Farmora account to get started." : "Access your Farmora account and continue coordinating."}</p>
+        <span className="auth-step">{t("auth.yourFarmoraAccount")}</span>
+        <h1>{registration ? t("auth.createYourAccount") : t("auth.logInToFarmora")}</h1>
+        <p>{registration ? t("auth.createSecureFarmoraAccountGetStarted") : t("auth.accessFarmoraAccountContinueCoordinating")}</p>
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       <button className="auth-submit" type="button" onClick={() => void handleContinue()} disabled={loading}>
-        {loading ? <><span className="auth-spinner" aria-hidden="true" /> Redirecting...</> : registration ? "Continue to registration" : "Continue to login"}
+        {loading ? <><span className="auth-spinner" aria-hidden="true" /> {t("auth.redirecting")}</> : registration ? t("auth.continueToRegistration") : t("auth.continueToLogin")}
         </button>
       <p className="auth-switch">
-        {registration ? "Already have an account? " : "New to Farmora? "}
-        <Link to={registration ? "/login" : "/signup"}>{registration ? "Log in" : "Create an account"}</Link>
+        {registration ? t("auth.alreadyHaveAnAccount") : t("auth.newToFarmora")}
+        <Link to={registration ? "/login" : "/signup"}>{registration ? t("common.logIn") : t("auth.createAnAccount")}</Link>
       </p>
     </AuthShell>
   );

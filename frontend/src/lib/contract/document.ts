@@ -1,4 +1,5 @@
 // Contract document rendering (9 mandatory sections, SRD04-F04), default dates (D09) and SLA checks (D06).
+import { codeLabel, dataLabel, language, LOCALE, t as tr } from "@/i18n";
 import { RULES } from "@/lib/site";
 import { COST_BEARER_LABEL, DELIVERY_METHOD_LABEL, formatIsoDate, kg, perKg, vnd } from "./labels";
 import type { AdditionalTerms, Contract, SlaAlert, TermSheet, TermSheetVersion } from "./types";
@@ -27,7 +28,7 @@ export function computeSlaAlert(termSheet: TermSheet, contract: Contract | undef
       dueAt,
       overdue: now > dueAt,
       waitingFor: "SUPPLIER",
-      label: `Supplier completion SLA (${RULES.termSheetReviewHours}h)`,
+      label: tr("contract.supplierCompletionSlaH", { hours: RULES.termSheetReviewHours }),
     };
   }
   if (termSheet.status === "PENDING_BUYER_REVIEW") {
@@ -38,7 +39,7 @@ export function computeSlaAlert(termSheet: TermSheet, contract: Contract | undef
       dueAt,
       overdue: now > dueAt,
       waitingFor: "BUYER",
-      label: `Buyer review SLA (${RULES.termSheetReviewHours}h)`,
+      label: tr("contract.buyerReviewSlaH", { hours: RULES.termSheetReviewHours }),
     };
   }
   if (contract && (contract.status === "PENDING_REVIEW" || contract.status === "PARTIALLY_SIGNED")) {
@@ -51,7 +52,7 @@ export function computeSlaAlert(termSheet: TermSheet, contract: Contract | undef
       dueAt,
       overdue: now > dueAt,
       waitingFor,
-      label: `Contract confirmation SLA (${RULES.contractSigningDays} days)`,
+      label: tr("contract.contractConfirmationSlaDays", { days: RULES.contractSigningDays }),
     };
   }
   return null;
@@ -66,10 +67,10 @@ export function buildContractHtml(contract: Contract, version: TermSheetVersion)
   const approvedAmendments = contract.amendments.filter((a) => a.status === "APPROVED");
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="utf-8" />
-<title>Farmora Contract ${esc(contract.contractCode)}</title>
+<title>${tr("contract.farmoraContract", { code: esc(contract.contractCode) })}</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; color: #1f2937; max-width: 820px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
   h1 { margin: 0 0 4px; font-size: 22px; }
@@ -83,75 +84,75 @@ export function buildContractHtml(contract: Contract, version: TermSheetVersion)
 </style>
 </head>
 <body>
-  <h1>AGRICULTURAL SUPPLY CONTRACT · ${esc(contract.contractCode)}</h1>
+  <h1>${tr("contract.agriculturalSupplyContract")} · ${esc(contract.contractCode)}</h1>
   <div class="meta">
-    Transaction: ${esc(contract.transactionCode)} · Term Sheet: ${esc(contract.termSheetCode)} (v${version.versionNumber}) · Status: ${esc(contract.status)} · Effective: ${esc(formatIsoDate(contract.effectiveDate))} → ${esc(formatIsoDate(contract.expiryDate))}
+    ${tr("common.transaction")}: ${esc(contract.transactionCode)} · ${tr("common.termSheet")}: ${esc(contract.termSheetCode)} (v${version.versionNumber}) · ${tr("common.status")}: ${esc(codeLabel(contract.status))} · ${tr("contract.effective")}: ${esc(formatIsoDate(contract.effectiveDate))} → ${esc(formatIsoDate(contract.expiryDate))}
   </div>
 
-  <h2>1. Parties</h2>
+  <h2>${tr("contract.part1Parties")}</h2>
   <table>
-    <tr><th>Supplier (Seller)</th><td>${esc(s.supplierName)}</td></tr>
-    <tr><th>Buyer</th><td>${esc(s.buyerName)}</td></tr>
+    <tr><th>${tr("contract.supplierSeller")}</th><td>${esc(s.supplierName)}</td></tr>
+    <tr><th>${tr("common.buyer")}</th><td>${esc(s.buyerName)}</td></tr>
   </table>
 
-  <h2>2. Product &amp; Origin</h2>
+  <h2>${tr("contract.part2ProductOrigin")}</h2>
   <table>
-    <tr><th>Product &amp; Variety</th><td>${esc(s.crop)} · ${esc(s.variety)}</td></tr>
-    <tr><th>Supply Lot</th><td>${esc(s.lotCode)}</td></tr>
-    <tr><th>Quality Declaration</th><td>${esc(s.qualitySummary)} (Self-declared by Supplier)</td></tr>
+    <tr><th>${tr("contract.productVariety")}</th><td>${esc(dataLabel(s.crop))} · ${esc(dataLabel(s.variety))}</td></tr>
+    <tr><th>${tr("contract.supplyLot")}</th><td>${esc(s.lotCode)}</td></tr>
+    <tr><th>${tr("contract.qualityDeclarationHeading")}</th><td>${esc(s.qualitySummary)} (${tr("contract.selfDeclaredSupplier")})</td></tr>
   </table>
 
-  <h2>3. Locked Quantity, Price &amp; Total Value</h2>
+  <h2>${tr("contract.part3LockedQuantityPriceTotalValue")}</h2>
   <table>
-    <tr><th>Confirmed Quantity</th><td>${esc(kg(s.quantity))}</td></tr>
-    <tr><th>Agreed Unit Price</th><td>${esc(perKg(s.agreedPrice))} (${esc(s.currency)})</td></tr>
-    <tr><th>Total Contract Value</th><td><strong>${esc(vnd(s.totalAmount))}</strong></td></tr>
+    <tr><th>${tr("contract.confirmedQuantity")}</th><td>${esc(kg(s.quantity))}</td></tr>
+    <tr><th>${tr("contract.agreedUnitPrice")}</th><td>${esc(perKg(s.agreedPrice))} (${esc(s.currency)})</td></tr>
+    <tr><th>${tr("contract.totalContractValue")}</th><td><strong>${esc(vnd(s.totalAmount))}</strong></td></tr>
   </table>
 
-  <h2>4. Quality, Inspection, Acceptance &amp; Rejection</h2>
+  <h2>${tr("contract.part4QualityInspectionAcceptanceRejection")}</h2>
   <table>
-    <tr><th>Inspection</th><td>${esc(t.inspection.method)} — ${esc(t.inspection.timingAndLocation)}${t.inspection.evaluationNotes ? ` (${esc(t.inspection.evaluationNotes)})` : ""}</td></tr>
-    <tr><th>Acceptance Criteria</th><td><ul>${t.acceptance.criteria.filter(Boolean).map((c) => `<li>${esc(c)}</li>`).join("")}</ul></td></tr>
-    <tr><th>Quantity Tolerance</th><td>${t.acceptance.tolerancePercent}% · Window: ${esc(t.acceptance.acceptanceWindow)}</td></tr>
-    <tr><th>Rejection Terms</th><td>${esc(t.rejection.conditions)} — ${esc(t.rejection.handlingProcedure)}</td></tr>
+    <tr><th>${tr("common.inspection")}</th><td>${esc(t.inspection.method)} — ${esc(t.inspection.timingAndLocation)}${t.inspection.evaluationNotes ? ` (${esc(t.inspection.evaluationNotes)})` : ""}</td></tr>
+    <tr><th>${tr("contract.acceptanceCriteria")}</th><td><ul>${t.acceptance.criteria.filter(Boolean).map((c) => `<li>${esc(c)}</li>`).join("")}</ul></td></tr>
+    <tr><th>${tr("contract.quantityTolerance")}</th><td>${t.acceptance.tolerancePercent}% · ${tr("common.window")}: ${esc(t.acceptance.acceptanceWindow)}</td></tr>
+    <tr><th>${tr("contract.rejectionTerms")}</th><td>${esc(t.rejection.conditions)} — ${esc(t.rejection.handlingProcedure)}</td></tr>
   </table>
 
-  <h2>5. Packaging, Storage &amp; Transportation</h2>
+  <h2>${tr("contract.part5PackagingStorageTransportation")}</h2>
   <table>
-    <tr><th>Packaging</th><td>${esc(t.packaging.specification)} · Material: ${esc(t.packaging.material)}${t.packaging.unitWeight ? ` · Unit weight: ${esc(t.packaging.unitWeight)}` : ""}${t.packaging.labelling ? ` · Labelling: ${esc(t.packaging.labelling)}` : ""}</td></tr>
-    <tr><th>Storage</th><td>Temp: ${esc(t.storage.temperature)}${t.storage.humidityAndVentilation ? ` · Humidity/Ventilation: ${esc(t.storage.humidityAndVentilation)}` : ""} · Pre-handover: ${esc(t.storage.preHandoverRequirement)}</td></tr>
-    <tr><th>Delivery</th><td>${esc(t.transportation.deliveryLocation)} (${esc(formatIsoDate(t.transportation.deliveryFrom))} → ${esc(formatIsoDate(t.transportation.deliveryTo))})</td></tr>
-    <tr><th>Method &amp; Cost</th><td>${esc(DELIVERY_METHOD_LABEL[t.transportation.deliveryMethod])} · Paid by ${esc(COST_BEARER_LABEL[t.transportation.transportCostBy])}${t.transportation.vehicleAndLoading ? ` · ${esc(t.transportation.vehicleAndLoading)}` : ""}</td></tr>
+    <tr><th>${tr("common.packaging")}</th><td>${esc(t.packaging.specification)} · ${tr("common.material")}: ${esc(t.packaging.material)}${t.packaging.unitWeight ? ` · ${tr("common.unitWeight")}: ${esc(t.packaging.unitWeight)}` : ""}${t.packaging.labelling ? ` · ${tr("common.labelling")}: ${esc(t.packaging.labelling)}` : ""}</td></tr>
+    <tr><th>${tr("common.storage")}</th><td>${tr("common.temperature")}: ${esc(t.storage.temperature)}${t.storage.humidityAndVentilation ? ` · ${tr("common.humidityVentilation")}: ${esc(t.storage.humidityAndVentilation)}` : ""} · ${tr("common.preHandover")}: ${esc(t.storage.preHandoverRequirement)}</td></tr>
+    <tr><th>${tr("common.delivery")}</th><td>${esc(t.transportation.deliveryLocation)} (${esc(formatIsoDate(t.transportation.deliveryFrom))} → ${esc(formatIsoDate(t.transportation.deliveryTo))})</td></tr>
+    <tr><th>${tr("contract.methodAndCostHeading")}</th><td>${esc(DELIVERY_METHOD_LABEL[t.transportation.deliveryMethod])} · ${tr("contract.paidBy")} ${esc(COST_BEARER_LABEL[t.transportation.transportCostBy])}${t.transportation.vehicleAndLoading ? ` · ${esc(t.transportation.vehicleAndLoading)}` : ""}</td></tr>
   </table>
 
-  <h2>6. Settlement &amp; Payment Schedule</h2>
+  <h2>${tr("contract.part6SettlementPaymentSchedule")}</h2>
   <table>
-    <tr><th>Payment Method</th><td>${esc(t.settlement.paymentMethod)}</td></tr>
-    <tr><th>Instalments</th><td><ul>${t.settlement.instalments.map((i) => `<li>${esc(i.label)}: ${i.percent}% — due ${i.dueDays} days after settlement</li>`).join("")}</ul></td></tr>
-    <tr><th>Required Documents</th><td>${esc(t.settlement.requiredDocuments || "Delivery note, acceptance record, and bank transfer slip")}</td></tr>
+    <tr><th>${tr("contract.paymentMethod")}</th><td>${esc(t.settlement.paymentMethod)}</td></tr>
+    <tr><th>${tr("common.instalments")}</th><td><ul>${t.settlement.instalments.map((i) => `<li>${esc(i.label)}: ${i.percent}% — ${tr("contract.dueDaysAfterSettlement", { days: i.dueDays })}</li>`).join("")}</ul></td></tr>
+    <tr><th>${tr("contract.requiredDocuments")}</th><td>${esc(t.settlement.requiredDocuments || tr("contract.deliveryNoteAcceptanceRecordBankTransfer"))}</td></tr>
   </table>
 
-  <h2>7. Rights &amp; Obligations</h2>
-  <p>The Supplier shall deliver produce matching the confirmed Supply Lot, quality declaration, packaging, storage, and delivery window. The Buyer shall inspect, record acceptance against the criteria above, and settle payment obligations outside Farmora within the agreed due dates.</p>
+  <h2>${tr("contract.part7RightsObligations")}</h2>
+  <p>${tr("contract.supplierShallDeliverProduceMatchingConfirmed")}</p>
 
-  <h2>8. Breach Penalties &amp; Dispute Resolution</h2>
+  <h2>${tr("contract.part8BreachPenaltiesDisputeResolution")}</h2>
   <table>
-    <tr><th>Penalties</th><td>${esc(t.otherTerms.penalties || "As agreed by both parties under Vietnamese commercial law.")}</td></tr>
-    <tr><th>Dispute Resolution</th><td>${esc(t.otherTerms.disputeResolution || "Negotiation first with Farmora Coordinator support; then the competent court.")}</td></tr>
-    ${t.otherTerms.notes ? `<tr><th>Additional Terms</th><td>${esc(t.otherTerms.notes)}</td></tr>` : ""}
+    <tr><th>${tr("common.penalties")}</th><td>${esc(t.otherTerms.penalties || tr("contract.agreedBothPartiesUnderVietnameseCommercial"))}</td></tr>
+    <tr><th>${tr("contract.disputeResolution")}</th><td>${esc(t.otherTerms.disputeResolution || tr("common.negotiationFirstFarmoraCoordinatorSupportCompetent"))}</td></tr>
+    ${t.otherTerms.notes ? `<tr><th>${tr("contract.additionalTerms")}</th><td>${esc(t.otherTerms.notes)}</td></tr>` : ""}
   </table>
 
-  <h2>9. Validity &amp; Platform Confirmations</h2>
+  <h2>${tr("contract.part9ValidityPlatformConfirmations")}</h2>
   <table>
-    <tr><th>Effective Period</th><td>${esc(formatIsoDate(contract.effectiveDate))} → ${esc(formatIsoDate(contract.expiryDate))}</td></tr>
-    <tr><th>Supplier Confirmation</th><td>${esc(contract.signings.SUPPLIER.status)}${contract.signings.SUPPLIER.confirmedAt ? ` (${new Date(contract.signings.SUPPLIER.confirmedAt).toLocaleString("en-GB")})` : ""}</td></tr>
-    <tr><th>Buyer Confirmation</th><td>${esc(contract.signings.BUYER.status)}${contract.signings.BUYER.confirmedAt ? ` (${new Date(contract.signings.BUYER.confirmedAt).toLocaleString("en-GB")})` : ""}</td></tr>
+    <tr><th>${tr("contract.effectivePeriod")}</th><td>${esc(formatIsoDate(contract.effectiveDate))} → ${esc(formatIsoDate(contract.expiryDate))}</td></tr>
+    <tr><th>${tr("contract.supplierConfirmation")}</th><td>${esc(codeLabel(contract.signings.SUPPLIER.status))}${contract.signings.SUPPLIER.confirmedAt ? ` (${new Date(contract.signings.SUPPLIER.confirmedAt).toLocaleString(LOCALE)})` : ""}</td></tr>
+    <tr><th>${tr("contract.buyerConfirmation")}</th><td>${esc(codeLabel(contract.signings.BUYER.status))}${contract.signings.BUYER.confirmedAt ? ` (${new Date(contract.signings.BUYER.confirmedAt).toLocaleString(LOCALE)})` : ""}</td></tr>
   </table>
 
-  ${approvedAmendments.length > 0 ? `<h2>Approved Amendments</h2><ul>${approvedAmendments.map((a) => `<li><strong>${esc(a.amendmentCode)}</strong> (${esc(a.proposedBy)}): ${esc(a.description)}</li>`).join("")}</ul>` : ""}
+  ${approvedAmendments.length > 0 ? `<h2>${tr("contract.approvedAmendments")}</h2><ul>${approvedAmendments.map((a) => `<li><strong>${esc(a.amendmentCode)}</strong> (${esc(codeLabel(a.proposedBy))}): ${esc(a.description)}</li>`).join("")}</ul>` : ""}
 
   <div class="notice">
-    Generated by Farmora Platform Confirmation workflow. Farmora standardizes and records contractual terms and mutual confirmations; Farmora does not provide legal certification or process payment funds.
+    ${tr("contract.generatedFarmoraPlatformConfirmationWorkflowFarmora")}
   </div>
 </body>
 </html>`;

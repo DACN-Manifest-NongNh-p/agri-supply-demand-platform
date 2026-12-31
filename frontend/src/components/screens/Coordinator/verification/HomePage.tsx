@@ -24,12 +24,13 @@ import type { QueueItem, Status, SubjectType } from "@/lib/verification/types";
 import { getKeycloakIdentity, getKeycloakSubject, getKeycloakUsername } from "@/lib/keycloak";
 import { CASE_KIND_LABEL, stageOf, STAGES, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { useLogisticsPartners } from "@/lib/logisticsDirectory";
-import { Bars, DashCard, DashEmpty, DashHero, DashPage, Kpi } from "@/components/dashboard/Dashboard";
+import { Bars, DashCard, DashEmpty, DashHero, DashPage, Kpi, KpiRow } from "@/components/dashboard/Dashboard";
 import { useBuyerData } from "../../Buyer/model/store";
 import { SESSION_LABEL, SESSION_TYPE_LABEL, ZONES, zoneLabel } from "../../Buyer/model/catalog";
 import { formatDateTime, formatTime, slotsOn, todayIso } from "../../Buyer/model/time";
 import { kg, perKg } from "../../Buyer/ui/format";
 import { kindLabel } from "./queueGroups";
+import { dataLabel, t } from "@/i18n";
 
 const ALL: Status[] = ["PENDING_VERIFICATION", "UNDER_REVIEW", "NEEDS_ADDITIONAL_INFORMATION", "VERIFIED", "REJECTED"];
 const OPEN = (status: Status) => status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
@@ -38,9 +39,9 @@ const queuePath = (type: SubjectType) => (type === "PRODUCTION_AREA" ? "/coordin
 
 /** Verification pipeline: one stacked bar per party, split by review state. */
 const PIPE = [
-  { status: "PENDING_VERIFICATION" as Status, label: "Waiting", slot: 1 },
-  { status: "UNDER_REVIEW" as Status, label: "In review", slot: 2 },
-  { status: "NEEDS_ADDITIONAL_INFORMATION" as Status, label: "Action needed", slot: 3 },
+  { status: "PENDING_VERIFICATION" as Status, label: t("common.waiting"), slot: 1 },
+  { status: "UNDER_REVIEW" as Status, label: t("common.inReview"), slot: 2 },
+  { status: "NEEDS_ADDITIONAL_INFORMATION" as Status, label: t("common.actionNeeded"), slot: 3 },
 ];
 
 function Pipeline({ items }: { items: QueueItem[] }) {
@@ -52,7 +53,7 @@ function Pipeline({ items }: { items: QueueItem[] }) {
   const max = Math.max(1, ...rows.map((row) => row.parts.reduce((sum, part) => sum + part.count, 0)));
   return (
     <>
-      <ul className="db-legend" aria-label="Legend">
+      <ul className="db-legend" aria-label={t("coordinator.home.legend")}>
         {PIPE.map((part) => (
           <li key={part.status}>
             <span className={`db-swatch db-s${part.slot}`} /> {part.label}
@@ -82,7 +83,7 @@ function Pipeline({ items }: { items: QueueItem[] }) {
         })}
       </ul>
       <table className="db-sr">
-        <caption>Verification requests by party and state</caption>
+        <caption>{t("coordinator.home.verificationRequestsPartyState")}</caption>
         <tbody>
           {rows.map((row) => (
             <tr key={row.type}>
@@ -102,10 +103,10 @@ function Pipeline({ items }: { items: QueueItem[] }) {
 
 /** How long the open requests have waited: one column per age band, one hue. */
 const AGES = [
-  { label: "< 1 day", max: 24, filter: "day" },
-  { label: "1–7 days", max: 168, filter: "week" },
-  { label: "7–30 days", max: 720, filter: "month" },
-  { label: "> 30 days", max: Infinity, filter: "older" },
+  { label: t("coordinator.home.under1Day"), max: 24, filter: "day" },
+  { label: t("coordinator.home.days1To7"), max: 168, filter: "week" },
+  { label: t("coordinator.home.days7To30"), max: 720, filter: "month" },
+  { label: t("coordinator.home.over30Days"), max: Infinity, filter: "older" },
 ];
 
 function WaitingChart({ items }: { items: QueueItem[] }) {
@@ -117,7 +118,7 @@ function WaitingChart({ items }: { items: QueueItem[] }) {
   return (
     <div className="db-cols" role="list">
       {bands.map((band) => (
-        <Link key={band.label} role="listitem" to={`/coordinator/verification/profiles?wait=${band.filter}`} className="db-col" title={`${band.label}: ${band.count} open requests`}>
+        <Link key={band.label} role="listitem" to={`/coordinator/verification/profiles?wait=${band.filter}`} className="db-col" title={t("coordinator.home.openRequests", { label: band.label, count: band.count })}>
           <span className="db-col-value">{band.count}</span>
           <span className="db-col-track">
             <span className="db-col-bar" style={{ height: `${(band.count / max) * 100}%` }} />
@@ -131,7 +132,8 @@ function WaitingChart({ items }: { items: QueueItem[] }) {
 
 export function CoordinatorHome() {
   const me = getKeycloakSubject();
-  const name = getKeycloakIdentity().name || getKeycloakUsername() || "Coordinator";
+  const fullName = getKeycloakIdentity().name || getKeycloakUsername();
+  const name = fullName ? fullName.split(" ").at(-1)! : t("common.coordinator");
   const queue = useResource(() => coordinatorApi.queue({ status: ALL }), []);
   const items = queue.data ?? [];
   const { records, cases } = useFulfilmentState();
@@ -157,36 +159,36 @@ export function CoordinatorHome() {
   return (
     <DashPage>
       <DashHero
-        name={name.split(" ").at(-1) ?? name}
-        summary={`${mine.length} in review by you · ${waiting.length} waiting for a coordinator · ${openCases.length} open ${openCases.length === 1 ? "case" : "cases"}`}
+        name={name}
+        summary={t("coordinator.home.reviewWaitingCoordinatorOpen", { mine: mine.length, waiting: waiting.length, openCases: openCases.length, cases: openCases.length === 1 ? "case" : "cases" })}
         actions={[
-          { label: "Review profiles", to: "/coordinator/verification/profiles", icon: UserCheck },
-          { label: "Production areas", to: "/coordinator/verification/areas", icon: MapPin },
-          { label: "Cases", to: "/coordinator/cases", icon: TriangleAlert },
+          { label: t("coordinator.home.reviewProfiles"), to: "/coordinator/verification/profiles", icon: UserCheck },
+          { label: t("common.productionAreas"), to: "/coordinator/verification/areas", icon: MapPin },
+          { label: t("coordinator.common.cases"), to: "/coordinator/cases", icon: TriangleAlert },
         ]}
       />
 
-      <section className="db-kpis">
-        <Kpi icon={UserCheck} tone="blue" value={waiting.filter((item) => item.subjectType !== "PRODUCTION_AREA").length} label="Profiles waiting" sub={`${open.filter((item) => item.subjectType !== "PRODUCTION_AREA").length} open in total`} to="/coordinator/verification/profiles?status=PENDING_VERIFICATION" />
-        <Kpi icon={MapPin} tone="teal" value={waiting.filter((item) => item.subjectType === "PRODUCTION_AREA").length} label="Areas waiting" sub={`${open.filter((item) => item.subjectType === "PRODUCTION_AREA").length} open in total`} to="/coordinator/verification/areas?status=PENDING_VERIFICATION" />
-        <Kpi icon={ClipboardCheck} tone="violet" value={mine.length} label="In review by you" sub="Requests you took" to="/coordinator/verification/profiles?status=mine" />
-        <Kpi icon={AlarmClock} tone="orange" value={overdue.length} label="Past the deadline" sub="Open longer than the review rule" to="/coordinator/verification/profiles?wait=overdue" />
-        <Kpi icon={MessageSquareWarning} tone="rose" value={openCases.length} label="Open cases" sub={`${cases.length - openCases.length} resolved`} to="/coordinator/cases" />
-        <Kpi icon={Handshake} tone="green" value={inFlight.length} label="Trades in fulfilment" sub={`${trades.length} trades in total`} to="/coordinator/transactions" />
-      </section>
+      <KpiRow>
+        <Kpi icon={UserCheck} value={waiting.filter((item) => item.subjectType !== "PRODUCTION_AREA").length} label={t("coordinator.home.profilesWaiting")} sub={t("coordinator.home.openInTotal", { open: open.filter((item) => item.subjectType !== "PRODUCTION_AREA").length })} to="/coordinator/verification/profiles?status=PENDING_VERIFICATION" />
+        <Kpi icon={MapPin} value={waiting.filter((item) => item.subjectType === "PRODUCTION_AREA").length} label={t("coordinator.home.areasWaiting")} sub={t("coordinator.home.openInTotal", { open: open.filter((item) => item.subjectType === "PRODUCTION_AREA").length })} to="/coordinator/verification/areas?status=PENDING_VERIFICATION" />
+        <Kpi icon={ClipboardCheck} value={mine.length} label={t("coordinator.common.inReviewByYou")} sub={t("coordinator.home.requestsYouTook")} to="/coordinator/verification/profiles?status=mine" />
+        <Kpi icon={AlarmClock} todo value={overdue.length} label={t("coordinator.common.pastTheDeadline")} sub={t("coordinator.home.openLongerReviewRule")} to="/coordinator/verification/profiles?wait=overdue" />
+        <Kpi icon={MessageSquareWarning} value={openCases.length} label={t("coordinator.home.openCases")} sub={t("coordinator.home.casesResolved", { cases: cases.length - openCases.length })} to="/coordinator/cases" />
+        <Kpi icon={Handshake} value={inFlight.length} label={t("coordinator.home.tradesInFulfilment")} sub={t("coordinator.home.tradesInTotal", { trades: trades.length })} to="/coordinator/transactions" />
+      </KpiRow>
 
       <div className="db-grid">
-        <DashCard title="Verification pipeline" icon={ClipboardCheck} action={{ label: "All profiles", to: "/coordinator/verification/profiles?status=" }} span={7} photo="people">
-          {queue.loading && !queue.data ? <p className="db-muted">Loading…</p> : <Pipeline items={items} />}
+        <DashCard title={t("coordinator.home.verificationPipeline")} icon={ClipboardCheck} action={{ label: t("coordinator.home.allProfiles"), to: "/coordinator/verification/profiles?status=" }} span={7}>
+          {queue.loading && !queue.data ? <p className="db-muted">{t("common.loading")}</p> : <Pipeline items={items} />}
         </DashCard>
 
-        <DashCard title="How long requests wait" icon={Clock} span={5} photo="fields">
+        <DashCard title={t("coordinator.home.howLongRequestsWait")} icon={Clock} span={5}>
           <WaitingChart items={open} />
         </DashCard>
 
-        <DashCard title="Up next" icon={ArrowRight} action={{ label: "Open the queue", to: "/coordinator/verification/profiles" }} span={7} photo="harvest">
+        <DashCard title={t("coordinator.home.upNext")} icon={ArrowRight} action={{ label: t("coordinator.common.openTheQueue"), to: "/coordinator/verification/profiles" }} span={7}>
           {next.length === 0 ? (
-            <DashEmpty>Nothing waits.</DashEmpty>
+            <DashEmpty>{t("coordinator.home.nothingWaits")}</DashEmpty>
           ) : (
             <ul className="db-list">
               {next.map((item) => (
@@ -210,32 +212,32 @@ export function CoordinatorHome() {
           )}
         </DashCard>
 
-        <DashCard title="Decisions" icon={BadgeCheck} span={5} photo="greens">
+        <DashCard title={t("coordinator.home.decisions")} icon={BadgeCheck} span={5}>
           <div className="db-outcomes">
             <Link to="/coordinator/verification/profiles?status=VERIFIED" className="db-outcome db-outcome--good">
               <BadgeCheck size={20} aria-hidden="true" />
               <strong>{verified.length}</strong>
-              <span>Verified</span>
+              <span>{t("common.verified")}</span>
             </Link>
             <Link to="/coordinator/verification/profiles?status=NEEDS_ADDITIONAL_INFORMATION" className="db-outcome db-outcome--warn">
               <AlarmClock size={20} aria-hidden="true" />
               <strong>{actionNeeded.length}</strong>
-              <span>Sent back</span>
+              <span>{t("coordinator.home.sentBack")}</span>
             </Link>
             <Link to="/coordinator/verification/profiles?status=REJECTED" className="db-outcome db-outcome--bad">
               <ShieldX size={20} aria-hidden="true" />
               <strong>{rejected.length}</strong>
-              <span>Rejected</span>
+              <span>{t("common.rejected")}</span>
             </Link>
           </div>
-          <p className="db-muted">{decided ? `${Math.round((verified.length / decided) * 100)}% of the requests decided so far were verified.` : "No decisions yet."}</p>
+          <p className="db-muted">{decided ? t("coordinator.home.requestsDecidedFarWereVerified", { verified: Math.round((verified.length / decided) * 100) }) : t("coordinator.home.noDecisionsYet")}</p>
         </DashCard>
 
-        <DashCard title="Trades by stage" icon={Handshake} action={{ label: "Transactions", to: "/coordinator/transactions" }} span={7} photo="port">
-          <Bars unit="trades" rows={STAGES.map((stage) => ({ label: stage.label, value: trades.filter((record) => stageOf(record) === stage.id).length, to: `/coordinator/transactions?stage=${stage.id}` }))} />
+        <DashCard title={t("coordinator.home.tradesByStage")} icon={Handshake} action={{ label: t("common.transactions"), to: "/coordinator/transactions" }} span={7}>
+          <Bars unit={t("coordinator.home.trades")} rows={STAGES.map((stage) => ({ label: stage.label, value: trades.filter((record) => stageOf(record) === stage.id).length, to: `/coordinator/transactions?stage=${stage.id}` }))} />
         </DashCard>
 
-        <DashCard title="Today's matching sessions" icon={CalendarClock} action={{ label: "Sessions", to: "/coordinator/sessions" }} span={5} photo="market">
+        <DashCard title={t("coordinator.home.todaysMatchingSessions")} icon={CalendarClock} action={{ label: t("coordinator.home.sessions"), to: "/coordinator/sessions" }} span={5}>
           <ol className="db-slots">
             {slots.map((slot) => {
               const ran = buyer.sessions.find((item) => item.code === slot.code);
@@ -243,7 +245,7 @@ export function CoordinatorHome() {
                 <li key={slot.code} className={ran ? "is-done" : undefined}>
                   <strong>{formatTime(slot.scheduled)}</strong>
                   <span>{SESSION_TYPE_LABEL[slot.type]}</span>
-                  <small>{ran ? SESSION_LABEL[ran.status] : `Cut-off ${formatTime(slot.cutoff)}`}</small>
+                  <small>{ran ? SESSION_LABEL[ran.status] : t("common.cutOff", { cutoff: formatTime(slot.cutoff) })}</small>
                 </li>
               );
             })}
@@ -253,8 +255,8 @@ export function CoordinatorHome() {
               {latestPrices.map((item, index) => (
                 <li key={`${item.sessionCode}-${index}`}>
                   <span>
-                    {item.crop}
-                    {item.variety ? ` ${item.variety}` : ""} <small>· {zoneLabel(item.zone)}</small>
+                    {dataLabel(item.crop)}
+                    {item.variety ? ` ${dataLabel(item.variety)}` : ""} <small>· {zoneLabel(item.zone)}</small>
                   </span>
                   <strong>{perKg(item.price)}</strong>
                   <small>{kg(item.volume)}</small>
@@ -264,9 +266,9 @@ export function CoordinatorHome() {
           )}
         </DashCard>
 
-        <DashCard title="Open cases" icon={TriangleAlert} action={{ label: "All cases", to: "/coordinator/cases" }} span={6} photo="produce">
+        <DashCard title={t("coordinator.home.openCases")} icon={TriangleAlert} action={{ label: t("coordinator.home.allCases"), to: "/coordinator/cases" }} span={6}>
           {openCases.length === 0 ? (
-            <DashEmpty>No case needs you.</DashEmpty>
+            <DashEmpty>{t("coordinator.home.noCaseNeedsYou")}</DashEmpty>
           ) : (
             <ul className="db-list">
               {openCases.slice(0, 5).map((item) => (
@@ -287,8 +289,8 @@ export function CoordinatorHome() {
           )}
         </DashCard>
 
-        <DashCard title="Carrier coverage by zone" icon={Truck} action={{ label: "Directory", to: "/coordinator/logistics" }} span={6} photo="transport">
-          <Bars unit="active carriers" rows={ZONES.map((zone) => ({ label: zone.label, value: activePartners.filter((partner) => partner.serviceZones.includes(zone.code)).length, to: `/coordinator/logistics?zone=${zone.code}&active=yes` }))} />
+        <DashCard title={t("coordinator.home.carrierCoverageByZone")} icon={Truck} action={{ label: t("coordinator.home.directory"), to: "/coordinator/logistics" }} span={6}>
+          <Bars unit={t("coordinator.home.activeCarriers")} rows={ZONES.map((zone) => ({ label: zone.label, value: activePartners.filter((partner) => partner.serviceZones.includes(zone.code)).length, to: `/coordinator/logistics?zone=${zone.code}&active=yes` }))} />
         </DashCard>
       </div>
     </DashPage>

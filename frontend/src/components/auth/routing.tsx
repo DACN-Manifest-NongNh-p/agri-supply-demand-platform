@@ -13,6 +13,7 @@ import {
   type AppRole,
 } from "@/lib/keycloak";
 import "./auth-routing.css";
+import { t } from "@/i18n";
 
 /** Only same-app paths are allowed after login; anything else (other origins, "//host") is ignored. */
 function safeReturnPath(value: string | null) {
@@ -45,25 +46,25 @@ export function RequireRole({ role, children }: { role: AppRole; children: React
   }, [authenticated, returnTo]);
 
   if (!authenticated) {
-    return <main className="access-page"><p className="access-muted">Redirecting to sign in…</p></main>;
+    return <main className="access-page"><p className="access-muted">{t("auth.redirectingToSignIn")}</p></main>;
   }
   if (!AUTH_BYPASS && !hasRole(role)) return <NoAccess role={role} />;
   return <>{children}</>;
 }
 
 const AUDIENCE: Record<AppRole, string> = {
-  BUYER: "buyers",
-  SUPPLIER: "suppliers",
-  COORDINATOR: "coordinators",
-  ADMIN: "administrators",
+  BUYER: t("common.buyersInline"),
+  SUPPLIER: t("common.suppliersInline"),
+  COORDINATOR: t("auth.coordinators"),
+  ADMIN: t("auth.administrators"),
 };
 
 /** How a role is named in a sentence ("a buyer account"). */
 const ACCOUNT: Record<AppRole, string> = {
-  BUYER: "Buyer",
-  SUPPLIER: "Supplier",
-  COORDINATOR: "Coordinator",
-  ADMIN: "Administrator",
+  BUYER: t("common.buyer"),
+  SUPPLIER: t("common.supplier"),
+  COORDINATOR: t("common.coordinator"),
+  ADMIN: t("common.administrator"),
 };
 
 function NoAccess({ role }: { role: AppRole }) {
@@ -76,49 +77,49 @@ function NoAccess({ role }: { role: AppRole }) {
         <div className="access-visual" aria-hidden="true">
           <span className="access-brand">
             <img src={logoImage} alt="" />
-            Farmora
+            {t("common.farmora")}
           </span>
-          <p>Fresh produce, matched from farm to dock.</p>
+          <p>{t("auth.freshProduceMatchedFarmDock")}</p>
         </div>
 
         <div className="access-body">
           <span className="access-tag">
-            <Lock size={13} aria-hidden="true" /> {ACCOUNT[role]} area
+            <Lock size={13} aria-hidden="true" /> {t("auth.accountArea", { account: ACCOUNT[role] })}
           </span>
-          <h1 id="no-access-title">This area is for {AUDIENCE[role]}</h1>
+          <h1 id="no-access-title">{t("auth.thisAreaIsFor", { audience: AUDIENCE[role] })}</h1>
 
           <div className="access-account">
             <span className="access-avatar" aria-hidden="true">
               {(username || "?").charAt(0).toUpperCase()}
             </span>
             <span>
-              <strong>{username || "Signed in"}</strong>
-              <small>{home ? `${ACCOUNT[home.role]} account` : "No role with its own area yet"}</small>
+              <strong>{username || t("auth.signedIn")}</strong>
+              <small>{home ? t("auth.account", { account: ACCOUNT[home.role] }) : t("auth.noRoleOwnAreaYet")}</small>
             </span>
           </div>
 
           <p className="access-muted">
             {home
-              ? `Your account opens the ${ACCOUNT[home.role].toLowerCase()} pages. To use ${AUDIENCE[role]} pages, sign in with a ${ACCOUNT[role].toLowerCase()} account.`
-              : `To use ${AUDIENCE[role]} pages, sign in with a ${ACCOUNT[role].toLowerCase()} account.`}
+              ? t("auth.accountOpensPagesUsePagesSign", { account: ACCOUNT[home.role].toLowerCase(), audience: AUDIENCE[role], requiredAccount: ACCOUNT[role].toLowerCase() })
+              : t("auth.usePagesSignAccount", { audience: AUDIENCE[role], account: ACCOUNT[role].toLowerCase() })}
           </p>
 
           <div className="access-actions">
             <Link to={home?.path ?? "/"} className="access-btn access-btn--primary">
-              {home ? `Go to ${ACCOUNT[home.role]} dashboard` : "Back to home"}
+              {home ? t("auth.goToDashboard", { account: ACCOUNT[home.role] }) : t("common.backToHome")}
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <button type="button" className="access-btn" onClick={() => void logoutFromKeycloak()}>
-              <LogOut size={15} aria-hidden="true" /> Switch account
+              <LogOut size={15} aria-hidden="true" /> {t("auth.switchAccount")}
             </button>
           </div>
 
           <p className="access-foot">
-            Should your account have this role? Ask a Farmora administrator.
+            {t("auth.shouldAccountRoleAskFarmoraAdministrator")}
             {home && (
               <>
                 {" "}
-                <Link to="/">Farmora home</Link>
+                <Link to="/">{t("auth.farmoraHome")}</Link>
               </>
             )}
           </p>

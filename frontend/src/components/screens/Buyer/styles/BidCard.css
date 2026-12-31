@@ -19,8 +19,8 @@
 }
 
 .bc-summary li.is-alert {
-  border-color: #e7c36b;
-  background: #fffaf0;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  background: var(--warning-soft);
 }
 
 .bc-summary small {
@@ -80,7 +80,7 @@
 }
 
 .bc-note.is-alert {
-  color: #8a5a00;
+  color: var(--warning);
   font-weight: 600;
 }
 

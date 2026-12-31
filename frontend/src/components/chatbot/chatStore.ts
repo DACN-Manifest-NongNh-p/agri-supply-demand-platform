@@ -1,6 +1,8 @@
 // Chat history for the assistant widget. Kept in this tab (sessionStorage) so a reload or a route
 // change does not lose the conversation; a new tab starts fresh.
 
+import { t } from "@/i18n";
+
 /** A policy passage an answer cites as [n]. */
 export type ChatSource = { n: number; title: string; headingPath: string; text: string };
 
@@ -22,7 +24,7 @@ const STORAGE_KEY = "agri.chat.messages";
 const WELCOME: ChatMessage = {
   id: "welcome",
   role: "assistant",
-  text: "Xin chào! Hỏi mình về quy định của Farmora: giữ hàng, đặt cọc, hủy đơn, đấu giá, giao nhận, chất lượng… Gõ \"help\" để xem các lệnh điều khiển trang.",
+  text: t("assistant.helloAskMeAboutFarmorasRules"),
 };
 
 export function newMessage(role: ChatMessage["role"], text: string, sources?: ChatSource[]): ChatMessage {
@@ -59,15 +61,15 @@ export function resetMessages(): ChatMessage[] {
 
 /** Questions offered under the conversation, by the area the user is in. */
 const SUGGESTIONS: Record<string, string[]> = {
-  supplier: ["Vùng sản xuất có mã PUC được xác minh thế nào?", "Kết quả khớp lệnh phải xác nhận trong bao lâu?"],
-  buyer: ["Chọn cơ chế khớp lệnh, mua theo nhu cầu hay đấu giá khi nào?", "Hàng giao thiếu thì ghi nhận nghiệm thu ra sao?"],
-  coordinator: ["Xác minh người mua gồm những bước nào?", "Tranh chấp nghiệm thu được xử lý thế nào?"],
-  admin: ["Các vai trò trên Farmora được làm gì?", "Những quy tắc vận hành nào có thể chỉnh?"],
+  supplier: [t("assistant.howProductionAreaPucVerified"), t("assistant.howLongDoIConfirmMatch")],
+  buyer: [t("assistant.whenShouldIUseOrderMatching"), t("assistant.howAcceptanceRecordedWhenDeliveryShort")],
+  coordinator: [t("assistant.stepsVerifyBuyer"), t("assistant.howAcceptanceDisputesHandled")],
+  admin: [t("assistant.eachRoleFarmoraDo"), t("assistant.operatingRulesChanged")],
 };
 
 export function suggestionsFor(pathname: string): string[] {
   const area = pathname.split("/")[1] ?? "";
-  return SUGGESTIONS[area] ?? ["Farmora là gì?", "Vị trí trang trại có bị lộ không?"];
+  return SUGGESTIONS[area] ?? [t("assistant.whatIsFarmora"), t("assistant.farmsLocationMadePublic")];
 }
 
 /** The conversation as the assistant API expects it: questions and answers only, newest last. */

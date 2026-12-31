@@ -11,6 +11,7 @@ import { producerProfile } from "@/components/screens/Buyer/data/producers";
 import { formatKg, formatVnd } from "@/lib/format";
 import { usePartyParam } from "./usePartyParam";
 import "@/components/parties/parties.css";
+import { dataLabel, t } from "@/i18n";
 
 type Viewer = { area: "supplier" | "buyer" | "coordinator"; /** The viewer's own business name (not for the coordinator). */ self?: string };
 
@@ -57,9 +58,9 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
       <Dialog className="pt-drawer-panel">
         <header className="pt-head">
           <div>
-            <p className="pt-kicker">{party.role === "buyer" ? "Buyer" : "Supplier"} · {shown.type}</p>
+            <p className="pt-kicker">{party.role === "buyer" ? t("common.buyer") : t("common.supplier")} · {dataLabel(shown.type)}</p>
             <Heading slot="title">
-              {shown.name} {party.verified && <BadgeCheck size={18} className="pt-verified" aria-label="Verified by Farmora" />}
+              {shown.name} {party.verified && <BadgeCheck size={18} className="pt-verified" aria-label={t("parties.verifiedByFarmora")} />}
             </Heading>
             {shown.region && (
               <p className="ph-muted">
@@ -67,37 +68,37 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
               </p>
             )}
           </div>
-          <button type="button" className="ord-notice-close" aria-label="Close" onClick={close}>
+          <button type="button" className="ord-notice-close" aria-label={t("common.close")} onClick={close}>
             <X size={18} />
           </button>
         </header>
 
-        {preview && <p className="pt-private">This is how buyers and suppliers see your card. Private details are listed but not shown.</p>}
+        {preview && <p className="pt-private">{t("parties.howBuyersSuppliersSeeCardPrivate")}</p>}
 
         <dl className="pt-stats">
           <div>
-            <dt>On Farmora since</dt>
+            <dt>{t("common.onFarmoraSince")}</dt>
             <dd>{party.memberSince}</dd>
           </div>
           <div>
-            <dt>Completed orders</dt>
+            <dt>{t("parties.completedOrders")}</dt>
             <dd>{party.completedOrders}</dd>
           </div>
           <div>
-            <dt>Rating</dt>
+            <dt>{t("parties.rating")}</dt>
             <dd>
               {party.rating ? (
                 <>
                   <Star size={14} className="pt-star" /> {party.rating.toFixed(1)} <small>({party.ratingCount})</small>
                 </>
               ) : (
-                "New"
+                t("common.new")
               )}
             </dd>
           </div>
           {track && (
             <div>
-              <dt>On time</dt>
+              <dt>{t("common.onTime")}</dt>
               <dd>{track.onTimeRate}%</dd>
             </div>
           )}
@@ -106,7 +107,7 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
         {viewer.area !== "coordinator" && supplierName && buyerName && (
           <div className="pt-actions">
             <button type="button" className="ph-btn ph-btn--primary" onClick={message}>
-              <MessageCircle size={16} /> Message
+              <MessageCircle size={16} /> {t("common.message")}
             </button>
             {extra?.(party)}
           </div>
@@ -114,12 +115,12 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
         {viewer.area === "coordinator" && !preview && extra && <div className="pt-actions">{extra(party)}</div>}
 
         <section className="pt-section" aria-labelledby="pt-contact">
-          <h3 id="pt-contact">Contact</h3>
+          <h3 id="pt-contact">{t("common.contact")}</h3>
           <ul className="pt-facts">
             {shown.contactName && (
               <li>
                 <Building2 size={14} /> {shown.contactName}
-                {shown.title && <span className="ph-muted"> · {shown.title}</span>}
+                {shown.title && <span className="ph-muted"> · {dataLabel(shown.title)}</span>}
               </li>
             )}
             {shown.email && (
@@ -138,40 +139,39 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
               </li>
             )}
             {shown.website && <li>🌐 {shown.website}</li>}
-            {shown.taxId && <li>Tax no. {shown.taxId}</li>}
+            {shown.taxId && <li>{t("parties.taxNo", { taxId: shown.taxId })}</li>}
           </ul>
           {shown.hidden.length > 0 && (
             <p className="pt-private">
-              <Lock size={13} /> Kept private: {shown.hidden.map((field) => PROFILE_FIELD_LABEL[field].toLowerCase()).join(", ")}. Shared once you have a
-              contract together; until then, use Messages.
+              <Lock size={13} /> {t("parties.keptPrivateSharedOnceContractTogether", { hidden: shown.hidden.map((field) => PROFILE_FIELD_LABEL[field].toLowerCase()).join(", ") })}
             </p>
           )}
         </section>
 
         {(shown.about || shown.products.length > 0 || shown.volume || shown.certifications.length > 0 || shown.hectares !== null) && (
           <section className="pt-section" aria-labelledby="pt-about">
-            <h3 id="pt-about">About</h3>
+            <h3 id="pt-about">{t("common.about")}</h3>
             {shown.about && <p>{shown.about}</p>}
             <ul className="pt-facts">
-              {shown.products.length > 0 && <li>{party.role === "buyer" ? "Buys" : "Grows"}: {shown.products.join(", ")}</li>}
-              {shown.volume && <li>Typical volume: {shown.volume}</li>}
-              {shown.hectares !== null && <li>Growing area: {shown.hectares} ha</li>}
-              {shown.certifications.length > 0 && <li>Certifications: {shown.certifications.join(", ")}</li>}
+              {shown.products.length > 0 && <li>{party.role === "buyer" ? t("parties.buys") : t("parties.grows")}: {shown.products.join(", ")}</li>}
+              {shown.volume && <li>{t("parties.typicalVolume", { volume: shown.volume })}</li>}
+              {shown.hectares !== null && <li>{t("parties.growingAreaHa", { hectares: shown.hectares })}</li>}
+              {shown.certifications.length > 0 && <li>{t("parties.certifications", { certifications: shown.certifications.join(", ") })}</li>}
             </ul>
           </section>
         )}
 
         {viewer.area !== "coordinator" && !preview && (
           <section className="pt-section" aria-labelledby="pt-history">
-            <h3 id="pt-history">Your transactions together</h3>
+            <h3 id="pt-history">{t("parties.yourTransactionsTogether")}</h3>
             {between.length === 0 ? (
-              <p className="ph-muted">No transactions together yet.</p>
+              <p className="ph-muted">{t("parties.noTransactionsTogetherYet")}</p>
             ) : (
               <ul className="pt-history">
                 {between.map((record) => (
                   <li key={record.tx.code}>
                     <span>
-                      {record.tx.code} · {formatKg(record.tx.quantity)} {record.tx.crop.toLowerCase()} at {formatVnd(record.tx.price)}/kg
+                      {t("parties.atKg", { code: record.tx.code, quantity: formatKg(record.tx.quantity), crop: dataLabel(record.tx.crop).toLowerCase(), price: formatVnd(record.tx.price) })}
                     </span>
                     <span className="ph-muted">{STAGES.find((stage) => stage.id === stageOf(record))?.label}</span>
                   </li>
@@ -183,13 +183,13 @@ export function PartyDrawer({ viewer: asViewer, extra }: { viewer: Viewer; extra
 
         {track && track.reviews.length > 0 && (
           <section className="pt-section" aria-labelledby="pt-reviews">
-            <h3 id="pt-reviews">What buyers say</h3>
+            <h3 id="pt-reviews">{t("parties.whatBuyersSay")}</h3>
             <ul className="pt-reviews">
               {track.reviews.map((review) => (
                 <li key={review.buyer + review.daysAgo}>
                   <p>“{review.text}”</p>
                   <small className="ph-muted">
-                    {review.buyer} · {"★".repeat(review.rating)} · {review.daysAgo} days ago
+                    {t("parties.daysAgo", { buyer: review.buyer, rating: "★".repeat(review.rating), daysAgo: review.daysAgo })}
                   </small>
                 </li>
               ))}

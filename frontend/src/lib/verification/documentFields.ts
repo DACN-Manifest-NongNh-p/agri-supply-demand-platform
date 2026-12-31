@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 // What each document asks for, typed in instead of uploaded. Mirrors DocumentFields.java on the backend.
 // A document asks only for what is printed on it and not already in the profile: names, the citizen ID number,
 // the enterprise or tax code, the representative and the PUC code are entered once, in the profile.
@@ -9,39 +10,39 @@ const req = (key: string, label: string, placeholder?: string): DocField => ({ k
 const opt = (key: string, label: string, placeholder?: string): DocField => ({ key, label, kind: "text", required: false, placeholder });
 const date = (key: string, label: string, required: boolean): DocField => ({ key, label, kind: "date", required });
 const note = (key: string, label: string, required: boolean, placeholder?: string): DocField => ({ key, label, kind: "long", required, placeholder });
-const id = (key: string, label: string): DocField => ({ key, label, kind: "id", required: true, placeholder: "12 digits" });
+const id = (key: string, label: string): DocField => ({ key, label, kind: "id", required: true, placeholder: t("common.value12Digits") });
 const choice = (key: string, label: string, options: Record<string, string>): DocField => ({ key, label, kind: "choice", required: true, options: Object.entries(options).map(([value, text]) => ({ value, label: text })) });
 
-const CITIZEN_ID_CARD = [date("dateOfBirth", "Date of birth", true), date("issueDate", "ID issued on", true), req("issuedBy", "ID issued by", "Police Dept. for Administrative Management…"), date("expiryDate", "ID valid until", false)];
-const OTHER = [req("title", "Document name"), opt("referenceNo", "Number"), opt("issuedBy", "Issued by"), date("issueDate", "Issue date", false), note("note", "Details", false)];
-const TAX = [req("taxOffice", "Tax office"), date("issueDate", "Issue date", false)];
+const CITIZEN_ID_CARD = [date("dateOfBirth", t("verification.dateOfBirth"), true), date("issueDate", t("verification.idIssuedOn"), true), req("issuedBy", t("verification.idIssuedBy"), t("verification.policeDeptAdministrativeManagement")), date("expiryDate", t("verification.idValidUntil"), false)];
+const OTHER = [req("title", t("verification.documentName")), opt("referenceNo", t("verification.number")), opt("issuedBy", t("verification.issuedBy")), date("issueDate", t("verification.issueDate"), false), note("note", t("common.details"), false)];
+const TAX = [req("taxOffice", t("verification.taxOffice")), date("issueDate", t("verification.issueDate"), false)];
 
 export const DOCUMENT_FIELDS: Record<string, DocField[]> = {
   // Supplier identity
   IDENTITY_CARD: CITIZEN_ID_CARD,
-  HOUSEHOLD_BUSINESS_CERT: [req("issuedBy", "Registered at", "Commune People's Committee"), date("firstIssueDate", "First registered on", true), note("businessLines", "Business lines", true, "e.g. Growing and trading fruit"), opt("capital", "Business capital (VND)")],
-  COOPERATIVE_CERT: [req("issuedBy", "Registered at", "Dept. of Finance – province"), date("firstIssueDate", "First registered on", true), note("businessLines", "Business lines", true), opt("charterCapital", "Charter capital (VND)"), opt("memberCount", "Members")],
+  HOUSEHOLD_BUSINESS_CERT: [req("issuedBy", t("verification.registeredAt"), t("verification.communePeoplesCommittee")), date("firstIssueDate", t("verification.firstRegisteredOn"), true), note("businessLines", t("verification.businessLines"), true, t("verification.eGGrowingTradingFruit")), opt("capital", t("verification.businessCapitalVnd"))],
+  COOPERATIVE_CERT: [req("issuedBy", t("verification.registeredAt"), t("verification.deptOfFinanceProvince")), date("firstIssueDate", t("verification.firstRegisteredOn"), true), note("businessLines", t("verification.businessLines"), true), opt("charterCapital", t("verification.charterCapitalVnd")), opt("memberCount", t("verification.members"))],
   BUSINESS_REGISTRATION_CERT: [
-    choice("enterpriseType", "Enterprise type", { SOLE_LLC: "Single-member LLC", MULTI_LLC: "Multi-member LLC", JOINT_STOCK: "Joint stock company", PRIVATE: "Private enterprise", PARTNERSHIP: "Partnership" }),
-    req("issuedBy", "Registered at", "Dept. of Finance – province"),
-    date("firstIssueDate", "First registered on", true),
-    req("charterCapital", "Charter capital (VND)"),
+    choice("enterpriseType", t("verification.enterpriseType"), { SOLE_LLC: t("verification.singleMemberLlc"), MULTI_LLC: t("verification.multiMemberLlc"), JOINT_STOCK: t("verification.jointStockCompany"), PRIVATE: t("verification.privateEnterprise"), PARTNERSHIP: t("verification.partnership") }),
+    req("issuedBy", t("verification.registeredAt"), t("verification.deptOfFinanceProvince")),
+    date("firstIssueDate", t("verification.firstRegisteredOn"), true),
+    req("charterCapital", t("verification.charterCapitalVnd")),
   ],
   TAX_DOCUMENT: TAX,
   OTHER,
   // Production area
   // What the coordinator looks up: the document's number and who holds it. The kind of proof follows the
   // area's ownership type; leases and farming contracts also end on a date.
-  LAND_USE_PROOF: [req("documentNo", "Document number"), req("holderName", "Holder"), date("validUntil", "Valid until", false)],
-  PUC_CERTIFICATE: [req("issuedBy", "Issued by", "Provincial plant protection sub-dept."), date("issueDate", "Issue date", true)],
+  LAND_USE_PROOF: [req("documentNo", t("verification.documentNumber")), req("holderName", t("common.holder")), date("validUntil", t("common.validUntil"), false)],
+  PUC_CERTIFICATE: [req("issuedBy", t("verification.issuedBy"), t("verification.provincialPlantProtectionSubDept")), date("issueDate", t("verification.issueDate"), true)],
   // The standard follows the crops' method.
-  PRODUCTION_STANDARD_CERT: [req("certificateNo", "Certificate number"), req("certifiedBy", "Certified by"), date("validUntil", "Valid until", true)],
-  CULTIVATION_PROOF: [req("title", "Record"), opt("referenceNo", "Number"), note("note", "Details", true)],
-  FIELD_INSPECTION_REPORT: [req("inspector", "Inspector"), date("inspectionDate", "Inspection date", true), note("note", "Findings", true)],
+  PRODUCTION_STANDARD_CERT: [req("certificateNo", t("common.certificateNumber")), req("certifiedBy", t("verification.certifiedBy")), date("validUntil", t("common.validUntil"), true)],
+  CULTIVATION_PROOF: [req("title", t("verification.record")), opt("referenceNo", t("verification.number")), note("note", t("common.details"), true)],
+  FIELD_INSPECTION_REPORT: [req("inspector", t("verification.inspector")), date("inspectionDate", t("verification.inspectionDate"), true), note("note", t("verification.findings"), true)],
   // Buyer
-  BUSINESS_REGISTRATION: [req("issuedBy", "Registered at", "Dept. of Finance – province"), date("firstIssueDate", "First registered on", true), opt("charterCapital", "Charter capital (VND)")],
-  REPRESENTATIVE_DOCUMENT: [id("idNumber", "Citizen ID number"), ...CITIZEN_ID_CARD],
-  AUTHORIZATION_DOCUMENT: [req("documentNo", "Document number"), req("authorizedBy", "Authorized by"), date("issueDate", "Signed on", true), date("validUntil", "Valid until", true), note("scope", "Scope of authority", true)],
+  BUSINESS_REGISTRATION: [req("issuedBy", t("verification.registeredAt"), t("verification.deptOfFinanceProvince")), date("firstIssueDate", t("verification.firstRegisteredOn"), true), opt("charterCapital", t("verification.charterCapitalVnd"))],
+  REPRESENTATIVE_DOCUMENT: [id("idNumber", t("common.citizenIdNumber")), ...CITIZEN_ID_CARD],
+  AUTHORIZATION_DOCUMENT: [req("documentNo", t("verification.documentNumber")), req("authorizedBy", t("verification.authorizedBy")), date("issueDate", t("verification.signedOn"), true), date("validUntil", t("common.validUntil"), true), note("scope", t("verification.scopeOfAuthority"), true)],
 };
 
 export const fieldsOf = (type: string) => DOCUMENT_FIELDS[type] ?? OTHER;

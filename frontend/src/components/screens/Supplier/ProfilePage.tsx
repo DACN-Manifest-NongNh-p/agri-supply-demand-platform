@@ -6,6 +6,7 @@ import type { Profile } from "@/components/profile/profileStore";
 import { supplierApi, useResource } from "@/lib/verification/api";
 import { ownerCanEdit, STATUS_LABEL, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
 import type { Area, SupplierProfile, SupplierProfileInput, SupplierType } from "@/lib/verification/types";
+import { LOCALE, t } from "@/i18n";
 
 /** The rows a coordinator verifies, by type: a farmer by citizen ID, a business by its registration. */
 function identityRows(profile: SupplierProfile | null): IdentityRow[] {
@@ -13,13 +14,13 @@ function identityRows(profile: SupplierProfile | null): IdentityRow[] {
   const type = profile.supplierType as SupplierType | null;
   const individual = type === "INDIVIDUAL_FARMER";
   return [
-    { label: "Type", value: type ? SUPPLIER_TYPE_LABEL[type] : null },
-    { label: individual ? "Full name (as on ID)" : "Legal name", value: profile.legalName },
-    { label: "Legal representative", value: individual ? null : profile.representative },
-    { label: individual ? "Citizen ID number" : "Representative's citizen ID", value: profile.identityDocNo },
-    { label: type === "ENTERPRISE" ? "Enterprise / tax code" : "Tax code", value: profile.taxCode },
-    { label: "Registration number", value: profile.businessRegNo },
-    { label: "Registered address", value: profile.address, wide: true },
+    { label: t("common.type"), value: type ? SUPPLIER_TYPE_LABEL[type] : null },
+    { label: individual ? t("supplier.profile.fullNameId") : t("common.legalName"), value: profile.legalName },
+    { label: t("common.legalRepresentative"), value: individual ? null : profile.representative },
+    { label: individual ? t("common.citizenIdNumber") : t("common.representativesCitizenId"), value: profile.identityDocNo },
+    { label: type === "ENTERPRISE" ? t("supplier.profile.enterpriseTaxCode") : t("common.taxCode"), value: profile.taxCode },
+    { label: t("common.registrationNumber"), value: profile.businessRegNo },
+    { label: t("common.registeredAddress"), value: profile.address, wide: true },
   ];
 }
 
@@ -31,11 +32,11 @@ function AreasCard({ areas, loading }: { areas: Area[]; loading: boolean }) {
     <section className="ph-card pf-section" aria-labelledby="pf-areas">
       <div className="pf-section-head">
         <h2 id="pf-areas">
-          <MapPin size={18} /> Production areas
+          <MapPin size={18} /> {t("common.productionAreas")}
         </h2>
       </div>
       <p className="ph-muted">
-        {loading ? "Loading…" : `${verified.length} of ${areas.length} verified${verified.length ? ` · ${hectares.toLocaleString("en-GB")} ha` : ""}. Each area is checked on its own.`}
+        {loading ? t("common.loading") : t("supplier.profile.verifiedEachAreaCheckedOwn", { verified: verified.length, areas: areas.length, areaSize: verified.length ? t("supplier.profile.hectaresHa", { hectares: hectares.toLocaleString(LOCALE) }) : "" })}
       </p>
       {areas.length > 0 && (
         <ul className="pf-area-list">
@@ -45,7 +46,7 @@ function AreasCard({ areas, loading }: { areas: Area[]; loading: boolean }) {
                 <span>
                   <strong>{area.areaName || area.areaCode}</strong>
                   <small>
-                    {[area.province, `${Number(area.totalAreaHa).toLocaleString("en-GB")} ha`, area.puc && `PUC ${area.puc}`].filter(Boolean).join(" · ")}
+                    {[area.province, `${Number(area.totalAreaHa).toLocaleString(LOCALE)} ha`, area.puc && `PUC ${area.puc}`].filter(Boolean).join(" · ")}
                   </small>
                 </span>
                 <StatusBadge status={area.review.status} />
@@ -56,10 +57,10 @@ function AreasCard({ areas, loading }: { areas: Area[]; loading: boolean }) {
       )}
       <div className="pf-aside-actions">
         <Link to="/supplier/areas" className="ph-btn">
-          Manage areas <ArrowRight size={15} />
+          {t("supplier.profile.manageAreas")} <ArrowRight size={15} />
         </Link>
         <Link to="/supplier/areas/new" className="ph-link-btn">
-          <Plus size={14} /> Register a new area
+          <Plus size={14} /> {t("supplier.profile.registerANewArea")}
         </Link>
       </div>
     </section>
@@ -94,7 +95,7 @@ export default function SupplierProfilePage() {
     const current = inputOf(profile);
     if (current.contactPhone === contact.contactPhone && current.contactEmail === contact.contactEmail) return null;
     if (!ownerCanEdit(profile.review.status)) {
-      return `Saved on your profile. Your verification record keeps the old contact while it is ${STATUS_LABEL[profile.review.status].toLowerCase()}.`;
+      return t("supplier.profile.savedProfileVerificationRecordKeepsOld", { status: STATUS_LABEL[profile.review.status].toLowerCase() });
     }
     await supplierApi.save({ ...current, ...contact, contactName: current.contactName || contact.contactName });
     await record.reload();
@@ -104,11 +105,11 @@ export default function SupplierProfilePage() {
   return (
     <ProfilePage
       area="supplier"
-      roleLabel="Supplier"
-      badge={status && <p className="pf-hero-badge">Identity <StatusBadge status={status} /></p>}
+      roleLabel={t("common.supplier")}
+      badge={status && <p className="pf-hero-badge">{t("common.identity")} <StatusBadge status={status} /></p>}
       identity={
         <IdentityCard
-          title="Business identity"
+          title={t("common.businessIdentity")}
           status={status}
           rows={identityRows(profile)}
           to="/supplier/verification"

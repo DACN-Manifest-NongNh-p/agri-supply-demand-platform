@@ -1,3 +1,4 @@
+import { language } from "@/i18n";
 import Keycloak from "keycloak-js";
 
 const keycloak = new Keycloak({
@@ -30,7 +31,7 @@ async function redirectToKeycloak(action: "login" | "register", returnTo?: strin
   await initializeKeycloak().catch(() => false);
   const callback = new URL(AUTH_CALLBACK_PATH, window.location.origin);
   if (returnTo) callback.searchParams.set("returnTo", returnTo);
-  const options = { redirectUri: callback.href };
+  const options = { redirectUri: callback.href, locale: language };
 
   return action === "register" ? keycloak.register(options) : keycloak.login(options);
 }

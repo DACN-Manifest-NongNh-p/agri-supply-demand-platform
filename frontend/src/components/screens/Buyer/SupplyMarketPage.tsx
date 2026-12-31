@@ -10,6 +10,7 @@ import type { MarketFilter, MarketLotCard } from "@/lib/supply/types";
 import { useSite } from "@/lib/site";
 import { useResource } from "@/lib/verification/api";
 import { Field, PageHead, Pill } from "./ui/parts";
+import { dataLabel, t } from "@/i18n";
 
 const NUMBER_KEYS = ["productId", "varietyId", "minQuantityKg", "priceMin", "priceMax", "page"] as const;
 
@@ -44,16 +45,16 @@ export default function SupplyMarketPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Package}
-        title="Supply on offer"
-        summary="Lots published by verified suppliers on verified production areas, before their supply deadline."
-        help="Every lot here traces back to a production plan and a verified production area. Quality and standards are declared by the supplier with evidence; Farmora does not certify them. To buy, place a buy order or post a demand."
+        title={t("buyer.supplyMarket.supplyOnOffer")}
+        summary={t("buyer.supplyMarket.lotsPublishedVerifiedSuppliersVerifiedProduction")}
+        help={t("buyer.supplyMarket.everyLotTracesBackProductionPlan")}
         actions={
           <>
             <Link to="/buyer/orders/new" className="ph-btn ph-btn--primary">
-              <ListPlus size={16} /> Place a buy order
+              <ListPlus size={16} /> {t("buyer.common.placeABuyOrder")}
             </Link>
             <Link to="/buyer/demands/new" className="ph-btn">
-              <Megaphone size={16} /> Post a demand
+              <Megaphone size={16} /> {t("buyer.common.postADemand")}
             </Link>
           </>
         }
@@ -64,27 +65,27 @@ export default function SupplyMarketPage() {
 
         <section>
           <div className="sm-results-head">
-            <span>{data ? `${data.total} lot${data.total === 1 ? "" : "s"} on offer` : "Searching…"}</span>
+            <span>{data ? t("buyer.supplyMarket.lotsOnOffer", { total: data.total, pluralSuffix: data.total === 1 ? "" : "s" }) : t("buyer.supplyMarket.searching")}</span>
             <label>
-              Sort{" "}
+              {t("buyer.supplyMarket.sort")}
               <select value={filter.sort ?? "newest"} onChange={(event) => set("sort", event.target.value === "newest" ? null : event.target.value)}>
-                <option value="newest">Newest</option>
-                <option value="ready">Ready soonest</option>
-                <option value="price">Lowest price</option>
-                <option value="quantity">Largest quantity</option>
+                <option value="newest">{t("buyer.supplyMarket.newest")}</option>
+                <option value="ready">{t("buyer.supplyMarket.readySoonest")}</option>
+                <option value="price">{t("buyer.supplyMarket.lowestPrice")}</option>
+                <option value="quantity">{t("buyer.supplyMarket.largestQuantity")}</option>
               </select>
             </label>
           </div>
           {page.loading && !data ? (
-            <Loading label="Searching the market…" />
+            <Loading label={t("buyer.supplyMarket.searchingTheMarket")} />
           ) : page.error ? (
             <LoadFailed problem={page.error} onRetry={() => void page.reload()} />
           ) : data && data.items.length === 0 ? (
             <div className="ph-card ph-empty">
-              <p>No lot matches{active ? " these filters" : " yet"}.</p>
+              <p>{t("buyer.supplyMarket.noLotMatches", { scope: active ? t("buyer.supplyMarket.theseFilters") : t("buyer.supplyMarket.yet") })}</p>
               {active > 0 && (
                 <button type="button" className="ph-btn" onClick={() => setParams({}, { replace: true })}>
-                  Clear filters
+                  {t("common.clearFilters")}
                 </button>
               )}
             </div>
@@ -96,13 +97,13 @@ export default function SupplyMarketPage() {
               {pages > 1 && (
                 <div className="sm-pager">
                   <button type="button" className="ph-btn" disabled={(filter.page ?? 0) === 0} onClick={() => set("page", (filter.page ?? 0) - 1)}>
-                    Previous
+                    {t("common.previous")}
                   </button>
                   <span>
-                    Page {(filter.page ?? 0) + 1} of {pages}
+                    {t("buyer.supplyMarket.pageOf", { page: (filter.page ?? 0) + 1, pages })}
                   </span>
                   <button type="button" className="ph-btn" disabled={(filter.page ?? 0) + 1 >= pages} onClick={() => set("page", (filter.page ?? 0) + 1)}>
-                    Next
+                    {t("common.next")}
                   </button>
                 </div>
               )}
@@ -121,18 +122,18 @@ function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (k
   const product = products.find((item) => item.id === filter.productId);
   const varieties = product ? catalog.varieties.filter((item) => item.crop === product.name) : [];
   return (
-    <aside className="ph-card bf-section sm-filters" aria-label="Filters">
+    <aside className="ph-card bf-section sm-filters" aria-label={t("common.filters")}>
       <div className="sm-section-title">
-        <h2>Filter</h2>
+        <h2>{t("buyer.supplyMarket.filter")}</h2>
         {active > 0 && (
           <button type="button" className="ph-link" onClick={clear}>
-            Clear ({active})
+            {t("buyer.supplyMarket.clearActive", { active })}
           </button>
         )}
       </div>
-      <Field label="Produce">
+      <Field label={t("common.produce")}>
         <select value={filter.productId ?? ""} onChange={(event) => set("productId", event.target.value)}>
-          <option value="">Any</option>
+          <option value="">{t("common.any")}</option>
           {products.map((item) => (
             <option key={item.id} value={item.id}>
               {cropName(item.name, item.nameVi)}
@@ -141,9 +142,9 @@ function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (k
         </select>
       </Field>
       {varieties.length > 0 && (
-        <Field label="Variety">
+        <Field label={t("common.variety")}>
           <select value={filter.varietyId ?? ""} onChange={(event) => set("varietyId", event.target.value)}>
-            <option value="">Any</option>
+            <option value="">{t("common.any")}</option>
             {varieties.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -152,9 +153,9 @@ function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (k
           </select>
         </Field>
       )}
-      <Field label="Delivery zone">
+      <Field label={t("common.deliveryZone")}>
         <select value={filter.zone ?? ""} onChange={(event) => set("zone", event.target.value)}>
-          <option value="">Anywhere</option>
+          <option value="">{t("buyer.supplyMarket.anywhere")}</option>
           {catalog.zones.map((zone) => (
             <option key={zone.code} value={zone.code}>
               {zone.name}
@@ -162,25 +163,25 @@ function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (k
           ))}
         </select>
       </Field>
-      <Field label="Province of origin">
-        <input defaultValue={filter.province ?? ""} placeholder="e.g. Đồng Tháp" onBlur={(event) => set("province", event.target.value.trim())} onKeyDown={(event) => event.key === "Enter" && set("province", event.currentTarget.value.trim())} />
+      <Field label={t("buyer.supplyMarket.provinceOfOrigin")}>
+        <input defaultValue={filter.province ?? ""} placeholder={t("buyer.supplyMarket.eG", { example: "Đồng Tháp" })} onBlur={(event) => set("province", event.target.value.trim())} onKeyDown={(event) => event.key === "Enter" && set("province", event.currentTarget.value.trim())} />
       </Field>
-      <Field label="At least (kg available)">
+      <Field label={t("buyer.supplyMarket.atLeastKgAvailable")}>
         <input type="number" min={0} defaultValue={filter.minQuantityKg ?? ""} onBlur={(event) => set("minQuantityKg", event.target.value)} />
       </Field>
-      <Field label="Ready between">
+      <Field label={t("buyer.supplyMarket.readyBetween")}>
         <input type="date" value={filter.availableFrom ?? ""} onChange={(event) => set("availableFrom", event.target.value)} />
         <input type="date" value={filter.availableTo ?? ""} onChange={(event) => set("availableTo", event.target.value)} style={{ marginTop: 6 }} />
       </Field>
-      <Field label="Asking price (₫/kg)">
+      <Field label={t("common.askingPricePerKg")}>
         <div className="sm-actions">
-          <input type="number" min={0} placeholder="From" defaultValue={filter.priceMin ?? ""} onBlur={(event) => set("priceMin", event.target.value)} style={{ width: 100 }} />
-          <input type="number" min={0} placeholder="To" defaultValue={filter.priceMax ?? ""} onBlur={(event) => set("priceMax", event.target.value)} style={{ width: 100 }} />
+          <input type="number" min={0} placeholder={t("common.from")} defaultValue={filter.priceMin ?? ""} onBlur={(event) => set("priceMin", event.target.value)} style={{ width: 100 }} />
+          <input type="number" min={0} placeholder={t("common.to")} defaultValue={filter.priceMax ?? ""} onBlur={(event) => set("priceMax", event.target.value)} style={{ width: 100 }} />
         </div>
       </Field>
-      <Field label="Standard">
+      <Field label={t("common.standard")}>
         <select value={filter.standard ?? ""} onChange={(event) => set("standard", event.target.value)}>
-          <option value="">Any</option>
+          <option value="">{t("common.any")}</option>
           {catalog.standards.map((standard) => (
             <option key={standard.code} value={standard.code}>
               {standard.name}
@@ -188,9 +189,9 @@ function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (k
           ))}
         </select>
       </Field>
-      <Field label="Delivery">
+      <Field label={t("common.delivery")}>
         <select value={filter.deliveryMethod ?? ""} onChange={(event) => set("deliveryMethod", event.target.value)}>
-          <option value="">Any</option>
+          <option value="">{t("common.any")}</option>
           {options(DELIVERY_LABEL).map((item) => (
             <option key={item.value} value={item.value}>
               {item.label}
@@ -199,7 +200,7 @@ function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (k
         </select>
       </Field>
       <label className="bf-checks">
-        <input type="checkbox" checked={!!filter.pucVerified} onChange={(event) => set("pucVerified", event.target.checked)} /> Verified growing-area code (PUC)
+        <input type="checkbox" checked={!!filter.pucVerified} onChange={(event) => set("pucVerified", event.target.checked)} /> {t("buyer.supplyMarket.verifiedGrowingAreaCodePuc")}
       </label>
     </aside>
   );
@@ -214,17 +215,17 @@ function LotCard({ lot }: { lot: MarketLotCard }) {
         <div className="sm-pills">
           {lot.pucVerified && (
             <Pill tone="good">
-              <ShieldCheck size={12} /> PUC
+              <ShieldCheck size={12} /> {t("buyer.supplyMarket.puc")}
             </Pill>
           )}
           {lot.standards.map((name) => (
             <Pill key={name} tone="neutral">
-              {name}
+              {dataLabel(name)}
             </Pill>
           ))}
         </div>
         <h3>
-          {cropName(lot.productName, lot.productNameVi)} · {lot.varietyName}
+          {cropName(lot.productName, lot.productNameVi)} · {dataLabel(lot.varietyName)}
         </h3>
         <p>
           {[lot.province, lot.zoneName].filter(Boolean).join(" · ")}
@@ -234,7 +235,7 @@ function LotCard({ lot }: { lot: MarketLotCard }) {
           <strong>{qty(lot.availableQuantity, lot.quantityUnit)}</strong>
           <span>{price(lot.askingPrice, lot.priceUnit)}</span>
         </div>
-        <p>Ready {dayRange(lot.availableFrom, lot.availableUntil)}</p>
+        <p>{t("buyer.supplyMarket.readyAvailableFrom", { availableFrom: dayRange(lot.availableFrom, lot.availableUntil) })}</p>
         {lot.deliveryMethod && <p>{DELIVERY_LABEL[lot.deliveryMethod]}</p>}
       </div>
     </Link>

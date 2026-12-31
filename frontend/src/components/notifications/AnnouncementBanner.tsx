@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Info, Megaphone, TriangleAlert, X } from "lucide-react";
 import { useSite, type Audience, type AnnouncementTone } from "@/lib/site";
 import "./notifications.css";
+import { t } from "@/i18n";
 
 const DISMISSED_KEY = "farmora-dismissed-announcements";
 
@@ -48,14 +49,14 @@ export function AnnouncementBanner({ audience, placement = "inline" }: Props) {
   };
 
   return (
-    <div className={`ab ab--${placement}`} role="region" aria-label="Announcements">
+    <div className={`ab ab--${placement}`} role="region" aria-label={t("common.announcements")}>
       {shown.map((item) => {
         const Icon = ICON[item.tone];
         return (
           <p key={item.id} className={`ab-item ab-item--${item.tone.toLowerCase()}`} role={item.tone === "URGENT" ? "alert" : "status"}>
             <Icon size={16} aria-hidden="true" />
             <span>{item.message}</span>
-            <button type="button" aria-label="Dismiss announcement" onClick={() => dismiss(item.id)}>
+            <button type="button" aria-label={t("notifications.dismissAnnouncement")} onClick={() => dismiss(item.id)}>
               <X size={15} />
             </button>
           </p>

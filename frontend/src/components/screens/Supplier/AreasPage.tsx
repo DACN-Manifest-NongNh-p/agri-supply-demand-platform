@@ -9,6 +9,7 @@ import { refreshSummary, supplierApi, useResource } from "@/lib/verification/api
 import type { Area } from "@/lib/verification/types";
 import { syncVerification } from "./model/store";
 import { AreaEditor } from "./verification/AreaEditor";
+import { t } from "@/i18n";
 
 export default function AreasPage() {
   const { id } = useParams<{ id: string }>();
@@ -56,11 +57,11 @@ export default function AreasPage() {
     <main className="ph-main bf-page vf-page">
       <PageHead
         icon={MapPin}
-        title="Production areas"
+        title={t("common.productionAreas")}
         actions={
           started ? (
             <Link to="/supplier/areas/new" className="ph-btn ph-btn--primary">
-              <Plus size={15} /> Declare an area
+              <Plus size={15} /> {t("supplier.areas.declareAnArea")}
             </Link>
           ) : undefined
         }
@@ -68,17 +69,17 @@ export default function AreasPage() {
 
       {!started ? (
         <p className="bf-callout bf-callout--warn">
-          Fill in your identity before declaring a production area.{" "}
+          {t("supplier.areas.fillIdentityBeforeDeclaringProductionArea")}
           <Link to="/supplier/verification" className="ph-link-btn">
-            Your identity
+            {t("supplier.common.yourIdentity")}
           </Link>
         </p>
       ) : (
         identity === "NOT_SUBMITTED" && (
           <p className="bf-callout">
-            You can draft areas now; they can be sent once your identity is submitted.{" "}
+            {t("supplier.areas.draftAreasNowSentOnceIdentity")}
             <Link to="/supplier/verification" className="ph-link-btn">
-              Your identity
+              {t("supplier.common.yourIdentity")}
             </Link>
           </p>
         )
@@ -87,12 +88,12 @@ export default function AreasPage() {
       <section className="ph-card vf-section">
         <header className="vf-section-head">
           <h2>
-            <MapPin size={17} aria-hidden="true" /> Your areas
+            <MapPin size={17} aria-hidden="true" /> {t("supplier.areas.yourAreas")}
             {needs > 0 && <span className="ph-count-badge is-alert">{needs}</span>}
           </h2>
         </header>
         {list.length === 0 ? (
-          <p className="ph-empty">No production areas yet.</p>
+          <p className="ph-empty">{t("supplier.areas.noProductionAreasYet")}</p>
         ) : (
           <ul className="vf-area-list">
             {list.map((area) => {
@@ -108,7 +109,7 @@ export default function AreasPage() {
                       <ChevronRight size={16} aria-hidden="true" />
                     </span>
                     <p>
-                      {[area.ward, area.province].filter(Boolean).join(", ")} · {Number(area.totalAreaHa)} ha{crops.length > 0 && ` · ${crops.join(", ")}`}
+                      {t("supplier.areas.placeTotalAreaHaHa", { place: [area.ward, area.province].filter(Boolean).join(", "), totalAreaHa: Number(area.totalAreaHa) })}{crops.length > 0 && ` · ${crops.join(", ")}`}
                     </p>
                     {area.review.status === "NEEDS_ADDITIONAL_INFORMATION" && area.review.note && <p className="bf-error">{area.review.note}</p>}
                   </Link>

@@ -2,6 +2,7 @@
 // default text; the server only stores changed values, so clearing a field restores its default.
 // A line break ("\n") in a title starts its second line.
 import { useSite } from "@/lib/site";
+import { t } from "@/i18n";
 
 export type ContentField = {
   key: string;
@@ -14,36 +15,36 @@ export type ContentField = {
   maxLength: number;
 };
 
-const TITLE_HINT = "Press Enter to start the second line.";
+const TITLE_HINT = t("landing.content.pressEnterStartSecondLine");
 
 export const CONTENT_FIELDS: ContentField[] = [
-  { group: "Hero", key: "landing.hero.eyebrow", label: "Small heading", defaultValue: "Online market for fresh produce", maxLength: 60 },
-  { group: "Hero", key: "landing.hero.title", label: "Title", defaultValue: "Farms sell. Businesses buy.\nFarmora connects them.", multiline: true, hint: TITLE_HINT, maxLength: 90 },
+  { group: t("landing.content.hero"), key: "landing.hero.eyebrow", label: t("landing.content.smallHeading"), defaultValue: t("landing.content.onlineMarketFreshProduce"), maxLength: 60 },
+  { group: t("landing.content.hero"), key: "landing.hero.title", label: t("landing.content.title"), defaultValue: t("landing.content.farmsSellBusinessesBuyFarmoraConnects"), multiline: true, hint: TITLE_HINT, maxLength: 90 },
   {
-    group: "Hero",
+    group: t("landing.content.hero"),
     key: "landing.hero.description",
-    label: "Description",
+    label: t("common.description"),
     defaultValue:
-      "Farms and cooperatives list the produce they harvested. Supermarkets, wholesalers and processors buy it at a fair market price. Both sides confirm, and Farmora follows the deal until the goods arrive.",
+      t("landing.content.farmsCooperativesListProduceHarvestedSupermarkets"),
     multiline: true,
     maxLength: 320,
   },
-  { group: "Hero", key: "landing.hero.primaryCta", label: "Main button", defaultValue: "See it in 30 seconds", maxLength: 30 },
-  { group: "Hero", key: "landing.hero.secondaryCta", label: "Second button", defaultValue: "How it works", maxLength: 30 },
-  { group: "Hero", key: "landing.hero.asideTitle", label: "Side note title", defaultValue: "Who uses Farmora", maxLength: 40 },
+  { group: t("landing.content.hero"), key: "landing.hero.primaryCta", label: t("landing.content.mainButton"), defaultValue: t("landing.content.see30Seconds"), maxLength: 30 },
+  { group: t("landing.content.hero"), key: "landing.hero.secondaryCta", label: t("landing.content.secondButton"), defaultValue: t("common.howItWorks"), maxLength: 30 },
+  { group: t("landing.content.hero"), key: "landing.hero.asideTitle", label: t("landing.content.sideNoteTitle"), defaultValue: t("landing.content.whoUsesFarmora"), maxLength: 40 },
   {
-    group: "Hero",
+    group: t("landing.content.hero"),
     key: "landing.hero.asideText",
-    label: "Side note text",
-    defaultValue: "Suppliers: farms, cooperatives and growers' groups. Buyers: supermarkets, wholesalers, processors and exporters. Every account is a verified business.",
+    label: t("landing.content.sideNoteText"),
+    defaultValue: t("landing.content.suppliersFarmsCooperativesGrowersGroupsBuyers"),
     multiline: true,
     maxLength: 220,
   },
-  { group: "Sections", key: "landing.howItWorks.title", label: "How it works title", defaultValue: "From verified parties to delivered goods,\none connected flow.", multiline: true, hint: TITLE_HINT, maxLength: 100 },
-  { group: "Call to action", key: "landing.cta.title", label: "Title", defaultValue: "Start trading with verified partners.", maxLength: 80 },
-  { group: "Call to action", key: "landing.cta.intro", label: "Text", defaultValue: "Register, verify your business, and trade through the channel that fits each deal.", multiline: true, maxLength: 200 },
-  { group: "Call to action", key: "landing.cta.primary", label: "Main button", defaultValue: "Get Started", maxLength: 30 },
-  { group: "Call to action", key: "landing.cta.secondary", label: "Second button", defaultValue: "See the channels", maxLength: 30 },
+  { group: t("landing.content.sections"), key: "landing.howItWorks.title", label: t("landing.content.howItWorksTitle"), defaultValue: t("landing.content.verifiedPartiesDeliveredGoodsOneConnected"), multiline: true, hint: TITLE_HINT, maxLength: 100 },
+  { group: t("landing.content.callToAction"), key: "landing.cta.title", label: t("landing.content.title"), defaultValue: t("landing.content.startTradingVerifiedPartners"), maxLength: 80 },
+  { group: t("landing.content.callToAction"), key: "landing.cta.intro", label: t("landing.content.text"), defaultValue: t("landing.content.registerVerifyBusinessTradeThroughChannel"), multiline: true, maxLength: 200 },
+  { group: t("landing.content.callToAction"), key: "landing.cta.primary", label: t("landing.content.mainButton"), defaultValue: t("landing.content.getStarted"), maxLength: 30 },
+  { group: t("landing.content.callToAction"), key: "landing.cta.secondary", label: t("landing.content.secondButton"), defaultValue: t("landing.content.seeTheChannels"), maxLength: 30 },
 ];
 
 const DEFAULTS = new Map(CONTENT_FIELDS.map((field) => [field.key, field.defaultValue]));

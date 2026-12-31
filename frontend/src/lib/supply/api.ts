@@ -1,4 +1,5 @@
 // Calls to the supply management endpoints (SRD-02). Every call goes out signed in, except the catalog.
+import { serverText } from "@/i18n";
 import { useEffect, useState } from "react";
 import { apiFetch, apiRequest, getPublic, openProtectedFile } from "@/lib/api";
 import type {
@@ -87,7 +88,10 @@ export const marketApi = {
 };
 
 export const notificationApi = {
-  list: () => apiRequest<ServerNotification[]>("api/notifications"),
+  list: async () => {
+    const items = await apiRequest<ServerNotification[]>("api/notifications");
+    return items.map((item) => ({ ...item, title: serverText(item.title), body: serverText(item.body) }));
+  },
   read: (id: number) => apiRequest<void>(`api/notifications/${id}/read`, "POST"),
 };
 

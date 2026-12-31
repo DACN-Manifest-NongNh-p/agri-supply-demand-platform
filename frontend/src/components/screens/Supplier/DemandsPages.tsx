@@ -23,6 +23,7 @@ import { FormProblem, SellingGate } from "./ui";
 import { proposalState } from "./labels";
 import { lotApi } from "@/lib/supply/api";
 import { useResource } from "@/lib/verification/api";
+import { codeLabel, dataLabel, t } from "@/i18n";
 
 export function DemandsPage() {
   const data = useSupplierData();
@@ -33,24 +34,24 @@ export function DemandsPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={Megaphone}
-        title="Demands from buyers"
-        summary={`${data.demands.filter((demand) => demand.status === "PUBLISHED").length} open · ${data.proposals.filter((item) => item.status === "SUBMITTED").length} proposals submitted`}
-        help="Buyers publish what they need, with quantity, delivery window and how they weigh price, quality, capacity and delivery time. Submit a proposal from a published lot before the deadline. The buyer may negotiate and then award; you confirm the award to create a transaction."
+        title={t("supplier.demands.demandsFromBuyers")}
+        summary={t("supplier.demands.openProposalsSubmitted", { demands: data.demands.filter((demand) => demand.status === "PUBLISHED").length, proposals: data.proposals.filter((item) => item.status === "SUBMITTED").length })}
+        help={t("supplier.demands.buyersPublishNeedQuantityDeliveryWindow")}
       />
       <section className="ph-card bo-panel">
         {data.demands.length === 0 ? (
-          <p className="ph-empty">No demands right now.</p>
+          <p className="ph-empty">{t("supplier.demands.noDemandsRightNow")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Demand</th>
-                  <th>Buyer</th>
-                  <th className="at-num">Quantity</th>
-                  <th>Delivery</th>
-                  <th>Deadline</th>
-                  <th>Your proposal</th>
+                  <th>{t("common.demand")}</th>
+                  <th>{t("common.buyer")}</th>
+                  <th className="at-num">{t("common.quantity")}</th>
+                  <th>{t("common.delivery")}</th>
+                  <th>{t("supplier.common.deadline")}</th>
+                  <th>{t("supplier.demands.yourProposal")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -63,10 +64,10 @@ export function DemandsPage() {
                         <Link to={`/supplier/demands/${demand.code}`} className="at-product">
                           <strong>{demand.title}</strong>
                           <span>
-                            {demand.code} · {demand.crop}
-                            {demand.variety ? ` · ${demand.variety}` : ""}
-                            {demand.grade ? ` · Grade ${demand.grade}` : ""}
-                            {crops.has(demand.crop) ? " · you have a matching lot" : ""}
+                            {demand.code} · {dataLabel(demand.crop)}
+                            {demand.variety ? ` · ${dataLabel(demand.variety)}` : ""}
+                            {demand.grade ? t("supplier.demands.grade", { grade: demand.grade }) : ""}
+                            {crops.has(demand.crop) ? t("supplier.demands.matchingLot") : ""}
                           </span>
                         </Link>
                       </td>
@@ -75,8 +76,8 @@ export function DemandsPage() {
                       <td className="at-plain">
                         {formatDate(demand.deliveryFrom, false)} – {formatDate(demand.deliveryTo, false)}
                       </td>
-                      <td className="at-plain">{demand.status === "PUBLISHED" ? <TimeLeft until={demand.deadline} passed="Closed" /> : demand.status.toLowerCase().replace("_", " ")}</td>
-                      <td>{state ? <Pill tone={state.tone}>{state.label}</Pill> : demand.status === "PUBLISHED" ? <Link to={`/supplier/demands/${demand.code}`}>Propose</Link> : "—"}</td>
+                      <td className="at-plain">{demand.status === "PUBLISHED" ? <TimeLeft until={demand.deadline} passed={t("common.closed")} /> : codeLabel(demand.status)}</td>
+                      <td>{state ? <Pill tone={state.tone}>{state.label}</Pill> : demand.status === "PUBLISHED" ? <Link to={`/supplier/demands/${demand.code}`}>{t("common.propose")}</Link> : "—"}</td>
                     </tr>
                   );
                 })}
@@ -99,9 +100,9 @@ export function DemandDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/supplier/demands" className="ph-back">
-          <ArrowLeft size={16} /> Demands
+          <ArrowLeft size={16} /> {t("common.demands")}
         </Link>
-        <p className="ph-empty">Demand {code} was not found.</p>
+        <p className="ph-empty">{t("common.demand")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -109,25 +110,25 @@ export function DemandDetailPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/supplier/demands" className="ph-back">
-        <ArrowLeft size={16} /> Demands
+        <ArrowLeft size={16} /> {t("common.demands")}
       </Link>
-      <PageHead eyebrow={`Demand ${demand.code} · ${demand.buyer}`} title={demand.title} summary={`${kg(demand.quantity)} ${demand.crop.toLowerCase()} to ${demand.deliveryLocation}`} actions={open ? <Pill tone="info">Open · <TimeLeft until={demand.deadline} /></Pill> : <Pill tone="muted">{demand.status.toLowerCase().replace("_", " ")}</Pill>} />
+      <PageHead eyebrow={t("supplier.demands.demandCodeBuyer", { code: demand.code, buyer: demand.buyer })} title={demand.title} summary={t("supplier.demands.quantityCropToDeliveryLocation", { quantity: kg(demand.quantity), crop: dataLabel(demand.crop).toLowerCase(), deliveryLocation: demand.deliveryLocation })} actions={open ? <Pill tone="info">{t("supplier.demands.open")} <TimeLeft until={demand.deadline} /></Pill> : <Pill tone="muted">{codeLabel(demand.status)}</Pill>} />
       <div className="bf-columns">
         <div className="bf-col-main">
-          {proposal ? <ProposalCard demand={demand} proposal={proposal} open={open} /> : open ? <ProposalForm demand={demand} /> : <p className="ph-empty">This demand no longer takes proposals.</p>}
+          {proposal ? <ProposalCard demand={demand} proposal={proposal} open={open} /> : open ? <ProposalForm demand={demand} /> : <p className="ph-empty">{t("supplier.demands.demandNoLongerTakesProposals")}</p>}
         </div>
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky">
-            <h2>What the buyer needs</h2>
+            <h2>{t("supplier.demands.whatTheBuyerNeeds")}</h2>
             <Facts
               items={[
-                ["Product", `${demand.crop}${demand.variety ? ` · ${demand.variety}` : ""}${demand.grade ? ` · Grade ${demand.grade} or better` : ""}`],
-                ["Quantity", kg(demand.quantity)],
-                ["Delivery", `${demand.deliveryLocation}, ${formatDate(demand.deliveryFrom, false)} – ${formatDate(demand.deliveryTo, false)}`],
-                ["Certifications", demand.certifications.join(", ")],
-                ["Evaluation", demand.criteria.map((item) => `${CRITERIA_LABEL[item.type]} ${item.weight} %`).join(" · ")],
-                ["Deadline", formatDateTime(demand.deadline)],
-                ["Notes", demand.notes],
+                [t("common.product"), `${dataLabel(demand.crop)}${demand.variety ? ` · ${dataLabel(demand.variety)}` : ""}${demand.grade ? t("supplier.demands.gradeOrBetter", { grade: demand.grade }) : ""}`],
+                [t("common.quantity"), kg(demand.quantity)],
+                [t("common.delivery"), `${demand.deliveryLocation}, ${formatDate(demand.deliveryFrom, false)} – ${formatDate(demand.deliveryTo, false)}`],
+                [t("common.certifications"), demand.certifications.join(", ")],
+                [t("common.evaluation"), demand.criteria.map((item) => `${CRITERIA_LABEL[item.type]} ${item.weight} %`).join(" · ")],
+                [t("supplier.common.deadline"), formatDateTime(demand.deadline)],
+                [t("common.notes"), demand.notes],
               ]}
             />
           </section>
@@ -159,39 +160,39 @@ function ProposalForm({ demand, proposal }: { demand: OpenDemand; proposal?: MyP
         setSent(result.ok);
       }}
     >
-      <h2>{proposal ? "Edit your proposal" : "Your proposal"}</h2>
+      <h2>{proposal ? t("supplier.demands.editYourProposal") : t("supplier.demands.yourProposal")}</h2>
       <SellingGate />
-      {mine.data && lots.length === 0 && <p className="bf-callout bf-callout--warn">You have no published {demand.crop.toLowerCase()}{demand.variety ? ` (${demand.variety})` : ""} lot with free kilograms.</p>}
+      {mine.data && lots.length === 0 && <p className="bf-callout bf-callout--warn">{t("supplier.demands.noPublishedLotFreeKilograms", { crop: dataLabel(demand.crop).toLowerCase(), variety: demand.variety ? ` (${dataLabel(demand.variety)})` : "" })}</p>}
       <div className="bf-grid">
-        <Field label="From lot" error={errors.lotCode}>
+        <Field label={t("supplier.demands.fromLot")} error={errors.lotCode}>
           <select value={draft.lotId} onChange={(e) => set("lotId", e.target.value)}>
-            <option value="">Choose…</option>
-            {lots.map((item) => <option key={item.id} value={item.id}>{item.lotCode} · {item.varietyName}{item.gradeName ? ` · ${item.gradeName}` : ""} · {kg(Number(item.availableQuantity))} free</option>)}
+            <option value="">{t("common.choose")}</option>
+            {lots.map((item) => <option key={item.id} value={item.id}>{t("supplier.demands.lotCodeVarietyNameGradeAvailableQuantityFree", { lotCode: item.lotCode, varietyName: dataLabel(item.varietyName), grade: item.gradeName ? ` · ${item.gradeName}` : "", availableQuantity: kg(Number(item.availableQuantity)) })}</option>)}
           </select>
         </Field>
-        <Field label="Quantity (kg)" error={errors.quantity} hint={lot ? `${kg(Number(lot.availableQuantity))} free · buyer asks ${kg(demand.quantity)}` : undefined}>
+        <Field label={t("common.quantityKg")} error={errors.quantity} hint={lot ? t("supplier.demands.freeBuyerAsks", { availableQuantity: kg(Number(lot.availableQuantity)), quantity: kg(demand.quantity) }) : undefined}>
           <input type="number" min={0} value={draft.quantity || ""} onChange={(e) => set("quantity", Number(e.target.value))} />
         </Field>
-        <Field label="Price (₫/kg)" error={errors.price}>
+        <Field label={t("supplier.demands.pricePerKg")} error={errors.price}>
           <input type="number" min={0} value={draft.price || ""} onChange={(e) => set("price", Number(e.target.value))} />
         </Field>
-        <Field label="Delivery date" error={errors.deliveryDate}>
+        <Field label={t("supplier.demands.deliveryDate")} error={errors.deliveryDate}>
           <input type="date" min={demand.deliveryFrom} max={demand.deliveryTo} value={draft.deliveryDate} onChange={(e) => set("deliveryDate", e.target.value)} />
         </Field>
-        <Field label="Delivery method">
+        <Field label={t("common.deliveryMethod")}>
           <select value={draft.deliveryMethod} onChange={(e) => set("deliveryMethod", e.target.value as ProposalDraft["deliveryMethod"])}>
             {DELIVERY_METHODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </Field>
-        <Field label="Other terms (optional)" wide>
+        <Field label={t("supplier.demands.otherTermsOptional")} wide>
           <input value={draft.terms ?? ""} onChange={(e) => set("terms", e.target.value)} />
         </Field>
       </div>
       <FormProblem errors={errors} />
       <div className="bf-actions">
-        {sent && <span className="ph-muted">Saved. You can edit it until the deadline.</span>}
+        {sent && <span className="ph-muted">{t("supplier.demands.savedEditUntilDeadline")}</span>}
         <button type="submit" className="ph-btn ph-btn--primary" disabled={busy}>
-          {busy ? "Sending…" : proposal ? "Save changes" : "Submit proposal"}
+          {busy ? t("supplier.demands.sending") : proposal ? t("common.saveChanges") : t("common.submitProposal")}
         </button>
       </div>
     </form>
@@ -211,26 +212,26 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
     <>
       <section className="ph-card bf-section">
         <header className="lc-head">
-          <h2>Your proposal {proposal.code}</h2>
+          <h2>{t("supplier.demands.yourProposalCode", { code: proposal.code })}</h2>
           <Pill tone={state.tone}>{state.label}</Pill>
         </header>
         <Facts
           items={[
-            ["Lot", <Link key="l" to={`/supplier/lots/${proposal.lotId ?? proposal.lotCode}`}>{proposal.lotCode}</Link>],
-            ["Quantity", kg(proposal.quantity)],
-            ["Price", perKg(proposal.price)],
-            ["Delivery", `${formatDate(proposal.deliveryDate)} · ${DELIVERY_METHODS.find((item) => item.value === proposal.deliveryMethod)?.label}`],
-            ["Other terms", proposal.terms],
-            ["Submitted", formatDateTime(proposal.submittedAt)],
+            [t("common.lot"), <Link key="l" to={`/supplier/lots/${proposal.lotId ?? proposal.lotCode}`}>{proposal.lotCode}</Link>],
+            [t("common.quantity"), kg(proposal.quantity)],
+            [t("common.price"), perKg(proposal.price)],
+            [t("common.delivery"), `${formatDate(proposal.deliveryDate)} · ${DELIVERY_METHODS.find((item) => item.value === proposal.deliveryMethod)?.label}`],
+            [t("common.otherTerms"), proposal.terms],
+            [t("common.submitted"), formatDateTime(proposal.submittedAt)],
           ]}
         />
         {proposal.status === "SUBMITTED" && open && !proposal.award && (
           <div className="bf-actions">
             <button type="button" className="ph-btn" onClick={() => result(withdrawProposal(proposal.code))}>
-              Withdraw
+              {t("common.withdraw")}
             </button>
             <button type="button" className="ph-btn" onClick={() => setEditing(true)}>
-              Edit
+              {t("common.edit")}
             </button>
           </div>
         )}
@@ -239,27 +240,27 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
 
       {proposal.award && (
         <section className="ph-card bf-section">
-          <h2>Award</h2>
+          <h2>{t("common.award")}</h2>
           <Facts
             items={[
-              ["Awarded", `${kg(proposal.award.quantity)} at ${perKg(proposal.award.price)}`],
-              ["Status", proposal.award.status === "PENDING_SUPPLIER_CONFIRMATION" ? <TimeLeft key="t" until={proposal.award.deadline} prefix="Confirm within " passed="Expired" /> : proposal.award.status.toLowerCase()],
-              ["Reason", proposal.award.reason],
+              [t("common.awarded"), t("common.quantityAtPrice", { quantity: kg(proposal.award.quantity), price: perKg(proposal.award.price) })],
+              [t("common.status"), proposal.award.status === "PENDING_SUPPLIER_CONFIRMATION" ? <TimeLeft key="t" until={proposal.award.deadline} prefix={t("supplier.demands.confirmWithin")} passed={t("common.expired")} /> : codeLabel(proposal.award.status)],
+              [t("common.reason"), proposal.award.reason],
             ]}
           />
           {proposal.award.status === "PENDING_SUPPLIER_CONFIRMATION" && (
             <div className="bf-actions">
               <button type="button" className="ph-btn" onClick={() => setDeclining(true)}>
-                Decline
+                {t("common.decline")}
               </button>
               <button type="button" className="ph-btn ph-btn--primary" onClick={() => result(answerAward(proposal.code, "CONFIRM"))}>
-                Confirm award
+                {t("common.confirmAward")}
               </button>
             </div>
           )}
           {proposal.award.status === "CONFIRMED" && (
             <p className="ph-muted">
-              Confirmed: a transaction was created. <Link to="/supplier/transactions">Transactions</Link>
+              {t("supplier.demands.confirmedTransactionCreated")} <Link to="/supplier/transactions">{t("common.transactions")}</Link>
             </p>
           )}
         </section>
@@ -267,11 +268,11 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
 
       {proposal.rounds.length > 0 && (
         <section className="ph-card bf-section">
-          <h2>Negotiation</h2>
+          <h2>{t("common.negotiation")}</h2>
           <ol className="lc-items">
             {proposal.rounds.map((item) => (
               <li key={item.round}>
-                <strong>Round {item.round}</strong> · {item.by === "BUYER" ? "Buyer" : "You"} proposed {item.price ? perKg(item.price) : ""} {item.quantity ? kg(item.quantity) : ""} <Pill tone={item.status === "PENDING" ? "warn" : item.status === "ACCEPTED" ? "good" : "muted"}>{item.status.toLowerCase()}</Pill>
+                <strong>{t("supplier.demands.round", { round: item.round })}</strong> {t("supplier.demands.actorProposedPriceQuantity", { actor: item.by === "BUYER" ? t("common.buyer") : t("common.you"), price: item.price ? perKg(item.price) : "", quantity: item.quantity ? kg(item.quantity) : "" })} <Pill tone={item.status === "PENDING" ? "warn" : item.status === "ACCEPTED" ? "good" : "muted"}>{codeLabel(item.status)}</Pill>
                 {item.note && <p>{item.note}</p>}
               </li>
             ))}
@@ -279,13 +280,13 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
           {round?.by === "BUYER" && round.status === "PENDING" && !counter && (
             <div className="bf-actions">
               <button type="button" className="ph-btn" onClick={() => result(answerRound(proposal.code, "REJECT"))}>
-                Keep my terms
+                {t("supplier.demands.keepMyTerms")}
               </button>
               <button type="button" className="ph-btn" onClick={() => setCounter({ price: round.price ?? proposal.price, quantity: round.quantity ?? proposal.quantity, note: "" })}>
-                Propose other terms
+                {t("supplier.demands.proposeOtherTerms")}
               </button>
               <button type="button" className="ph-btn ph-btn--primary" onClick={() => result(answerRound(proposal.code, "ACCEPT"))}>
-                Accept buyer's terms
+                {t("supplier.demands.acceptBuyersTerms")}
               </button>
             </div>
           )}
@@ -300,22 +301,22 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
               }}
             >
               <div className="bf-grid">
-                <Field label="Price (₫/kg)" error={errors.price}>
+                <Field label={t("supplier.demands.pricePerKg")} error={errors.price}>
                   <input type="number" value={counter.price} onChange={(e) => setCounter({ ...counter, price: Number(e.target.value) })} />
                 </Field>
-                <Field label="Quantity (kg)">
+                <Field label={t("common.quantityKg")}>
                   <input type="number" value={counter.quantity} onChange={(e) => setCounter({ ...counter, quantity: Number(e.target.value) })} />
                 </Field>
-                <Field label="Note" wide>
+                <Field label={t("common.note")} wide>
                   <input value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} />
                 </Field>
               </div>
               <div className="bf-actions">
                 <button type="button" className="ph-btn" onClick={() => setCounter(null)}>
-                  Back
+                  {t("common.back")}
                 </button>
                 <button type="submit" className="ph-btn ph-btn--primary">
-                  Send
+                  {t("common.send")}
                 </button>
               </div>
             </form>
@@ -325,9 +326,9 @@ function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal
       <History entries={proposal.history} self="SUPPLIER" />
       <ReasonDialog
         open={declining}
-        title="Decline the award"
-        text="The kilograms go back to your lot. The buyer sees the reason and may award someone else."
-        confirmLabel="Decline"
+        title={t("supplier.demands.declineTheAward")}
+        text={t("supplier.demands.kilogramsGoBackLotBuyerSees")}
+        confirmLabel={t("common.decline")}
         danger
         onClose={() => setDeclining(false)}
         onConfirm={async (reason) => {

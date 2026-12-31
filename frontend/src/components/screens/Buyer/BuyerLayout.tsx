@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { BuyerTopBar } from "./sections/BuyerTopBar";
+import { BuyerShell } from "./sections/BuyerShell";
 import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
 import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
@@ -15,10 +15,8 @@ import "@/styles/supply.css";
 import "./styles/Buyer.css";
 import "./styles/BuyerFlow.css";
 import "./styles/BuyOrders.css";
-import "@/styles/scenes.css";
-import { sceneOf } from "@/lib/scenes";
 
-/** Shell for all buyer pages: top bar, banners, and the clock that drives deadlines. */
+/** Shell for all buyer pages: menu bar, banners, and the clock that drives deadlines. */
 export default function BuyerLayout() {
   const location = useLocation();
   useMessageSimulation();
@@ -54,11 +52,12 @@ export default function BuyerLayout() {
   }, [location.pathname, location.hash]);
 
   return (
-    <div className="producer-home buyer-area ws-scene" id="top" data-scene={sceneOf(location.pathname)}>
-      <BuyerTopBar />
-      <AnnouncementBanner audience="BUYER" />
-      {location.pathname !== "/buyer/company" && <VerificationBanner />}
-      <Outlet />
+    <div className="producer-home buyer-area flex min-h-svh flex-col" id="top">
+      <BuyerShell>
+        <AnnouncementBanner audience="BUYER" />
+        {location.pathname !== "/buyer/company" && <VerificationBanner />}
+        <Outlet />
+      </BuyerShell>
       <PartyDrawer viewer={{ area: "buyer", self: SELF }} />
     </div>
   );

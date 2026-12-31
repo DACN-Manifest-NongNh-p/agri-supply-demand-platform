@@ -8,6 +8,7 @@ import type { Proposal } from "../model/types";
 import type { Errors } from "../model/validation";
 import { Field, FormError, Pill } from "../ui/parts";
 import { kg, perKg } from "../ui/format";
+import { t } from "@/i18n";
 
 function TermsForm({ proposal, label, onSubmit }: { proposal: Proposal; label: string; onSubmit: (input: { price?: number; quantity?: number; terms?: string; note?: string }) => Promise<Errors | null> }) {
   const [price, setPrice] = useState("");
@@ -33,16 +34,16 @@ function TermsForm({ proposal, label, onSubmit }: { proposal: Proposal; label: s
       }}
     >
       <div className="bf-grid bf-grid--3">
-        <Field label="New price (VND/kg)" error={errors.price} hint={`Now ${perKg(proposal.agreed.price)}`}>
+        <Field label={t("buyer.negotiation.newPriceVndKg")} error={errors.price} hint={t("buyer.negotiation.nowPrice", { price: perKg(proposal.agreed.price) })}>
           <input type="number" min={1} step={100} value={price} onChange={(event) => setPrice(event.target.value)} />
         </Field>
-        <Field label="New quantity (kg)" error={errors.quantity} hint={`Now ${kg(proposal.agreed.quantity)}`}>
+        <Field label={t("buyer.negotiation.newQuantityKg")} error={errors.quantity} hint={t("buyer.negotiation.nowQuantity", { quantity: kg(proposal.agreed.quantity) })}>
           <input type="number" min={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
         </Field>
-        <Field label="Other terms">
-          <input value={terms} placeholder="Delivery date, packing…" onChange={(event) => setTerms(event.target.value)} />
+        <Field label={t("common.otherTerms")}>
+          <input value={terms} placeholder={t("buyer.negotiation.deliveryDatePacking")} onChange={(event) => setTerms(event.target.value)} />
         </Field>
-        <Field label="Note to the supplier" wide>
+        <Field label={t("buyer.negotiation.noteToTheSupplier")} wide>
           <input value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
       </div>
@@ -61,15 +62,15 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
 
   return (
     <div className="bf-negotiation">
-      <h4>Negotiation</h4>
+      <h4>{t("common.negotiation")}</h4>
       {proposal.negotiations.length === 0 ? (
-        <p className="ph-muted">No rounds yet. The proposal's own terms apply unless the supplier accepts new ones.</p>
+        <p className="ph-muted">{t("buyer.negotiation.noRoundsYetProposalsOwnTerms")}</p>
       ) : (
         <ol className="bf-rounds">
           {proposal.negotiations.map((round) => (
             <li key={round.round} className={round.by === "BUYER" ? "is-buyer" : "is-supplier"}>
               <span className="bf-code">
-                Round {round.round} · {round.by === "BUYER" ? "You" : proposal.supplier} · {formatDateTime(round.at)}
+                {t("buyer.negotiation.roundSupplierAt", { round: round.round, supplier: round.by === "BUYER" ? t("common.you") : proposal.supplier, at: formatDateTime(round.at) })}
               </span>
               <span>
                 {[round.price && perKg(round.price), round.quantity && kg(round.quantity), round.terms].filter(Boolean).join(" · ")}
@@ -84,38 +85,38 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
       <FormError errors={errors} />
       {canNegotiate && pending?.by === "BUYER" && (
         <p className="bf-actions">
-          <span className="ph-muted">Waiting for {proposal.supplier}. The award cannot include this proposal until they answer or you withdraw.</span>
+          <span className="ph-muted">{t("buyer.negotiation.waitingAwardCannotIncludeProposalUntil", { supplier: proposal.supplier })}</span>
           <button type="button" className="ph-btn" onClick={() => void withdrawTerms(proposal.code).then((result) => setErrors(result.ok ? {} : result.errors))}>
-            Withdraw offer
+            {t("buyer.negotiation.withdrawOffer")}
           </button>
         </p>
       )}
       {canNegotiate && pending?.by === "SUPPLIER" && (
         <>
           <p className="bf-actions">
-            <span className="ph-muted">{proposal.supplier} proposed new terms. Accept, reject (original terms stay) or counter.</span>
+            <span className="ph-muted">{t("buyer.negotiation.proposedNewTermsAcceptRejectOriginal", { supplier: proposal.supplier })}</span>
             <button type="button" className="ph-btn" onClick={() => setCountering(true)}>
-              Counter
+              {t("buyer.common.counter")}
             </button>
             <button
               type="button"
               className="ph-btn"
               onClick={() => void answerCounter(proposal.code, "REJECT").then((result) => setErrors(result.ok ? {} : result.errors))}
             >
-              Reject
+              {t("common.reject")}
             </button>
             <button
               type="button"
               className="ph-btn ph-btn--primary"
               onClick={() => void answerCounter(proposal.code, "ACCEPT").then((result) => setErrors(result.ok ? {} : result.errors))}
             >
-              Accept
+              {t("common.accept")}
             </button>
           </p>
           {countering && (
             <TermsForm
               proposal={proposal}
-              label="Send counter"
+              label={t("buyer.negotiation.sendCounter")}
               onSubmit={async (input) => {
                 const result = await counterSupplier(proposal.code, input);
                 if (result.ok) setCountering(false);
@@ -128,7 +129,7 @@ export function Negotiation({ proposal, canNegotiate }: { proposal: Proposal; ca
       {canNegotiate && !pending && (
         <TermsForm
           proposal={proposal}
-          label="Propose new terms"
+          label={t("buyer.negotiation.proposeNewTerms")}
           onSubmit={async (input) => {
             const result = await proposeTerms(proposal.code, input);
             return result.ok ? null : result.errors;

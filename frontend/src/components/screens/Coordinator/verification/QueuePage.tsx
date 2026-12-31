@@ -14,29 +14,30 @@ import { formatDay, formatWait, STATUS_LABEL } from "@/lib/verification/labels";
 import type { QueueItem, Status, SubjectType } from "@/lib/verification/types";
 import { getKeycloakSubject } from "@/lib/keycloak";
 import { inGroup, kindLabel, type QueueGroup } from "./queueGroups";
+import { t } from "@/i18n";
 
 const ALL_STATUSES: Status[] = ["PENDING_VERIFICATION", "UNDER_REVIEW", "NEEDS_ADDITIONAL_INFORMATION", "VERIFIED", "REJECTED"];
 
 /** The status list: the review states one by one, plus the two views a coordinator uses most. */
 const STATUS_OPTIONS: Option[] = [
-  { value: "open", label: "To review (waiting or in review)" },
-  { value: "PENDING_VERIFICATION", label: "Waiting for a coordinator" },
-  { value: "UNDER_REVIEW", label: "In review (any coordinator)" },
-  { value: "mine", label: "In review by me" },
-  { value: "NEEDS_ADDITIONAL_INFORMATION", label: "Waiting on the party (action needed)" },
-  { value: "VERIFIED", label: "Verified" },
-  { value: "REJECTED", label: "Rejected" },
+  { value: "open", label: t("coordinator.reviewQueue.reviewWaitingReview") },
+  { value: "PENDING_VERIFICATION", label: t("coordinator.reviewQueue.waitingForACoordinator") },
+  { value: "UNDER_REVIEW", label: t("coordinator.reviewQueue.inReviewAnyCoordinator") },
+  { value: "mine", label: t("coordinator.common.inReviewByMe") },
+  { value: "NEEDS_ADDITIONAL_INFORMATION", label: t("coordinator.reviewQueue.waitingPartyActionNeeded") },
+  { value: "VERIFIED", label: t("common.verified") },
+  { value: "REJECTED", label: t("common.rejected") },
 ];
 
 const WAIT_OPTIONS: Option[] = [
-  { value: "overdue", label: "Past the review deadline" },
-  { value: "day", label: "Under 24 hours" },
-  { value: "week", label: "1 to 7 days" },
-  { value: "month", label: "7 to 30 days" },
-  { value: "older", label: "Over 30 days" },
+  { value: "overdue", label: t("coordinator.reviewQueue.pastTheReviewDeadline") },
+  { value: "day", label: t("coordinator.reviewQueue.under24Hours") },
+  { value: "week", label: t("coordinator.reviewQueue.days1To7") },
+  { value: "month", label: t("coordinator.reviewQueue.days7To30") },
+  { value: "older", label: t("coordinator.reviewQueue.over30Days") },
 ];
 
-const TYPE_SHORT: Record<SubjectType, string> = { SUPPLIER_IDENTITY: "Supplier", PRODUCTION_AREA: "Area", BUYER: "Buyer" };
+const TYPE_SHORT: Record<SubjectType, string> = { SUPPLIER_IDENTITY: t("common.supplier"), PRODUCTION_AREA: t("common.area"), BUYER: t("common.buyer") };
 const OPEN = (status: Status) => status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
 
 function waitBucket(item: QueueItem, value: string) {
@@ -60,23 +61,23 @@ export function VerificationQueuePage({ group }: { group: QueueGroup }) {
 
   const defs: FilterDef[] = useMemo(
     () => [
-      { kind: "search", key: "q", label: "Search", placeholder: areas ? "Area name, code or supplier" : "Name, category or person" },
-      { kind: "select", key: "status", label: "Status", options: STATUS_OPTIONS, all: "All statuses" },
+      { kind: "search", key: "q", label: t("common.search"), placeholder: areas ? t("coordinator.reviewQueue.areaNameCodeSupplier") : t("coordinator.reviewQueue.nameCategoryOrPerson") },
+      { kind: "select", key: "status", label: t("common.status"), options: STATUS_OPTIONS, all: t("coordinator.reviewQueue.allStatuses") },
       ...(areas
-        ? [{ kind: "select" as const, key: "identity", label: "Supplier identity", options: ALL_STATUSES.map((status) => ({ value: status, label: STATUS_LABEL[status] })), all: "Any identity state" }]
+        ? [{ kind: "select" as const, key: "identity", label: t("coordinator.reviewQueue.supplierIdentity"), options: ALL_STATUSES.map((status) => ({ value: status, label: STATUS_LABEL[status] })), all: t("coordinator.reviewQueue.anyIdentityState") }]
         : [
-            { kind: "select" as const, key: "type", label: "Party", options: [{ value: "SUPPLIER_IDENTITY", label: "Suppliers" }, { value: "BUYER", label: "Buyers" }], all: "Suppliers and buyers" },
-            { kind: "select" as const, key: "category", label: "Category", options: options(items.map((item) => item.kind), (kind) => kindLabel(items.find((item) => item.kind === kind)!)), all: "Every category" },
+            { kind: "select" as const, key: "type", label: t("coordinator.reviewQueue.party"), options: [{ value: "SUPPLIER_IDENTITY", label: t("common.suppliers") }, { value: "BUYER", label: t("common.buyers") }], all: t("coordinator.reviewQueue.suppliersAndBuyers") },
+            { kind: "select" as const, key: "category", label: t("common.category"), options: options(items.map((item) => item.kind), (kind) => kindLabel(items.find((item) => item.kind === kind)!)), all: t("coordinator.reviewQueue.everyCategory") },
           ]),
       {
         kind: "select",
         key: "assignee",
-        label: "Coordinator",
-        options: [{ value: "me", label: "Me" }, { value: "none", label: "Nobody yet" }, ...options(items.filter((item) => item.assignedCoordinatorId && item.assignedCoordinatorId !== me).map((item) => item.assignedCoordinatorName))],
-        all: "Anyone",
+        label: t("common.coordinator"),
+        options: [{ value: "me", label: t("coordinator.reviewQueue.me") }, { value: "none", label: t("coordinator.reviewQueue.nobodyYet") }, ...options(items.filter((item) => item.assignedCoordinatorId && item.assignedCoordinatorId !== me).map((item) => item.assignedCoordinatorName))],
+        all: t("coordinator.reviewQueue.anyone"),
       },
-      { kind: "select", key: "wait", label: "Waiting time", options: WAIT_OPTIONS, all: "Any time" },
-      { kind: "date-range", key: "submitted", label: "Submitted between" },
+      { kind: "select", key: "wait", label: t("coordinator.reviewQueue.waitingTime"), options: WAIT_OPTIONS, all: t("common.anyTime") },
+      { kind: "date-range", key: "submitted", label: t("coordinator.reviewQueue.submittedBetween") },
     ],
     [areas, items, me],
   );
@@ -107,46 +108,46 @@ export function VerificationQueuePage({ group }: { group: QueueGroup }) {
   const columns: Column<QueueItem>[] = [
     {
       key: "title",
-      header: areas ? "Production area" : "Request",
-      render: (item) => <Cell main={item.title || "Untitled"} sub={areas ? item.kind : kindLabel(item)} />,
+      header: areas ? t("common.productionArea") : t("coordinator.reviewQueue.request"),
+      render: (item) => <Cell main={item.title || t("coordinator.reviewQueue.untitled")} sub={areas ? item.kind : kindLabel(item)} />,
       sort: (item) => item.title,
     },
     areas
-      ? { key: "owner", header: "Supplier", render: (item) => item.ownerName ?? "—", sort: (item) => item.ownerName }
-      : { key: "type", header: "Party", render: (item) => <Pill tone={item.subjectType === "BUYER" ? "info" : "good"}>{TYPE_SHORT[item.subjectType]}</Pill>, sort: (item) => item.subjectType },
+      ? { key: "owner", header: t("common.supplier"), render: (item) => item.ownerName ?? "—", sort: (item) => item.ownerName }
+      : { key: "type", header: t("coordinator.reviewQueue.party"), render: (item) => <Pill tone={item.subjectType === "BUYER" ? "info" : "good"}>{TYPE_SHORT[item.subjectType]}</Pill>, sort: (item) => item.subjectType },
     areas
-      ? { key: "identity", header: "Supplier identity", render: (item) => <StatusPill status={item.identityStatus} />, sort: (item) => item.identityStatus, optional: true }
-      : { key: "owner", header: "Submitted by", render: (item) => <span className="dg-muted">{item.ownerName ?? "—"}</span>, sort: (item) => item.ownerName, optional: true },
-    { key: "submitted", header: "Submitted", render: (item) => <span className="dg-muted">{formatDay(item.submittedAt) || "—"}</span>, sort: (item) => item.submittedAt, optional: true },
+      ? { key: "identity", header: t("coordinator.reviewQueue.supplierIdentity"), render: (item) => <StatusPill status={item.identityStatus} />, sort: (item) => item.identityStatus, optional: true }
+      : { key: "owner", header: t("coordinator.reviewQueue.submittedBy"), render: (item) => <span className="dg-muted">{item.ownerName ?? "—"}</span>, sort: (item) => item.ownerName, optional: true },
+    { key: "submitted", header: t("common.submitted"), render: (item) => <span className="dg-muted">{formatDay(item.submittedAt) || "—"}</span>, sort: (item) => item.submittedAt, optional: true },
     {
       key: "wait",
-      header: "Waiting",
+      header: t("common.waiting"),
       align: "right",
       render: (item) => (OPEN(item.status) ? <span className={item.overdue ? "dg-late" : undefined}>{formatWait(item.waitingHours)}</span> : <span className="dg-muted">—</span>),
       sort: (item) => (OPEN(item.status) ? item.waitingHours : -1),
     },
-    { key: "round", header: "Round", align: "center", render: (item) => item.reviewRound || "—", sort: (item) => item.reviewRound, optional: true },
+    { key: "round", header: t("coordinator.reviewQueue.round"), align: "center", render: (item) => item.reviewRound || "—", sort: (item) => item.reviewRound, optional: true },
     {
       key: "assignee",
-      header: "Coordinator",
-      render: (item) => (item.assignedCoordinatorId === me ? <Pill tone="info">You</Pill> : <span className="dg-muted">{item.assignedCoordinatorName ?? "—"}</span>),
+      header: t("common.coordinator"),
+      render: (item) => (item.assignedCoordinatorId === me ? <Pill tone="info">{t("common.you")}</Pill> : <span className="dg-muted">{item.assignedCoordinatorName ?? "—"}</span>),
       sort: (item) => item.assignedCoordinatorName,
       optional: true,
     },
-    { key: "status", header: "Status", render: (item) => <StatusPill status={item.status} />, sort: (item) => item.status },
+    { key: "status", header: t("common.status"), render: (item) => <StatusPill status={item.status} />, sort: (item) => item.status },
   ];
 
-  const title = areas ? "Production areas" : "Profiles";
+  const title = areas ? t("common.productionAreas") : t("coordinator.common.profiles");
   return (
     <main className="ph-main bf-page vf-page">
       <PageHead
         icon={areas ? MapPin : UserCheck}
         title={title}
-        summary={`${open.length} to review · ${mine} in review by you${overdue ? ` · ${overdue} past the deadline` : ""}`}
+        summary={t("coordinator.reviewQueue.reviewReview", { open: open.length, mine, overdueNote: overdue ? t("coordinator.reviewQueue.pastTheDeadline", { overdue }) : "" })}
         actions={
           <>
             <FilterButton title={title} defs={defs} values={values} defaults={defaults} onApply={apply} />
-            <button type="button" className="ph-btn ph-btn--icon" onClick={() => void list.reload()} aria-label="Refresh" title="Refresh">
+            <button type="button" className="ph-btn ph-btn--icon" onClick={() => void list.reload()} aria-label={t("coordinator.reviewQueue.refresh")} title={t("coordinator.reviewQueue.refresh")}>
               <RefreshCw size={16} />
             </button>
           </>
@@ -166,7 +167,7 @@ export function VerificationQueuePage({ group }: { group: QueueGroup }) {
           loading={list.loading && !list.data}
           initialSort={{ key: "wait", dir: "desc" }}
           rowClass={(item) => (OPEN(item.status) && item.overdue ? "is-alert" : undefined)}
-          noun={areas ? ["area", "areas"] : ["request", "requests"]}
+          noun={areas ? [t("coordinator.reviewQueue.area"), t("coordinator.reviewQueue.areas")] : [t("coordinator.reviewQueue.requestInline"), t("coordinator.reviewQueue.requests")]}
           onRowClick={(item) => navigate(`/coordinator/verification/${PATH_OF[item.subjectType]}/${encodeURIComponent(item.subjectId)}`)}
         />
       )}

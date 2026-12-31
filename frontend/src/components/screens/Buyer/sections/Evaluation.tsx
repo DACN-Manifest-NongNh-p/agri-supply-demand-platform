@@ -15,6 +15,7 @@ import { ConfirmFacts, FormError, GateNote, Pill, ReasonDialog, Tabs } from "../
 import { kg, perKg, useVerified, vnd } from "../ui/format";
 import { PROPOSAL_TONE } from "../ui/tones";
 import { Negotiation } from "./Negotiation";
+import { t } from "@/i18n";
 
 type Sort = "rank" | "price" | "quantity" | "delivery" | "supplier";
 
@@ -25,35 +26,35 @@ export function ProposalDetails({ proposal }: { proposal: Proposal }) {
     <div className="bf-proposal-details">
       <dl className="bf-facts bf-facts--grid">
         <div>
-          <dt>Supply lot</dt>
+          <dt>{t("common.supplyLot")}</dt>
           <dd>
             <Link to={`/buyer/market/${proposal.lotCode}`}>{proposal.lotCode}</Link>
             {lot && ` · ${lot.region}${lot.puc ? ` · ${lot.puc}` : ""}`}
           </dd>
         </div>
         <div>
-          <dt>Quality</dt>
+          <dt>{t("common.quality")}</dt>
           <dd>{proposal.qualityDescription}</dd>
         </div>
         <div>
-          <dt>Delivery</dt>
+          <dt>{t("common.delivery")}</dt>
           <dd>
             {formatDate(proposal.deliveryDate)} · {proposal.deliveryMethod}
           </dd>
         </div>
         <div>
-          <dt>Evidence</dt>
-          <dd>{proposal.evidence.length ? proposal.evidence.map((item) => `${item.type}: ${item.name}`).join(", ") : "None attached"}</dd>
+          <dt>{t("common.evidence")}</dt>
+          <dd>{proposal.evidence.length ? proposal.evidence.map((item) => `${item.type}: ${item.name}`).join(", ") : t("buyer.evaluation.noneAttached")}</dd>
         </div>
         {proposal.additionalTerms && (
           <div>
-            <dt>Supplier's terms</dt>
+            <dt>{t("buyer.evaluation.suppliersTerms")}</dt>
             <dd>{proposal.additionalTerms}</dd>
           </div>
         )}
         {proposal.agreed.terms && (
           <div>
-            <dt>Agreed terms</dt>
+            <dt>{t("buyer.evaluation.agreedTerms")}</dt>
             <dd>{proposal.agreed.terms}</dd>
           </div>
         )}
@@ -115,21 +116,21 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
     <section className="ph-card bf-section bf-evaluation" aria-labelledby="eval-title">
       <div className="ph-section-head">
         <div>
-          <h2 id="eval-title">{adding ? "Choose a replacement" : "Compare and choose"}</h2>
+          <h2 id="eval-title">{adding ? t("buyer.evaluation.chooseAReplacement") : t("buyer.evaluation.compareAndChoose")}</h2>
           <p className="ph-section-sub">
-            {adding ? "A supplier declined. Add another valid proposal from this demand." : "Select one or more proposals. Ranking is advice; the decision is yours."}
+            {adding ? t("buyer.evaluation.supplierDeclinedAddAnotherValidProposal") : t("buyer.evaluation.selectOneMoreProposalsRankingAdvice")}
           </p>
         </div>
         <Tabs
-          label="How to compare"
+          label={t("buyer.evaluation.howToCompare")}
           value={mode}
           onChange={(value) => {
             setMode(value);
             setSort(value === "criteria" ? "rank" : "price");
           }}
           tabs={[
-            { id: "manual", label: "Compare myself" },
-            { id: "criteria", label: "Score by criteria" },
+            { id: "manual", label: t("buyer.evaluation.compareMyself") },
+            { id: "criteria", label: t("buyer.evaluation.scoreByCriteria") },
           ]}
         />
       </div>
@@ -137,7 +138,7 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
       {mode === "criteria" && (
         <div className="bf-criteria-note">
           {demand.criteria.length ? (
-            <p className="ph-muted">Weights published with the demand: {criteria.map((item) => `${CRITERIA_LABEL[item.type]} ${item.weight}%`).join(" · ")}.</p>
+            <p className="ph-muted">{t("buyer.evaluation.weightsPublishedDemand", { criteria: criteria.map((item) => `${CRITERIA_LABEL[item.type]} ${item.weight}%`).join(" · ") })}</p>
           ) : (
             <div className="bf-weights">
               {localCriteria.map((item, index) => (
@@ -155,11 +156,11 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                   </span>
                 </label>
               ))}
-              <p className={weightTotal === 100 ? "bf-hint" : "bf-error"}>Total {weightTotal}%</p>
+              <p className={weightTotal === 100 ? "bf-hint" : "bf-error"}>{t("buyer.evaluation.totalWeightTotal", { weightTotal })}</p>
             </div>
           )}
           <details>
-            <summary>How each criterion is scored</summary>
+            <summary>{t("buyer.evaluation.howEachCriterionScored")}</summary>
             <ul>
               {criteria.map((item) => (
                 <li key={item.type}>
@@ -172,20 +173,20 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
       )}
 
       {valid.length === 0 ? (
-        <p className="ph-empty">No proposal can be selected.</p>
+        <p className="ph-empty">{t("buyer.evaluation.noProposalSelected")}</p>
       ) : (
         <div className="ph-table-scroll">
           <table className="bf-table bf-compare">
             <thead>
               <tr>
-                <th aria-label="Select" />
-                {mode === "criteria" && header("rank", "Score")}
-                {header("supplier", "Supplier")}
-                {header("quantity", "Quantity", "bf-num")}
-                {header("price", "Price", "bf-num")}
-                <th>Quality</th>
-                {header("delivery", "Delivery")}
-                <th aria-label="Details" />
+                <th aria-label={t("buyer.evaluation.select")} />
+                {mode === "criteria" && header("rank", t("common.score"))}
+                {header("supplier", t("common.supplier"))}
+                {header("quantity", t("common.quantity"), "bf-num")}
+                {header("price", t("common.price"), "bf-num")}
+                <th>{t("common.quality")}</th>
+                {header("delivery", t("common.delivery"))}
+                <th aria-label={t("common.details")} />
               </tr>
             </thead>
             <tbody>
@@ -200,7 +201,7 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                       <td>
                         <input
                           type="checkbox"
-                          aria-label={`Select ${proposal.code}`}
+                          aria-label={t("buyer.evaluation.selectCode", { code: proposal.code })}
                           checked={selected.includes(proposal.code)}
                           onChange={() => setSelected(selected.includes(proposal.code) ? selected.filter((code) => code !== proposal.code) : [...selected, proposal.code])}
                         />
@@ -210,7 +211,7 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                           <strong>{score?.total ?? "—"}</strong>
                           <small className="bf-block">
                             #{score?.rank}
-                            {proposal.code === best && " · best"}
+                            {proposal.code === best && t("buyer.evaluation.best")}
                           </small>
                         </td>
                       )}
@@ -227,12 +228,12 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                         {negotiated && proposal.agreed.price !== proposal.unitPrice && <s className="bf-block">{perKg(proposal.unitPrice)}</s>}
                       </td>
                       <td>
-                        <Pill tone={proposal.qualityEvidence === "DOCUMENT_VERIFIED" ? "good" : "neutral"}>{proposal.qualityEvidence === "DOCUMENT_VERIFIED" ? "Document-verified" : "Self-declared"}</Pill>
+                        <Pill tone={proposal.qualityEvidence === "DOCUMENT_VERIFIED" ? "good" : "neutral"}>{proposal.qualityEvidence === "DOCUMENT_VERIFIED" ? t("buyer.evaluation.documentVerified") : t("buyer.common.selfDeclared")}</Pill>
                       </td>
                       <td>{formatDate(proposal.deliveryDate)}</td>
                       <td>
                         <button type="button" className="ph-link-btn" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : proposal.code)}>
-                          {pending ? (pending.by === "SUPPLIER" ? "Counter to answer" : "Waiting") : "Details"} <ChevronDown size={14} className={isOpen ? "ph-flip" : undefined} />
+                          {pending ? (pending.by === "SUPPLIER" ? t("buyer.evaluation.counterToAnswer") : t("common.waiting")) : t("common.details")} <ChevronDown size={14} className={isOpen ? "ph-flip" : undefined} />
                         </button>
                         {errors[proposal.code] && <small className="bf-error bf-block">{errors[proposal.code]}</small>}
                       </td>
@@ -243,7 +244,7 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
                           <ProposalDetails proposal={proposal} />
                           {mode === "criteria" && score && (
                             <p className="ph-muted">
-                              Scores: {Object.entries(score.scores).map(([type, value]) => `${CRITERIA_LABEL[type as CriteriaType]} ${value}`).join(" · ")}
+                              {t("buyer.evaluation.scores", { scores: Object.entries(score.scores).map(([type, value]) => `${CRITERIA_LABEL[type as CriteriaType]} ${value}`).join(" · ") })}
                             </p>
                           )}
                           {!adding && <Negotiation proposal={proposal} canNegotiate={verified} />}
@@ -261,12 +262,12 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
       {others.length > 0 && (
         <details className="bf-others">
           <summary>
-            {others.length} proposal{others.length === 1 ? "" : "s"} that cannot be selected
+            {t("buyer.evaluation.proposalsCannotSelected", { others: others.length, pluralSuffix: others.length === 1 ? "" : "s" })}
           </summary>
           <ul>
             {others.map((proposal) => (
               <li key={proposal.code}>
-                <strong>{proposal.code}</strong> · {proposal.supplier} · {kg(proposal.quantity)} at {perKg(proposal.unitPrice)} <Pill tone={PROPOSAL_TONE[proposal.status]}>{PROPOSAL_LABEL[proposal.status]}</Pill>
+                <strong>{proposal.code}</strong> {t("buyer.evaluation.supplierQuantityAtUnitPrice", { supplier: proposal.supplier, quantity: kg(proposal.quantity), unitPrice: perKg(proposal.unitPrice) })} <Pill tone={PROPOSAL_TONE[proposal.status]}>{PROPOSAL_LABEL[proposal.status]}</Pill>
                 {proposal.invalidReason && <small className="bf-block">{proposal.invalidReason}</small>}
               </li>
             ))}
@@ -277,11 +278,10 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
       <div className="bf-award-bar">
         <div>
           <strong>
-            {chosen.length} selected · {kg(totalKg + alreadyKg)} of {kg(demand.quantity)} needed
+            {t("buyer.evaluation.selectedOfNeeded", { chosen: chosen.length, totalKg: kg(totalKg + alreadyKg), quantity: kg(demand.quantity) })}
           </strong>
           <span className="ph-muted">
-            Value {vnd(totalValue)}.{" "}
-            {totalKg + alreadyKg > demand.quantity ? "More than the demand: allowed, your choice." : totalKg + alreadyKg < demand.quantity && chosen.length ? "Less than the demand: allowed, your choice." : ""}
+            {t("buyer.evaluation.valueTotalValueComparison", { totalValue: vnd(totalValue), comparison: totalKg + alreadyKg > demand.quantity ? t("buyer.evaluation.moreDemandAllowedChoice") : totalKg + alreadyKg < demand.quantity && chosen.length ? t("buyer.evaluation.lessDemandAllowedChoice") : "" })}
           </span>
         </div>
         <GateNote />
@@ -292,20 +292,20 @@ export function EvaluationBoard({ demand, adding = false }: { demand: Demand; ad
           disabled={!verified || chosen.length === 0}
           onClick={() => setConfirming(true)}
         >
-          {adding ? "Add to award" : "Confirm award"}
+          {adding ? t("buyer.evaluation.addToAward") : t("common.confirmAward")}
         </button>
         <ReasonDialog
           open={confirming}
           noReason
-          title={adding ? `Add ${chosen.length} supplier${chosen.length === 1 ? "" : "s"} to the award?` : `Award ${demand.code} to ${chosen.length} supplier${chosen.length === 1 ? "" : "s"}?`}
-          text="The selected suppliers are asked to confirm. Suppliers not selected are told when the award is final."
-          confirmLabel={adding ? "Yes, add" : "Yes, award"}
+          title={adding ? t("buyer.evaluation.addSuppliersAward", { chosen: chosen.length, pluralSuffix: chosen.length === 1 ? "" : "s" }) : t("buyer.evaluation.awardToSuppliers", { code: demand.code, chosen: chosen.length, pluralSuffix: chosen.length === 1 ? "" : "s" })}
+          text={t("buyer.evaluation.selectedSuppliersAskedConfirmSuppliersNot")}
+          confirmLabel={adding ? t("buyer.evaluation.yesAdd") : t("buyer.evaluation.yesAward")}
           extra={
             <ConfirmFacts
               rows={[
-                ["Suppliers", String(chosen.length)],
-                ["Quantity", `${kg(totalKg)}${alreadyKg ? ` (+ ${kg(alreadyKg)} already awarded)` : ""}`],
-                ["Total value", <strong key="v">{vnd(totalValue)}</strong>],
+                [t("common.suppliers"), String(chosen.length)],
+                [t("common.quantity"), `${kg(totalKg)}${alreadyKg ? t("buyer.evaluation.alreadyAwarded", { alreadyKg: kg(alreadyKg) }) : ""}`],
+                [t("common.totalValue"), <strong key="v">{vnd(totalValue)}</strong>],
               ]}
             />
           }

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import "./list.css";
+import { t } from "@/i18n";
 
 export type SortOption = { value: string; label: string };
 
@@ -50,7 +51,7 @@ export function ListToolbar({ q, onQ, placeholder, sort, sortOptions, onSort, ac
           type="search"
           value={draft}
           placeholder={placeholder}
-          aria-label="Search"
+          aria-label={t("common.search")}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && onQ(draft.trim())}
         />
@@ -58,7 +59,7 @@ export function ListToolbar({ q, onQ, placeholder, sort, sortOptions, onSort, ac
           <button
             type="button"
             className="ls-icon-btn"
-            aria-label="Clear search"
+            aria-label={t("dataTable.clearSearch")}
             onClick={() => {
               setDraft("");
               onQ("");
@@ -71,9 +72,9 @@ export function ListToolbar({ q, onQ, placeholder, sort, sortOptions, onSort, ac
         )}
       </label>
       <label className="ls-sort">
-        <span>Sort</span>
+        <span>{t("common.sort")}</span>
         <select value={known ? sort : ""} onChange={(event) => onSort(event.target.value)}>
-          {!known && <option value="">Custom</option>}
+          {!known && <option value="">{t("dataTable.custom")}</option>}
           {sortOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -82,7 +83,7 @@ export function ListToolbar({ q, onQ, placeholder, sort, sortOptions, onSort, ac
         </select>
       </label>
       <button type="button" className={activeFilters ? "ls-filter-btn is-on" : "ls-filter-btn"} onClick={onOpenFilters}>
-        <SlidersHorizontal size={16} aria-hidden="true" /> Filters
+        <SlidersHorizontal size={16} aria-hidden="true" /> {t("common.filters")}
         {activeFilters > 0 && <span className="ls-badge">{activeFilters}</span>}
       </button>
     </div>

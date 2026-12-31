@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatAddress } from "../data/mockBuyer";
 import { useBuyerData } from "../model/store";
+import { t } from "@/i18n";
 
 /** Delivery location from the saved points; the value is the full address line. */
 export function AddressPicker({ value, onChange, disabled }: { value: string; onChange: (address: string, province: string) => void; disabled?: boolean }) {
@@ -16,16 +17,16 @@ export function AddressPicker({ value, onChange, disabled }: { value: string; on
           if (address) onChange(formatAddress(address), address.province);
         }}
       >
-        <option value="">Choose a delivery point…</option>
+        <option value="">{t("buyer.addressPicker.chooseADeliveryPoint")}</option>
         {!known && value && <option value="__custom">{value}</option>}
         {addresses.map((item) => (
           <option key={item.id} value={formatAddress(item)}>
-            {item.label} · {item.district}, {item.province} · receives {item.receivingHours}
+            {t("buyer.addressPicker.labelDistrictProvinceReceivesReceivingHours", { label: item.label, district: item.district, province: item.province, receivingHours: item.receivingHours })}
           </option>
         ))}
       </select>
       <Link to="/buyer/delivery-points" className="ph-link-btn">
-        Manage delivery points
+        {t("buyer.common.manageDeliveryPoints")}
       </Link>
     </div>
   );

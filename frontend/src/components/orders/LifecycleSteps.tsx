@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import "./orders.css";
+import { t } from "@/i18n";
 
 /** How an order card is tinted: needs you, waits for the other side, moving, finished, or ended. */
 export type OrderTone = "attention" | "waiting" | "active" | "done" | "closed";
@@ -17,7 +18,7 @@ type Props = {
 };
 
 /** Four dots joined by a line: done steps filled, the next one dashed. Shared by buyer and producer orders. */
-export function LifecycleSteps({ steps, reached, closed = false, closedLabel = "Declined", label }: Props) {
+export function LifecycleSteps({ steps, reached, closed = false, closedLabel = t("common.declined"), label }: Props) {
   return (
     <ol className={closed ? "ord-steps is-closed" : "ord-steps"} aria-label={label}>
       {steps.map((step, index) => {

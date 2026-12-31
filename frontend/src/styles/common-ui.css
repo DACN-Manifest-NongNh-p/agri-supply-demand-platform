@@ -1,0 +1,920 @@
+/*
+ * The shared classes of the pages (ph-, bf-, dg-, ls-, db-…) drawn like the components of the UI library in
+ * components/ui and components/farmora. This file is in the "common" layer: it wins over every page stylesheet,
+ * and Tailwind classes win over it. When a page is rebuilt with the library's components, its classes go away; when
+ * no page uses a class any more, delete it here and in its old stylesheet.
+ */
+
+
+/* ---- The old variables, all taken from the tokens of index.css ---- */
+:root,
+.producer-home,
+.producer-home.coordinator-area,
+.producer-home.logistics-area,
+.producer-home.admin-area {
+  --sans: var(--font-sans);
+  --ph-bg: var(--background);
+  --ph-card: var(--card);
+  --ph-surface: var(--muted);
+  --ph-line: var(--border);
+  --ph-line-strong: color-mix(in oklab, var(--input) 60%, var(--border));
+  --ph-ink: var(--foreground);
+  --ph-muted: var(--muted-foreground);
+  --ph-subtle: var(--muted);
+  --ph-accent: var(--primary);
+  --ph-green: var(--primary);
+  --ph-green-dark: var(--secondary-foreground);
+  --ph-green-soft: var(--secondary);
+  --ph-lime: var(--lime);
+  --ph-amber: var(--warning);
+  --ph-amber-soft: var(--warning-soft);
+  --ph-red: var(--destructive);
+  --ph-red-soft: var(--destructive-soft);
+  --ph-blue: var(--info);
+  --ph-blue-soft: var(--info-soft);
+  --ph-radius: var(--radius-xl);
+  --ph-shadow: none;
+  --g-900: var(--foreground);
+  --g-700: var(--secondary-foreground);
+  --g-500: var(--primary);
+  --g-300: color-mix(in oklab, var(--bar) 50%, var(--border));
+  --g-200: var(--border);
+  --g-100: var(--accent);
+  --g-50: var(--muted);
+  --moss-900: var(--foreground);
+  --moss-800: var(--secondary-foreground);
+  --moss-700: var(--primary);
+  --cream: var(--mango);
+  --cream-soft: var(--warning-soft);
+  --cream-ink: var(--mango-foreground);
+  --co-surface: var(--card);
+  --co-lime: var(--lime);
+  --co-lime-deep: var(--bar);
+  --co-lime-ink: var(--lime-foreground);
+  --co-glass: var(--card);
+  --co-glass-soft: var(--muted);
+  --co-glass-edge: var(--border);
+  --co-glass-blur: none;
+  --co-glass-shadow: none;
+  --co-radius: var(--radius-xl);
+  --lg-card: var(--card);
+  --lg-edge: var(--border);
+  --lg-soft: var(--muted);
+  --dk-page: var(--background);
+  --dk-card: var(--card);
+  --dk-raised: var(--accent);
+  --dk-hover: var(--row-hover);
+  --dk-edge: var(--border);
+  --dk-edge-strong: var(--input);
+}
+
+/* ---- The page ---- */
+.producer-home,
+.producer-home.coordinator-area,
+.producer-home.logistics-area,
+.producer-home.admin-area {
+  @apply bg-background font-sans text-base text-foreground;
+  color-scheme: inherit;
+}
+.producer-home :is(strong, b) {
+  @apply font-semibold;
+}
+.producer-home h1 {
+  @apply title text-3xl text-foreground;
+}
+.producer-home h2 {
+  @apply text-lg font-semibold tracking-normal text-foreground;
+}
+.producer-home h3 {
+  @apply text-base font-semibold tracking-normal text-foreground;
+}
+.ph-main {
+  @apply pt-6 pb-14;
+  width: 100%;
+  max-width: none;
+  padding-inline: max(1rem, calc(50% - 38rem));
+}
+.db-page {
+  @apply pt-0;
+}
+.ph-muted,
+.ad-muted,
+.db-muted {
+  @apply text-muted-foreground;
+}
+/* A checkbox or radio keeps a gap to its text, whatever the text is wrapped in. */
+.producer-home :is([type="checkbox"], [type="radio"]) {
+  @apply m-0 size-4 min-h-0 shrink-0;
+  accent-color: var(--primary);
+}
+.producer-home :is(select, input, textarea):disabled {
+  @apply opacity-60;
+}
+
+/* ---- Buttons ---- */
+.ph-btn,
+.ls-btn,
+.ls-filter-btn,
+.db-btn,
+.ph-priority-btn {
+  @apply inline-flex h-control min-h-0 shrink-0 items-center justify-center gap-2 rounded-full border border-foreground/25 bg-card px-4 text-base font-semibold whitespace-nowrap text-foreground no-underline shadow-none transition-colors;
+}
+:is(.ph-btn, .ls-btn, .ls-filter-btn, .db-btn, .ph-priority-btn):hover:not(:disabled) {
+  @apply bg-muted text-foreground;
+}
+:is(.ph-btn, .ls-btn, .ls-filter-btn, .db-btn, .ph-priority-btn):disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+:is(.ph-btn--primary, .ls-btn--primary, .ph-priority-btn, .db-btn--lime) {
+  @apply border-transparent bg-primary text-primary-foreground;
+}
+:is(.ph-btn--primary, .ls-btn--primary, .ph-priority-btn, .db-btn--lime):hover:not(:disabled) {
+  @apply text-primary-foreground;
+  background: color-mix(in oklab, var(--primary), var(--foreground) 22%);
+}
+.ph-btn--warn {
+  @apply border-destructive/50 bg-card text-destructive;
+}
+.ph-btn--warn:hover:not(:disabled) {
+  @apply bg-destructive-soft text-destructive;
+}
+/* The confirming button of a dialog that destroys something is the strong one there. */
+.bf-dialog-foot .ph-btn--warn[type="submit"] {
+  @apply border-transparent bg-destructive text-white dark:text-black;
+}
+.bf-dialog-foot .ph-btn--warn[type="submit"]:hover:not(:disabled) {
+  @apply bg-destructive/85;
+}
+.ph-btn--icon {
+  @apply w-control px-0;
+}
+/* Buttons in a table row, and icon buttons in the head of a dialog. */
+:is(td, .dg-modal-head, .dg-drawer-head, .ph-form-dialog-head, .bf-howto-head) .ph-btn {
+  @apply h-control-sm px-3 text-sm;
+}
+:is(td, .dg-modal-head, .dg-drawer-head, .ph-form-dialog-head, .bf-howto-head) .ph-btn--icon,
+.ls-icon-btn {
+  @apply size-control-sm shrink-0 justify-center rounded-full border-transparent bg-transparent px-0 text-muted-foreground;
+}
+.ls-icon-btn:hover:not(:disabled) {
+  @apply bg-muted text-foreground;
+}
+.ph-link-btn,
+.ls-clear {
+  @apply inline-flex items-center gap-1.5 text-base font-semibold text-primary underline decoration-lime decoration-2 underline-offset-4;
+}
+:is(.ph-link-btn, .ls-clear):hover {
+  @apply text-primary decoration-primary;
+}
+.ph-text-btn {
+  @apply text-base font-medium text-muted-foreground;
+}
+.producer-home :is(.bf-page a:not([class]), .pt-link) {
+  @apply font-semibold text-primary;
+}
+.ph-back {
+  @apply mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground;
+}
+.ph-back:hover {
+  @apply text-foreground;
+}
+:is(.ph-btn, .ls-btn, .ls-filter-btn, .db-btn, .ph-priority-btn, .ls-icon-btn, .ph-link-btn, .ls-clear, .ls-page, .ls-tab, .ph-chip, .bf-help, .dg-sort, .ph-back):focus-visible,
+:is(.ph-segmented, .bo-tabs, .dg-pager, .dg-presets, .dg-chip, .ls-chip) button:focus-visible {
+  @apply ring-3 ring-ring/50 outline-none;
+}
+
+/* ---- Head of a page ---- */
+.ph-hello,
+.ph-page-head,
+.ls-head,
+.lg-head--action {
+  @apply mb-5 flex flex-col items-start gap-4 border-0 p-0 md:flex-row md:flex-wrap md:items-end md:justify-between;
+}
+.lg-head {
+  @apply mt-0 mb-5;
+}
+/* A page that spaces its blocks itself. */
+:is(.bf-page, .ls-screen, .co-stack) > :is(.ph-page-head, .ph-hello, .ls-head) {
+  @apply mb-0;
+}
+.producer-home :is(.ph-page-head, .lg-head, .ls-head) h1,
+.ls-title {
+  @apply title m-0 flex flex-wrap items-center gap-x-3 gap-y-2 text-3xl text-foreground;
+}
+/* The coloured square is gone: like the library's page head, the title stands alone. */
+.ph-title-icon {
+  @apply grid size-9 place-items-center rounded-lg bg-secondary text-primary shadow-none;
+}
+.ph-title-icon svg {
+  @apply size-5;
+}
+.ph-hello-summary,
+.lg-head p {
+  @apply mt-1 max-w-3xl text-base text-muted-foreground;
+}
+.ph-eyebrow,
+.ls-crumb,
+.co-kicker {
+  @apply mb-1 text-sm font-medium text-muted-foreground;
+}
+.bf-help {
+  @apply ml-0 inline-flex h-control-sm items-center gap-1.5 rounded-full border border-foreground/25 bg-card px-3 font-sans text-sm font-semibold tracking-normal text-foreground normal-case;
+}
+.bf-help:is(:hover, .is-on) {
+  @apply border-foreground/25 bg-muted text-foreground;
+}
+.bf-help-panel {
+  @apply rounded-lg border-0 bg-secondary p-4 text-base text-foreground;
+}
+.bf-howto {
+  @apply m-auto rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10;
+}
+.bf-howto::backdrop,
+.ph-form-dialog::backdrop {
+  @apply bg-black/45;
+  backdrop-filter: none;
+}
+.bf-howto-text {
+  @apply text-base text-muted-foreground;
+}
+
+/* ---- Cards ---- */
+.ph-card,
+.ph-calendar,
+.ph-news,
+.dg,
+.ls-card,
+.bu-supply-card,
+.sm-lot-card,
+.sm-stat,
+.db-card,
+.producer-home:is(.admin-area, .logistics-area, .coordinator-area) .ph-card {
+  @apply rounded-xl border border-border bg-card text-card-foreground shadow-none;
+  backdrop-filter: none;
+}
+.ph-card,
+.db-card,
+.pf-section,
+.bu-supply-card {
+  @apply p-4 md:p-5;
+}
+:is(.ph-section-head, .pf-section-head, .bf-section, .bf-form-section, .bf-sticky, .bf-history, .db-card-head, .ad-panel, .lg-panel-head) h2,
+.bf-h2,
+.producer-home :is(.lg-panel-head, .ad-panel) h2 {
+  @apply m-0 text-lg font-semibold text-foreground;
+}
+.pf-section-head h2 svg,
+.db-card-head h2 svg {
+  @apply text-primary;
+}
+.ph-section-sub,
+.bf-sub,
+.bf-code,
+.bf-small {
+  @apply text-sm text-muted-foreground;
+}
+.bf-sticky {
+  top: 72px;
+}
+a:is(.bu-supply-card, .sm-lot-card, .ph-card, .lg-kpi, .ad-tile, .vf-tile):hover,
+.bu-supply-card:hover {
+  @apply border-primary/40 shadow-md;
+}
+.ph-empty,
+.ls-empty,
+.dg-empty {
+  @apply py-10 text-center text-base text-muted-foreground;
+}
+:is(.ph-empty, .dg-empty, .ms-empty) svg {
+  @apply mx-auto mb-2 block;
+}
+.ms-empty {
+  @apply content-center;
+}
+@media (width < 48rem) {
+  .ms-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ad-tile-top .lg-kpi-icon {
+    @apply hidden;
+  }
+}
+.ad-search {
+  @apply w-full max-w-sm;
+}
+.ls-empty-icon {
+  @apply bg-secondary text-primary;
+}
+:is(.sm-stat, .ad-tile, .lg-kpi, .vf-tile, .co-strip-item) strong {
+  @apply font-heading text-3xl font-normal tracking-normal text-primary;
+}
+:is(.sm-stat, .co-strip-item) small,
+:is(.ad-tile-top, .lg-kpi-top) small {
+  @apply text-sm font-medium text-foreground;
+}
+.co-strip-item {
+  @apply rounded-xl border border-dashed border-input/60 bg-card;
+}
+.co-strip-item.is-done {
+  @apply border-solid border-border bg-secondary;
+}
+.co-strip-item--book {
+  @apply border-solid border-transparent bg-(--tint);
+}
+.vf-tile-icon,
+.lg-kpi-icon,
+.dg-modal-icon {
+  @apply grid size-9 place-items-center rounded-lg border-0 bg-secondary text-primary;
+}
+.vf-tile.is-alert .vf-tile-icon {
+  @apply bg-destructive-soft text-destructive;
+}
+
+/* ---- Fields ---- */
+.ph-field,
+.dg-field,
+.ls-field,
+.ad-field {
+  @apply gap-1.5 text-base;
+}
+.ph-field > span,
+.ph-field legend,
+.dg-field > span:first-child,
+.dg-field legend,
+.ls-field > span,
+.ad-field-head label,
+.ad-label,
+.df-label,
+.ls-drawer .df-label {
+  @apply text-base font-medium text-foreground;
+}
+.ph-field input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+.ph-field select,
+.dg-field :is(input, select),
+.ls-field :is(input, select),
+.ls-sort select,
+.dg-size select,
+.ad-input,
+.ad-unit-input input,
+.ls-search,
+.lg-search,
+.fm-combo-field,
+.df-box,
+.bf-toolbar :is(select, input:not([type="checkbox"], [type="radio"])),
+.bf-upload select,
+.bf-address-picker select {
+  @apply h-control min-h-0 rounded-lg border border-input bg-card text-base font-normal text-foreground transition-colors;
+}
+.ph-field textarea,
+.bf-field textarea,
+.bf-terms-form textarea,
+.pf-section textarea,
+.lg-step-form textarea,
+textarea.ad-input {
+  @apply h-auto min-h-16 rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground;
+}
+.producer-home :is(input, textarea)::placeholder {
+  @apply text-muted-foreground opacity-100;
+}
+:is(.ph-field, .dg-field, .ls-field, .ls-sort, .dg-size, .bf-toolbar, .bf-upload, .bf-address-picker, .ad-unit-input) :is(input:not([type="checkbox"], [type="radio"]), select):focus,
+:is(.ph-field, .bf-field, .bf-terms-form, .pf-section, .lg-step-form) textarea:focus,
+.ad-input:focus,
+:is(.ls-search, .lg-search):focus-within,
+.fm-combo.is-open .fm-combo-field,
+.fm-combo-field:focus-within,
+button.fm-combo-field:focus-visible,
+.df-box[data-focus-within] {
+  @apply border-ring ring-3 ring-ring/50 outline-none;
+}
+/* An input inside a drawn field has no frame of its own. */
+.producer-home :is(.ls-search, .lg-search, .fm-combo-field, .pf-tags) input:not([type="checkbox"], [type="radio"], [type="file"]) {
+  @apply h-full min-h-0 border-0 bg-transparent px-0 shadow-none ring-0 outline-none;
+}
+.producer-home .pf-tags input:not([type="checkbox"], [type="radio"], [type="file"]) {
+  @apply h-7 px-1;
+}
+.dg-field .dg-search input {
+  @apply pl-9;
+}
+:is(.ph-field, .ad-field) [aria-invalid="true"],
+.df[data-invalid] .df-box {
+  @apply border-destructive;
+}
+.ph-field-hint,
+.bf-hint,
+.ad-field-foot {
+  @apply text-sm font-normal text-muted-foreground;
+}
+.bf-error,
+.ph-field-error,
+.df-error {
+  @apply text-sm font-medium text-destructive;
+}
+.bf-req {
+  @apply text-destructive;
+}
+:is(.bf-radios, .bf-checks) label,
+.bf-inline-check {
+  @apply gap-2 text-base;
+}
+.bf-radios--cards label {
+  @apply rounded-lg border-input/60 bg-card p-3;
+}
+.bf-radios--cards label.is-on,
+.ad-choice label.is-on {
+  @apply border-primary bg-accent;
+}
+.ls-search kbd {
+  @apply border-border text-muted-foreground;
+}
+.ls-sort {
+  @apply text-base text-muted-foreground;
+}
+
+/* Lists to pick from, and the calendar */
+.fm-combo-list {
+  @apply rounded-lg border-0 bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10;
+}
+.fm-combo-list li {
+  @apply rounded-md px-2 py-1.5 text-base text-foreground;
+}
+.fm-combo-list li small {
+  @apply text-sm;
+}
+.fm-combo-list li.is-active {
+  @apply bg-accent text-accent-foreground;
+}
+.fm-combo-list li[aria-selected="true"] {
+  @apply font-medium text-foreground;
+}
+.fm-combo-list li[aria-selected="true"] svg {
+  @apply text-primary;
+}
+.df-pop {
+  @apply rounded-lg border-0 bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10;
+}
+.df-segment[data-focused],
+.df-day[data-selected] {
+  @apply bg-primary text-primary-foreground;
+}
+.df-cal-head h2 {
+  @apply text-base font-semibold;
+}
+.df-dialog th {
+  @apply text-sm font-normal;
+}
+.df-day {
+  @apply size-9 rounded-md text-base;
+}
+.df-day[data-hovered]:not([data-selected]),
+:is(.df-open, .df-cal-head button)[data-hovered] {
+  @apply bg-accent;
+}
+.df-day[data-today]:not([data-selected]) {
+  @apply bg-secondary font-semibold shadow-none;
+}
+.df-open,
+.df-cal-head button {
+  @apply size-7 rounded-full text-muted-foreground;
+}
+
+/* ---- Tables ---- */
+.dg-table,
+.at-table,
+.ls-table,
+.vf-table,
+.co-table,
+.lg-table,
+.db-table {
+  @apply w-full border-collapse text-base;
+}
+.producer-home :is(.dg-table, .at-table, .ls-table, .vf-table, .co-table, .lg-table, .db-table) thead th {
+  @apply h-10 rounded-none border-t-0 border-b border-border bg-(--head) px-3 py-0 text-left align-middle text-sm font-semibold tracking-normal whitespace-nowrap text-(--head-foreground) normal-case first:pl-4 last:pr-4;
+}
+.producer-home :is(.dg-table, .at-table, .ls-table, .vf-table, .co-table, .lg-table, .db-table) tbody td {
+  @apply h-auto border-b border-border px-3 py-2.5 align-middle first:pl-4 last:pr-4;
+}
+.producer-home :is(.dg-table, .at-table, .ls-table, .vf-table, .co-table, .lg-table, .db-table) tbody tr:last-child td {
+  @apply border-b-0;
+}
+.producer-home :is(.dg-table tr.is-clickable, .at-table tbody tr, .ls-table tbody tr, .lg-table tbody tr, .db-table tbody tr):hover td {
+  @apply bg-(--row-hover);
+}
+.producer-home :is(.dg-table, .at-table) tr.is-selected td {
+  @apply bg-accent;
+}
+.producer-home .dg-table tr.is-alert td:first-child,
+.producer-home .at-table tr.is-attention td:first-child {
+  box-shadow: inset 3px 0 0 color-mix(in oklab, var(--warning) 45%, var(--mango));
+}
+.producer-home .at-table tr:is(.is-attention, .is-won) td {
+  @apply bg-warning-soft/50;
+}
+.producer-home :is(table) :is(.is-right, .at-num, .ls-num, .co-num, .at-action) {
+  text-align: right !important;
+}
+.producer-home table .is-center {
+  text-align: center;
+}
+.dg-sort,
+.ls-th-sort {
+  @apply inline-flex items-center gap-1 text-(--head-foreground);
+}
+:is(.dg-sort, .ls-th-sort):is(:hover, .is-on) {
+  @apply text-foreground;
+}
+:is(.dg-sort, .ls-th-sort).is-on svg {
+  @apply text-primary opacity-100;
+}
+.dg-cell,
+.at-product {
+  @apply gap-0;
+}
+:is(.dg-cell, .at-product, .ls-row-link, .db-table td) strong {
+  @apply text-base font-medium text-foreground;
+}
+:is(.dg-cell, .db-table td) small,
+.at-product > span,
+.at-sub,
+.ls-sub,
+.at-num small {
+  @apply text-sm font-normal text-muted-foreground;
+}
+.at-product--icon > span {
+  @apply text-base text-foreground;
+}
+.at-plain,
+.dg-muted {
+  @apply text-muted-foreground;
+}
+.dg-late,
+.db-wait.is-late,
+.bf-left--soon {
+  @apply font-semibold text-warning;
+}
+.dg-mono {
+  @apply font-sans text-base;
+}
+.dg-foot,
+.ls-pager {
+  @apply gap-x-5 gap-y-2 border-t border-border bg-transparent px-4 py-2 text-sm text-muted-foreground;
+}
+.dg-size select {
+  @apply h-control-sm px-2 text-sm;
+}
+.dg-pager button,
+.ls-page {
+  @apply inline-grid h-control-sm min-w-control-sm place-items-center rounded-full border border-transparent bg-transparent px-2 text-sm font-medium text-foreground;
+}
+.dg-pager button:hover:not(:disabled, .is-current),
+.ls-page:hover:not(.is-current) {
+  @apply border-transparent bg-muted;
+}
+.dg-pager button.is-current,
+.ls-page.is-current {
+  @apply border-foreground/25 bg-card font-semibold text-foreground;
+}
+.dg-skeleton span,
+.ls-skeleton span {
+  @apply animate-pulse rounded-md bg-muted;
+  background-image: none;
+}
+
+/* ---- Filters and tabs of a list ---- */
+.dg-filter-btn.is-on,
+.ls-filter-btn.is-on {
+  @apply border-primary bg-accent text-foreground;
+}
+.dg-filter-count,
+.ls-badge,
+.producer-home .dg-filter-btn .dg-filter-count {
+  @apply grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground;
+}
+.dg-chip,
+.ls-chip {
+  @apply inline-flex h-control-sm items-center gap-1 rounded-full border-0 bg-secondary pr-1.5 pl-3 text-sm font-semibold text-secondary-foreground;
+}
+:is(.dg-chip, .ls-chip) button {
+  @apply size-6 rounded-full;
+}
+:is(.dg-chip, .ls-chip) button:hover {
+  @apply bg-accent;
+}
+.dg-presets button,
+.ph-chip,
+.ad-choice label {
+  @apply inline-flex h-control-sm items-center gap-1.5 rounded-full border border-foreground/25 bg-card px-3 py-0 text-sm font-medium text-foreground;
+}
+:is(.dg-presets button, .ph-chip):hover {
+  @apply border-foreground/25 bg-muted text-foreground;
+}
+.ph-chip--active,
+.ph-chip--active:hover,
+.ph-chip[aria-pressed="true"] {
+  @apply border-primary bg-accent font-semibold text-foreground;
+}
+.ph-segmented {
+  @apply inline-flex h-control max-w-full items-center overflow-x-auto rounded-full border-0 bg-secondary p-0.5;
+  scrollbar-width: none;
+}
+.ph-segmented button {
+  @apply inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 py-0 text-base font-medium whitespace-nowrap text-muted-foreground;
+}
+.ph-segmented button:hover {
+  @apply text-foreground;
+}
+.ph-segmented button[aria-pressed="true"] {
+  @apply bg-card font-semibold text-primary shadow-sm dark:bg-accent;
+}
+.bo-tabs,
+.ls-tabs {
+  @apply gap-1 overflow-x-auto border-b border-border px-3;
+  scrollbar-width: none;
+}
+.bo-tabs button,
+.ls-tab {
+  @apply inline-flex h-11 shrink-0 items-center gap-1.5 px-2.5 py-0 text-base font-medium whitespace-nowrap text-muted-foreground;
+}
+:is(.bo-tabs button, .ls-tab):hover {
+  @apply text-foreground;
+}
+:is(.bo-tabs button, .ls-tab)[aria-selected="true"] {
+  @apply border-primary font-semibold text-foreground;
+}
+.ls-tab[aria-selected="true"]::after {
+  @apply bg-primary;
+}
+.ph-count-badge,
+.ls-tab-count,
+.ls-tab[aria-selected="true"] .ls-tab-count {
+  @apply ml-0 inline-grid h-4.5 min-w-4.5 place-items-center rounded-full bg-muted px-1 py-0 text-xs font-semibold text-muted-foreground;
+}
+.ph-count-badge.is-alert {
+  @apply bg-mango text-mango-foreground;
+}
+.producer-home .bf-toolbar {
+  @apply bg-transparent;
+}
+
+/* ---- Status labels ---- */
+.bf-pill,
+.ls-status,
+.ph-status-pill,
+.ph-chip-criterion,
+.ph-match-score,
+.lg-chip,
+.lg-status,
+.ad-pill,
+.ad-state,
+.ad-tone,
+.at-time,
+.db-due {
+  @apply inline-flex h-5.5 w-fit items-center gap-1 rounded-full border-0 bg-muted px-2 py-0 text-xs font-semibold whitespace-nowrap text-muted-foreground;
+}
+:is(.bf-pill, .ls-status, .at-time, .db-due) svg {
+  @apply size-3.5;
+}
+:is(.bf-pill--info, .ls-status.is-info, .ad-state--later, .ad-tone--info, .ph-status-pill--in_transit) {
+  @apply bg-info-soft text-info;
+}
+:is(.bf-pill--good, .ls-status.is-success, .ph-chip-criterion--pass, .lg-chip--good, .lg-status--ok, .ad-state--live, .ph-status-pill--delivered) {
+  @apply bg-success-soft text-success;
+}
+:is(.bf-pill--warn, .ls-status.is-warning, .ph-chip-criterion--partial, .lg-status--wait, .ad-pill, .ad-tone--warning, .at-time.is-soon, .db-due) {
+  @apply bg-warning-soft text-warning;
+}
+:is(.bf-pill--bad, .ls-status.is-danger, .ph-chip-criterion--fail, .lg-chip--bad, .ad-tone--urgent, .ph-status-pill--issue) {
+  @apply bg-destructive-soft text-destructive;
+}
+.db-list .bf-pill {
+  @apply self-center;
+}
+.ad-pill--soft {
+  @apply bg-secondary text-secondary-foreground;
+}
+
+/* ---- Messages inside a page ---- */
+.bf-callout,
+.sm-callout,
+.bf-gate,
+.bf-form-error,
+.ad-offline,
+.ad-status,
+.ls-error,
+.lg-nofit,
+.co-match-warn,
+.co-match-why {
+  @apply rounded-lg border-0 bg-info-soft px-3 py-2.5 text-base text-foreground;
+}
+.bf-callout,
+.sm-callout,
+.ad-status {
+  @apply bg-secondary;
+}
+.sm-callout.is-good {
+  @apply bg-success-soft;
+}
+:is(.bf-callout--warn, .sm-callout.is-warn, .bf-gate, .lg-nofit, .co-match-why, .co-match-warn--soft) {
+  @apply bg-warning-soft;
+}
+:is(.sm-callout.is-bad, .bf-form-error, .ad-offline, .ls-error, .co-match-warn:not(.co-match-warn--soft), .ad-status--down) {
+  @apply bg-destructive-soft;
+}
+:is(.bf-form-error, .ad-offline, .ls-error, .ad-status--down) {
+  @apply text-destructive;
+}
+:is(.bf-gate, .co-match-why, .lg-nofit-title) svg,
+.lg-nofit-title {
+  @apply text-warning;
+}
+/* The strip under the menu bar */
+.bf-banner {
+  @apply mx-auto mt-3 rounded-lg border-0 bg-info-soft px-4 py-2.5;
+  width: min(100% - 2rem, 76rem);
+  max-width: none;
+}
+.bf-banner--warn {
+  @apply bg-warning-soft;
+}
+.bf-banner > svg {
+  @apply text-info;
+}
+.bf-banner--warn > svg {
+  @apply text-warning;
+}
+.bf-banner p {
+  @apply text-base;
+}
+.ab--inline {
+  @apply mx-auto;
+  width: min(100% - 2rem, 76rem);
+}
+.ab-item {
+  @apply rounded-lg border-0 bg-secondary font-sans text-base text-foreground;
+}
+.ab-item svg {
+  @apply text-primary;
+}
+.ab-item--warning {
+  @apply bg-warning-soft;
+}
+.ab-item--warning svg {
+  @apply text-warning;
+}
+.ab-item--urgent {
+  @apply bg-destructive-soft;
+}
+.ab-item--urgent svg {
+  @apply text-destructive;
+}
+
+/* ---- Steps, history, facts ---- */
+.bf-steps li {
+  @apply gap-2 bg-transparent py-0 pr-3 pl-0 text-base text-muted-foreground shadow-none;
+}
+.bf-steps li span {
+  @apply grid size-7 place-items-center rounded-full border-2 border-input bg-card font-heading text-sm font-normal text-muted-foreground;
+}
+.bf-steps li.is-done {
+  @apply bg-transparent text-foreground;
+}
+.bf-steps li.is-done span {
+  @apply border-primary bg-primary text-primary-foreground;
+}
+.bf-steps li.is-current {
+  @apply bg-transparent font-semibold text-foreground shadow-none;
+}
+.bf-steps li.is-current span {
+  @apply border-mango bg-mango text-mango-foreground;
+}
+.bf-steps li.is-stopped {
+  @apply bg-transparent text-destructive;
+}
+.bf-steps li.is-stopped span {
+  @apply border-destructive bg-destructive text-white dark:text-black;
+}
+.bf-history ol {
+  @apply gap-0;
+}
+.bf-history li {
+  @apply relative block pb-4 pl-5 text-base last:pb-0;
+}
+.bf-history li::before {
+  @apply absolute top-1.5 left-0 size-2 rounded-full border-2 border-primary bg-card content-[""];
+}
+.bf-history li:first-child::before {
+  @apply bg-primary;
+}
+.bf-history li:not(:last-child)::after {
+  @apply absolute top-4 bottom-0 left-1 w-px -translate-x-1/2 bg-border content-[""];
+}
+.bf-history :is(time, small) {
+  @apply block text-sm text-muted-foreground;
+}
+.bf-facts div,
+.bf-confirm-facts > div {
+  @apply text-base;
+}
+.bf-facts dd {
+  @apply font-medium;
+}
+.bf-confirm-facts {
+  @apply gap-2 rounded-lg border-0 bg-muted p-3;
+}
+.bf-confirm-facts > div {
+  @apply border-t-0 p-0;
+}
+.bf-confirm-facts dd,
+.bf-confirm-facts dd strong {
+  @apply text-base font-medium text-foreground;
+}
+.bf-confirm-note {
+  @apply text-sm text-muted-foreground;
+}
+.bf-meter,
+.db-progress {
+  @apply h-2.5 rounded-full bg-rest;
+}
+.bf-meter span,
+.db-progress span,
+.ls-meter span {
+  @apply rounded-full bg-bar;
+}
+.bf-sessions-day li {
+  @apply rounded-lg bg-muted text-base;
+}
+.bf-sessions-day li.is-done {
+  @apply bg-secondary;
+}
+.bf-sessions-day li.is-current {
+  @apply bg-mango text-mango-foreground shadow-none;
+}
+.bf-sessions-day li.is-current span {
+  @apply text-inherit;
+}
+.bf-row {
+  @apply rounded-lg;
+}
+.bf-row--urgent {
+  @apply border-transparent bg-warning-soft;
+}
+
+/* ---- Dialogs and drawers ---- */
+.dg-overlay,
+.ls-overlay,
+.bf-dialog-overlay {
+  @apply bg-black/45;
+  backdrop-filter: none;
+}
+.dg-modal,
+.ph-form-dialog {
+  @apply rounded-xl border-0 bg-popover font-sans text-popover-foreground shadow-lg ring-1 ring-foreground/10;
+}
+.dg-modal-head,
+.dg-drawer-head,
+.ls-drawer-head,
+.ph-form-dialog-head {
+  @apply border-0 bg-transparent px-6 pt-5 pb-0;
+}
+.dg-modal-head strong,
+.dg-drawer-head .dg-drawer-title,
+.ls-drawer-head h2,
+.producer-home :is(.ph-form-dialog, .bf-dialog) h2,
+.bf-dialog h2 {
+  @apply m-0 text-lg font-semibold tracking-normal text-foreground;
+}
+.dg-modal-head small {
+  @apply text-base text-muted-foreground;
+}
+.dg-modal-body,
+.bf-dialog-body {
+  @apply gap-4 px-6 py-5;
+}
+.dg-modal-foot,
+.bf-dialog-foot,
+.ls-drawer-foot {
+  @apply gap-2 rounded-b-xl border-t border-border bg-muted/50 px-6 py-4;
+}
+.dg-drawer,
+.ls-drawer {
+  @apply bg-popover font-sans text-popover-foreground shadow-lg;
+}
+.dg-drawer-body,
+.ls-drawer-body {
+  @apply px-6 py-5;
+}
+.ls-drawer-group h3 {
+  @apply text-base font-semibold tracking-normal text-foreground normal-case;
+}
+.dg-range {
+  @apply min-w-0;
+}
+.dg-range-inputs {
+  @apply grid-cols-1 sm:grid-cols-2;
+}
+/* On a phone the assistant's button would cover the buttons of a dialog. */
+@media (width < 48rem) {
+  html:has(.ui-overlay) .cw-bubble {
+    display: none !important; /* over the utility that lays it out */
+  }
+}

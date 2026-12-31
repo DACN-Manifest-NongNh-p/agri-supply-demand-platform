@@ -3,12 +3,13 @@
 // demo's answer to open question A-06 / Q-05 and is shown next to the score.
 import { DAY } from "./time";
 import type { CriteriaType, Demand, Proposal, SupplyLot } from "./types";
+import { t } from "@/i18n";
 
 export const SCORE_RULES: Record<CriteriaType, string> = {
-  PRICE: "Lowest price scores 100; others in proportion (lowest ÷ price).",
-  QUALITY: "Grade A 90, B 70, C 50; +10 when the lot's quality is document-verified.",
-  CAPACITY: "Share of the demanded quantity the proposal covers.",
-  DELIVERY_TIME: "100 inside the requested window; 20 points off per day outside it.",
+  PRICE: t("buyer.evaluation.lowestPriceScores100OthersProportion"),
+  QUALITY: t("buyer.evaluation.grade90B70C50"),
+  CAPACITY: t("buyer.evaluation.shareDemandedQuantityProposalCovers"),
+  DELIVERY_TIME: t("buyer.evaluation.deliveryScoreRule"),
 };
 
 export type ProposalScore = { proposal: Proposal; scores: Partial<Record<CriteriaType, number>>; total: number; rank: number };
