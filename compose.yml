@@ -34,7 +34,7 @@ services:
   # Object storage for evidence files (identity papers, land-use proofs, delivery evidence...).
   # S3 API on 9000, web console on 9001, both on this computer only. MinIO no longer publishes its own images:
   # Silo is a community-maintained MinIO fork with the same API, MINIO_* settings and console.
-  # The API has a client for it (MinioConfig) but still stores files in APP_STORAGE_DIR.
+  # Only the API reads and writes it (DocumentStorage).
   minio:
     image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-26T00-00-00Z}
     command: server /data --console-address ":9001"
@@ -125,19 +125,18 @@ services:
       AI_SERVICE_URL: http://ai:8000
       ASSISTANT_MESSAGES_PER_MINUTE: ${ASSISTANT_MESSAGES_PER_MINUTE:-10}
       ASSISTANT_TRANSCRIPTIONS_PER_MINUTE: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:-20}
-      # Entity verification: evidence files on the api-uploads volume, address suggestions from Goong.
-      APP_STORAGE_DIR: /data/uploads
+      # Entity verification: address suggestions from Goong.
       GOONG_API_KEY: ${GOONG_API_KEY:-}
-      # Object storage: configured, not used by any feature yet.
+      # Evidence files.
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-farmora}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
       MINIO_BUCKET: ${MINIO_BUCKET:-farmora-evidence}
-    volumes:
-      - api-uploads:/data/uploads
     ports:
       - "8082:8082"
     depends_on:
+      minio-init:
+        condition: service_completed_successfully
       app-db:
         condition: service_healthy
       keycloak:
@@ -226,6 +225,5 @@ volumes:
   keycloak-db-data:
   app-db-data:
   minio-data:
-  api-uploads:
   es-data:
   ai-models:

@@ -54,10 +54,7 @@ app:
     messages-per-minute: ${ASSISTANT_MESSAGES_PER_MINUTE:10}
     # Voice input: one recorded question per request, transcribed by the AI service (local Whisper).
     transcriptions-per-minute: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:20}
-  # Evidence files of entity verification, on the local disk (kept outside the database).
-  storage:
-    dir: ${APP_STORAGE_DIR:./data/uploads}
-  # Object storage (MinIO, see compose.yml). Configured only: no feature reads or writes it yet.
+  # Evidence files (DocumentStorage): private MinIO bucket, see compose.yml. The bucket must already exist.
   minio:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     access-key: ${MINIO_ACCESS_KEY:farmora}

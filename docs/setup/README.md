@@ -19,7 +19,7 @@ Copy-Item frontend/.env.example frontend/.env.local
 Copy-Item backend/.env.example backend/.env
 ```
 
-The examples use local-only defaults. `.env` configures Docker Compose (Keycloak, PostgreSQL, MinIO, Elasticsearch, AI service); `backend/.env` configures the Spring Boot API (database, Keycloak issuer, CORS origin, AI service URL, evidence folder, MinIO); `frontend/.env.local` configures the Keycloak URL, realm, client ID and API URL. Do not commit real secrets or expose the default admin credentials outside local development.
+The examples use local-only defaults. `.env` configures Docker Compose (Keycloak, PostgreSQL, MinIO, Elasticsearch, AI service); `backend/.env` configures the Spring Boot API (database, Keycloak issuer, CORS origin, AI service URL, MinIO); `frontend/.env.local` configures the Keycloak URL, realm, client ID and API URL. Do not commit real secrets or expose the default admin credentials outside local development.
 
 ## 2. Start Keycloak and PostgreSQL
 
@@ -36,7 +36,7 @@ Wait until `keycloak-db` and `app-db` are `healthy` and `keycloak` is `Up`. `app
 
 ### Object storage (MinIO)
 
-`minio` is the object storage planned for evidence files. `minio-init` creates the private bucket `farmora-evidence` and exits, so `docker compose ps -a` shows it as `Exited (0)`. **No feature uses it yet:** uploads still go to `APP_STORAGE_DIR`.
+`minio` stores the uploaded evidence files. `minio-init` creates the private bucket `farmora-evidence` and exits, so `docker compose ps -a` shows it as `Exited (0)`. Without MinIO the API runs, but uploads and downloads answer 503.
 
 - **Console:** `http://localhost:9001`, with `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` from `.env` (default `farmora` / `farmora-local-secret`).
 - **API settings:** `MINIO_*` in `backend/.env`; the defaults match the container. Outside local development, use a key limited to this bucket instead of the root account.

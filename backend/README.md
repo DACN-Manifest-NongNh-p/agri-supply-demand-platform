@@ -53,18 +53,18 @@ Flyway applies `src/main/resources/db/migration/` at start-up. Hibernate only va
 
 Change the schema only with a new `V6__….sql`. Never edit an applied file.
 
-Evidence files are stored on disk in `APP_STORAGE_DIR` (default `./data/uploads`), not in the database.
+Evidence files are stored in MinIO, not in the database; the database keeps their key.
 
 ## Object storage
 
-`MinioConfig` provides a `MinioClient` for the MinIO container in `compose.yml` (`MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`). No feature uses it yet; the API starts and runs without MinIO.
+`DocumentStorage` keeps evidence files in the private MinIO bucket of `compose.yml` (`MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`). Files have no public address: they are downloaded through the API after its permission checks. The API starts without MinIO, but uploads and downloads then answer 503. The files named in the seed data do not exist, so opening them answers 404.
 
-Check the connection (writes, reads and deletes one small file), from `backend/` in PowerShell:
+Check it against the running container (stores, reads and deletes one small file), from `backend/` in PowerShell:
 
 ```powershell
 docker compose up -d minio minio-init
 $env:MINIO_LIVE_TEST = "true"
-mvn test "-Dtest=MinioConfigTest"
+mvn test "-Dtest=DocumentStorageTest"
 Remove-Item Env:MINIO_LIVE_TEST
 ```
 

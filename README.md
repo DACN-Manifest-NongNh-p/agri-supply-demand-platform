@@ -58,7 +58,7 @@ flowchart LR
     AI --- ES[(Elasticsearch :9200)]
     KC --- KDB[(keycloak-db<br/>PostgreSQL)]
     API --- ADB[(app database<br/>app-db :5433 or Neon)]
-    API -.-|"configured, not used yet"| S3[(MinIO :9000<br/>evidence files)]
+    API --- S3[(MinIO :9000<br/>evidence files)]
 ```
 
 | Layer | Stack | Folder |
@@ -67,7 +67,7 @@ flowchart LR
 | API | Spring Boot 3.5 (Java 21), OAuth2 resource server, Spring Data JPA, Flyway | `backend/` |
 | Identity | Keycloak 26 with the Farmora login theme and a role-assigner extension | `docker/keycloak/` |
 | App database | PostgreSQL 16: local `app-db` container, or a shared Neon project | `backend/src/main/resources/db/` |
-| Object storage | MinIO (Silo, a maintained fork). Configured only: evidence files are still on disk | `compose.yml`, `MinioConfig` |
+| Object storage | MinIO (Silo, a maintained fork) for evidence files | `compose.yml`, `DocumentStorage` |
 | Assistant | FastAPI, Elasticsearch, Gemini, local Whisper for voice input | `ai/`, policies in `docs/policy/` |
 
 Some rules hold across all layers:
@@ -153,7 +153,7 @@ Three design rules:
 
 - `platform_setting` and `site_content` store **only overrides**. The defaults live in code (`PlatformRule.java`, `siteContent.ts`), so "restore default" deletes the row.
 - `app_user` is the anchor for every business table: anything owned by a person references `app_user.keycloak_id`.
-- Decision records and the verification history are append-only: database triggers refuse UPDATE and DELETE on them. Evidence files are kept on disk (`APP_STORAGE_DIR`), not in the database.
+- Decision records and the verification history are append-only: database triggers refuse UPDATE and DELETE on them. Evidence files are kept in MinIO, not in the database.
 
 Details: [docs/admin](docs/admin/README.md#database) and [backend/README.md](backend/README.md#database).
 
