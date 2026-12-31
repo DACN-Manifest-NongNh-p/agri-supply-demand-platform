@@ -58,6 +58,7 @@ flowchart LR
     AI --- ES[(Elasticsearch :9200)]
     KC --- KDB[(keycloak-db<br/>PostgreSQL)]
     API --- ADB[(app database<br/>app-db :5433 or Neon)]
+    API -.-|"configured, not used yet"| S3[(MinIO :9000<br/>evidence files)]
 ```
 
 | Layer | Stack | Folder |
@@ -66,6 +67,7 @@ flowchart LR
 | API | Spring Boot 3.5 (Java 21), OAuth2 resource server, Spring Data JPA, Flyway | `backend/` |
 | Identity | Keycloak 26 with the Farmora login theme and a role-assigner extension | `docker/keycloak/` |
 | App database | PostgreSQL 16: local `app-db` container, or a shared Neon project | `backend/src/main/resources/db/` |
+| Object storage | MinIO (Silo, a maintained fork). Configured only: evidence files are still on disk | `compose.yml`, `MinioConfig` |
 | Assistant | FastAPI, Elasticsearch, Gemini, local Whisper for voice input | `ai/`, policies in `docs/policy/` |
 
 Some rules hold across all layers:
@@ -88,7 +90,7 @@ Copy-Item .env.example .env                       # add GEMINI_API_KEY for the a
 Copy-Item frontend/.env.example frontend/.env.local
 Copy-Item backend/.env.example backend/.env       # leave the APP_DB_* lines commented to use the local app-db
 
-# 2. Keycloak, PostgreSQL, Elasticsearch and the AI service
+# 2. Keycloak, PostgreSQL, MinIO, Elasticsearch and the AI service
 docker compose up -d --build
 
 # 3. API (from backend/)
@@ -107,6 +109,7 @@ npm run dev
 | http://localhost:8082/api/health | API health |
 | http://localhost:8081 | Keycloak (its root opens the *master* console; that is normal) |
 | http://localhost:8000/health | AI service health |
+| http://localhost:9001 | MinIO console (`farmora` / `farmora-local-secret` unless changed in `.env`) |
 
 `docker compose --profile app up -d --build` also builds and starts the API (`api`) and the production frontend (`web`, nginx) in containers.
 
@@ -182,7 +185,7 @@ Change the schema only with a **new** `V6__….sql`. Never edit an applied file:
 | `ai/` | AI service: ingest, retrieval, Gemini agent, speech to text, evaluation |
 | `docker/keycloak/` | Realm import, user profile, login theme, role-assigner extension, test accounts |
 | `docker/elasticsearch/` | Elasticsearch image with the `analysis-icu` plugin |
-| `compose.yml` | `keycloak-db`, `keycloak`, `app-db`, `elasticsearch`, `ai`; `api` and `web` with profile `app`; `kibana` with profile `dev` |
+| `compose.yml` | `keycloak-db`, `keycloak`, `app-db`, `minio`, `minio-init`, `elasticsearch`, `ai`; `api` and `web` with profile `app`; `kibana` with profile `dev` |
 | `docs/` | Handover documentation (below) and `docs/policy/`, the policies the assistant answers from |
 
 ## Documentation

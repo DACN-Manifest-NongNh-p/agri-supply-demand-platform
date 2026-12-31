@@ -19,7 +19,7 @@ Copy-Item frontend/.env.example frontend/.env.local
 Copy-Item backend/.env.example backend/.env
 ```
 
-The examples use local-only defaults. `.env` configures Docker Compose (Keycloak, PostgreSQL, Elasticsearch, AI service); `backend/.env` configures the Spring Boot API (database, Keycloak issuer, CORS origin, AI service URL, evidence folder); `frontend/.env.local` configures the Keycloak URL, realm, client ID and API URL. Do not commit real secrets or expose the default admin credentials outside local development.
+The examples use local-only defaults. `.env` configures Docker Compose (Keycloak, PostgreSQL, MinIO, Elasticsearch, AI service); `backend/.env` configures the Spring Boot API (database, Keycloak issuer, CORS origin, AI service URL, evidence folder, MinIO); `frontend/.env.local` configures the Keycloak URL, realm, client ID and API URL. Do not commit real secrets or expose the default admin credentials outside local development.
 
 ## 2. Start Keycloak and PostgreSQL
 
@@ -33,6 +33,15 @@ docker compose ps
 `--build` builds the Keycloak image with the Farmora role-assigner extension (`docker/keycloak/Dockerfile`). Rebuild after changing anything under `docker/keycloak/extensions/`. The image also contains the login theme, the realm import and `user-profile.json`; Compose mounts the local folders over them so theme edits show without a rebuild.
 
 Wait until `keycloak-db` and `app-db` are `healthy` and `keycloak` is `Up`. `app-db` is the API's own PostgreSQL database (site content, announcements, operating rules, product catalog), published on host port 5433; the API creates its tables with Flyway on first start. On first startup, Keycloak imports `docker/keycloak/realms/agri-platform-realm.json`, replacing `${FRONTEND_URL}` and `${KEYCLOAK_SYNC_CLIENT_SECRET}` with the values from `.env`. Open the admin console at `http://localhost:8081/admin`; default local credentials are `admin` / `admin` unless overridden in `.env`.
+
+### Object storage (MinIO)
+
+`minio` is the object storage planned for evidence files. `minio-init` creates the private bucket `farmora-evidence` and exits, so `docker compose ps -a` shows it as `Exited (0)`. **No feature uses it yet:** uploads still go to `APP_STORAGE_DIR`.
+
+- **Console:** `http://localhost:9001`, with `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` from `.env` (default `farmora` / `farmora-local-secret`).
+- **API settings:** `MINIO_*` in `backend/.env`; the defaults match the container. Outside local development, use a key limited to this bucket instead of the root account.
+- **Image:** MinIO no longer publishes its own images, so Compose uses `pgsty/silo`, a community-maintained fork with the same S3 API. Set `MINIO_IMAGE` in `.env` to use another one.
+- **Start it alone:** `docker compose up -d minio minio-init`.
 
 ### Registration profile: phone and account type
 
@@ -126,6 +135,8 @@ From the landing page, **Log in** and **Sign Up** go directly to Keycloak. Regis
 | `8082` | Spring Boot API | `server.port` in `backend/src/main/resources/application.yml` (or the `SERVER_PORT` environment variable) |
 | `5432` | PostgreSQL (Keycloak) | Internal to Compose; not published to the host |
 | `5433` | PostgreSQL (app, `app-db`) | The API's database; `docker compose down -v` also deletes it |
+| `9000` | MinIO S3 API | Reachable from this computer only; `http://minio:9000` from sibling containers |
+| `9001` | MinIO web console | Reachable from this computer only |
 | `8080` | Keycloak container port | Use `http://keycloak:8080` from sibling containers or `http://localhost:8081` from the host |
 
 ## Verify and stop
@@ -151,7 +162,7 @@ Stop services but keep the database volume with:
 docker compose down
 ```
 
-`docker compose down -v` deletes the Keycloak and app database volumes, including local users and realm state. Use it only when intentionally resetting local data; the next start imports the realm (with its registration profile) again.
+`docker compose down -v` deletes the Keycloak, app database and MinIO volumes, including local users, realm state and stored files. Use it only when intentionally resetting local data; the next start imports the realm (with its registration profile) again.
 
 ## Troubleshooting
 

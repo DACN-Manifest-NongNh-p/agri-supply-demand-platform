@@ -55,6 +55,19 @@ Change the schema only with a new `V6__….sql`. Never edit an applied file.
 
 Evidence files are stored on disk in `APP_STORAGE_DIR` (default `./data/uploads`), not in the database.
 
+## Object storage
+
+`MinioConfig` provides a `MinioClient` for the MinIO container in `compose.yml` (`MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`). No feature uses it yet; the API starts and runs without MinIO.
+
+Check the connection (writes, reads and deletes one small file), from `backend/` in PowerShell:
+
+```powershell
+docker compose up -d minio minio-init
+$env:MINIO_LIVE_TEST = "true"
+mvn test "-Dtest=MinioConfigTest"
+Remove-Item Env:MINIO_LIVE_TEST
+```
+
 ## Package layout
 
 - `config`: security, role mapping, scheduling

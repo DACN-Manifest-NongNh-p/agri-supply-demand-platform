@@ -31,6 +31,44 @@ services:
       timeout: 5s
       retries: 10
 
+  # Object storage for evidence files (identity papers, land-use proofs, delivery evidence...).
+  # S3 API on 9000, web console on 9001, both on this computer only. MinIO no longer publishes its own images:
+  # Silo is a community-maintained MinIO fork with the same API, MINIO_* settings and console.
+  # The API has a client for it (MinioConfig) but still stores files in APP_STORAGE_DIR.
+  minio:
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-26T00-00-00Z}
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-farmora}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Creates the private bucket, then exits. Safe to run again: an existing bucket and its files are kept.
+  minio-init:
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-26T00-00-00Z}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-farmora}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-farmora-evidence}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set farmora http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "farmora/$$MINIO_BUCKET"
+        mc anonymous set none "farmora/$$MINIO_BUCKET"
+    depends_on:
+      minio:
+        condition: service_healthy
+
   keycloak:
     build:
       context: ./docker/keycloak
@@ -90,6 +128,11 @@ services:
       # Entity verification: evidence files on the api-uploads volume, address suggestions from Goong.
       APP_STORAGE_DIR: /data/uploads
       GOONG_API_KEY: ${GOONG_API_KEY:-}
+      # Object storage: configured, not used by any feature yet.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-farmora}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-farmora-evidence}
     volumes:
       - api-uploads:/data/uploads
     ports:
@@ -182,6 +225,7 @@ services:
 volumes:
   keycloak-db-data:
   app-db-data:
+  minio-data:
   api-uploads:
   es-data:
   ai-models:

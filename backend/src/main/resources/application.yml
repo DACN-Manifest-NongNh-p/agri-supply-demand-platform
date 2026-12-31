@@ -57,6 +57,12 @@ app:
   # Evidence files of entity verification, on the local disk (kept outside the database).
   storage:
     dir: ${APP_STORAGE_DIR:./data/uploads}
+  # Object storage (MinIO, see compose.yml). Configured only: no feature reads or writes it yet.
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:farmora}
+    secret-key: ${MINIO_SECRET_KEY:farmora-local-secret}
+    bucket: ${MINIO_BUCKET:farmora-evidence}
   # Address suggestions (Goong Places API). Without a key the forms take a typed address only.
   geo:
     goong-url: ${GOONG_API_URL:https://rsapi.goong.io}
