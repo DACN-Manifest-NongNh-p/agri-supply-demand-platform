@@ -17,6 +17,9 @@ import com.agrisupply.platform.repository.ReviewSql.Review;
  */
 final class VerificationWorkflow {
 
+    /** Kept with the submission in the history: the owner agreed to the processing of personal data. */
+    static final String CONSENT = "Agreed to the processing of personal data for verification";
+
     private VerificationWorkflow() {
     }
 

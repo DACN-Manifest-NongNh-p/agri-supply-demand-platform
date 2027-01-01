@@ -1,91 +1,14 @@
-// The five demos on the landing page, one per part of the Farmora flow. Every figure is example data
+// The demos of the three ways to trade, and of a transaction until delivery. Every figure is example data
 // and every step follows the BRDs: verification gate, sealed limit prices, both sides confirm, no
 // payment on the platform. Each demo has its own accent, each step its own name and spotlight.
-import { Check, CheckCircle2, Clock, FileText, Gavel, ListOrdered, Lock, Megaphone, ShieldCheck, Truck, Upload } from "lucide-react";
+import { Check, CheckCircle2, Clock, Gavel, ListOrdered, Lock, Megaphone, Truck } from "lucide-react";
 import { Countdown, DemoPlayer, Typed, type DemoStep } from "./DemoPlayer";
 import { ACCENT, focus } from "./demoFocus";
 import { t } from "@/i18n";
 
 const on = (step: number, from: number) => step >= from;
 
-// ── 1. Verification (B0) ───────────────────────────────────────────────────
-
-const VERIFY: DemoStep[] = [
-  { title: t("landing.demos.businessDetails"), ms: 2800, caption: t("landing.demos.buyerDeclaresBusinessBehindAccount"), cursor: [46, 30] },
-  { title: t("landing.demos.uploadDocument"), ms: 2400, caption: t("landing.demos.uploadsBusinessRegistrationCertificate"), cursor: [30, 62], click: true },
-  { title: t("common.submit"), ms: 2000, caption: t("landing.demos.submitsProfileReview"), cursor: [80, 86], click: true },
-  { title: t("common.coordinatorReview"), ms: 2800, caption: t("landing.demos.farmoraCoordinatorChecksBusinessRepresentative"), cursor: [86, 50] },
-  { title: t("common.verified"), ms: 2800, caption: t("landing.demos.verifiedPublishingBiddingOrderingConfirmingUnlocked"), cursor: [70, 22] },
-];
-
-export function VerifyDemo() {
-  return (
-    <DemoPlayer
-      name={t("common.verification")}
-      icon={ShieldCheck}
-      accent={ACCENT.verify}
-      label={t("landing.demos.demoVerifyingBuyerBusiness")}
-      url="/buyer/company"
-      steps={VERIFY}
-      render={(s) => (
-        <div className="dm-split">
-          <div className="dm-card dm-grow">
-            <p className="dm-kicker">{t("landing.demos.aBusiness")}</p>
-            <div className="dm-field">
-              <small>{t("common.businessName")}</small>
-              <div className={focus(s === 0, "dm-input")}>
-                <Typed text={t("landing.demos.greenBasketSupermarkets")} active={s === 0} done={s > 0} />
-              </div>
-            </div>
-            <div className="dm-row2">
-              <div className="dm-field">
-                <small>{t("common.type")}</small>
-                <div className="dm-input">{t("common.retailer")}</div>
-              </div>
-              <div className="dm-field">
-                <small>{t("common.taxCode")}</small>
-                <div className="dm-input">0314552908</div>
-              </div>
-            </div>
-            <p className="dm-kicker">{t("landing.demos.eDocuments")}</p>
-            {on(s, 1) ? (
-              <div className={focus(s === 1, "dm-file is-in")}>
-                <FileText size={14} /> {t("landing.demos.businessRegistrationPdf")} <Check size={14} className="dm-ok" />
-              </div>
-            ) : (
-              <div className="dm-upload">
-                <Upload size={14} /> {t("common.uploadFile")}
-              </div>
-            )}
-            <div className="dm-actions">
-              <span className={focus(s === 2, s === 2 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary")}>{on(s, 2) ? t("common.submitted") : t("common.submitForVerification")}</span>
-            </div>
-          </div>
-          <div className={focus(s === 3, "dm-card dm-side")}>
-            <p className="dm-kicker">{t("common.status")}</p>
-            <ol className="dm-steps">
-              <li className={on(s, 2) ? "is-done" : "is-now"}>{t("landing.demos.profile")}</li>
-              <li className={on(s, 3) ? "is-done" : on(s, 2) ? "is-now" : ""}>{t("common.submitted")}</li>
-              <li className={on(s, 4) ? "is-done" : on(s, 3) ? "is-now" : ""}>{t("landing.demos.businessChecked")}</li>
-              <li className={on(s, 4) ? "is-done" : ""}>{t("landing.demos.representativeChecked")}</li>
-            </ol>
-            {on(s, 4) ? (
-              <span className={focus(true, "dm-pill dm-pill--good dm-pop dm-pill--big")}>
-                <ShieldCheck size={16} /> {t("common.verifiedBuyer")}
-              </span>
-            ) : (
-              <span className="dm-pill dm-pill--warn">
-                <Lock size={13} /> {t("landing.demos.tradingLocked")}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-    />
-  );
-}
-
-// ── 2. Order matching (B3.3) ───────────────────────────────────────────────
+// ── 1. Order matching (B3.3) ───────────────────────────────────────────────
 
 const MATCHING: DemoStep[] = [
   { title: t("common.quantity"), ms: 2800, caption: t("landing.demos.buyerPlacesBuyOrderProductMinimum"), cursor: [30, 42] },
@@ -200,7 +123,7 @@ export function MatchingDemo() {
   );
 }
 
-// ── 3. Buyer-led procurement (B3.1) ────────────────────────────────────────
+// ── 2. Buyer-led procurement (B3.1) ────────────────────────────────────────
 
 const PROCUREMENT: DemoStep[] = [
   { title: t("common.publishDemand"), ms: 2800, caption: t("landing.demos.buyerPublishesDemandSubmissionDeadline"), cursor: [80, 20] },
@@ -321,7 +244,7 @@ export function ProcurementDemo() {
   );
 }
 
-// ── 4. Supplier-led auction (B3.2) ─────────────────────────────────────────
+// ── 3. Supplier-led auction (B3.2) ─────────────────────────────────────────
 
 const AUCTION: DemoStep[] = [
   { title: t("landing.demos.auctionOpens"), ms: 2600, caption: t("landing.demos.supplierAuctionsLotStartingPriceMinimum"), cursor: [30, 30] },
@@ -419,7 +342,7 @@ export function AuctionDemo() {
   );
 }
 
-// ── 5. Transaction to delivery ─────────────────────────────────────────────
+// ── 4. Transaction to delivery ─────────────────────────────────────────────
 
 const TX: DemoStep[] = [
   { title: t("common.transaction"), ms: 2400, caption: t("landing.demos.everyConfirmedResultBecomesTransactionAgreed"), cursor: [20, 70] },

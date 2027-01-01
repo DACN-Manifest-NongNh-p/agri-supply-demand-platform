@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.agrisupply.platform.dto.VerificationDtos.BuyerProfileRequest;
 import com.agrisupply.platform.dto.VerificationDtos.BuyerProfileView;
+import com.agrisupply.platform.dto.VerificationDtos.ConsentRequest;
 import com.agrisupply.platform.service.BuyerVerificationService;
 
 /** The signed-in buyer's profile (SRD01-F04, F06). */
@@ -47,8 +48,8 @@ public class BuyerVerificationController {
     }
 
     @PostMapping("/profile/submit")
-    public BuyerProfileView submit(@AuthenticationPrincipal Jwt jwt) {
-        return buyers.submit(jwt);
+    public BuyerProfileView submit(@AuthenticationPrincipal Jwt jwt, @RequestBody ConsentRequest request) {
+        return buyers.submit(jwt, request.consent());
     }
 
     @PostMapping(value = "/profile/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -5,9 +5,7 @@
   place-items: center;
   padding: 24px;
   color: var(--foreground);
-  background:
-    radial-gradient(60vw 50vw at 15% 0%, #f7fbf1 0%, transparent 70%),
-    linear-gradient(165deg, #eef3e8 0%, #e2ebd8 100%);
+  background: var(--accent);
   font-family: var(--sans, system-ui, sans-serif);
 }
 
@@ -31,21 +29,9 @@
   padding: 26px;
   color: #fff;
   background:
+    linear-gradient(rgba(8, 47, 21, 0.9), rgba(8, 47, 21, 0) 220px),
     linear-gradient(180deg, rgba(23, 43, 28, 0.15), rgba(23, 43, 28, 0.82)),
     url("@/assets/auth-pic.jpg") center / cover;
-}
-
-.access-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.access-brand img {
-  width: 30px;
-  height: 30px;
 }
 
 .access-visual p {
@@ -104,8 +90,8 @@
   flex: none;
   place-items: center;
   border-radius: 50%;
-  color: var(--foreground);
-  background: #d9ef6c;
+  color: var(--mango-foreground);
+  background: var(--mango);
   font-weight: 650;
 }
 

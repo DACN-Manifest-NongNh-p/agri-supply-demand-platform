@@ -80,7 +80,7 @@ public class ProductionAreaService {
     public AreaView create(Jwt jwt, AreaRequest input) {
         UserView me = users.sync(jwt);
         requireIdentityStarted(me.id());
-        AreaRequest request = checked(input);
+        AreaRequest request = checked(withDefaults(input, "Vườn " + (areas.bySupplier(me.id()).size() + 1), null));
         UUID id = areas.insert(me.id());
         areas.updateDetails(id, request);
         areas.replaceCrops(id, request.crops());
@@ -97,10 +97,13 @@ public class ProductionAreaService {
         if (!status.ownerCanEdit()) {
             throw VerificationWorkflow.conflict("The area is waiting for or under verification and cannot be changed now");
         }
-        AreaRequest request = checked(input);
+        AreaRequest request = checked(withDefaults(input, before.areaName(), before.ownershipType()));
         List<CropView> cropsBefore = areas.crops(id);
         areas.updateDetails(id, request);
-        areas.replaceCrops(id, request.crops());
+        // A form without crops leaves the declared ones as they are.
+        if (input.crops() != null) {
+            areas.replaceCrops(id, request.crops());
+        }
 
         if (status == Status.VERIFIED) {
             AreaRow after = areas.find(id).orElseThrow();
@@ -139,6 +142,14 @@ public class ProductionAreaService {
             }
         }
         requireComplete(area);
+        submitForOrigin(me.id(), area, null);
+        return views.area(id);
+    }
+
+    /** Puts an area that passed its checks in the queue, where a coordinator checks the origin. */
+    public void submitForOrigin(String supplierId, AreaRow area, String detail) {
+        Review review = area.review();
+        UUID id = area.id();
         Review next = VerificationWorkflow.submitted(review, Instant.now(), null);
         if (VerificationWorkflow.startsNewRound(review)) {
             startRound(id, next);
@@ -146,8 +157,8 @@ public class ProductionAreaService {
             areas.saveReview(id, next);
         }
         history.event(SubjectType.PRODUCTION_AREA, id.toString(), next.round(),
-                status == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED", me.id(), "SUPPLIER", null);
-        return views.area(id);
+                VerificationWorkflow.status(review) == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED",
+                supplierId, "SUPPLIER", detail);
     }
 
     @Transactional
@@ -161,6 +172,8 @@ public class ProductionAreaService {
             throw VerificationWorkflow.conflict("Documents cannot change while the area waits for or is under verification");
         }
         DocumentStorage.StoredFile stored = storage.store(file);
+        VerificationRules.replacedBy(documentType, documents.active(Scope.AREA, id))
+                .forEach(d -> documents.markRemoved(Scope.AREA, d.id()));
         documents.insert(Scope.AREA, id, documentType, stored.fileName(), stored.key(), stored.contentType(),
                 stored.sizeBytes(), null);
         history.event(SubjectType.PRODUCTION_AREA, id.toString(), area.review().round(), "DOCUMENT_ADDED", me.id(),
@@ -212,6 +225,15 @@ public class ProductionAreaService {
         return new DocumentStorage.Download(storage.load(document.fileUrl()), document.fileName(), document.contentType());
     }
 
+    /** What the form does not ask: a name, the way the land is held, and a location typed by hand unless one was picked. */
+    private static AreaRequest withDefaults(AreaRequest r, String name, String ownership) {
+        boolean picked = "SUGGESTION".equals(r.locationSource()) && r.latitude() != null && r.longitude() != null;
+        String source = picked || r.locationSource() != null && !"SUGGESTION".equals(r.locationSource()) ? r.locationSource() : "MANUAL";
+        return new AreaRequest(VerificationRules.firstOf(r.areaName(), name), r.province(), r.ward(),
+                VerificationRules.firstOf(r.detailAddress(), r.ward()), source, r.placeRef(), r.latitude(), r.longitude(),
+                r.totalAreaHa(), VerificationRules.firstOf(r.ownershipType(), ownership, "OTHER"), r.puc(), r.crops());
+    }
+
     /** Cleans the input, checks formats and that each variety is in the catalog. */
     private AreaRequest checked(AreaRequest input) {
         AreaRequest request = VerificationRules.clean(input);
@@ -232,7 +254,7 @@ public class ProductionAreaService {
 
     private void requireComplete(AreaRow area) {
         FieldErrors errors = new FieldErrors();
-        VerificationRules.areaComplete(area, areas.crops(area.id()), documents.active(Scope.AREA, area.id()), errors);
+        VerificationRules.areaComplete(area, documents.active(Scope.AREA, area.id()), errors);
         errors.throwIfAny("The production area is not complete");
     }
 

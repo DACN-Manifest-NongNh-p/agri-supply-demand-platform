@@ -236,7 +236,7 @@ export function syncVerification(profile: ServerSupplierProfile | null, areas: S
         status: area.review.status,
         coordinatorNote: area.review.note ?? undefined,
         fieldCheck: area.inspection.requested,
-        zone: zoneForProvince(area.province),
+        zone: zoneForProvince(area.province) ?? "",
         createdAt: area.review.submittedAt ? Date.parse(area.review.submittedAt) : Date.now(),
         history: [],
       }));

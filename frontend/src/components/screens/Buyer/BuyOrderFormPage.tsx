@@ -4,9 +4,10 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CalendarClock, Check, Info, TriangleAlert } from "lucide-react";
 import { useNow } from "@/components/orders/useNow";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CERTIFICATIONS, GRADE_LABEL, GRADES, SESSION_TYPE_LABEL, varietiesOf, zoneForProvince, zoneLabel, ZONES } from "./model/catalog";
 import { compatibleLots, orderLocked, placeBuyOrder, upcomingSlot, updateBuyOrder, useBuyerData } from "./model/store";
+import { addedAddressId, addWarehousePath, dropDraft, keepDraft, keptDraft } from "./model/formDraft";
 import { addDays, formatDate, formatDateRange, formatTime, todayIso } from "./model/time";
 import type { QualityGrade, TimeInForce } from "./model/types";
 import { validateBuyOrder, type BuyOrderDraft, type Errors } from "./model/validation";
@@ -49,14 +50,19 @@ export default function BuyOrderFormPage() {
   const { code } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const path = location.pathname + location.search;
   const data = useBuyerData();
   const verified = useVerified();
   const now = useNow(5000);
   const editing = code ? data.buyOrders.find((item) => item.code === code) : undefined;
   const home = data.addresses[0];
 
-  const [draft, setDraft] = useState<BuyOrderDraft>(() =>
-    editing
+  const [kept] = useState(() => keptDraft<{ draft: BuyOrderDraft; step: number; reached: number }>(path, location.state));
+  const [draft, setDraft] = useState<BuyOrderDraft>(() => {
+    const added = data.addresses.find((item) => item.id === addedAddressId(location.state));
+    if (kept) return added ? { ...kept.draft, deliveryLocation: formatAddress(added), zone: zoneForProvince(added.province) ?? "" } : kept.draft;
+    return editing
       ? {
           crop: editing.crop,
           variety: editing.variety,
@@ -84,14 +90,14 @@ export default function BuyOrderFormPage() {
           maxPrice: Number(params.get("price")) || 0,
           certifications: [],
           deliveryLocation: home ? formatAddress(home) : "",
-          zone: home ? zoneForProvince(home.province) : "SE-HCM",
+          zone: (home && zoneForProvince(home.province)) ?? "",
           deliveryStart: addDays(todayIso(), 1),
           deliveryEnd: addDays(todayIso(), 3),
           timeInForce: "DAY",
-        },
-  );
-  const [step, setStep] = useState(0);
-  const [reached, setReached] = useState(editing ? STEPS.length - 1 : 0);
+        };
+  });
+  const [step, setStep] = useState(kept?.step ?? 0);
+  const [reached, setReached] = useState(kept?.reached ?? (editing ? STEPS.length - 1 : 0));
   const [errors, setErrors] = useState<Errors>({});
   const [showZone, setShowZone] = useState(false);
 
@@ -151,6 +157,7 @@ export default function BuyOrderFormPage() {
       setErrors(result.errors);
       return;
     }
+    dropDraft(path);
     navigate(`/buyer/orders/${editing ? editing.code : result.value}`);
   };
 
@@ -337,20 +344,27 @@ export default function BuyOrderFormPage() {
                 <h2>{t("buyer.common.deliverTo")}</h2>
                 <AddressPicker
                   value={draft.deliveryLocation}
-                  onChange={(value, province) => {
-                    set("deliveryLocation", value);
-                    set("zone", zoneForProvince(province));
+                  invalid={!!errors.deliveryLocation}
+                  onChange={(address) => {
+                    set("deliveryLocation", formatAddress(address));
+                    set("zone", zoneForProvince(address.province) ?? "");
+                  }}
+                  onAdd={() => {
+                    keepDraft(path, { draft, step, reached });
+                    navigate(addWarehousePath(path));
                   }}
                 />
                 {errors.deliveryLocation && <p className="bf-error">{errors.deliveryLocation}</p>}
+                {errors.zone && <p className="bf-error">{errors.zone}</p>}
                 <p className="bw-zone">
-                  {t("buyer.buyOrderForm.deliveryZone")} <strong>{zoneLabel(draft.zone)}</strong>{" "}
+                  {t("buyer.buyOrderForm.deliveryZone")} <strong>{draft.zone ? zoneLabel(draft.zone) : t("buyer.deliveryPoints.noZone")}</strong>{" "}
                   <button type="button" className="ph-link-btn" onClick={() => setShowZone(!showZone)}>
                     {showZone ? t("buyer.common.done") : t("common.change")}
                   </button>
                 </p>
-                {showZone && (
+                {(showZone || !draft.zone) && (
                   <select value={draft.zone} onChange={(event) => set("zone", event.target.value)} className="bw-select" aria-label={t("common.deliveryZone")}>
+                    {!draft.zone && <option value="">{t("common.choose")}</option>}
                     {ZONES.map((zone) => (
                       <option key={zone.code} value={zone.code}>
                         {zone.label}

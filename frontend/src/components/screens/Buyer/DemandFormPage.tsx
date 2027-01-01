@@ -2,11 +2,12 @@
 // demand page, where the deadline, supplier scope and selection criteria are set (B3.1.2).
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { GRADE_LABEL, GRADES } from "./model/catalog";
 import { useCatalog } from "@/lib/supply/api";
 import { ProductPicker } from "./sections/ProductPicker";
 import { saveDemand, useBuyerData } from "./model/store";
+import { addedAddressId, addWarehousePath, dropDraft, keepDraft, keptDraft } from "./model/formDraft";
 import { addDays, formatDateRange, todayIso } from "./model/time";
 import type { QualityGrade } from "./model/types";
 import type { DemandDraft, Errors } from "./model/validation";
@@ -20,12 +21,17 @@ export default function DemandFormPage() {
   const { code } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const path = location.pathname + location.search;
   const data = useBuyerData();
   const catalog = useCatalog();
   const editing = code ? data.demands.find((item) => item.code === code) : undefined;
   const home = data.addresses[0];
-  const [draft, setDraft] = useState<DemandDraft>(() =>
-    editing
+  const [draft, setDraft] = useState<DemandDraft>(() => {
+    const kept = keptDraft<DemandDraft>(path, location.state);
+    const added = data.addresses.find((item) => item.id === addedAddressId(location.state));
+    if (kept) return added ? { ...kept, deliveryLocation: formatAddress(added) } : kept;
+    return editing
       ? { ...editing }
       : {
           crop: params.get("crop") ?? "",
@@ -37,8 +43,8 @@ export default function DemandFormPage() {
           deliveryTo: addDays(todayIso(), 7),
           deliveryLocation: home ? formatAddress(home) : "",
           requiredCertifications: [],
-        },
-  );
+        };
+  });
   const [errors, setErrors] = useState<Errors>({});
   const varieties = catalog.varieties.filter((item) => item.crop === draft.crop).map((item) => item.name);
   const standards = catalog.standards.filter((item) => item.crops.length === 0 || !draft.crop || item.crops.includes(draft.crop));
@@ -66,6 +72,7 @@ export default function DemandFormPage() {
       setErrors(result.errors);
       return;
     }
+    dropDraft(path);
     navigate(`/buyer/demands/${result.value}`);
   };
 
@@ -150,8 +157,16 @@ export default function DemandFormPage() {
               <Field label={t("buyer.demandForm.deliverUntil")} error={errors.deliveryTo}>
                 <input type="date" min={draft.deliveryFrom} value={draft.deliveryTo} onChange={(event) => set("deliveryTo", event.target.value)} />
               </Field>
-              <Field label={t("buyer.common.deliverTo")} error={errors.deliveryLocation} wide>
-                <AddressPicker value={draft.deliveryLocation} onChange={(address) => set("deliveryLocation", address)} />
+              <Field group label={t("buyer.common.deliverTo")} error={errors.deliveryLocation} wide>
+                <AddressPicker
+                  value={draft.deliveryLocation}
+                  invalid={!!errors.deliveryLocation}
+                  onChange={(address) => set("deliveryLocation", formatAddress(address))}
+                  onAdd={() => {
+                    keepDraft(path, draft);
+                    navigate(addWarehousePath(path));
+                  }}
+                />
               </Field>
             </div>
           </section>

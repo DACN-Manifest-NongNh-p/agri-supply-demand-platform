@@ -134,7 +134,7 @@ public class CoordinatorVerificationService {
             }
             case PRODUCTION_AREA -> {
                 AreaRow a = areas.find(uuid(id)).orElseThrow(() -> VerificationWorkflow.notFound("Production area not found"));
-                VerificationRules.areaComplete(a, areas.crops(a.id()), documents.active(Scope.AREA, a.id()), problems);
+                VerificationRules.areaComplete(a, documents.active(Scope.AREA, a.id()), problems);
                 AreaView view = views.area(a);
                 yield new SubjectDetail(subjectType.name(), id, account(a.supplierId()), views.supplier(a.supplierId()),
                         view, null, problems.asMap());

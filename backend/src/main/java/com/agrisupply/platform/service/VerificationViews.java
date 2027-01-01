@@ -74,7 +74,7 @@ class VerificationViews {
                 new InspectionView(a.inspectionRequested(), a.inspectionRequestedAt(), a.inspectionResult(), a.inspectionRecordedAt()),
                 VerificationWorkflow.view(review, VerificationWorkflow.resubmitAvailableAt(review,
                         history.lastRejection(null, a.id()), waitHours())),
-                areas.crops(a.id()), VerificationRules.areaDocuments(a, areas.crops(a.id())), documents(Scope.AREA, a.id()),
+                areas.crops(a.id()), VerificationRules.areaDocuments(a), documents(Scope.AREA, a.id()),
                 history.decisions(null, a.id()), history.events(SubjectType.PRODUCTION_AREA, a.id().toString()));
     }
 

@@ -13,6 +13,8 @@ export type NavPage = {
   end?: boolean;
   /** Things waiting for the user on this page. Shown inside a section's panel, never on the menu bar. */
   count?: number;
+  /** Something is left to do on this page: a dot beside its name on the menu bar. */
+  dot?: boolean;
   /** Other path prefixes that belong to this page. */
   match?: string[];
 };

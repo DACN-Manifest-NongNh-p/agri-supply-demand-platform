@@ -44,11 +44,10 @@ import CoordinatorLayout from './components/screens/Coordinator/CoordinatorLayou
 import { CasesPage, CoordinatorHome, LogisticsDirectoryPage, SessionsPage, TransactionsMonitorPage, VerificationQueuePage, VerificationReviewPage } from './components/screens/Coordinator/CoordinatorPages'
 import AdminLayout from './components/screens/Admin/AdminLayout'
 import AdminHome from './components/screens/Admin/AdminHome'
-import ContentPage from './components/screens/Admin/ContentPage'
-import AnnouncementsPage from './components/screens/Admin/AnnouncementsPage'
-import RulesPage from './components/screens/Admin/RulesPage'
 import ProductsPage from './components/screens/Admin/ProductsPage'
 import UsersPage from './components/screens/Admin/UsersPage'
+import { PlannedPage } from './components/workspace/PlannedPage'
+import PublicLayout from './components/workspace/PublicLayout'
 import { ChatWidget } from './components/chatbot/ChatWidget'
 import { Toaster } from './components/ui/sonner'
 
@@ -64,6 +63,11 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route element={<PublicLayout />}>
+          <Route path="/guide" element={<PlannedPage />} />
+          <Route path="/terms" element={<PlannedPage />} />
+          <Route path="/privacy" element={<PlannedPage />} />
+        </Route>
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path={AUTH_CALLBACK_PATH} element={<AuthCallback />} />
@@ -89,6 +93,7 @@ function App() {
           <Route path="lots/new" element={<SupplierLotEditorPage />} />
           <Route path="lots/:code" element={<SupplierLotDetailPage />} />
           <Route path="lots/:id/edit" element={<SupplierLotEditRoute />} />
+          <Route path="market" element={<PlannedPage />} />
           <Route path="sell-orders" element={<SupplierSellOrdersPage />} />
           <Route path="demands" element={<SupplierDemandsPage />} />
           <Route path="demands/:code" element={<SupplierDemandDetailPage />} />
@@ -173,11 +178,12 @@ function App() {
           }
         >
           <Route index element={<AdminHome />} />
-          <Route path="content" element={<ContentPage />} />
-          <Route path="announcements" element={<AnnouncementsPage />} />
-          <Route path="rules" element={<RulesPage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="users" element={<UsersPage />} />
+          {['quality', 'units', 'staff', 'guides', 'guides/:id', 'terms', 'terms/:id', 'privacy', 'knowledge'].map((path) => (
+            <Route key={path} path={path} element={<PlannedPage />} />
+          ))}
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Routes>
       <ChatWidget />

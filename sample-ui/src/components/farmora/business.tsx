@@ -55,7 +55,7 @@ export function WorkList({ items, today }: { items: Work[]; today: string }) {
           return (
             <li key={item.id}>
               <div className="ticket soft flex rounded-xl">
-                <div className={cn("flex w-(--stub) shrink-0 flex-col items-center justify-center rounded-l-xl px-2 py-3 text-center", !due ? "bg-accent" : due.late ? "bg-destructive-soft text-destructive" : due.text === "Hôm nay" ? "bg-mango text-mango-foreground" : "bg-lime text-lime-foreground")}>
+                <div className={cn("flex w-(--stub) shrink-0 flex-col items-center justify-center rounded-l-xl px-2 py-3 text-center", !due ? "bg-accent" : due.late ? "bg-destructive-soft text-destructive" : due.text === "Hôm nay" ? "bg-mango text-mango-foreground" : "bg-tint text-mango-foreground")}>
                   <span className="text-sm">{due ? "Hạn" : "Không có"}</span>
                   <span className="font-heading text-2xl">{due ? formatDay(item.due!) : "hạn"}</span>
                   {due && <span className="text-sm">{due.text}</span>}

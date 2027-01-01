@@ -24,7 +24,7 @@ const mix = (from: Rgb, to: Rgb, t: number) => `rgb(${from.map((channel, index) 
 
 /** Box colour for a price move: pale when still, deeper green or red the bigger the move (full at ±2%, since sessions move produce prices by a percent or so). */
 function heat(pct: number) {
-  if (Math.abs(pct) < 0.05) return "#eff5e1";
+  if (Math.abs(pct) < 0.05) return "#f0f1ec";
   const t = Math.min(Math.abs(pct) / 2, 1);
   return pct > 0 ? mix([223, 238, 203], [158, 198, 122], t) : mix([251, 231, 225], [236, 160, 146], t);
 }

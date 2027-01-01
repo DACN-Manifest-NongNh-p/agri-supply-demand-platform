@@ -5,7 +5,7 @@ import { createStore } from "@/lib/store";
 import type {
   AddressSuggestion,
   Area,
-  AreaInput,
+  AreaChange,
   BuyerProfile,
   BuyerProfileInput,
   BuyerStage,
@@ -37,12 +37,14 @@ const clean = <T extends object>(input: T): T =>
   Object.fromEntries(Object.entries(input).map(([key, value]) => [key, typeof value === "string" && value.trim() === "" ? null : value])) as T;
 
 /** An area with its crop rows cleaned the same way. */
-const cleanArea = (input: AreaInput): AreaInput => ({ ...clean(input), crops: input.crops.map((crop) => clean(crop)) });
+const cleanArea = (input: AreaChange): AreaChange => ({ ...clean(input), crops: input.crops?.map((crop) => clean(crop)) });
 
 export const supplierApi = {
   profile: () => apiRequest<SupplierProfile>("api/supplier/profile"),
   save: (input: SupplierProfileInput) => apiRequest<SupplierProfile>("api/supplier/profile", "PUT", clean(input)),
-  submit: () => apiRequest<SupplierProfile>("api/supplier/profile/submit", "POST"),
+  /** Sends the identity and, when given, the first production area in one go. */
+  submitVerification: (areaId: string | null, consent: boolean) =>
+    apiRequest<{ profile: SupplierProfile; area: Area | null }>("api/supplier/verification/submit", "POST", { areaId, consent }),
   upload: (file: File, type: string) => apiRequest<SupplierProfile>("api/supplier/profile/documents", "POST", upload(file, type)),
   declare: (type: string, fields: Record<string, string>) => apiRequest<SupplierProfile>("api/supplier/profile/documents", "POST", { documentType: type, fields }),
   remove: (docId: string) => apiRequest<SupplierProfile>(`api/supplier/profile/documents/${docId}`, "DELETE"),
@@ -50,8 +52,8 @@ export const supplierApi = {
 
   areas: () => apiRequest<Area[]>("api/supplier/areas"),
   area: (id: string) => apiRequest<Area>(`api/supplier/areas/${id}`),
-  createArea: (input: AreaInput) => apiRequest<Area>("api/supplier/areas", "POST", cleanArea(input)),
-  saveArea: (id: string, input: AreaInput) => apiRequest<Area>(`api/supplier/areas/${id}`, "PUT", cleanArea(input)),
+  createArea: (input: AreaChange) => apiRequest<Area>("api/supplier/areas", "POST", cleanArea(input)),
+  saveArea: (id: string, input: AreaChange) => apiRequest<Area>(`api/supplier/areas/${id}`, "PUT", cleanArea(input)),
   submitArea: (id: string) => apiRequest<Area>(`api/supplier/areas/${id}/submit`, "POST"),
   uploadArea: (id: string, file: File, type: string) => apiRequest<Area>(`api/supplier/areas/${id}/documents`, "POST", upload(file, type)),
   declareArea: (id: string, type: string, fields: Record<string, string>) => apiRequest<Area>(`api/supplier/areas/${id}/documents`, "POST", { documentType: type, fields }),
@@ -62,7 +64,7 @@ export const supplierApi = {
 export const buyerApi = {
   profile: () => apiRequest<BuyerProfile>("api/buyer/profile"),
   save: (input: BuyerProfileInput) => apiRequest<BuyerProfile>("api/buyer/profile", "PUT", clean(input)),
-  submit: () => apiRequest<BuyerProfile>("api/buyer/profile/submit", "POST"),
+  submit: (consent: boolean) => apiRequest<BuyerProfile>("api/buyer/profile/submit", "POST", { consent }),
   upload: (file: File, type: string) => apiRequest<BuyerProfile>("api/buyer/profile/documents", "POST", upload(file, type)),
   declare: (type: string, fields: Record<string, string>) => apiRequest<BuyerProfile>("api/buyer/profile/documents", "POST", { documentType: type, fields }),
   remove: (docId: string) => apiRequest<BuyerProfile>(`api/buyer/profile/documents/${docId}`, "DELETE"),

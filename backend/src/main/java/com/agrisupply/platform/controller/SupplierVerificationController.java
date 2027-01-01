@@ -25,7 +25,10 @@ import com.agrisupply.platform.dto.VerificationDtos.AreaRequest;
 import com.agrisupply.platform.dto.VerificationDtos.AreaView;
 import com.agrisupply.platform.dto.VerificationDtos.SupplierProfileRequest;
 import com.agrisupply.platform.dto.VerificationDtos.SupplierProfileView;
+import com.agrisupply.platform.dto.VerificationDtos.VerificationSubmitRequest;
+import com.agrisupply.platform.dto.VerificationDtos.VerificationSubmitView;
 import com.agrisupply.platform.service.ProductionAreaService;
+import com.agrisupply.platform.service.SupplierOnboardingService;
 import com.agrisupply.platform.service.SupplierVerificationService;
 
 /** The signed-in supplier's identity profile and production areas (SRD01-F02, F03, F06). */
@@ -36,10 +39,19 @@ public class SupplierVerificationController {
 
     private final SupplierVerificationService identity;
     private final ProductionAreaService areas;
+    private final SupplierOnboardingService onboarding;
 
-    public SupplierVerificationController(SupplierVerificationService identity, ProductionAreaService areas) {
+    public SupplierVerificationController(SupplierVerificationService identity, ProductionAreaService areas,
+                                          SupplierOnboardingService onboarding) {
         this.identity = identity;
         this.areas = areas;
+        this.onboarding = onboarding;
+    }
+
+    /** One submission for both: the identity, and the first area when it has a paper to check. */
+    @PostMapping("/verification/submit")
+    public VerificationSubmitView submitAll(@AuthenticationPrincipal Jwt jwt, @RequestBody VerificationSubmitRequest request) {
+        return onboarding.submit(jwt, request);
     }
 
     @GetMapping("/profile")

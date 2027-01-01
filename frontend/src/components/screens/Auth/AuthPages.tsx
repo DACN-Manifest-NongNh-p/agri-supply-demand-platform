@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Leaf } from "lucide-react";
-import logoImage from "@/assets/logo.png";
 import { loginWithKeycloak, registerWithKeycloak } from "@/lib/keycloak";
 import { LanguageSwitch } from "@/components/workspace/LanguageSwitch";
+import { Logo } from "@/components/workspace/Logo";
 import "./auth.css";
 import { t } from "@/i18n";
 
@@ -13,8 +13,7 @@ function AuthShell({ children }: { children: ReactNode }) {
       <section className="auth-shell" aria-label={t("auth.farmoraAccountAccess")}>
         <div className="auth-visual">
           <Link to="/" className="auth-brand" aria-label={t("auth.farmoraHome")}>
-            <img src={logoImage} alt="" />
-            <span>{t("common.farmora")}</span>
+            <Logo className="logo-large" />
           </Link>
           <div className="auth-visual-copy">
             <span className="auth-kicker"><Leaf size={15} /> {t("auth.growTogether")}</span>

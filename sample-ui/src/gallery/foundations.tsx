@@ -41,7 +41,7 @@ export function Overview() {
 
 const COLORS: [string, [string, string, string][]][] = [
   ["Nền và chữ", [["background", "foreground", "Nền trang và chữ chính"], ["card", "foreground", "Nền thẻ, ô nhập, menu"], ["muted", "muted-foreground", "Nền phụ và chữ phụ"], ["accent", "accent-foreground", "Khi rê chuột hoặc đang chọn"]]],
-  ["Thương hiệu", [["primary", "primary-foreground", "Nút chính, liên kết, tiến độ"], ["lime", "lime-foreground", "Việc còn hạn, mục đang mở trên thanh menu"], ["mango", "mango-foreground", "Việc gấp hôm nay, bước đang làm"], ["secondary", "secondary-foreground", "Khối phụ, dòng trong bảng, bộ lọc đang bật"]]],
+  ["Thương hiệu", [["primary", "primary-foreground", "Nút chính, liên kết, tiến độ"], ["lime", "lime-foreground", "Mục đang mở trên menu dưới, nút trò chuyện"], ["mango", "mango-foreground", "Việc gấp hôm nay, bước đang làm"], ["tint", "foreground", "Khối cần làm ngay"], ["secondary", "secondary-foreground", "Khối phụ, dòng trong bảng, bộ lọc đang bật"]]],
   ["Trạng thái", [["success-soft", "success", "Đạt, đang hoạt động"], ["warning-soft", "warning", "Cần người dùng xử lý"], ["destructive-soft", "destructive", "Lỗi, từ chối, xóa"], ["info-soft", "info", "Đang diễn ra, để biết"]]],
 ]
 
@@ -93,7 +93,7 @@ export function Colors() {
           ))}
         </div>
       </Demo>
-      <Rules yes={["Dùng nền trơn cho trang và thẻ.", "Đi kèm màu trạng thái luôn có biểu tượng, và có chữ hoặc chú thích khi chạm vào.", "Giữ tương phản chữ từ 4,5 : 1 trở lên."]} no={["Đặt ảnh sau nội dung, trừ khối mở đầu có phủ xanh.", "Đặt hai màu mạnh cạnh nhau, ví dụ nút xanh đậm trên khối xanh lá tươi.", "Dùng nền xanh rừng ngoài thanh menu, khối mở đầu, tiến độ đơn hàng và trang đăng nhập. Mỗi khối chỉ có một điểm đậm là nút chính."]} />
+      <Rules yes={["Dùng nền trơn cho trang và thẻ.", "Đi kèm màu trạng thái luôn có biểu tượng, và có chữ hoặc chú thích khi chạm vào.", "Giữ tương phản chữ từ 4,5 : 1 trở lên."]} no={["Đặt ảnh sau nội dung, trừ khối mở đầu có phủ xanh.", "Dùng xanh nhạt làm nền trang hoặc nền khối. Nền là màu trung tính, xanh dành cho chỗ bấm được.", "Đặt hai màu mạnh cạnh nhau, ví dụ nút xanh đậm trên khối vàng tươi.", "Dùng nền xanh rừng ngoài thanh menu, khối mở đầu, tiến độ đơn hàng và trang đăng nhập. Mỗi khối chỉ có một điểm đậm là nút chính."]} />
     </>
   )
 }
@@ -112,7 +112,7 @@ const SIZES: [string, string, string, string][] = [
 export function Typography() {
   return (
     <>
-      <Intro title="Chữ">Anton in hoa cho tiêu đề trang, phần cuối tô xanh để nhấn điều cần nhớ; Anton cũng dùng cho con số chính. Inter cho mọi thứ còn lại: rõ ở cỡ nhỏ, số dễ đọc trong bảng và có đủ dấu tiếng Việt. Có tám cỡ; các cỡ khác đã bị tắt nên không dùng được. Trên điện thoại, chữ nội dung tự tăng lên 16px để đọc được ngoài trời.</Intro>
+      <Intro title="Chữ">Anton in hoa cho tiêu đề trang, phần cuối tô cam để nhấn điều cần nhớ; Anton cũng dùng cho con số chính. Inter cho mọi thứ còn lại: rõ ở cỡ nhỏ, số dễ đọc trong bảng và có đủ dấu tiếng Việt. Có tám cỡ; các cỡ khác đã bị tắt nên không dùng được. Trên điện thoại, chữ nội dung tự tăng lên 16px để đọc được ngoài trời.</Intro>
       <Demo title="Tám cỡ chữ"><div className="flex flex-col divide-y">{SIZES.map(([className, name, px, use]) => (<div key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 first:pt-0 last:pb-0"><span className={className}>Nông sản sạch từ vườn</span><span className="text-sm text-muted-foreground">{name}, {px}. {use}</span></div>))}</div></Demo>
       <Rules yes={["Viết hoa chữ cái đầu câu: “Đăng nguồn hàng”.", "Để số căn phải và thẳng cột trong bảng."]} no={["Viết HOA nút, nhãn hoặc tiêu đề khối. Chỉ tiêu đề trang in hoa.", "Dùng cỡ 12px cho thông tin người dùng cần để quyết định."]} />
     </>

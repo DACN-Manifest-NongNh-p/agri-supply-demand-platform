@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { isCurrent, isGroup, onPage, type NavGroup, type NavItem, type NavPage } from "./nav";
-import { useScrolled } from "./useScrolled";
+import { useMenuBar } from "./useMenuBar";
 import { t } from "@/i18n";
 
 const TAB =
@@ -34,7 +34,7 @@ type Props = {
 export function AreaHeader({ label, nav, actions }: Props) {
   const { pathname, search } = useLocation();
   const here = `${pathname}${search}`;
-  const scrolled = useScrolled(pathname);
+  const { bar, compact, merged } = useMenuBar(pathname);
   const many = nav.length > FIRST;
   const first = many ? nav.slice(0, FIRST) : nav;
   const rest = nav.slice(FIRST);
@@ -45,10 +45,10 @@ export function AreaHeader({ label, nav, actions }: Props) {
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3">
         {t("workspace.skipToContent")}
       </a>
-      <header className={cn("band sticky top-0 z-40 text-base transition-colors duration-300", scrolled && "band-scrolled")}>
-        <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-6 px-4 md:max-lg:gap-2">
-          <Brand to="/" label={t("common.farmoraHomePage")} />
-          <nav aria-label={label} className={cn("flex flex-1 items-center gap-1 max-md:hidden", many && "md:max-lg:[&_svg]:hidden")}>
+      <header ref={bar} data-merged={merged || undefined} className="band glass sticky top-0 z-40 text-base">
+        <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-2 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:max-xl:gap-2">
+          <Brand to="/" label={t("common.farmoraHomePage")} compact={compact} />
+          <nav aria-label={label} className={cn("flex items-center gap-1 max-md:hidden", many && "md:max-lg:[&_svg]:hidden lg:*:px-2")}>
             {first.map((item) => (
               <Tab key={item.label} item={item} here={here} />
             ))}
@@ -57,7 +57,7 @@ export function AreaHeader({ label, nav, actions }: Props) {
             ))}
             {many && <Tab item={more} here={here} className="xl:hidden" />}
           </nav>
-          <div className="flex items-center gap-1 max-md:ml-auto">
+          <div className="ml-auto flex items-center gap-1">
             <LanguageSwitch className="max-xl:hidden" />
             {actions}
           </div>
@@ -77,9 +77,16 @@ function Tab({ item, here, className }: { item: NavItem; here: string; className
       {/* The short label where the full ones would not fit beside each other. */}
       <span className={cn(item.short && "max-[84rem]:hidden")}>{item.label}</span>
       {item.short && <span className="min-[84rem]:hidden">{item.short}</span>}
+      {item.dot && <Dot />}
     </Link>
   );
 }
+
+const Dot = () => (
+  <span className="size-2 rounded-full bg-mango">
+    <span className="sr-only">{t("workspace.waitingForYou")}</span>
+  </span>
+);
 
 function GroupTab({ group, here, className }: { group: NavGroup; here: string; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -124,7 +131,7 @@ function GroupTab({ group, here, className }: { group: NavGroup; here: string; c
           }}
         >
           <group.icon aria-hidden className="size-4.5 shrink-0" />
-          {group.label}
+          {group.short ?? group.label}
         </button>
       </PopoverAnchor>
       <PopoverContent
@@ -213,10 +220,15 @@ function BottomMenu({ label, items, here }: { label: string; items: NavItem[]; h
   const close = () => setOpen(null);
   const cell = (current: boolean) =>
     cn("flex min-w-0 flex-1 flex-col items-center gap-1 px-1 py-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset", current && "font-semibold text-foreground");
-  const face = (item: { icon: LucideIcon; label: string; short?: string }, current: boolean) => (
+  const face = (item: { icon: LucideIcon; label: string; short?: string; dot?: boolean }, current: boolean) => (
     <>
-      <span className={cn("rounded-full px-4 py-1", current && "bg-lime text-lime-foreground")}>
+      <span className={cn("relative rounded-full px-4 py-1", current && "bg-lime text-lime-foreground")}>
         <item.icon aria-hidden className="size-6" />
+        {item.dot && (
+          <span className="absolute top-0.5 right-2.5">
+            <Dot />
+          </span>
+        )}
       </span>
       {item.short ?? item.label}
     </>

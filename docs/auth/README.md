@@ -270,7 +270,7 @@ When signed in, the landing page nav shows a **Dashboard** link to the user's ro
 
 ## Theme and password reset
 
-The custom theme is `docker/keycloak/themes/farmora/login`. It extends Keycloak's `keycloak.v2` theme and uses its own copies of the frontend's `logo.png` and `auth-pic.jpg` in `docker/keycloak/themes/farmora/login/resources/img/` (originals in `frontend/src/assets/`; update both when the logo changes). A fixed Farmora visual panel stays on the left while Keycloak's native login, registration, and password-reset forms stay on the right. Links navigate directly with no cross-page animation delay. Forgot Password uses Keycloak's native reset-credentials flow.
+The custom theme is `docker/keycloak/themes/farmora/login`. It extends Keycloak's `keycloak.v2` theme and uses its own copies of the frontend's `auth-pic.jpg` and of its logo (`logo-full.svg`, a still picture of `frontend/src/components/workspace/Logo.tsx`) in `docker/keycloak/themes/farmora/login/resources/img/` (originals in `frontend/src/assets/`; update both when the logo changes). A fixed Farmora visual panel stays on the left while Keycloak's native login, registration, and password-reset forms stay on the right. Links navigate directly with no cross-page animation delay. Forgot Password uses Keycloak's native reset-credentials flow.
 
 The reset screen can only send reset emails after SMTP is configured in the realm. Local development currently does not configure an SMTP server.
 

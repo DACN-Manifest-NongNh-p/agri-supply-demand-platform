@@ -178,7 +178,7 @@
 }
 .ls-search:focus-within {
   border-color: var(--ph-green);
-  box-shadow: 0 0 0 3px #cfe3d2;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
 }
 .ls-search input {
   flex: 1;
@@ -227,7 +227,7 @@
 .ls-field input:focus {
   border-color: var(--ph-green);
   outline: 0;
-  box-shadow: 0 0 0 3px #cfe3d2;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
 }
 .ls-filter-btn {
   display: inline-flex;
@@ -302,7 +302,7 @@
   cursor: pointer;
 }
 .ls-chip button:hover {
-  background: #cfe3d2;
+  background: var(--border);
 }
 .ls-clear {
   border: 0;

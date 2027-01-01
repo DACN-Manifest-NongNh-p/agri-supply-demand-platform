@@ -4,7 +4,7 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Handshake } from "lucide-react";
-import { ensureFulfilment, nextStep, presetFor, useFulfilment, useFulfilmentState } from "@/lib/fulfilmentStore";
+import { nextStep, useFulfilment, useFulfilmentState } from "@/lib/fulfilmentStore";
 import { TransactionLifecycle } from "@/components/lifecycle/TransactionLifecycle";
 import { TransactionHeader } from "@/components/lifecycle/contract/TransactionHeader";
 import { Facts, PageHead, Pill } from "../Buyer/ui/parts";
@@ -12,13 +12,10 @@ import { kg, perKg, vnd } from "../Buyer/ui/format";
 import { MECHANISM_LABEL, TRANSACTION_LABEL } from "../Buyer/model/catalog";
 import { formatDateTime } from "../Buyer/model/time";
 import { TRANSACTION_TONE } from "../Buyer/ui/tones";
-import { SELF, useSupplierData } from "./model/store";
+import { useSupplierData } from "./model/store";
 import type { SupplierTransaction } from "./model/types";
-import { useTxStatus } from "./labels";
+import { openFulfilment, useTxStatus } from "./labels";
 import { dataLabel, t } from "@/i18n";
-
-const open = (tx: SupplierTransaction) =>
-  ensureFulfilment({ code: tx.code, mechanism: tx.mechanism, buyer: tx.buyer, supplier: SELF, lotCode: tx.lotCode, crop: tx.crop, variety: tx.variety, quantity: tx.quantity, price: tx.price, deliveryTerms: tx.deliveryTerms, createdAt: tx.createdAt }, "SUPPLIER", presetFor(tx.status));
 
 const sourcePath = (tx: SupplierTransaction) => (tx.mechanism === "BUYER_LED_PROCUREMENT" ? `/supplier/demands/${tx.sourceParent}` : tx.mechanism === "SUPPLIER_LED_AUCTION" ? `/supplier/auctions/${tx.sourceParent}` : "/supplier/sell-orders?tab=results");
 
@@ -26,7 +23,7 @@ export function TransactionsPage() {
   const data = useSupplierData();
   const { records } = useFulfilmentState();
   const status = useTxStatus();
-  useEffect(() => data.transactions.forEach(open), [data.transactions]);
+  useEffect(() => data.transactions.forEach(openFulfilment), [data.transactions]);
   const rows = [...data.transactions].sort((a, b) => b.createdAt - a.createdAt);
   return (
     <main className="ph-main bf-page">
@@ -92,7 +89,7 @@ export function TransactionDetailPage() {
   const record = useFulfilment(code);
   const tx = data.transactions.find((item) => item.code === code);
   useEffect(() => {
-    if (tx) open(tx);
+    if (tx) openFulfilment(tx);
   }, [tx]);
   if (!tx) {
     return (

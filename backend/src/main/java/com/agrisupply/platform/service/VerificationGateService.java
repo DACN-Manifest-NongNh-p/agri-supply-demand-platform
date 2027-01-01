@@ -50,17 +50,17 @@ public class VerificationGateService {
             String identity = suppliers.find(me.id()).map(s -> s.review().status()).orElse(Status.NOT_SUBMITTED.name());
             List<AreaRow> own = areas.bySupplier(me.id());
             int verifiedAreas = (int) own.stream().filter(a -> Status.VERIFIED.name().equals(a.review().status())).count();
+            // Lots and sales only need an area that was not rejected; a verified one is not required (SUP-03).
+            boolean usableArea = own.stream().anyMatch(a -> !Status.REJECTED.name().equals(a.review().status()));
             boolean identityVerified = Status.VERIFIED.name().equals(identity);
             if (!identityVerified) {
                 blockers.add(new Blocker("IDENTITY_NOT_VERIFIED", identityMessage(identity), "supplier-profile"));
-            } else if (own.isEmpty()) {
+            } else if (!usableArea) {
                 blockers.add(new Blocker("NO_PRODUCTION_AREA", "Declare a production area", "production-areas"));
-            } else if (verifiedAreas == 0) {
-                blockers.add(new Blocker("NO_VERIFIED_AREA", "Wait until one of your production areas is verified", "production-areas"));
             }
             return new VerificationSummary("SUPPLIER",
                     new SupplierProgress(identity, own.size(), verifiedAreas), null,
-                    identityVerified && verifiedAreas > 0, false, blockers);
+                    identityVerified && usableArea, false, blockers);
         }
         if (me.roles().contains("BUYER")) {
             BuyerRow buyer = buyers.find(me.id()).orElse(null);

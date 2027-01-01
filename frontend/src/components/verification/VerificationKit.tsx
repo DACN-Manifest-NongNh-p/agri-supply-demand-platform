@@ -18,26 +18,6 @@ export function StatusPill({ status }: { status: Status }) {
   return <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>;
 }
 
-/** Submit → review → decision, with the stop when the coordinator sent it back. */
-export function ReviewTrack({ status, steps, current }: { status: Status; steps?: string[]; current?: number }) {
-  const labels = steps ?? [t("common.details"), t("common.submitted"), t("common.inReview"), t("common.verified")];
-  const at = current ?? (status === "NOT_SUBMITTED" ? 0 : status === "PENDING_VERIFICATION" ? 1 : status === "UNDER_REVIEW" ? labels.length - 2 : status === "VERIFIED" ? labels.length : 0);
-  const stopped = status === "NEEDS_ADDITIONAL_INFORMATION" ? t("common.actionNeeded") : status === "REJECTED" ? t("common.rejected") : undefined;
-  return (
-    <ol className="vf-track" aria-label={t("common.progress")}>
-      {labels.map((label, index) => {
-        const state = stopped && index === 0 ? "is-stopped" : index < at ? "is-done" : index === at ? "is-current" : "";
-        return (
-          <li key={label} className={state}>
-            <span aria-hidden="true">{index < at ? <Check size={12} /> : index + 1}</span>
-            {stopped && index === 0 ? stopped : label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** What the coordinator asked for, on top of the form it concerns. */
 export function CoordinatorAsk({ review, decisions }: { review: Review; decisions: DecisionRecord[] }) {
   const now = useNow(60_000);
@@ -398,7 +378,7 @@ export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { 
  * Type an address, pick one of the map service's suggestions; the place fills province, ward and
  * coordinates. When the service is off, the caller's own fields are the way in.
  */
-export function AddressSearch({ onPick, disabled, placeholder = t("verification.searchAnAddress") }: { onPick: (place: PlaceDetail, suggestion: AddressSuggestion) => void; disabled?: boolean; placeholder?: string }) {
+export function AddressSearch({ id, onPick, disabled, placeholder = t("verification.searchAnAddress") }: { id?: string; onPick: (place: PlaceDetail, suggestion: AddressSuggestion) => void; disabled?: boolean; placeholder?: string }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<AddressSuggestion[]>([]);
   // Fewer than 3 characters: no suggestions, without clearing them in an effect.
@@ -407,9 +387,11 @@ export function AddressSearch({ onPick, disabled, placeholder = t("verification.
   const [state, setState] = useState<"idle" | "loading" | "off" | "error">("idle");
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const picked = useRef("");
 
   useEffect(() => {
-    if (query.trim().length < 3) return;
+    // The address just picked is not searched again: that would reopen the list.
+    if (query.trim().length < 3 || query === picked.current) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setState("loading");
@@ -441,6 +423,7 @@ export function AddressSearch({ onPick, disabled, placeholder = t("verification.
 
   const pick = async (item: AddressSuggestion) => {
     setOpen(false);
+    picked.current = item.description;
     setQuery(item.description);
     setState("loading");
     try {
@@ -456,6 +439,7 @@ export function AddressSearch({ onPick, disabled, placeholder = t("verification.
       <div className="vf-search-input">
         <Search size={15} aria-hidden="true" />
         <input
+          id={id}
           type="search"
           value={query}
           disabled={disabled || state === "off"}

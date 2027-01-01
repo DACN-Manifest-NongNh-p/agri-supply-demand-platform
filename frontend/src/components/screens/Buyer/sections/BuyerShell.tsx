@@ -1,6 +1,6 @@
 // The buyer's menu: Overview, Market, Trading and Transactions, each opening a panel with its pages.
 import type { ReactNode } from "react";
-import { Building2, ChartLine, FileSignature, FileText, Gavel, Handshake, House, LayoutDashboard, ListOrdered, MapPin, Megaphone, Package, ShoppingBasket, Sprout } from "lucide-react";
+import { Building2, ChartLine, FileSignature, FileText, Gavel, Handshake, House, LayoutDashboard, ListOrdered, Megaphone, Package, ShieldCheck, ShoppingBasket, Sprout, Warehouse } from "lucide-react";
 import { AreaShell } from "@/components/workspace/AreaShell";
 import type { NavItem } from "@/components/workspace/nav";
 import { STATUS_LABEL } from "@/lib/verification/labels";
@@ -30,8 +30,9 @@ export function BuyerShell({ children }: { children: ReactNode }) {
       },
       pages: [
         { label: t("common.dashboard"), hint: t("buyer.navigation.tasksFiguresMoving"), to: "/buyer", end: true, icon: LayoutDashboard },
-        { label: t("buyer.common.businessProfile"), hint: t("buyer.navigation.companyCheckedCoordinator"), to: "/buyer/company", icon: Building2 },
-        { label: t("buyer.common.deliveryPoints"), hint: t("buyer.navigation.whereReceiveGoods"), to: "/buyer/delivery-points", icon: MapPin },
+        // Until verified it has its own menu item, below.
+        ...(verified ? [{ label: t("buyer.common.businessProfile"), hint: t("buyer.navigation.companyCheckedCoordinator"), to: "/buyer/company", icon: Building2 }] : []),
+        { label: t("buyer.common.deliveryPoints"), hint: t("buyer.navigation.whereReceiveGoods"), to: "/buyer/delivery-points", icon: Warehouse },
       ],
     },
     {
@@ -83,6 +84,9 @@ export function BuyerShell({ children }: { children: ReactNode }) {
     },
   ];
 
+  // Until verified, the way to verification stays in sight.
+  if (!verified) nav.push({ label: t("common.verification"), to: "/buyer/company", icon: ShieldCheck, dot: true });
+
   return (
     <AreaShell
       area="buyer"
@@ -90,8 +94,8 @@ export function BuyerShell({ children }: { children: ReactNode }) {
       roleLabel={t("common.buyer")}
       nav={nav}
       menu={[
-        { label: t("buyer.navigation.businessProfileVerification"), to: "/buyer/company", icon: Building2 },
-        { label: t("buyer.common.deliveryPoints"), to: "/buyer/delivery-points", icon: MapPin },
+        { label: t("buyer.common.businessProfile"), to: "/buyer/company", icon: Building2 },
+        { label: t("buyer.navigation.warehouses"), to: "/buyer/delivery-points", icon: Warehouse },
       ]}
       notices={data.notices}
       onDismiss={dismissNotice}

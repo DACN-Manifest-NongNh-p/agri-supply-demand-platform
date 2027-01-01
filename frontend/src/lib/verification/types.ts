@@ -105,6 +105,9 @@ export type AreaInput = {
   crops: CropInput[];
 };
 
+/** An area as it is sent. Without crops, the ones already declared stay as they are. */
+export type AreaChange = Omit<AreaInput, "crops"> & Partial<Pick<AreaInput, "crops">>;
+
 export type Crop = {
   cropNo: number;
   varietyId: number;

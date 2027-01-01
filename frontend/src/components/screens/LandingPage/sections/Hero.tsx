@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 export function Hero() {
   const c = useContent();
   return (
-    <section className="hero-section">
+    <section data-under-bar className="hero-section">
       <img
         src={heroImage}
         alt={t("landing.hero.farmersHarvestingFreshVegetablesSunrise")}

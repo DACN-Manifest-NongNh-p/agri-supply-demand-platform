@@ -1,13 +1,10 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { Boxes, FileText, House, Megaphone, SlidersHorizontal, Users } from "lucide-react";
+import { Award, BookOpen, Bot, FolderOpen, LayoutGrid, LibraryBig, LockKeyhole, Ruler, ScrollText, Sprout, UserCog, Users } from "lucide-react";
 import { useSite } from "@/lib/site";
-import { NotificationBell, type Notice } from "@/components/notifications/NotificationBell";
-import { AccountMenu } from "@/components/profile/AccountMenu";
-import { AreaHeader } from "@/components/workspace/AreaHeader";
-import { footerLinks, type NavItem } from "@/components/workspace/nav";
-import { SiteFooter } from "@/components/workspace/SiteFooter";
-import { getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
+import type { Notice } from "@/components/notifications/NotificationBell";
+import { AreaShell } from "@/components/workspace/AreaShell";
+import type { NavItem } from "@/components/workspace/nav";
 import { useDarkSupport, useTheme } from "@/lib/theme";
 import "@/styles/workspace.css";
 import "../Buyer/styles/Buyer.css";
@@ -17,15 +14,38 @@ import "./styles/Admin.css";
 import { t } from "@/i18n";
 
 const NAV: NavItem[] = [
-  { label: t("common.overview"), to: "/admin", end: true, icon: House },
-  { label: t("admin.common.siteContent"), short: t("admin.navigation.content"), to: "/admin/content", icon: FileText },
-  { label: t("common.announcements"), short: t("admin.navigation.notices"), to: "/admin/announcements", icon: Megaphone },
-  { label: t("admin.common.operatingRules"), short: t("admin.navigation.rules"), to: "/admin/rules", icon: SlidersHorizontal },
-  { label: t("common.products"), to: "/admin/products", icon: Boxes },
-  { label: t("admin.common.users"), to: "/admin/users", icon: Users },
+  { label: t("common.overview"), to: "/admin", end: true, icon: LayoutGrid },
+  {
+    label: t("admin.navigation.catalog"),
+    icon: LibraryBig,
+    pages: [
+      { label: t("admin.navigation.products"), to: "/admin/products", icon: Sprout },
+      { label: t("admin.navigation.quality"), to: "/admin/quality", icon: Award },
+      { label: t("admin.navigation.units"), to: "/admin/units", icon: Ruler },
+    ],
+  },
+  {
+    label: t("admin.navigation.accounts"),
+    icon: Users,
+    pages: [
+      { label: t("admin.navigation.customers"), to: "/admin/users", icon: Users },
+      { label: t("admin.navigation.staff"), to: "/admin/staff", icon: UserCog },
+    ],
+  },
+  {
+    label: t("admin.navigation.documents"),
+    short: t("admin.navigation.documentsShort"),
+    icon: FolderOpen,
+    pages: [
+      { label: t("admin.navigation.guides"), to: "/admin/guides", icon: BookOpen },
+      { label: t("admin.navigation.termsRules"), to: "/admin/terms", icon: ScrollText },
+      { label: t("admin.navigation.privacy"), to: "/admin/privacy", icon: LockKeyhole },
+      { label: t("admin.navigation.knowledge"), to: "/admin/knowledge", icon: Bot },
+    ],
+  },
 ];
 
-/** Shell for /admin: where an administrator changes what the site says and how it behaves, without a release. */
+/** Shell for /admin: where an administrator manages the catalogs, the accounts and the public documents. */
 export default function AdminLayout() {
   useDarkSupport();
   const { theme } = useTheme();
@@ -37,7 +57,7 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   // The one thing that needs the admin's attention: the site running on built-in defaults.
-  const notifications: Notice[] =
+  const notices: Notice[] =
     site.source === "api"
       ? []
       : [
@@ -52,20 +72,9 @@ export default function AdminLayout() {
 
   return (
     <div className="producer-home coordinator-area admin-area flex min-h-svh flex-col" id="top" data-theme={theme}>
-      <AreaHeader
-        label={t("admin.navigation.administratorWorkspace")}
-        nav={NAV}
-        actions={
-          <>
-            <NotificationBell items={notifications} />
-            <AccountMenu name={isKeycloakAuthenticated() ? getKeycloakUsername() : t("admin.navigation.farmoraAdmin")} org={t("common.administrator")} darkMode />
-          </>
-        }
-      />
-      <div id="content" className="co-content flex-1">
+      <AreaShell area="admin" roleLabel={t("common.administrator")} nav={NAV} notices={notices}>
         <Outlet />
-      </div>
-      <SiteFooter home="/admin" links={footerLinks(NAV)} bottomMenu />
+      </AreaShell>
     </div>
   );
 }

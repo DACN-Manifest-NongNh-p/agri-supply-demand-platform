@@ -1,25 +1,29 @@
-// The menu bar, footer and chat corner of the supplier, buyer and coordinator areas, around the page itself.
+// The menu bar, footer and chat corner of every signed-in area, around the page itself.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { ChatDock, MessagesButton } from "@/components/messages/ChatDock";
 import { NotificationBell, type Notice } from "@/components/notifications/NotificationBell";
 import { useAnnouncementNotices } from "@/components/notifications/announcements";
+import { AccountMenu } from "@/components/profile/AccountMenu";
 import { ProfileMenu } from "@/components/profile/ProfileMenu";
+import { getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { notificationApi } from "@/lib/supply/api";
 import type { Audience } from "@/lib/site";
+import { cn } from "@/lib/utils";
 import { AreaHeader } from "./AreaHeader";
 import { footerLinks, type NavItem } from "./nav";
 import { SiteFooter } from "./SiteFooter";
 import { t } from "@/i18n";
 
 type Props = {
-  area: "supplier" | "buyer" | "coordinator";
-  audience: Audience;
+  area: "supplier" | "buyer" | "coordinator" | "admin";
+  /** Whose announcements to show; the admin area writes them and shows none. */
+  audience?: Audience;
   roleLabel: string;
   nav: NavItem[];
   /** Pages reached from the account menu (identity, company…). */
-  menu: { label: string; to: string; icon: LucideIcon }[];
+  menu?: { label: string; to: string; icon: LucideIcon }[];
   /** Notices of the area itself, shown under the announcements and the server's notices. */
   notices?: Notice[];
   onDismiss?: (id: string) => void;
@@ -29,11 +33,11 @@ type Props = {
   children: ReactNode;
 };
 
-export function AreaShell({ area, audience, roleLabel, nav, menu, notices = [], onDismiss, self, children }: Props) {
+export function AreaShell({ area, audience, roleLabel, nav, menu = [], notices = [], onDismiss, self, children }: Props) {
   const { pathname } = useLocation();
   const announcements = useAnnouncementNotices(audience);
   const server = useServerNotices(pathname);
-  const chat = self && area !== "coordinator" ? { area, self } : null;
+  const chat = self && (area === "supplier" || area === "buyer") ? { area, self } : null;
 
   return (
     <>
@@ -50,11 +54,15 @@ export function AreaShell({ area, audience, roleLabel, nav, menu, notices = [], 
                 else if (!announcements.dismiss(id)) onDismiss?.(id);
               }}
             />
-            <ProfileMenu area={area} roleLabel={roleLabel} links={menu} profilePage={area !== "coordinator"} />
+            {area === "admin" ? (
+              <AccountMenu name={isKeycloakAuthenticated() ? getKeycloakUsername() : t("admin.navigation.farmoraAdmin")} org={roleLabel} darkMode />
+            ) : (
+              <ProfileMenu area={area} roleLabel={roleLabel} links={menu} profilePage={area !== "coordinator"} />
+            )}
           </>
         }
       />
-      <div id="content" className="flex-1">
+      <div id="content" className={cn("flex-1", area === "admin" && "co-content")}>
         {children}
       </div>
       <SiteFooter home={`/${area}`} links={footerLinks(nav)} bottomMenu />

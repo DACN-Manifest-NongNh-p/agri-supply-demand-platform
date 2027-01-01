@@ -1,13 +1,11 @@
 import { Link } from "react-router-dom";
-import logoImage from "@/assets/logo.png";
-import { t } from "@/i18n";
+import { Logo } from "./Logo";
 
-/** Logo and name, in the menu bar and the footer. */
-export function Brand({ to, label }: { to: string; label: string }) {
+/** The logo as a link. In the menu bar pass compact; without it the logo stands on the page, such as in the footer. */
+export function Brand({ to, label, compact }: { to: string; label: string; compact?: boolean }) {
   return (
-    <Link to={to} aria-label={label} className="flex shrink-0 items-center gap-2 rounded-full text-lg font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-      <img src={logoImage} alt="" className="size-8" />
-      {t("common.farmora")}
+    <Link to={to} aria-label={label} className="block w-fit shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+      <Logo compact={compact} onPage={compact === undefined} />
     </Link>
   );
 }

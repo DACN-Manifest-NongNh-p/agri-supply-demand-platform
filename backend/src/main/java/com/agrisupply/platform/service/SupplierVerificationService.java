@@ -22,6 +22,7 @@ import com.agrisupply.platform.repository.BuyerRepository;
 import com.agrisupply.platform.repository.ReviewSql.Review;
 import com.agrisupply.platform.repository.SupplierRepository;
 import com.agrisupply.platform.repository.SupplierRepository.SupplierRow;
+import com.agrisupply.platform.repository.SupplyLotRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.DocumentRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.Scope;
@@ -40,11 +41,12 @@ public class SupplierVerificationService {
     private final PlatformRuleService rules;
     private final VerificationViews views;
     private final SupplyNotices supplyNotices;
+    private final SupplyLotRepository lots;
 
     public SupplierVerificationService(UserService users, SupplierRepository suppliers, BuyerRepository buyers,
                                        VerificationDocumentRepository documents, VerificationHistoryRepository history,
                                        DocumentStorage storage, PlatformRuleService rules, VerificationViews views,
-                                       SupplyNotices supplyNotices) {
+                                       SupplyNotices supplyNotices, SupplyLotRepository lots) {
         this.users = users;
         this.suppliers = suppliers;
         this.buyers = buyers;
@@ -54,6 +56,7 @@ public class SupplierVerificationService {
         this.rules = rules;
         this.views = views;
         this.supplyNotices = supplyNotices;
+        this.lots = lots;
     }
 
     @Transactional
@@ -61,7 +64,10 @@ public class SupplierVerificationService {
         return views.supplier(users.sync(jwt).id());
     }
 
-    /** Saves the profile. On a VERIFIED profile a change to a critical field sends it back to the queue (SRD01-FR-37). */
+    /**
+     * Saves the profile. On a VERIFIED profile a change to a critical field sends it back to the queue (SRD01-FR-37),
+     * which hides the lots on offer, so it waits until no stock is held for a trade.
+     */
     @Transactional
     public SupplierProfileView update(Jwt jwt, SupplierProfileRequest input) {
         UserView me = users.sync(jwt);
@@ -75,7 +81,7 @@ public class SupplierVerificationService {
         if (!status.ownerCanEdit()) {
             throw VerificationWorkflow.conflict("The profile is waiting for or under verification and cannot be changed now");
         }
-        suppliers.updateDetails(me.id(), request);
+        suppliers.updateDetails(me.id(), withDefaults(request, before, me));
         SupplierRow after = suppliers.find(me.id()).orElseThrow();
 
         if (status == Status.VERIFIED) {
@@ -84,6 +90,9 @@ public class SupplierVerificationService {
                 history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), before.review().round(), "EDITED", me.id(), "SUPPLIER",
                         "Contact details changed");
             } else {
+                if (lots.reservedOfSupplier(me.id()).signum() > 0) {
+                    throw VerificationWorkflow.conflict("Some of your stock is reserved; finish or cancel those trades first");
+                }
                 requireComplete(me, after);
                 Review next = VerificationWorkflow.submitted(before.review(), Instant.now(), null);
                 suppliers.saveReview(me.id(), next);
@@ -132,6 +141,8 @@ public class SupplierVerificationService {
             throw VerificationWorkflow.conflict("Documents cannot change while the profile waits for or is under verification");
         }
         DocumentStorage.StoredFile stored = storage.store(file);
+        VerificationRules.replacedBy(documentType, documents.active(Scope.SUPPLIER, me.id()))
+                .forEach(d -> documents.markRemoved(Scope.SUPPLIER, d.id()));
         documents.insert(Scope.SUPPLIER, me.id(), documentType, stored.fileName(), stored.key(), stored.contentType(),
                 stored.sizeBytes(), null);
         history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), supplier.review().round(), "DOCUMENT_ADDED", me.id(),
@@ -181,6 +192,14 @@ public class SupplierVerificationService {
             throw VerificationWorkflow.notFound("This document has no file");
         }
         return new DocumentStorage.Download(storage.load(document.fileUrl()), document.fileName(), document.contentType());
+    }
+
+    /** The form does not ask for a contact person, an email or a contact address; each one takes the closest value known. */
+    private static SupplierProfileRequest withDefaults(SupplierProfileRequest r, SupplierRow before, UserView me) {
+        return new SupplierProfileRequest(r.supplierType(), r.legalName(), VerificationRules.firstOf(r.address(), before.address()),
+                VerificationRules.firstOf(r.contactName(), r.representative(), r.legalName()), r.contactPhone(),
+                VerificationRules.firstOf(r.contactEmail(), before.contactEmail(), me.email()), r.representative(), r.taxCode(),
+                r.businessRegNo(), r.identityDocNo());
     }
 
     private void requireComplete(UserView me, SupplierRow supplier) {

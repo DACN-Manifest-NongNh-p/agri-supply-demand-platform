@@ -4,8 +4,9 @@ import { ProfilePage } from "@/components/profile/ProfilePage";
 import { IdentityCard, StatusBadge, type IdentityRow } from "@/components/profile/IdentityCard";
 import type { Profile } from "@/components/profile/profileStore";
 import { buyerApi, useResource } from "@/lib/verification/api";
+import { buyerInput } from "@/lib/verification/forms";
 import { BUSINESS_TYPE_LABEL, ownerCanEdit, STATUS_LABEL } from "@/lib/verification/labels";
-import type { BusinessType, BuyerProfile, BuyerProfileInput, Frequency, RepType } from "@/lib/verification/types";
+import type { BusinessType, BuyerProfile } from "@/lib/verification/types";
 import { useBuyerData } from "./model/store";
 import { t } from "@/i18n";
 
@@ -47,34 +48,6 @@ function DeliveryPointsCard() {
   );
 }
 
-function inputOf(profile: BuyerProfile): BuyerProfileInput {
-  return {
-    businessName: profile.businessName ?? "",
-    businessType: (profile.businessType as BusinessType) ?? "",
-    businessRegNo: profile.businessRegNo ?? "",
-    taxCode: profile.taxCode ?? "",
-    industry: profile.industry ?? "",
-    businessDescription: profile.businessDescription ?? "",
-    website: profile.website ?? "",
-    businessEmail: profile.businessEmail ?? "",
-    businessPhone: profile.businessPhone ?? "",
-    country: profile.country ?? "VN",
-    province: profile.province ?? "",
-    ward: profile.ward ?? "",
-    streetAddress: profile.streetAddress ?? "",
-    addressPlaceRef: profile.addressPlaceRef,
-    repName: profile.repName ?? "",
-    repPosition: profile.repPosition ?? "",
-    repEmail: profile.repEmail ?? "",
-    repPhone: profile.repPhone ?? "",
-    repType: (profile.repType as RepType) ?? "",
-    expectedPurchaseVolume: profile.expectedPurchaseVolume ?? "",
-    procurementFrequency: (profile.procurementFrequency as Frequency) ?? "",
-    procurementProductIds: profile.procurementProductIds ?? [],
-    preferredProvinces: profile.preferredProvinces ?? [],
-  };
-}
-
 export default function BuyerProfilePage() {
   const record = useResource(() => buyerApi.profile(), []);
   const profile = record.data;
@@ -83,7 +56,7 @@ export default function BuyerProfilePage() {
   // Phone, email, website, description and volume are on the verification record but are not checked again.
   const saveOperating = async (draft: Profile) => {
     if (!profile?.created) return null;
-    const current = inputOf(profile);
+    const current = buyerInput(profile);
     const operating = {
       businessPhone: draft.phone,
       businessEmail: draft.email,

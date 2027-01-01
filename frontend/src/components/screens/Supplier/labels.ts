@@ -1,7 +1,8 @@
 // Labels, pill colours and small helpers shared by the supplier pages (components live in ui.tsx).
 import type { ChangeEvent } from "react";
-import { useFulfilmentState, transactionStatus } from "@/lib/fulfilmentStore";
+import { ensureFulfilment, presetFor, useFulfilmentState, transactionStatus } from "@/lib/fulfilmentStore";
 import type { Tone } from "../Buyer/ui/parts";
+import { SELF } from "./model/store";
 import type { AuctionStatus, LotStatus, MyProposal, ProposalStatus, SupplierTransaction, VerifyStatus } from "./model/types";
 import { t } from "@/i18n";
 
@@ -57,5 +58,9 @@ export function useTxStatus() {
   const { records } = useFulfilmentState();
   return (tx: SupplierTransaction) => (records[tx.code] ? transactionStatus(records[tx.code]) : tx.status);
 }
+
+/** Creates the delivery and payment record of a transaction the first time it is needed. */
+export const openFulfilment = (tx: SupplierTransaction) =>
+  ensureFulfilment({ code: tx.code, mechanism: tx.mechanism, buyer: tx.buyer, supplier: SELF, lotCode: tx.lotCode, crop: tx.crop, variety: tx.variety, quantity: tx.quantity, price: tx.price, deliveryTerms: tx.deliveryTerms, createdAt: tx.createdAt }, "SUPPLIER", presetFor(tx.status));
 
 export const fileName = (event: ChangeEvent<HTMLInputElement>) => event.target.files?.[0]?.name ?? "";

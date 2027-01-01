@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { ArrowRight, Lock, LogOut } from "lucide-react";
-import logoImage from "@/assets/logo.png";
+import { Logo } from "@/components/workspace/Logo";
 import {
   getKeycloakUsername,
   getRoleHome,
@@ -75,10 +75,7 @@ function NoAccess({ role }: { role: AppRole }) {
     <main className="access-page">
       <section className="access-card" aria-labelledby="no-access-title">
         <div className="access-visual" aria-hidden="true">
-          <span className="access-brand">
-            <img src={logoImage} alt="" />
-            {t("common.farmora")}
-          </span>
+          <Logo />
           <p>{t("auth.freshProduceMatchedFarmDock")}</p>
         </div>
 

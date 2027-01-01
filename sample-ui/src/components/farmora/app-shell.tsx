@@ -1,14 +1,14 @@
 import type { LucideIcon } from "lucide-react"
 import { Bell, Check, ClipboardCheck, House, LayoutGrid, LogOut, Megaphone, MessageSquare, Moon, Package, ShieldCheck, ShoppingBasket, Sprout, Sun, Tags, TriangleAlert, Users } from "lucide-react"
-import { useEffect, useLayoutEffect, useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigationType, useParams } from "react-router-dom"
-import logo from "@/assets/logo.png"
 import { useTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sprig } from "@/components/farmora/crop-art"
+import { Logo, useMenuBar } from "@/components/farmora/logo"
 import { ChatDock, MessagesButton, MessengerProvider } from "@/components/farmora/messenger"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
@@ -60,30 +60,11 @@ const NAV: Record<string, { name: string; initials: string; org: string; items: 
   },
 }
 
-/** Đã cuộn khỏi đầu trang chưa. Trang có khối rừng mở đầu thì tính từ lúc khối đó khuất sau thanh menu. */
-function useScrolled(pathname: string) {
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    const onScroll = () => {
-      const hero = document.querySelector("main > .band.full")
-      setScrolled(hero ? hero.getBoundingClientRect().bottom < 56 : window.scrollY > 24)
-    }
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    window.addEventListener("resize", onScroll)
-    return () => {
-      window.removeEventListener("scroll", onScroll)
-      window.removeEventListener("resize", onScroll)
-    }
-  }, [pathname])
-  return scrolled
-}
-
 export function AppShell() {
   const { area = "supplier" } = useParams()
   const role = NAV[area] ?? NAV.supplier
   const { pathname } = useLocation()
-  const scrolled = useScrolled(pathname)
+  const { bar, compact, merged } = useMenuBar(pathname)
   const navigation = useNavigationType()
   // Mở trang mới thì về đầu trang, nhất là khi bấm liên kết ở chân trang. Nút quay lại thì để trình duyệt lo.
   useLayoutEffect(() => {
@@ -103,13 +84,12 @@ export function AppShell() {
           <LayoutGrid className="size-4" /> Trang mẫu. Về thư viện
         </Link>
       </div>
-      <header className={cn("band sticky top-0 z-40 transition-colors duration-300", scrolled && "band-scrolled")}>
-        <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-6 px-4 md:max-lg:gap-2">
-          <Link to={`/mau/${area}`} className="flex items-center gap-2 text-lg font-semibold">
-            <img src={logo} alt="" className="size-8" />
-            <span className="font-bold">Farmora</span>
+      <header ref={bar} data-merged={merged || undefined} className="band glass sticky top-0 z-40">
+        <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-6 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:max-lg:gap-2">
+          <Link to={`/mau/${area}`} aria-label="Farmora, về trang tổng quan" className="w-fit shrink-0 rounded-lg focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none">
+            <Logo compact={compact} />
           </Link>
-          <nav aria-label="Menu chính" className="flex flex-1 items-center gap-1 max-md:hidden">
+          <nav aria-label="Menu chính" className="flex items-center gap-1 max-md:hidden">
             {role.items.map((item) => (
               <NavLink key={item.label} to={link(item)} end={!item.path} className={({ isActive }) => cn("flex h-control items-center gap-2 rounded-full px-3.5 font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:outline-none md:max-lg:gap-1.5 md:max-lg:px-2.5", isActive && "bg-accent font-semibold text-foreground")}>
                 <item.icon aria-hidden className="size-4.5 shrink-0" />
@@ -117,7 +97,7 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-1 max-md:ml-auto">
+          <div className="ml-auto flex items-center gap-1">
             <MessagesButton />
             <Notifications />
             <UserMenu name={role.name} org={role.org} initials={role.initials} area={area} />
@@ -152,9 +132,8 @@ export function Footer({ area, links }: { area: string; links: [label: string, t
       <div className="relative mx-auto max-w-[78rem] px-4 md:max-[86rem]:pr-20">
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:gap-16">
           <div className="max-w-sm">
-            <Link to={`/mau/${area}`} className="inline-flex items-center gap-2 text-lg font-semibold">
-              <img src={logo} alt="" className="size-8" />
-              <span className="font-bold">Farmora</span>
+            <Link to={`/mau/${area}`} className="inline-block">
+              <Logo onPage />
             </Link>
             <p className="mt-3 text-muted-foreground">Chợ nông sản nơi người mua và người bán đã xác minh giao dịch nguồn hàng thật và xác nhận từng đơn.</p>
           </div>

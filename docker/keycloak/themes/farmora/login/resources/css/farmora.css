@@ -1,10 +1,10 @@
 :root {
   --farmora-ink: #26382b;
   --farmora-muted: #69766d;
-  --farmora-green: #477653;
-  --farmora-green-dark: #386445;
-  --farmora-line: #dfe7dd;
-  --farmora-paper: #f5f6ef;
+  --farmora-green: #17692b;
+  --farmora-green-dark: #12541f;
+  --farmora-line: #e2e4dc;
+  --farmora-paper: #f0f1ec;
 }
 
 html.login-pf,
@@ -56,6 +56,7 @@ body#keycloak-bg {
   inset: 0 auto 0 0;
   width: 50%;
   background:
+    linear-gradient(rgba(8, 47, 21, 0.9), rgba(8, 47, 21, 0) 220px),
     linear-gradient(155deg, rgba(23, 43, 28, 0.42), rgba(23, 43, 28, 0.78)),
     url("../img/auth-pic.jpg") center / cover;
   content: "";
@@ -215,7 +216,7 @@ body#keycloak-bg {
 .pf-v5-c-button.pf-m-control:hover,
 .pf-v5-c-button.pf-m-control:focus-visible {
   color: var(--farmora-green-dark);
-  background: #f3f7f0;
+  background: #f5f5f1;
 }
 
 .pf-v5-c-button.pf-m-primary {
@@ -301,27 +302,18 @@ body#keycloak-bg {
 }
 
 .farmora-switch-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
   margin-bottom: auto;
-  color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 21px;
-  font-weight: 700;
 }
 
 .farmora-switch-brand img {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #fff;
-  object-fit: contain;
+  display: block;
+  width: auto;
+  height: 48px;
 }
 
 .farmora-switch-eyebrow {
   margin: 0 0 14px;
-  color: #d5e5bb;
+  color: #ffd07a;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -627,7 +619,7 @@ body#keycloak-bg {
 
 .farmora-role-input:checked + .farmora-role {
   border-color: var(--farmora-green);
-  background: #f1f6ec;
+  background: #f0f1ec;
   box-shadow: inset 0 0 0 1px var(--farmora-green), 0 10px 24px rgba(56, 100, 69, 0.12);
 }
 
@@ -643,7 +635,7 @@ body#keycloak-bg {
   place-items: center;
   border-radius: 14px;
   color: var(--farmora-green-dark);
-  background: #e7efdf;
+  background: #e9ebe4;
 }
 
 .farmora-role-icon svg {
@@ -764,7 +756,7 @@ body#keycloak-bg {
 
 .farmora-back:hover {
   border-color: #a8c2a8;
-  background: #f3f7f0;
+  background: #f5f5f1;
 }
 
 /* Short windows: the role cards drop their one-line description so step 2 still fits without scrolling. */
@@ -816,12 +808,10 @@ body#keycloak-bg {
 
   .farmora-switch-brand {
     margin: 0 0 auto;
-    font-size: 18px;
   }
 
   .farmora-switch-brand img {
-    width: 30px;
-    height: 30px;
+    height: 36px;
   }
 
   .farmora-switch-eyebrow {

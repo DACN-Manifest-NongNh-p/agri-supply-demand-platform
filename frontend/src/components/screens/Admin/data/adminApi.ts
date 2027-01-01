@@ -1,50 +1,10 @@
-// Calls to /api/admin (ADMIN only). Each change is also applied to the site store, so the rest of
-// the app (and the landing page opened from here) shows it straight away.
+// Calls to /api/admin (ADMIN only). A product change is also applied to the site store, so the rest of
+// the app shows it straight away.
 import { apiJson } from "@/lib/api";
-import { normalizeRules, updateSite, type Announcement, type Audience, type AnnouncementTone, type CatalogProduct, type Rule } from "@/lib/site";
-import { t } from "@/i18n";
+import type { AdminHomeView } from "@/lib/admin/home";
+import { updateSite, type CatalogProduct } from "@/lib/site";
 
-export async function saveContent(values: Record<string, string | null>) {
-  const content = await apiJson<Record<string, string>>("api/admin/content", "PUT", { values });
-  updateSite({ content });
-  return content;
-}
-
-export async function saveRules(values: Record<string, number | null>) {
-  const rules: Rule[] = normalizeRules(await apiJson("api/admin/rules", "PUT", { values }));
-  updateSite({ rules });
-  return rules;
-}
-
-export type AnnouncementDraft = {
-  message: string;
-  tone: AnnouncementTone;
-  audiences: Audience[];
-  startsAt: string | null;
-  endsAt: string | null;
-  active: boolean;
-};
-
-function publishLive(all: Announcement[]) {
-  updateSite({ announcements: all.filter((item) => item.live) });
-}
-
-export async function listAnnouncements() {
-  const all = await apiJson<Announcement[]>("api/admin/announcements");
-  publishLive(all);
-  return all;
-}
-
-export async function saveAnnouncement(id: number | null, draft: AnnouncementDraft) {
-  if (id === null) await apiJson<Announcement>("api/admin/announcements", "POST", draft);
-  else await apiJson<Announcement>(`api/admin/announcements/${id}`, "PUT", draft);
-  return listAnnouncements();
-}
-
-export async function deleteAnnouncement(id: number) {
-  await apiJson<void>(`api/admin/announcements/${id}`, "DELETE");
-  return listAnnouncements();
-}
+export const adminHome = () => apiJson<AdminHomeView>("api/admin/home");
 
 export async function listProducts() {
   const all = await apiJson<CatalogProduct[]>("api/admin/products");
@@ -93,12 +53,3 @@ export const KEYCLOAK_CONSOLE = `${KEYCLOAK_URL}/admin/${KEYCLOAK_REALM}/console
 
 /** One user's page in the Keycloak console. */
 export const keycloakUserUrl = (id: string) => `${KEYCLOAK_CONSOLE}#/${KEYCLOAK_REALM}/users/${id}/settings`;
-
-export const AUDIENCE_LABEL: Record<Audience, string> = {
-  PUBLIC: t("admin.common.publicWebsite"),
-  SUPPLIER: t("common.suppliers"),
-  BUYER: t("common.buyers"),
-  COORDINATOR: t("admin.common.coordinators"),
-};
-
-export const TONE_LABEL: Record<AnnouncementTone, string> = { INFO: t("admin.common.information"), WARNING: t("admin.common.warning"), URGENT: t("admin.common.urgent") };

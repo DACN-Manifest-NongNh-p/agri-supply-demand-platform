@@ -2,7 +2,8 @@
 // and clicks, a title card per step, and named step tabs that work like a video's chapters. Plays while on
 // screen, pauses off screen, and shows a still final frame when the visitor prefers reduced motion.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Pause, Play, type LucideIcon } from "lucide-react";
+import { Pause, Play, RotateCcw, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import "../styles/Demo.css";
 import { t } from "@/i18n";
 
@@ -38,6 +39,8 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
   const [step, setStep] = useState(() => (reducedMotion() ? steps.length - 1 : 0));
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(() => reducedMotion());
+  // Grows with every replay, so that the first step runs its full time again.
+  const [run, setRun] = useState(0);
   const playing = visible && !paused;
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
     if (!playing) return;
     const timer = window.setTimeout(() => setStep((current) => (current + 1) % steps.length), steps[step].ms);
     return () => window.clearTimeout(timer);
-  }, [playing, step, steps]);
+  }, [playing, step, steps, run]);
 
   const current = steps[step];
   const cursor = current.cursor ?? steps.slice(0, step).reverse().find((item) => item.cursor)?.cursor ?? [50, 50];
@@ -73,6 +76,7 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
           <span className="demo-name">
             <Icon size={13} /> {name}
           </span>
+          <span className="demo-example">{t("landing.demo.example")}</span>
         </div>
         <div className="demo-screen" data-step={step}>
           {render(step)}
@@ -109,14 +113,27 @@ export function DemoPlayer({ url, steps, render, label, name, icon: Icon, accent
                 {index === step && <span className="demo-step-text">{item.title}</span>}
               </span>
               <span className="demo-step-track">
-                {index === step && <span key={`${step}-${playing}`} style={{ animationDuration: `${item.ms}ms`, animationPlayState: playing ? "running" : "paused" }} />}
+                {index === step && <span key={`${step}-${playing}-${run}`} style={{ animationDuration: `${item.ms}ms`, animationPlayState: playing ? "running" : "paused" }} />}
               </span>
             </button>
           ))}
         </div>
-        <p className="demo-caption" aria-live="polite">
-          {current.caption}
-        </p>
+        <div className="demo-foot">
+          <p className="demo-caption" aria-live="polite">
+            {current.caption}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setStep(0);
+              setPaused(false);
+              setRun(run + 1);
+            }}
+          >
+            <RotateCcw aria-hidden="true" /> {t("landing.demoPlayer.replay")}
+          </Button>
+        </div>
       </figcaption>
     </figure>
   );

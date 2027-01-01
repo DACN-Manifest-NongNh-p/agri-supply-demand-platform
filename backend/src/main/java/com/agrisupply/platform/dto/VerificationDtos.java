@@ -43,6 +43,10 @@ public final class VerificationDtos {
     public record EventView(String eventType, int reviewRound, String actorRole, String actorName, String detail, Instant at) {
     }
 
+    /** The owner agrees that the personal data on the profile is processed to verify it. */
+    public record ConsentRequest(Boolean consent) {
+    }
+
     // ── Supplier identity ──────────────────────────────────────────────────
 
     /** Saved as a draft; required fields are checked on submit. */
@@ -58,6 +62,12 @@ public final class VerificationDtos {
                                       List<DecisionView> decisions, List<EventView> history) {
     }
 
+    /** The identity and the first production area, sent together. */
+    public record VerificationSubmitRequest(UUID areaId, Boolean consent) {
+    }
+
+    public record VerificationSubmitView(SupplierProfileView profile, AreaView area) {
+    }
 
     // ── Production areas ───────────────────────────────────────────────────
 

@@ -1,11 +1,17 @@
 import { LOCALE, t } from "@/i18n";
 // Shared number and date formatting used by every area.
 const kgFormat = new Intl.NumberFormat(LOCALE);
+const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
 const dayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short" });
 
 export function formatKg(kg: number) {
   return t("time.kg", { kg: kgFormat.format(kg) });
 }
+
+export const formatNumber = (value: number) => numberFormat.format(value);
+
+/** Text without accents, to compare names typed or stored with and without them: "Cát Hòa Lộc" is "cat hoa loc". */
+export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 export function dateFromToday(offset: number) {
   const date = new Date();
@@ -73,3 +79,15 @@ export function greeting() {
 export function formatVnd(amount: number) {
   return `${Math.round(amount).toLocaleString(LOCALE)}\u00a0₫`;
 }
+
+const dayMonthFormat = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit" });
+const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false });
+
+/** "28/12" */
+export const formatDayMonth = (value: Date | string | number) => dayMonthFormat.format(new Date(value)).replace("-", "/");
+
+/** "28/12/2026" */
+export const formatCalendarDate = (value: Date | string | number) => shortDateFormat.format(new Date(value));
+
+/** "08:30, 28/12/2026" */
+export const formatDateTime = (value: Date | string | number) => `${timeFormat.format(new Date(value))}, ${formatCalendarDate(value)}`;

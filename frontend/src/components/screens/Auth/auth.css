@@ -1,7 +1,7 @@
 .auth-page {
   --auth-ink: var(--foreground);
   --auth-muted: var(--muted-foreground);
-  --auth-green: #477653;
+  --auth-green: var(--primary);
   --auth-line: var(--border);
   display: flex;
   min-height: 100svh;
@@ -10,9 +10,7 @@
   justify-content: center;
   padding: 32px 24px 20px;
   color: var(--auth-ink);
-  background:
-    radial-gradient(ellipse at 8% 8%, rgba(211, 225, 191, 0.45), transparent 36%),
-    #f5f6ef;
+  background: var(--accent);
 }
 
 .auth-shell {
@@ -37,7 +35,7 @@
   padding: 34px;
   overflow: hidden;
   color: #fff;
-  background: linear-gradient(180deg, rgba(23, 43, 28, 0.12), rgba(23, 43, 28, 0.84)), url("@/assets/auth-pic.jpg") center / cover;
+  background: linear-gradient(rgba(8, 47, 21, 0.9), rgba(8, 47, 21, 0) 220px), linear-gradient(180deg, rgba(23, 43, 28, 0.12), rgba(23, 43, 28, 0.84)), url("@/assets/auth-pic.jpg") center / cover;
 }
 
 .auth-visual::after {
@@ -50,22 +48,7 @@
 
 .auth-brand {
   z-index: 1;
-  display: inline-flex;
   width: fit-content;
-  align-items: center;
-  gap: 10px;
-  color: #fff;
-  font-size: 21px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.auth-brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: contain;
-  background: white;
 }
 
 .auth-visual-copy {
@@ -79,7 +62,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #d5e5bb;
+  color: #ffd07a;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -243,8 +226,6 @@
   .auth-page { justify-content: flex-start; padding: 18px 14px 14px; }
   .auth-shell { width: min(100%, 520px); min-height: 0; grid-template-columns: 1fr; border-radius: 15px; }
   .auth-visual { min-height: 135px; padding: 19px 22px; background-position: center 45%; }
-  .auth-brand { font-size: 18px; }
-  .auth-brand img { width: 29px; height: 29px; }
   .auth-visual-copy { display: none; }
   .auth-visual-caption { margin-top: 20px; font-size: 10px; }
   .auth-content { padding: 28px 22px 26px; }

@@ -203,7 +203,7 @@ function CompanyCard() {
       </div>
       {main && (
         <p className="db-line">
-          <MapPin size={14} aria-hidden="true" /> {main.label}, {main.district}
+          <MapPin size={14} aria-hidden="true" /> {main.label}, {main.ward}
           {data.addresses.length > 1 && t("buyer.home.addressesMore", { addresses: data.addresses.length - 1 })}
         </p>
       )}

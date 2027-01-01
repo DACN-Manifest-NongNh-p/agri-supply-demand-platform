@@ -64,17 +64,29 @@ final class VerificationRules {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    /** Typed with or without spaces and dashes; stored as 10 digits, or 10-3 for a branch. */
+    private static String supplierTaxCode(String value) {
+        String code = clean(value);
+        if (code == null) {
+            return null;
+        }
+        String digits = code.replaceAll("[\\s-]", "");
+        return digits.matches("[0-9]{13}") ? digits.substring(0, 10) + "-" + digits.substring(10) : digits;
+    }
+
     /**
      * A cooperative's or enterprise's code is also its tax code (Luật Doanh nghiệp 2020, Luật HTX 2023):
-     * the form asks once and the registration number takes the tax code.
+     * the form asks once and the registration number takes the tax code. A household business may still hold a
+     * registration number of its own.
      */
     static SupplierProfileRequest clean(SupplierProfileRequest r) {
         String type = clean(r.supplierType());
-        String taxCode = clean(r.taxCode());
+        String taxCode = supplierTaxCode(r.taxCode());
+        String regNo = clean(r.businessRegNo());
         boolean oneCode = "COOPERATIVE".equals(type) || "ENTERPRISE".equals(type);
         return new SupplierProfileRequest(type, clean(r.legalName()), clean(r.address()),
                 clean(r.contactName()), clean(r.contactPhone()), clean(r.contactEmail()), clean(r.representative()),
-                taxCode, oneCode ? taxCode : clean(r.businessRegNo()), clean(r.identityDocNo()));
+                taxCode, oneCode || regNo == null ? taxCode : regNo, clean(r.identityDocNo()));
     }
 
     static AreaRequest clean(AreaRequest r) {
@@ -121,13 +133,15 @@ final class VerificationRules {
         }
         errors.required("legalName", s.legalName());
         errors.required("identityDocNo", s.identityDocNo());
-        errors.required("address", s.address());
         errors.required("contactPhone", s.contactPhone());
         switch (type) {
             case INDIVIDUAL_FARMER -> {
             }
             case HOUSEHOLD_BUSINESS -> {
-                errors.required("businessRegNo", s.businessRegNo());
+                // The form asks for one code, the tax code; older profiles may hold only a registration number.
+                if (s.businessRegNo() == null) {
+                    errors.required("taxCode", s.taxCode());
+                }
                 errors.required("representative", s.representative());
             }
             case COOPERATIVE, ENTERPRISE -> {
@@ -212,7 +226,8 @@ final class VerificationRules {
         }
     }
 
-    static void areaComplete(AreaRow a, List<CropView> crops, List<DocumentRow> documents, FieldErrors errors) {
+    /** What an area needs for its origin to be checked. Crops are declared later, with the production plan. */
+    static void areaComplete(AreaRow a, List<DocumentRow> documents, FieldErrors errors) {
         errors.required("areaName", a.areaName());
         errors.required("province", a.province());
         errors.required("ward", a.ward());
@@ -220,21 +235,20 @@ final class VerificationRules {
         errors.required("locationSource", a.locationSource());
         errors.required("totalAreaHa", a.totalAreaHa());
         errors.required("ownershipType", a.ownershipType());
-        errors.required("crops", crops);
-        requireDocuments(areaDocuments(a, crops), documents, errors);
+        if (!hasOriginPaper(documents)) {
+            requireDocuments(areaDocuments(a), documents, errors);
+        }
     }
 
-    /**
-     * Proof of the right to use the land always; the certificate of the standard when a crop is declared VietGAP,
-     * GlobalGAP or organic. A declared PUC code is checked by the coordinator against the public register.
-     */
-    static List<String> areaDocuments(AreaRow a, List<CropView> crops) {
-        List<String> types = new ArrayList<>(List.of(AreaDocumentType.LAND_USE_PROOF.name()));
-        if (crops != null && crops.stream().anyMatch(c -> c.cultivationMethod() != null
-                && !CultivationMethod.CONVENTIONAL.name().equals(c.cultivationMethod()))) {
-            types.add(AreaDocumentType.PRODUCTION_STANDARD_CERT.name());
-        }
-        return types;
+    /** One paper is enough: the certificate of the declared PUC code, otherwise a proof of the right to use the land. */
+    static List<String> areaDocuments(AreaRow a) {
+        return List.of((a.puc() == null ? AreaDocumentType.LAND_USE_PROOF : AreaDocumentType.PUC_CERTIFICATE).name());
+    }
+
+    /** A usable paper a coordinator can check the origin of the goods against. */
+    static boolean hasOriginPaper(List<DocumentRow> documents) {
+        Set<String> usable = usableTypes(documents);
+        return usable.contains(AreaDocumentType.LAND_USE_PROOF.name()) || usable.contains(AreaDocumentType.PUC_CERTIFICATE.name());
     }
 
     /** Address, location, total area, ownership, PUC, the crops and their areas (SRD01 §5.4). */
@@ -299,8 +313,6 @@ final class VerificationRules {
     static void buyerComplete(BuyerRow b, List<DocumentRow> documents, FieldErrors errors) {
         errors.required("businessName", b.businessName());
         errors.required("businessType", b.businessType());
-        errors.required("industry", b.industry());
-        errors.required("businessEmail", b.businessEmail());
         errors.required("businessPhone", b.businessPhone());
         if (b.businessType() != null && !BusinessType.OTHER.name().equals(b.businessType())) {
             errors.required("businessRegNo", b.businessRegNo());
@@ -310,8 +322,6 @@ final class VerificationRules {
         errors.required("ward", b.ward());
         errors.required("streetAddress", b.streetAddress());
         errors.required("repName", b.repName());
-        errors.required("repPosition", b.repPosition());
-        errors.required("repEmail", b.repEmail());
         errors.required("repPhone", b.repPhone());
         errors.required("repType", b.repType());
         requireDocuments(buyerDocuments(b), documents, errors);
@@ -359,15 +369,38 @@ final class VerificationRules {
 
     /** Documents rejected or sent back for replacement do not count; a new file is needed. */
     static void requireDocuments(List<String> requiredTypes, List<DocumentRow> documents, FieldErrors errors) {
-        Set<String> usable = documents.stream()
-                .filter(d -> d.removedAt() == null)
-                .filter(d -> DocumentStatus.PENDING.name().equals(d.status()) || DocumentStatus.ACCEPTED.name().equals(d.status()))
-                .map(DocumentRow::documentType).collect(Collectors.toSet());
+        Set<String> usable = usableTypes(documents);
         for (String type : requiredTypes) {
             if (!usable.contains(type)) {
                 errors.add("documents." + type, "Upload this document");
             }
         }
+    }
+
+    private static Set<String> usableTypes(List<DocumentRow> documents) {
+        return documents.stream()
+                .filter(d -> d.removedAt() == null)
+                .filter(d -> DocumentStatus.PENDING.name().equals(d.status()) || DocumentStatus.ACCEPTED.name().equals(d.status()))
+                .map(DocumentRow::documentType).collect(Collectors.toSet());
+    }
+
+    /** The files a new upload of this type takes the place of: not accepted or rejected ones, and never OTHER. */
+    static List<DocumentRow> replacedBy(String documentType, List<DocumentRow> active) {
+        return "OTHER".equals(documentType) ? List.of() : active.stream()
+                .filter(d -> documentType.equals(d.documentType()))
+                .filter(d -> DocumentStatus.PENDING.name().equals(d.status())
+                        || DocumentStatus.NEEDS_REPLACEMENT.name().equals(d.status()))
+                .toList();
+    }
+
+    /** The first value that is filled in. */
+    static String firstOf(String... values) {
+        for (String value : values) {
+            if (clean(value) != null) {
+                return clean(value);
+            }
+        }
+        return null;
     }
 
     private static void diff(List<String> changed, String field, Object before, Object after) {

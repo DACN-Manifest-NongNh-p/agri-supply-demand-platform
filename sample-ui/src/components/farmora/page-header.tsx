@@ -11,7 +11,7 @@ export function TwoTone({ text, accent }: { text: string; accent?: string }) {
 }
 
 /** Đầu trang dùng chung: đường dẫn, tiêu đề, trạng thái, một câu mô tả và tối đa một nút chính. */
-export function PageHeader({ title, accent, description, badge, actions, crumbs }: { title: string; /** Phần cuối tiêu đề, hiện bằng màu xanh lá. */ accent?: string; description?: ReactNode; badge?: ReactNode; actions?: ReactNode; crumbs?: Crumb[] }) {
+export function PageHeader({ title, accent, description, badge, actions, crumbs }: { title: string; /** Phần cuối tiêu đề, hiện bằng màu cam. */ accent?: string; description?: ReactNode; badge?: ReactNode; actions?: ReactNode; crumbs?: Crumb[] }) {
   return (
     <header className="mb-5 flex flex-col gap-2 pt-6">
       {crumbs && (

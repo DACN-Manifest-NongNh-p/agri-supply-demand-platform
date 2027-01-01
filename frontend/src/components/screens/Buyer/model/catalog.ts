@@ -223,18 +223,23 @@ export const MATCH_LABEL: Record<MatchStatus, string> = {
   CANCELLED: t("common.cancelled"),
 };
 
-/** Default delivery zone for a province, so a saved delivery point fills the zone in. */
-export function zoneForProvince(province: string) {
-  const map: Record<string, string> = {
-    "Ho Chi Minh City": "SE-HCM",
-    "Long An": "SE-HCM",
-    "Dong Nai": "SE-DNI",
-    "Binh Duong": "SE-DNI",
-    "Ba Ria - Vung Tau": "SE-DNI",
-    "Binh Thuan": "SC-BTH",
-    "Lam Dong": "CH-LDG",
-    "Can Tho": "MK-CTO",
-    "Ha Noi": "N-HNI",
-  };
-  return map[province] ?? "SE-HCM";
-}
+/** Delivery zone of each of the 34 provinces that has one, and of the former provinces on older records. */
+const PROVINCE_ZONE: Record<string, string> = {
+  "Ho Chi Minh City": "SE-HCM",
+  "Tay Ninh": "SE-HCM",
+  "Dong Nai": "SE-DNI",
+  "Lam Dong": "CH-LDG",
+  "Can Tho": "MK-CTO",
+  "An Giang": "MK-CTO",
+  "Ca Mau": "MK-CTO",
+  "Dong Thap": "MK-CTO",
+  "Vinh Long": "MK-CTO",
+  "Ha Noi": "N-HNI",
+  "Long An": "SE-HCM",
+  "Binh Duong": "SE-DNI",
+  "Ba Ria - Vung Tau": "SE-DNI",
+  "Binh Thuan": "SC-BTH",
+};
+
+/** Undefined when Farmora has no delivery zone there yet. */
+export const zoneForProvince = (province: string): string | undefined => PROVINCE_ZONE[province];

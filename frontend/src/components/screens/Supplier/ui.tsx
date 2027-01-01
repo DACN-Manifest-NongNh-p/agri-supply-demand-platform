@@ -5,24 +5,6 @@ import { Lock, ShieldAlert } from "lucide-react";
 import { sellingBlockers, useSupplierData } from "./model/store";
 import { t } from "@/i18n";
 
-/** Shown on every page while identity or areas block selling (FR-B0-30, FR-B0-32). */
-export function SellingBanner() {
-  const data = useSupplierData();
-  const blockers = sellingBlockers(data);
-  if (blockers.length === 0) return null;
-  return (
-    <div className="bf-banner bf-banner--warn" role="status">
-      <ShieldAlert size={18} aria-hidden="true" />
-      <p>
-        <strong>{blockers[0]}</strong> {t("supplier.labels.sellingOpensOnceIdentityOneProduction")}
-      </p>
-      <Link to="/supplier/verification" className="ph-btn">
-        {data.profile.status === "NEEDS_ADDITIONAL_INFORMATION" ? t("common.fixNow") : t("common.view")}
-      </Link>
-    </div>
-  );
-}
-
 /** Above an action the gate blocks. */
 export function SellingGate() {
   const blockers = sellingBlockers(useSupplierData());

@@ -14,7 +14,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.agrisupply.platform.domain.PlatformRule;
 import com.agrisupply.platform.domain.VerificationTypes;
+import com.agrisupply.platform.domain.VerificationTypes.BusinessType;
 import com.agrisupply.platform.domain.VerificationTypes.BuyerDocumentType;
+import com.agrisupply.platform.domain.VerificationTypes.RepresentativeType;
 import com.agrisupply.platform.domain.VerificationTypes.Status;
 import com.agrisupply.platform.domain.VerificationTypes.SubjectType;
 import com.agrisupply.platform.dto.UserDtos.UserView;
@@ -69,7 +71,8 @@ public class BuyerVerificationService {
     @Transactional
     public BuyerProfileView update(Jwt jwt, BuyerProfileRequest input) {
         UserView me = users.sync(jwt);
-        BuyerProfileRequest request = VerificationRules.clean(input);
+        BuyerRow before = lockOwn(me.id());
+        BuyerProfileRequest request = withDefaults(VerificationRules.clean(input), before, me);
         FieldErrors errors = new FieldErrors();
         VerificationRules.buyerFormat(request, errors);
         List<Long> productIds = request.procurementProductIds().stream().filter(Objects::nonNull).distinct().toList();
@@ -79,7 +82,6 @@ public class BuyerVerificationService {
         }
         errors.throwIfAny("Some fields are not valid");
 
-        BuyerRow before = lockOwn(me.id());
         Status status = VerificationWorkflow.status(before.review());
         if (!status.ownerCanEdit()) {
             throw VerificationWorkflow.conflict("The profile is waiting for or under verification and cannot be changed now");
@@ -94,6 +96,9 @@ public class BuyerVerificationService {
                 history.event(SubjectType.BUYER, me.id(), round, "EDITED", me.id(), "BUYER",
                         "Contact, description or procurement details changed");
             } else {
+                if (buyers.hasOpenCommitments(me.id())) {
+                    throw VerificationWorkflow.conflict("You have open purchases; finish or cancel them first");
+                }
                 requireComplete(me, after);
                 Review next = VerificationWorkflow.submitted(before.review(), Instant.now(), null);
                 buyers.saveReview(me.id(), next);
@@ -111,8 +116,11 @@ public class BuyerVerificationService {
     }
 
     @Transactional
-    public BuyerProfileView submit(Jwt jwt) {
+    public BuyerProfileView submit(Jwt jwt, Boolean consent) {
         UserView me = users.sync(jwt);
+        if (!Boolean.TRUE.equals(consent)) {
+            throw new FieldErrors().add("consent", "Agree to the processing of personal data to continue").asException();
+        }
         BuyerRow buyer = buyers.findForUpdate(me.id())
                 .orElseThrow(() -> VerificationWorkflow.conflict("Fill in the profile before submitting it"));
         Review review = buyer.review();
@@ -131,7 +139,8 @@ public class BuyerVerificationService {
         Review next = VerificationWorkflow.submitted(review, Instant.now(), null);
         buyers.saveReview(me.id(), next);
         history.event(SubjectType.BUYER, me.id(), next.round(),
-                status == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED", me.id(), "BUYER", null);
+                status == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED", me.id(), "BUYER",
+                VerificationWorkflow.CONSENT);
         return views.buyer(me.id());
     }
 
@@ -150,6 +159,8 @@ public class BuyerVerificationService {
             throw VerificationWorkflow.conflict("Documents cannot change while the profile waits for or is under verification");
         }
         DocumentStorage.StoredFile stored = storage.store(file);
+        VerificationRules.replacedBy(documentType, documents.active(Scope.BUYER, me.id()))
+                .forEach(d -> documents.markRemoved(Scope.BUYER, d.id()));
         documents.insert(Scope.BUYER, me.id(), documentType, stored.fileName(), stored.key(), stored.contentType(),
                 stored.sizeBytes(), note);
         history.event(SubjectType.BUYER, me.id(), buyer.review().round(), "DOCUMENT_ADDED", me.id(), "BUYER",
@@ -198,6 +209,30 @@ public class BuyerVerificationService {
             throw VerificationWorkflow.notFound("This document has no file");
         }
         return new DocumentStorage.Download(storage.load(document.fileUrl()), document.fileName(), document.contentType());
+    }
+
+    /**
+     * What the form does not ask. Values already on the profile come first, so that changing only the phone number of a
+     * VERIFIED profile changes nothing a coordinator has checked; for the same reason the representative's number then
+     * stays as it is.
+     */
+    private static BuyerProfileRequest withDefaults(BuyerProfileRequest r, BuyerRow before, UserView me) {
+        boolean verified = VerificationWorkflow.status(before.review()) == Status.VERIFIED;
+        boolean noCode = BusinessType.OTHER.name().equals(r.businessType()) && !r.businessType().equals(before.businessType());
+        String taxCode = noCode || r.taxCode() == null ? null : r.taxCode().replaceAll("[\\s-]", "");
+        String storedRegNo = taxCode != null && taxCode.equals(before.taxCode()) ? before.businessRegNo() : null;
+        String regNo = noCode ? null : VerificationRules.firstOf(r.businessRegNo(), storedRegNo, taxCode);
+        return new BuyerProfileRequest(r.businessName(), r.businessType(), regNo, taxCode,
+                VerificationRules.firstOf(r.industry(), before.industry()),
+                VerificationRules.firstOf(r.businessDescription(), before.businessDescription()),
+                VerificationRules.firstOf(r.website(), before.website()),
+                VerificationRules.firstOf(r.businessEmail(), before.businessEmail(), me.email()), r.businessPhone(), r.country(),
+                r.province(), r.ward(), r.streetAddress(), r.addressPlaceRef(), r.repName(),
+                VerificationRules.firstOf(r.repPosition(), before.repPosition()),
+                VerificationRules.firstOf(r.repEmail(), before.repEmail(), me.email()),
+                VerificationRules.firstOf(r.repPhone(), verified ? before.repPhone() : null, r.businessPhone()),
+                VerificationRules.firstOf(r.repType(), before.repType(), RepresentativeType.LEGAL_REPRESENTATIVE.name()),
+                r.expectedPurchaseVolume(), r.procurementFrequency(), r.procurementProductIds(), r.preferredProvinces());
     }
 
     private void requireComplete(UserView me, BuyerRow buyer) {

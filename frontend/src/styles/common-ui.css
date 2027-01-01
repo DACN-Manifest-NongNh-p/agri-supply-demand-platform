@@ -25,7 +25,7 @@
   --ph-green: var(--primary);
   --ph-green-dark: var(--secondary-foreground);
   --ph-green-soft: var(--secondary);
-  --ph-lime: var(--lime);
+  --ph-lime: var(--mango);
   --ph-amber: var(--warning);
   --ph-amber-soft: var(--warning-soft);
   --ph-red: var(--destructive);
@@ -48,9 +48,9 @@
   --cream-soft: var(--warning-soft);
   --cream-ink: var(--mango-foreground);
   --co-surface: var(--card);
-  --co-lime: var(--lime);
+  --co-lime: var(--mango);
   --co-lime-deep: var(--bar);
-  --co-lime-ink: var(--lime-foreground);
+  --co-lime-ink: var(--mango-foreground);
   --co-glass: var(--card);
   --co-glass-soft: var(--muted);
   --co-glass-edge: var(--border);
@@ -276,7 +276,7 @@
 .bf-sticky {
   top: 72px;
 }
-a:is(.bu-supply-card, .sm-lot-card, .ph-card, .lg-kpi, .ad-tile, .vf-tile):hover,
+a:is(.bu-supply-card, .sm-lot-card, .ph-card, .lg-kpi, .vf-tile):hover,
 .bu-supply-card:hover {
   @apply border-primary/40 shadow-md;
 }
@@ -295,9 +295,6 @@ a:is(.bu-supply-card, .sm-lot-card, .ph-card, .lg-kpi, .ad-tile, .vf-tile):hover
   .ms-page {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ad-tile-top .lg-kpi-icon {
-    @apply hidden;
-  }
 }
 .ad-search {
   @apply w-full max-w-sm;
@@ -305,11 +302,11 @@ a:is(.bu-supply-card, .sm-lot-card, .ph-card, .lg-kpi, .ad-tile, .vf-tile):hover
 .ls-empty-icon {
   @apply bg-secondary text-primary;
 }
-:is(.sm-stat, .ad-tile, .lg-kpi, .vf-tile, .co-strip-item) strong {
+:is(.sm-stat, .lg-kpi, .vf-tile, .co-strip-item) strong {
   @apply font-heading text-3xl font-normal tracking-normal text-primary;
 }
 :is(.sm-stat, .co-strip-item) small,
-:is(.ad-tile-top, .lg-kpi-top) small {
+.lg-kpi-top small {
   @apply text-sm font-medium text-foreground;
 }
 .co-strip-item {
@@ -699,7 +696,6 @@ button.fm-combo-field:focus-visible,
 .bf-gate,
 .bf-form-error,
 .ad-offline,
-.ad-status,
 .ls-error,
 .lg-nofit,
 .co-match-warn,
@@ -707,8 +703,7 @@ button.fm-combo-field:focus-visible,
   @apply rounded-lg border-0 bg-info-soft px-3 py-2.5 text-base text-foreground;
 }
 .bf-callout,
-.sm-callout,
-.ad-status {
+.sm-callout {
   @apply bg-secondary;
 }
 .sm-callout.is-good {
@@ -717,10 +712,10 @@ button.fm-combo-field:focus-visible,
 :is(.bf-callout--warn, .sm-callout.is-warn, .bf-gate, .lg-nofit, .co-match-why, .co-match-warn--soft) {
   @apply bg-warning-soft;
 }
-:is(.sm-callout.is-bad, .bf-form-error, .ad-offline, .ls-error, .co-match-warn:not(.co-match-warn--soft), .ad-status--down) {
+:is(.sm-callout.is-bad, .bf-form-error, .ad-offline, .ls-error, .co-match-warn:not(.co-match-warn--soft)) {
   @apply bg-destructive-soft;
 }
-:is(.bf-form-error, .ad-offline, .ls-error, .ad-status--down) {
+:is(.bf-form-error, .ad-offline, .ls-error) {
   @apply text-destructive;
 }
 :is(.bf-gate, .co-match-why, .lg-nofit-title) svg,

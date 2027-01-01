@@ -30,12 +30,12 @@ const ORDER: Record<AnnouncementTone, number> = { URGENT: 0, WARNING: 1, INFO: 2
 const until = (value: string) => new Date(value).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Live announcements for this audience as bell notices (most serious first), and how to dismiss one. */
-export function useAnnouncementNotices(audience: Audience) {
+export function useAnnouncementNotices(audience?: Audience) {
   const { announcements } = useSite();
   const [dismissed, setDismissed] = useState<number[]>(loadDismissed);
 
   const notices: Notice[] = announcements
-    .filter((item) => item.live && item.audiences.includes(audience) && !dismissed.includes(item.id))
+    .filter((item) => item.live && !!audience && item.audiences.includes(audience) && !dismissed.includes(item.id))
     .sort((a, b) => ORDER[a.tone] - ORDER[b.tone])
     .map((item) => ({
       id: `${PREFIX}${item.id}`,

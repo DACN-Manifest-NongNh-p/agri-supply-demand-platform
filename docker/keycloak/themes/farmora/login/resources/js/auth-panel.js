@@ -39,12 +39,10 @@
     const themeScript = [...document.scripts].find((script) =>
       script.src.includes("/farmora/js/auth-panel.js"),
     );
-    if (themeScript) logo.src = new URL("../img/logo.png", themeScript.src).href;
-    logo.alt = "";
+    if (themeScript) logo.src = new URL("../img/logo-full.svg", themeScript.src).href;
+    logo.alt = "Farmora";
 
-    const brandName = document.createElement("span");
-    brandName.textContent = "Farmora";
-    brand.append(logo, brandName);
+    brand.append(logo);
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "farmora-switch-eyebrow";

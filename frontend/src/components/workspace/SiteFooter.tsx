@@ -19,7 +19,7 @@ export function SiteFooter({ home, links, bottomMenu }: Props) {
     <footer className={cn("soft relative mt-auto overflow-hidden border-t pt-10 text-base md:pt-12 md:pb-6", bottomMenu ? "pb-36" : "pb-24")}>
       <Sprig className="absolute -bottom-10 left-[38%] size-60 text-primary/5 max-md:hidden" />
       <div className="relative mx-auto max-w-[78rem] px-4 md:max-[86rem]:pr-20">
-        <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:gap-16">
+        <div className="grid gap-8 md:grid-cols-[minmax(15rem,1fr)_fit-content(36rem)] md:gap-16">
           <div className="max-w-sm">
             <Brand to={home} label={t("common.farmora")} />
             <p className="mt-3 text-muted-foreground">{t("workspace.marketAgriculturalProduceWhereVerifiedBuyers")}</p>

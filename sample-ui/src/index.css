@@ -95,6 +95,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-tint: var(--tint);
   --color-lime: var(--lime);
   --color-rest: var(--rest);
   --color-lime-foreground: var(--lime-foreground);
@@ -118,37 +119,37 @@
 }
 
 /*
- * Các sắc xanh cùng một tông, cách nhau vừa phải. Chỉ nút chính là đậm; nền khối, nhãn, tab, tiêu đề bảng đều nhạt.
- * Không đặt hai màu mạnh cạnh nhau: nền nhạt đi với chữ đậm cùng tông.
+ * Nền trang trung tính, thẻ trắng, cộng hai màu của logo: xanh đậm cho chỗ bấm được, vàng cam cho điều cần chú ý.
+ * Không dùng xanh nhạt làm nền trang hay nền khối; nền xanh duy nhất là xanh đậm của .band. Chỉ nút chính là đậm.
  */
 :root {
-  --background: #fbfdf5;
-  --foreground: #21351a;
+  --background: #f7f7f4;
+  --foreground: #1f2a20;
   --card: #ffffff;
-  --card-foreground: #21351a;
+  --card-foreground: #1f2a20;
   --popover: #ffffff;
-  --popover-foreground: #21351a;
+  --popover-foreground: #1f2a20;
 
-  --primary: #47742c;
+  --primary: #17692b;
   --primary-foreground: #ffffff;
-  --secondary: #eff5e1;
-  --secondary-foreground: #2c4a1e;
-  --muted: #f5f8ec;
-  --muted-foreground: #56654b;
-  --accent: #e5eed0;
-  --accent-foreground: #21351a;
-  --tint: #e4efc9; /* nền của khối cần làm ngay */
-  --lime: #d5e5ab; /* mục đang mở, việc còn hạn */
-  --lime-foreground: #2c4a1e;
-  --mango: #fbe3ab; /* việc gấp hôm nay, bước đang làm */
+  --secondary: #f0f1ec;
+  --secondary-foreground: #2c3a2d;
+  --muted: #f5f5f1;
+  --muted-foreground: #586158;
+  --accent: #e9ebe4;
+  --accent-foreground: #1f2a20;
+  --tint: #fff3d9; /* nền ấm của khối cần làm ngay */
+  --lime: #1c5a2e; /* mục đang mở trên menu */
+  --lime-foreground: #ffffff;
+  --mango: #fde0a0; /* việc gấp hôm nay, bước đang làm */
   --mango-foreground: #5c3d05;
-  --bar: #7fa23f; /* phần đã đặt trên thanh khối lượng */
-  --rest: #dde9c0; /* phần còn bán */
-  --title-accent: #6f8f1f; /* phần nhấn của tiêu đề, chữ lớn đạt tương phản 3 : 1 */
+  --bar: #4f9f33; /* phần đã đặt trên thanh khối lượng */
+  --rest: #e3e6dd; /* phần còn bán */
+  --title-accent: #c2680a; /* phần nhấn của tiêu đề, chữ lớn đạt tương phản 3 : 1 */
 
   /* 4 màu trạng thái: chữ đậm và nền nhạt đi theo cặp */
-  --success: #2f6a22;
-  --success-soft: #dfeecb;
+  --success: #23692a;
+  --success-soft: #e0f0dc;
   --warning: #7a4a00;
   --warning-soft: #fdf0cc;
   --destructive: #b3372c;
@@ -157,44 +158,44 @@
   --info-soft: #e3eff5;
 
   /* Bảng: tiêu đề gần như trung tính, dòng nền trắng ngăn nhau bằng đường kẻ mảnh */
-  --head: #f6f8f0;
-  --head-foreground: #46563c;
-  --row-hover: #f8faf3;
+  --head: #f2f3ee;
+  --head-foreground: #4a544a;
+  --row-hover: #fafaf7;
 
-  --border: #dfe8ca;
-  --input: #8a9a6e;
-  --ring: #7fa23f;
+  --border: #e2e4dc;
+  --input: #868e85;
+  --ring: #4f9f33;
   --radius: 10px;
   color-scheme: light;
 }
 
 .dark {
-  --background: #111d0c;
-  --foreground: #f0f5e4;
-  --card: #1b2c14;
-  --card-foreground: #f0f5e4;
-  --popover: #22361a;
-  --popover-foreground: #f0f5e4;
+  --background: #101812;
+  --foreground: #eef2ec;
+  --card: #19241c;
+  --card-foreground: #eef2ec;
+  --popover: #202d23;
+  --popover-foreground: #eef2ec;
 
-  --primary: #b3cd7a;
-  --primary-foreground: #1a2c10;
-  --secondary: #263b1d;
-  --secondary-foreground: #e4edcf;
-  --muted: #2a4021;
-  --muted-foreground: #b4c2a4;
-  --accent: #314a25;
-  --accent-foreground: #f0f5e4;
-  --tint: #2c4521;
-  --lime: #42602f;
-  --lime-foreground: #eaf3d3;
+  --primary: #86cf7c;
+  --primary-foreground: #0c2411;
+  --secondary: #233027;
+  --secondary-foreground: #dfe7dc;
+  --muted: #28352b;
+  --muted-foreground: #acb8ac;
+  --accent: #2e3d32;
+  --accent-foreground: #eef2ec;
+  --tint: #372d15;
+  --lime: #2f7a3f;
+  --lime-foreground: #ffffff;
   --mango: #5d4715;
   --mango-foreground: #fde6b0;
-  --bar: #a5c266;
-  --rest: #42592f;
-  --title-accent: #b3cd7a;
+  --bar: #63b052;
+  --rest: #3a493d;
+  --title-accent: #f5b84a;
 
-  --success: #b0d894;
-  --success-soft: #2a4a1f;
+  --success: #a6dc9c;
+  --success-soft: #21472a;
   --warning: #f3cd77;
   --warning-soft: #44380f;
   --destructive: #ffb5a9;
@@ -202,13 +203,13 @@
   --info: #a9d0ea;
   --info-soft: #1f3d4c;
 
-  --head: #22361a;
-  --head-foreground: #c6d3b5;
-  --row-hover: #20331a;
+  --head: #202d23;
+  --head-foreground: #c0cbbf;
+  --row-hover: #1e2b22;
 
-  --border: #30472a;
-  --input: #7d9565;
-  --ring: #a5c266;
+  --border: #2f3d33;
+  --input: #76867a;
+  --ring: #63b052;
   color-scheme: dark;
 }
 
@@ -224,7 +225,7 @@ html body[data-scroll-locked] {
 /*
  * Khối màu: mỗi lớp chỉ đổi giá trị token, nên component bên trong tự đổi màu theo nền.
  * soft: khối phụ đi kèm. leaf: khối cần người dùng làm ngay, mỗi trang nên có một khối.
- * band: xanh rừng đậm, chỉ cho phần quan trọng nhất: thanh menu, khối mở đầu, tiến độ đơn hàng, trang đăng nhập.
+ * band: xanh đậm, chỉ cho phần quan trọng nhất: thanh menu, khối mở đầu, tiến độ đơn hàng, trang đăng nhập. Màu nhấn là vàng.
  */
 .soft {
   --background: var(--secondary);
@@ -238,41 +239,190 @@ html body[data-scroll-locked] {
   --muted: var(--card);
   --muted-foreground: color-mix(in oklab, var(--foreground) 78%, var(--tint));
   --rest: var(--card);
-  --border: color-mix(in oklab, var(--bar) 40%, var(--tint));
+  --border: color-mix(in oklab, var(--mango-foreground) 20%, var(--tint));
   background-color: var(--background);
   color: var(--foreground);
 }
 .band {
-  --background: #0b2302;
-  --foreground: #fbfdf5;
-  --card: #1c3a12;
-  --card-foreground: #fbfdf5;
-  --primary: #c3da86;
-  --primary-foreground: #0b2302;
-  --secondary: #24441a;
-  --secondary-foreground: #f0f5e4;
-  --muted: #24441a;
-  --muted-foreground: #ccd9b9;
-  --accent: #2b4e20;
+  --background: #0a2d15;
+  --foreground: #fbfcf8;
+  --card: #123d20;
+  --card-foreground: #fbfcf8;
+  --primary: #f9b233;
+  --primary-foreground: #2b1b00;
+  --secondary: #174526;
+  --secondary-foreground: #eef4ec;
+  --muted: #174526;
+  --muted-foreground: #cbd9cb;
+  --accent: #1f5532;
   --accent-foreground: #ffffff;
-  --title-accent: #c3da86;
+  --title-accent: #f9b233;
   --warning: #fbe3ab;
   --destructive: #ffc9bf;
-  --border: #35592a;
-  --input: #87a068;
-  --ring: #c3da86;
+  --border: #2b5d3b;
+  --input: #7f9f88;
+  --ring: #f9b233;
   background-color: var(--background);
   color: var(--foreground);
 }
 
-/* Thanh menu khi đã cuộn khỏi đầu trang: nhạt hơn một bậc, hơi trong. */
-.band-scrolled {
-  --background: #35592a;
-  --secondary: #4a703d;
-  --accent: #4a703d;
-  --muted-foreground: #e8f0dc;
-  background-color: rgb(43 78 32 / 0.92);
-  backdrop-filter: blur(12px);
+/*
+ * Thanh menu: kính xanh đậm. Khi có data-merged, tức đang nằm trên ảnh mở đầu trang, thanh không có viền mà tan dần vào ảnh.
+ * Hai kiểu là hai lớp mờ dần sang nhau.
+ */
+.glass {
+  --secondary: rgb(255 255 255 / 0.14);
+  --accent: rgb(255 255 255 / 0.16);
+  --border: rgb(255 255 255 / 0.16);
+  --muted-foreground: #dfe9de;
+  isolation: isolate;
+  background-color: transparent;
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+.glass::before,
+.glass::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.glass::before {
+  bottom: -2.5rem;
+  opacity: 0;
+  background: linear-gradient(rgb(8 47 21), rgb(9 46 21 / 0.98) 50%, rgb(10 45 21 / 0));
+}
+.glass::after {
+  background: linear-gradient(rgb(9 58 27 / 0.9), rgb(8 47 21 / 0.9));
+}
+.glass[data-merged]::before {
+  opacity: 1;
+}
+.glass[data-merged]::after {
+  opacity: 0;
+}
+/* Lớp cũ chờ lớp mới hiện đủ rồi mới tắt, nên thanh không bị nhạt đi ở giữa chừng. */
+.glass:not([data-merged])::before,
+.glass[data-merged]::after {
+  transition-delay: 0.3s;
+}
+
+/*
+ * Logo, trên thanh menu và trong trang (components/farmora/logo.tsx): biểu tượng F, tiếp theo là các chữ "armora".
+ * Khi data-compact="true", từng chữ xoay đi rồi gấp vào sau biểu tượng; biểu tượng F luôn giữ nguyên.
+ * Logo không đổi bề rộng nên những gì bên cạnh không bị dịch chuyển.
+ */
+.logo {
+  --fold: cubic-bezier(0.4, 0, 0.1, 1);
+  --logo-green-1: #a6e04f;
+  --logo-green-2: #45b83f;
+  --logo-green-3: #168a3a;
+  --logo-gold-1: #ffd261;
+  --logo-gold-2: #fbab2c;
+  --logo-gold-3: #ec8212;
+  --logo-green-shade: #06401c;
+  --logo-gold-shade: #a84a06;
+  position: relative;
+  display: flex;
+  width: 9.7em;
+  height: 2.25em;
+  flex-shrink: 0;
+  align-items: flex-end;
+  font-size: 1rem;
+  perspective: 22em;
+  perspective-origin: 1.2em 50%;
+}
+/* Trên nền trang sáng: hai màu đó nhưng đậm hơn. */
+.logo-large {
+  font-size: 1.35rem;
+}
+@media (width < 48rem) {
+  .logo-large {
+    font-size: 1.05rem;
+  }
+}
+.logo-page:not(.dark *) {
+  --logo-green-1: #62b82f;
+  --logo-green-2: #23902f;
+  --logo-green-3: #0b6428;
+  --logo-gold-1: #fbb936;
+  --logo-gold-2: #f0951c;
+  --logo-gold-3: #d76d0a;
+}
+.logo-mark {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  height: 2.25em;
+  max-width: none;
+  margin-right: 0;
+  filter: drop-shadow(0 0.06em 0.1em rgb(0 20 6 / 0.35));
+}
+.logo[data-compact] .logo-mark {
+  animation: logo-open 0.5s var(--fold);
+}
+.logo-letter {
+  width: auto;
+  height: 1.3em;
+  flex-shrink: 0;
+  margin-bottom: 0.12em;
+  filter: drop-shadow(0 0.05em 0.06em rgb(0 20 6 / 0.3));
+  overflow: visible;
+  transform-origin: 0 50%;
+  transition:
+    transform 0.42s var(--fold),
+    opacity 0.2s;
+  transition-delay: calc(var(--i) * 18ms);
+  will-change: transform, opacity;
+}
+.logo[data-compact="true"] .logo-letter {
+  opacity: 0;
+  /* --x: khoảng cách từ chữ tới biểu tượng */
+  transform: translate3d(calc(var(--x) * -1em - 1.4em), 0, -9em) rotateY(-82deg);
+  transition-delay: calc((5 - var(--i)) * 18ms), calc((5 - var(--i)) * 18ms + 0.18s);
+}
+.logo[data-compact="true"] .logo-mark {
+  animation-name: logo-close;
+}
+/* Biểu tượng nghiêng nhẹ lúc chữ chạm vào hoặc rời đi, rồi trở lại như cũ. */
+@keyframes logo-close {
+  45% {
+    transform: rotateY(0) scale(1);
+  }
+  72% {
+    transform: rotateY(-32deg) scale(1.1);
+  }
+}
+@keyframes logo-open {
+  28% {
+    transform: rotateY(32deg) scale(1.08);
+  }
+}
+/* Máy tính bảng: các mục và tài khoản nằm cạnh logo nên ít chỗ. */
+@media (48rem <= width < 80rem) {
+  .logo[data-compact] {
+    font-size: 0.9rem;
+  }
+}
+@media (48rem <= width < 64rem) {
+  .logo[data-compact] {
+    font-size: 0.7rem;
+  }
+}
+@media (width < 26rem) {
+  .logo[data-compact] {
+    font-size: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo[data-compact] .logo-mark {
+    animation: none;
+  }
+  .logo-letter,
+  .logo[data-compact="true"] .logo-letter {
+    transition: none;
+  }
 }
 
 /* Thông báo nhanh hiện phía trên nút trợ lý và cửa sổ trò chuyện ở góc dưới bên phải. */
