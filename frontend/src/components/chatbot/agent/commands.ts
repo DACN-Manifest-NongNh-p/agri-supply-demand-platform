@@ -1,17 +1,18 @@
-// Typed commands for trying the page actions before the model is connected, e.g.
-// `go /supplier/lots; click New supply lot; type 3 Mango`. The model replaces this parser later;
-// the actions underneath stay the same.
-import { runAction, type ActionContext, type AgentAction } from "./actions";
+// Typed commands for trying the page actions directly in the chat box, e.g.
+// `go /supplier/lots; click New supply lot; type 3 Mango; check 5; key Enter`.
+import { runAction, type ActionContext, type AgentAction, type AllowedKey } from "./actions";
 import { elementForRef, findByLabel, formatSnapshot, takeSnapshot } from "./snapshot";
 import { showBadges } from "./cursor";
 
 export const HELP = [
   "Commands (separate several with ; or new lines):",
-  "• read — list what's clickable, with numbers",
+  "• read — list what's on the page, with [ref] numbers",
   "• click <number | text> — e.g. click 4, click Orders",
   "• type <number | \"text\"> <what to type> — e.g. type 3 Mango",
-  "• select <number | \"text\"> <option>",
-  "• go <path> — e.g. go /buyer/orders",
+  "• select <number | \"text\"> <option> — works on <select> and Combobox",
+  "• check / uncheck <number | \"text\">",
+  "• key <Enter | Escape | Tab | ArrowDown | ArrowUp>",
+  "• go <path> — e.g. go /supplier/lots",
   "• scroll up | down | top | bottom",
 ].join("\n");
 
@@ -21,7 +22,6 @@ type Log = (role: "assistant" | "action", text: string) => void;
 function resolveRef(target: string) {
   const unquoted = target.replace(/^"(.*)"$/, "$1");
   if (/^\d+$/.test(unquoted)) {
-    // Numbers come from the last "read"; if the page was never read, number it now.
     if (!elementForRef(Number(unquoted))) takeSnapshot();
     return Number(unquoted);
   }
@@ -56,6 +56,17 @@ function parse(line: string): AgentAction | "help" {
       const [targetText, option] = splitTarget(rest);
       return { type: "select", ref: resolveRef(targetText), option };
     }
+    case "check":
+      return { type: "set_checked", ref: resolveRef(rest), checked: true };
+    case "uncheck":
+      return { type: "set_checked", ref: resolveRef(rest), checked: false };
+    case "key": {
+      const k = rest.trim() as AllowedKey;
+      if (!["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp"].includes(k)) {
+        throw new Error("Key must be Enter, Escape, Tab, ArrowDown or ArrowUp.");
+      }
+      return { type: "press_key", key: k };
+    }
     case "go":
       return { type: "navigate", path: rest.trim() };
     case "scroll": {
@@ -66,19 +77,18 @@ function parse(line: string): AgentAction | "help" {
       return { type: "scroll", direction };
     }
     default:
-      throw new Error(`I don't know "${verb}" yet — the AI comes in a later phase. Type "help" for commands.`);
+      throw new Error(`Unknown command "${verb}". Type "help" for commands.`);
   }
 }
 
 export function looksLikeCommand(text: string) {
-  return /^(help|read|click|type|select|go|scroll)\b/i.test(text.trim());
+  return /^(help|read|click|type|select|check|uncheck|key|go|scroll)\b/i.test(text.trim());
 }
 
 /** Runs each command in turn; stops at the first one that fails. */
 export async function runCommands(input: string, context: ActionContext, log: Log) {
   const lines = input.split(/[;\n]/).map((line) => line.trim()).filter(Boolean);
   for (const line of lines) {
-    // Parsed one at a time: a later command's target may only exist after the earlier ones ran.
     const action = parse(line);
     if (action === "help") {
       log("assistant", HELP);
@@ -87,9 +97,10 @@ export async function runCommands(input: string, context: ActionContext, log: Lo
     const result = await runAction(action, context);
     log("action", result.summary);
     if (action.type === "read_page") {
-      log("assistant", formatSnapshot(result.snapshot));
+      const snapshot = result.snapshot ?? takeSnapshot();
+      log("assistant", formatSnapshot(snapshot));
       showBadges(
-        result.snapshot.elements.flatMap(({ ref }) => {
+        snapshot.elements.flatMap(({ ref }) => {
           const element = elementForRef(ref);
           return element ? [{ ref, element }] : [];
         }),

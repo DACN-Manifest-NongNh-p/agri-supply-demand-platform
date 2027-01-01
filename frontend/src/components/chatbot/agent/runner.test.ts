@@ -217,4 +217,51 @@ describe("runAgentTurn", () => {
     expect(log.at(-1)).toBe("Đã dừng ở nút “Declare batch”: bạn kiểm tra rồi tự bấm.");
     expect(reply.answer).toContain("Declare batch");
   });
+
+  it("keeps [ref] targets stable across a multi-action batch even when step 1 inserts new buttons above step 2", async () => {
+    document.body.innerHTML = `
+      <div id="dynamic-slot"></div>
+      <button type="button" id="toggle-btn">Show helper</button>
+      <input type="text" aria-label="Lot name" id="lot-input" />
+      <button type="submit">Save lot</button>
+    `;
+    document.getElementById("toggle-btn")!.addEventListener("click", () => {
+      // Inserts two new buttons BEFORE #lot-input mid-batch!
+      document.getElementById("dynamic-slot")!.innerHTML = `<button type="button">Extra 1</button><button type="button">Extra 2</button>`;
+    });
+
+    const step = vi.mocked(stepAssistant);
+    step
+      .mockResolvedValueOnce({
+        type: "actions",
+        turnId: "t2",
+        plan: ["Mở gợi ý", "Điền tên lô", "Bàn giao nút lưu"],
+        sources: [],
+        actions: [
+          { name: "click", args: { ref: 1, step: 1, caption: "Mở gợi ý" } },
+          { name: "type", args: { ref: 2, text: "Xoài Thuận Nam", step: 2, caption: "Điền tên lô" } },
+          { name: "handover", args: { ref: 3, step: 3, caption: "Mời bạn bấm Lưu" } },
+        ],
+      })
+      .mockResolvedValueOnce({
+        type: "answer",
+        turnId: "t2",
+        plan: ["Mở gợi ý", "Điền tên lô", "Bàn giao nút lưu"],
+        sources: [],
+        actions: [],
+        answer: "Đã điền tên lô, mời bạn bấm Save lot.",
+      });
+
+    const handovers: string[] = [];
+    await runAgentTurn(
+      "Điền lô xoài",
+      [],
+      { navigate: () => {}, signal: new AbortController().signal, captionMs: 0, speed: "instant" },
+      { onAction: () => {}, onPlan: () => {}, onNarration: () => {}, onHandover: (lbl) => handovers.push(lbl) },
+    );
+
+    expect((document.getElementById("lot-input") as HTMLInputElement).value).toBe("Xoài Thuận Nam");
+    expect(handovers).toEqual(["Save lot"]);
+    expect(document.querySelector("button[type=submit]")!.hasAttribute("data-cw-handover")).toBe(true);
+  });
 });

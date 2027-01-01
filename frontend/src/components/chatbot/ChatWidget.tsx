@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bot, Check, Circle, LoaderCircle, MessageCircle, Mic, MousePointer2, Send, Square, Trash2, X } from "lucide-react";
+import { Bot, Check, Circle, Crosshair, LoaderCircle, MessageCircle, Mic, MousePointer2, Send, Square, Trash2, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "@/lib/api";
 import { AUTH_CALLBACK_PATH, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { historyFor, loadMessages, newMessage, resetMessages, saveMessages, suggestionsFor, type ChatMessage, type ChatSource } from "./chatStore";
 import { looksLikeCommand, runCommands } from "./agent/commands";
-import { clearMarkForUser, hideBadges, hideCursor } from "./agent/cursor";
+import { clearMarkForUser, focusHandover, getAgentSpeed, hideBadges, hideCursor, setAgentSpeed, type AgentSpeed } from "./agent/cursor";
 import { runAgentTurn } from "./agent/runner";
 import { RichText } from "./RichText";
 import { useVoiceInput, type VoicePhase } from "./voice/useVoiceInput";
@@ -16,13 +16,19 @@ const HIDDEN_ON = ["/login", "/signup", AUTH_CALLBACK_PATH];
 
 /** What the input box says while the microphone is in use. */
 const VOICE_PLACEHOLDER: Record<VoicePhase, string> = {
-  idle: "Hỏi về quy định của Farmora…",
+  idle: "Hỏi quy định hoặc nhờ thao tác trên trang…",
   starting: "Đang mở micro…",
   listening: "Đang nghe… hãy nói câu hỏi",
   hearing: "Đang nghe… dừng nói để kết thúc",
   recording: "Đang ghi âm… bấm ■ khi nói xong",
   transcribing: "Đang chuyển giọng nói thành chữ…",
 };
+
+const SPEEDS: { id: AgentSpeed; label: string; title: string }[] = [
+  { id: "normal", label: "1×", title: "Tốc độ chuẩn (có chú thích)" },
+  { id: "fast", label: "2×", title: "Tốc độ nhanh" },
+  { id: "instant", label: "⚡", title: "Tức thì" },
+];
 
 /**
  * Assistant bubble in the bottom-right corner. Opened, it becomes a panel along the right edge
@@ -36,6 +42,7 @@ export function ChatWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [speed, setSpeed] = useState<AgentSpeed>(getAgentSpeed);
   const runRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -61,7 +68,6 @@ export function ChatWidget() {
 
   useEffect(() => {
     if (shown) inputRef.current?.focus();
-    // Closing the panel releases the microphone.
     else cancelVoice();
   }, [shown, cancelVoice]);
 
@@ -74,13 +80,26 @@ export function ChatWidget() {
 
   if (hidden) return null;
 
+  const changeSpeed = (next: AgentSpeed) => {
+    setSpeed(next);
+    setAgentSpeed(next);
+  };
+
   const log = (role: ChatMessage["role"], text: string, sources?: ChatSource[]) =>
     setMessages((current) => [...current, newMessage(role, text, sources)]);
+
+  const logHandover = (buttonLabel: string) =>
+    setMessages((current) => [
+      ...current,
+      {
+        ...newMessage("handover", `Kiểm tra thông tin trên trang rồi tự bấm nút “${buttonLabel}”.`),
+        handoverLabel: buttonLabel,
+      },
+    ]);
 
   const send = async (text: string) => {
     const prompt = text.trim();
     if (!prompt || busy) return;
-    // Taken before this question is added, so it is not sent twice.
     const history = historyFor(messages);
     log("user", prompt);
     setDraft("");
@@ -93,32 +112,34 @@ export function ChatWidget() {
     runRef.current = run;
     setBusy(true);
     hideBadges();
-    // A new question replaces whatever the last answer left for the user to press.
     clearMarkForUser();
     try {
       if (command) {
-        // Typed page commands (help, read, click…) for testing the page actions.
-        await runCommands(prompt, { navigate, signal: run.signal }, log);
+        await runCommands(prompt, { navigate, signal: run.signal, speed }, log);
       } else {
-        // The assistant may answer straight away or work the page first (agent/runner.ts).
         const planId = newMessage("plan", "").id;
-        const reply = await runAgentTurn(prompt, history, { navigate, signal: run.signal }, {
-          onAction: (summary) => log("action", summary),
-          onNarration: (text) => log("action", text),
-          onPlan: (steps, current) => {
-            if (!steps.length) return;
-            setMessages((list) =>
-              list.some((message) => message.id === planId)
-                ? list.map((message) => (message.id === planId ? { ...message, plan: { steps, current } } : message))
-                : [...list, { id: planId, role: "plan", text: "", plan: { steps, current } }],
-            );
+        const reply = await runAgentTurn(
+          prompt,
+          history,
+          { navigate, signal: run.signal, speed },
+          {
+            onAction: (summary) => log("action", summary),
+            onNarration: (narration) => log("action", narration),
+            onHandover: (buttonLabel) => logHandover(buttonLabel),
+            onPlan: (steps, current) => {
+              if (!steps.length) return;
+              setMessages((list) =>
+                list.some((message) => message.id === planId)
+                  ? list.map((message) => (message.id === planId ? { ...message, plan: { steps, current } } : message))
+                  : [...list, { id: planId, role: "plan", text: "", plan: { steps, current } }],
+              );
+            },
           },
-        });
+        );
         log("assistant", reply.answer, reply.sources);
       }
     } catch (error) {
       if (run.signal.aborted) return;
-      // Errors are status lines, not answers, so they never go back to the model as history.
       if (error instanceof ApiError) log("action", error.message);
       else if (error instanceof TypeError) log("action", "Không kết nối được máy chủ. Thử lại sau.");
       else log(command ? "assistant" : "action", error instanceof Error ? error.message : String(error));
@@ -147,19 +168,25 @@ export function ChatWidget() {
   const clear = () => {
     runRef.current?.abort();
     hideBadges();
+    clearMarkForUser();
     setMessages(resetMessages());
+  };
+
+  const onLocateHandover = async () => {
+    const ok = await focusHandover();
+    if (!ok) log("action", "Nút bàn giao không còn trên trang hiện tại.");
   };
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    send(draft);
+    void send(draft);
   };
 
   // Enter sends, Shift+Enter starts a new line.
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      send(draft);
+      void send(draft);
     }
   };
 
@@ -189,6 +216,20 @@ export function ChatWidget() {
           <strong>Farm assistant</strong>
           <small>{busy ? "Working…" : "Ready"}</small>
         </div>
+        <div className="cw-speed" role="group" aria-label="Tốc độ con trỏ">
+          {SPEEDS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={speed === item.id ? "cw-speed-btn is-active" : "cw-speed-btn"}
+              title={item.title}
+              aria-pressed={speed === item.id}
+              onClick={() => changeSpeed(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         {busy && (
           <button type="button" className="cw-icon cw-icon--stop" aria-label="Stop" title="Stop" onClick={stop}>
             <Square size={14} />
@@ -216,6 +257,17 @@ export function ChatWidget() {
                 );
               })}
             </ol>
+          ) : message.role === "handover" ? (
+            <div key={message.id} className="cw-handover-card" role="status">
+              <div className="cw-handover-body">
+                <strong>Đến lượt bạn chốt: “{message.handoverLabel ?? "Xác nhận"}”</strong>
+                <span>Kiểm tra lại thông tin đã điền rồi tự bấm nút đang được khoanh sáng trên trang.</span>
+              </div>
+              <button type="button" className="cw-handover-locate" onClick={() => void onLocateHandover()}>
+                <Crosshair size={12} style={{ display: "inline", verticalAlign: "-2px", marginRight: 4 }} />
+                Chỉ lại vị trí
+              </button>
+            </div>
           ) : message.role === "action" ? (
             <p key={message.id} className="cw-action">
               <MousePointer2 size={12} />
@@ -254,7 +306,7 @@ export function ChatWidget() {
 
       <div className="cw-chips">
         {suggestionsFor(pathname).map((text) => (
-          <button key={text} type="button" className="cw-chip" disabled={busy} onClick={() => send(text)}>
+          <button key={text} type="button" className="cw-chip" disabled={busy} onClick={() => void send(text)}>
             {text}
           </button>
         ))}

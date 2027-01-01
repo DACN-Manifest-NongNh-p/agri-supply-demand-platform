@@ -150,6 +150,7 @@ export function AreaTopBar({ area, audience, roleLabel, nav, menu, notices = [],
                   className={classes}
                   aria-expanded={open === index}
                   aria-controls="ws-mega"
+                  data-nav-targets={item.pages.map((page) => page.to).join(" ")}
                   onMouseEnter={() => hover(index)}
                   onClick={() => {
                     window.clearTimeout(timer.current);

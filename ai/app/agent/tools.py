@@ -1,13 +1,14 @@
-"""Tools the model may call. Page actions (click, type, navigate) join these in the next phase."""
-from google.genai import types # type: ignore
+"""Tools the model may call: policy search, task planning, and browser co-browsing actions."""
+from google.genai import types  # type: ignore
 
 from app.retrieval.search import search
 
 SEARCH_POLICY = types.FunctionDeclaration(
     name="search_policy",
     description=(
-        "Tìm trong quy định chính thức của Farmora (điều khoản, đấu giá, giữ hàng, cọc, hủy đơn, "
-        "giao nhận, chất lượng, điểm uy tín, hỏi đáp). Trả về các đoạn đánh số để trích nguồn."
+        "Tìm trong quy định chính thức của Farmora (xác minh, vùng sản xuất PUC, kế hoạch, lô cung ứng, "
+        "thu mua, đấu giá, khớp lệnh, điều khoản, hợp đồng, vận chuyển, nghiệm thu, đối soát thanh toán). "
+        "Trả về các đoạn đánh số để trích nguồn."
     ),
     parameters={
         "type": "OBJECT",
@@ -80,16 +81,69 @@ PLAN = types.FunctionDeclaration(
 
 # Run in the user's browser by the frontend (chatbot/agent/actions.ts), not here.
 BROWSER_DECLARATIONS = [
-    _browser("navigate", "Chuyển tới một trang của ứng dụng theo đường dẫn, ví dụ /buyer/orders.",
-             {"path": {"type": "STRING", "description": "Đường dẫn bắt đầu bằng /."}, "caption": CAPTION}, ["path", "caption"]),
-    _browser("click", "Nhấp vào phần tử [ref] trong ảnh chụp trang mới nhất.",
-             {"ref": {"type": "INTEGER"}, "caption": CAPTION}, ["ref", "caption"]),
-    _browser("type", "Xóa nội dung rồi gõ chữ vào ô nhập [ref].",
-             {"ref": {"type": "INTEGER"}, "text": {"type": "STRING"}, "caption": CAPTION}, ["ref", "text", "caption"]),
-    _browser("select", "Chọn một lựa chọn trong ô chọn [ref].",
-             {"ref": {"type": "INTEGER"}, "option": {"type": "STRING"}, "caption": CAPTION}, ["ref", "option", "caption"]),
-    _browser("scroll", "Cuộn trang để thấy thêm phần tử.",
-             {"direction": {"type": "STRING", "enum": ["up", "down", "top", "bottom"]}}, ["direction"]),
+    _browser(
+        "navigate",
+        "Chuyển tới một trang của ứng dụng theo đường dẫn, ví dụ /supplier/lots/new hoặc /buyer/orders.",
+        {"path": {"type": "STRING", "description": "Đường dẫn bắt đầu bằng /."}, "caption": CAPTION},
+        ["path", "caption"],
+    ),
+    _browser(
+        "click",
+        "Nhấp vào phần tử [ref] (button, link, tab, option, hoặc dòng bảng row) không mang nhãn (commit).",
+        {"ref": {"type": "INTEGER"}, "caption": CAPTION},
+        ["ref", "caption"],
+    ),
+    _browser(
+        "type",
+        "Xóa nội dung cũ rồi nhập chữ/số/ngày vào ô [ref] (hỗ trợ cả input, textarea và DateField).",
+        {
+            "ref": {"type": "INTEGER"},
+            "text": {"type": "STRING"},
+            "press_enter": {
+                "type": "BOOLEAN",
+                "description": "Đặt true nếu cần nhấn Enter ngay sau khi gõ (ví dụ ô thêm thẻ/sản phẩm hoặc ô tìm kiếm).",
+            },
+            "caption": CAPTION,
+        },
+        ["ref", "text", "caption"],
+    ),
+    _browser(
+        "select",
+        "Chọn một giá trị trong ô chọn [ref] — dùng được cho cả <select> lẫn combobox (tự mở, lọc và bấm chọn gọn trong 1 bước).",
+        {"ref": {"type": "INTEGER"}, "option": {"type": "STRING"}, "caption": CAPTION},
+        ["ref", "option", "caption"],
+    ),
+    _browser(
+        "set_checked",
+        "Đặt trạng thái bật (checked=true) hoặc tắt (checked=false) cho checkbox, radio hoặc switch [ref].",
+        {"ref": {"type": "INTEGER"}, "checked": {"type": "BOOLEAN"}, "caption": CAPTION},
+        ["ref", "checked", "caption"],
+    ),
+    _browser(
+        "press_key",
+        "Nhấn phím điều khiển (Enter, Escape, Tab, ArrowDown, ArrowUp), tùy chọn trên phần tử [ref].",
+        {
+            "key": {"type": "STRING", "enum": ["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp"]},
+            "ref": {"type": "INTEGER", "description": "Phần tử cần nhận phím (bỏ trống nếu nhấn trên phần tử đang focus)."},
+            "caption": CAPTION,
+        },
+        ["key"],
+    ),
+    _browser(
+        "scroll",
+        "Cuộn trang hoặc hộp thoại/ngăn kéo hiện tại để xem thêm phần tử.",
+        {
+            "direction": {"type": "STRING", "enum": ["up", "down", "top", "bottom"]},
+            "ref": {"type": "INTEGER", "description": "Tùy chọn: phần tử nằm trong vùng cuộn riêng cần cuộn."},
+        },
+        ["direction"],
+    ),
+    _browser(
+        "handover",
+        "Trỏ con trỏ tới nút chốt có trạng thái (commit) [ref], khoanh sáng nút đó và bàn giao để người dùng kiểm tra rồi tự bấm.",
+        {"ref": {"type": "INTEGER"}, "caption": CAPTION},
+        ["ref", "caption"],
+    ),
 ]
 BROWSER_TOOLS = {declaration.name for declaration in BROWSER_DECLARATIONS}
 

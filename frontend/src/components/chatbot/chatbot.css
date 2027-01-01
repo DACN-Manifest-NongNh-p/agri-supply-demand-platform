@@ -19,6 +19,7 @@
 
   /* Fixed elements are placed against the viewport, so the padding above does not move them;
      these are the ones pinned to the right edge or spanning the width. */
+  html.chat-open .ws-header,
   html.chat-open .nav-header,
   html.chat-open .ui-overlay,
   html.chat-open .co-detail-backdrop {
@@ -121,6 +122,35 @@
 .cw-title small {
   color: var(--cw-muted);
   font-size: 12px;
+}
+
+/* Speed toggle pill in the chat header (1x / 2x / instant). */
+.cw-speed {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--cw-line);
+  border-radius: 8px;
+  background: var(--cw-bg);
+}
+
+.cw-speed-btn {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--cw-muted);
+  background: transparent;
+  font: 600 11px/1 var(--sans, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.cw-speed-btn:hover {
+  color: var(--cw-ink);
+}
+
+.cw-speed-btn.is-active {
+  color: #fff;
+  background: var(--cw-green);
 }
 
 .cw-icon {
@@ -561,6 +591,51 @@
   to {
     transform: scaleX(0);
   }
+}
+
+/* In-chat Handover Card shown when the assistant stops at a [commit] button for the user to inspect & press. */
+.cw-handover-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid #4f8a5e;
+  border-radius: 12px;
+  background: var(--cw-green-soft);
+  color: var(--cw-ink);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.cw-handover-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cw-handover-body strong {
+  color: var(--cw-green-dark);
+  font-size: 13px;
+}
+
+.cw-handover-locate {
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid var(--cw-green);
+  border-radius: 8px;
+  color: var(--cw-green-dark);
+  background: var(--cw-card);
+  font: 600 12px/1 var(--sans, system-ui, sans-serif);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cw-handover-locate:hover {
+  color: #fff;
+  background: var(--cw-green);
 }
 
 /* ---------- The assistant's plan for a task (agent/runner.ts onPlan) ---------- */

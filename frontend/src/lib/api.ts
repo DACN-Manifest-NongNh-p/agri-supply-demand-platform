@@ -2,6 +2,22 @@ import { getAccessToken } from "@/lib/keycloak";
 
 export const apiBaseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8082";
 
+let activeApiRequests = 0;
+
+/** Number of in-flight API requests, so the assistant's settle detector waits for async data to arrive. */
+export function getActiveApiRequests() {
+  return activeApiRequests;
+}
+
+async function trackedFetch(input: URL | RequestInfo, init?: RequestInit) {
+  activeApiRequests++;
+  try {
+    return await fetch(input, init);
+  } finally {
+    activeApiRequests = Math.max(0, activeApiRequests - 1);
+  }
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sign in before calling the API.");
@@ -9,7 +25,7 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
-  return fetch(new URL(path, `${apiBaseUrl}/`), { ...init, headers });
+  return trackedFetch(new URL(path, `${apiBaseUrl}/`), { ...init, headers });
 }
 
 /** A failed API call, with the server's explanation when it sent one (problem details "detail"). */
@@ -43,7 +59,7 @@ async function readJson<T>(response: Response): Promise<T> {
 
 /** GET a public endpoint (no sign-in). */
 export async function getPublic<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return readJson<T>(await fetch(new URL(path, `${apiBaseUrl}/`), { signal }));
+  return readJson<T>(await trackedFetch(new URL(path, `${apiBaseUrl}/`), { signal }));
 }
 
 /**

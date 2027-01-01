@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // What the agent sees of a page: elements it can act on, their states, and the text around them.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { elementForRef, formatSnapshot, takeSnapshot } from "./snapshot";
+import { anchorForRef, elementForRef, formatSnapshot, takeSnapshot } from "./snapshot";
 
 // happy-dom does no layout: give every element a size unless it is marked as hidden.
 beforeEach(() => {
@@ -50,7 +50,7 @@ describe("takeSnapshot", () => {
       "## Draft",
       "  Product: —",
       "  Quantity: 500 kg",
-      `[2] button "Save draft"`,
+      `[2] button "Save draft" (commit)`,
     ]);
   });
 
@@ -169,5 +169,71 @@ describe("takeSnapshot", () => {
   it("reads a field's tooltip as its hint, such as having to press Enter", () => {
     const text = page(`<input aria-label="Add a product" title="Type a product, then press Enter to add it" />`);
     expect(text).toContain(`[1] input:text "Add a product" hint: "Type a product, then press Enter to add it"`);
+  });
+
+  it("extracts clean labels, required/invalid states and hints from <Field> wrappers without polluting the label", () => {
+    const text = page(`
+      <label class="ph-field bf-field">
+        <span>Asking price<b class="bf-req" aria-hidden="true">*</b></span>
+        <input type="number" value="" />
+        <small class="bf-error" role="alert">Enter a price above 0</small>
+      </label>
+      <label class="ph-field bf-field">
+        <span>Province<b class="bf-req" aria-hidden="true">*</b></span>
+        <div class="fm-combo">
+          <button type="button" role="combobox" aria-expanded="false">
+            <span class="fm-combo-value">Bình Thuận</span>
+          </button>
+        </div>
+      </label>`);
+
+    expect(text).toContain(`[1] input:number "Asking price" (invalid, required) hint: "Enter a price above 0"`);
+    // The field's inline error is attached to the field hint rather than repeated as an orphan ALERT line.
+    expect(text).not.toContain("ALERT: Enter a price above 0");
+    expect(text).toContain(`[2] combobox "Province" = "Bình Thuận" (collapsed, required)`);
+  });
+
+  it("captures clickable DataTable rows (tr.is-clickable) and read-only data tables", () => {
+    const text = page(`
+      <table class="dg-table">
+        <thead><tr><th>Code</th><th>Crop</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr class="is-clickable is-selected" tabindex="0"><td>SL-01</td><td>Mango</td><td>Published</td></tr>
+          <tr class="is-clickable" tabindex="0"><td>SL-02</td><td>Dragon fruit</td><td>Draft</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>Instalment</th><th>Share</th></tr></thead>
+        <tbody>
+          <tr><td>Deposit</td><td>30%</td></tr>
+        </tbody>
+      </table>`);
+
+    expect(text).toContain(`[1] row "Code: SL-01 · Crop: Mango · Status: Published" (selected)`);
+    expect(text).toContain(`[2] row "Code: SL-02 · Crop: Dragon fruit · Status: Draft"`);
+    expect(text).toContain(`- Instalment: Deposit · Share: 30%`);
+  });
+
+  it("points anchorForRef at the visible label for hidden inputs and prioritises <main> ahead of <header.ws-header>", () => {
+    const text = page(`
+      <header class="ws-header"><a href="/">Farmora</a><button aria-expanded="false">Supply</button></header>
+      <main class="ph-main">
+        <h1>Verification</h1>
+        <label id="vis-lbl"><input type="radio" name="kind" data-test-hidden checked /> Cooperative</label>
+      </main>`);
+
+    const lines = text.split("\n");
+    expect(lines[1]).toBe("# Verification");
+    expect(lines[2]).toBe(`[1] input:radio "Cooperative" = "checked"`);
+    expect(text).toContain("## Navigation");
+    expect(anchorForRef(1)?.id).toBe("vis-lbl");
+  });
+
+  it("recovers an element by fingerprint when React re-mounts the input mid-batch", () => {
+    document.body.innerHTML = `<h2>Basics</h2><label>Lot name <input name="lotName" value="Old" /></label>`;
+    takeSnapshot();
+    // Simulate React unmounting and mounting a fresh DOM subtree before the next action in the batch.
+    document.body.innerHTML = `<h2>Basics</h2><label>Lot name <input name="lotName" value="Re-rendered" /></label>`;
+    expect((elementForRef(1) as HTMLInputElement | null)?.value).toBe("Re-rendered");
   });
 });
