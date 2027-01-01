@@ -1,7 +1,5 @@
 package com.agrisupply.platform.service;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -9,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.agrisupply.platform.domain.PlatformRule;
 import com.agrisupply.platform.domain.VerificationTypes;
 import com.agrisupply.platform.domain.VerificationTypes.Status;
 import com.agrisupply.platform.domain.VerificationTypes.SubjectType;
@@ -19,10 +16,8 @@ import com.agrisupply.platform.dto.VerificationDtos.SupplierProfileRequest;
 import com.agrisupply.platform.dto.VerificationDtos.SupplierProfileView;
 import com.agrisupply.platform.exception.FieldErrors;
 import com.agrisupply.platform.repository.BuyerRepository;
-import com.agrisupply.platform.repository.ReviewSql.Review;
 import com.agrisupply.platform.repository.SupplierRepository;
 import com.agrisupply.platform.repository.SupplierRepository.SupplierRow;
-import com.agrisupply.platform.repository.SupplyLotRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.DocumentRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.Scope;
@@ -38,25 +33,21 @@ public class SupplierVerificationService {
     private final VerificationDocumentRepository documents;
     private final VerificationHistoryRepository history;
     private final DocumentStorage storage;
-    private final PlatformRuleService rules;
     private final VerificationViews views;
-    private final SupplyNotices supplyNotices;
-    private final SupplyLotRepository lots;
+    private final VerificationProfileService profiles;
 
     public SupplierVerificationService(UserService users, SupplierRepository suppliers, BuyerRepository buyers,
                                        VerificationDocumentRepository documents, VerificationHistoryRepository history,
-                                       DocumentStorage storage, PlatformRuleService rules, VerificationViews views,
-                                       SupplyNotices supplyNotices, SupplyLotRepository lots) {
+                                       DocumentStorage storage, VerificationViews views,
+                                       VerificationProfileService profiles) {
         this.users = users;
         this.suppliers = suppliers;
         this.buyers = buyers;
         this.documents = documents;
         this.history = history;
         this.storage = storage;
-        this.rules = rules;
         this.views = views;
-        this.supplyNotices = supplyNotices;
-        this.lots = lots;
+        this.profiles = profiles;
     }
 
     @Transactional
@@ -65,68 +56,26 @@ public class SupplierVerificationService {
     }
 
     /**
-     * Saves the profile. On a VERIFIED profile a change to a critical field sends it back to the queue (SRD01-FR-37),
-     * which hides the lots on offer, so it waits until no stock is held for a trade.
+     * Saves the draft. On a VERIFIED profile only the contact details are saved here: what a coordinator has checked
+     * changes through a new submission (SupplierOnboardingService), and only once that one is approved.
      */
     @Transactional
     public SupplierProfileView update(Jwt jwt, SupplierProfileRequest input) {
         UserView me = users.sync(jwt);
-        SupplierProfileRequest request = VerificationRules.clean(input);
-        FieldErrors errors = new FieldErrors();
-        VerificationRules.supplierFormat(request, errors);
-        errors.throwIfAny("Some fields are not valid");
-
         SupplierRow before = lockOwn(me.id());
+        SupplierProfileRequest request = checked(input, before, me);
         Status status = VerificationWorkflow.status(before.review());
         if (!status.ownerCanEdit()) {
             throw VerificationWorkflow.conflict("The profile is waiting for or under verification and cannot be changed now");
         }
-        suppliers.updateDetails(me.id(), withDefaults(request, before, me));
-        SupplierRow after = suppliers.find(me.id()).orElseThrow();
-
         if (status == Status.VERIFIED) {
-            List<String> changed = VerificationRules.supplierCriticalChanges(before, after);
-            if (changed.isEmpty()) {
-                history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), before.review().round(), "EDITED", me.id(), "SUPPLIER",
-                        "Contact details changed");
-            } else {
-                if (lots.reservedOfSupplier(me.id()).signum() > 0) {
-                    throw VerificationWorkflow.conflict("Some of your stock is reserved; finish or cancel those trades first");
-                }
-                requireComplete(me, after);
-                Review next = VerificationWorkflow.submitted(before.review(), Instant.now(), null);
-                suppliers.saveReview(me.id(), next);
-                history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), next.round(), "REVERIFICATION_ON_EDIT", me.id(),
-                        "SUPPLIER", "Changed: " + String.join(", ", changed));
-                supplyNotices.identityReverification(me.id());
+            if (!VerificationRules.supplierCriticalChanges(VerificationRules.of(before), request).isEmpty()) {
+                throw VerificationWorkflow.conflict("Legal details change only through a profile sent for review");
             }
+            history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), before.review().round(), "EDITED", me.id(), "SUPPLIER",
+                    "Contact details changed");
         }
-        return views.supplier(me.id());
-    }
-
-    /** Runs the automatic checks; only a profile that passes them enters the queue (SRD01-FR-10 → FR-12). */
-    @Transactional
-    public SupplierProfileView submit(Jwt jwt) {
-        UserView me = users.sync(jwt);
-        SupplierRow supplier = suppliers.findForUpdate(me.id())
-                .orElseThrow(() -> VerificationWorkflow.conflict("Fill in the profile before submitting it"));
-        Review review = supplier.review();
-        Status status = VerificationWorkflow.status(review);
-        if (status != Status.NOT_SUBMITTED && status != Status.NEEDS_ADDITIONAL_INFORMATION && status != Status.REJECTED) {
-            throw VerificationWorkflow.conflict("The profile is already submitted or verified");
-        }
-        if (status == Status.REJECTED) {
-            Instant at = VerificationWorkflow.resubmitAvailableAt(review, history.lastRejection(me.id(), null),
-                    rules.value(PlatformRule.VERIFICATION_RESUBMIT_WAIT_HOURS));
-            if (at != null) {
-                throw VerificationWorkflow.conflict("The profile can be submitted again from " + at);
-            }
-        }
-        requireComplete(me, supplier);
-        Review next = VerificationWorkflow.submitted(review, Instant.now(), null);
-        suppliers.saveReview(me.id(), next);
-        history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), next.round(),
-                status == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED", me.id(), "SUPPLIER", null);
+        suppliers.updateDetails(me.id(), request);
         return views.supplier(me.id());
     }
 
@@ -137,9 +86,7 @@ public class SupplierVerificationService {
             throw new FieldErrors().add("documentType", "Unknown document type: " + documentType).asException();
         }
         SupplierRow supplier = lockOwn(me.id());
-        if (!VerificationWorkflow.status(supplier.review()).ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("Documents cannot change while the profile waits for or is under verification");
-        }
+        profiles.requireNoneWaiting(me.id());
         DocumentStorage.StoredFile stored = storage.store(file);
         VerificationRules.replacedBy(documentType, documents.active(Scope.SUPPLIER, me.id()))
                 .forEach(d -> documents.markRemoved(Scope.SUPPLIER, d.id()));
@@ -156,9 +103,7 @@ public class SupplierVerificationService {
         UserView me = users.sync(jwt);
         java.util.Map<String, String> details = DocumentFields.validate(Scope.SUPPLIER, documentType, fields);
         SupplierRow supplier = lockOwn(me.id());
-        if (!VerificationWorkflow.status(supplier.review()).ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("Documents cannot change while the profile waits for or is under verification");
-        }
+        profiles.requireNoneWaiting(me.id());
         if (!"OTHER".equals(documentType)) {
             documents.active(Scope.SUPPLIER, me.id()).stream().filter(d -> documentType.equals(d.documentType()))
                     .forEach(d -> documents.markRemoved(Scope.SUPPLIER, d.id()));
@@ -175,7 +120,7 @@ public class SupplierVerificationService {
         SupplierRow supplier = lockOwn(me.id());
         DocumentRow document = ownDocument(me.id(), documentId);
         Status status = VerificationWorkflow.status(supplier.review());
-        if (status == Status.UNDER_REVIEW || status == Status.PENDING_VERIFICATION || status == Status.VERIFIED) {
+        if (!status.ownerCanEdit() || status == Status.VERIFIED) {
             throw VerificationWorkflow.conflict("Documents of a submitted or verified profile cannot be removed");
         }
         documents.markRemoved(Scope.SUPPLIER, documentId);
@@ -195,17 +140,15 @@ public class SupplierVerificationService {
     }
 
     /** The form does not ask for a contact person, an email or a contact address; each one takes the closest value known. */
-    private static SupplierProfileRequest withDefaults(SupplierProfileRequest r, SupplierRow before, UserView me) {
+    static SupplierProfileRequest checked(SupplierProfileRequest input, SupplierRow before, UserView me) {
+        SupplierProfileRequest r = VerificationRules.clean(input);
+        FieldErrors errors = new FieldErrors();
+        VerificationRules.supplierFormat(r, errors);
+        errors.throwIfAny("Some fields are not valid");
         return new SupplierProfileRequest(r.supplierType(), r.legalName(), VerificationRules.firstOf(r.address(), before.address()),
                 VerificationRules.firstOf(r.contactName(), r.representative(), r.legalName()), r.contactPhone(),
                 VerificationRules.firstOf(r.contactEmail(), before.contactEmail(), me.email()), r.representative(), r.taxCode(),
                 r.businessRegNo(), r.identityDocNo());
-    }
-
-    private void requireComplete(UserView me, SupplierRow supplier) {
-        FieldErrors errors = new FieldErrors();
-        VerificationRules.supplierComplete(supplier, documents.active(Scope.SUPPLIER, supplier.userId()), errors);
-        errors.throwIfAny("The profile is not complete");
     }
 
     /** The caller's supplier row, created on first use. One account holds one role (SRD01-D02). */

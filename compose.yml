@@ -93,10 +93,18 @@ services:
       # They only apply when the realm is first imported into an empty Keycloak database.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       KEYCLOAK_SYNC_CLIENT_SECRET: ${KEYCLOAK_SYNC_CLIENT_SECRET:-farmora-api-local-secret}
+      # Mail server for "Forgot password". The default expects a mail catcher on the host, port 1025.
+      SMTP_HOST: ${SMTP_HOST:-host.docker.internal}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@farmora.test}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     ports:
       - "8081:8080"
     # The image already contains these files; the mounts let theme and realm edits show without a rebuild.
-    # The theme keeps its own copies of logo.png and auth-pic.jpg: update them when frontend/src/assets changes.
+    # The theme keeps its own copies of the logo, auth-pic.jpg and the fonts: update them when the frontend changes.
     volumes:
       - ./docker/keycloak/realms:/opt/keycloak/data/import:ro
       - ./docker/keycloak/user-profile.json:/opt/keycloak/user-profile.json:ro

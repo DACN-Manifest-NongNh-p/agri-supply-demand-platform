@@ -62,6 +62,9 @@ export function buyerInput(profile: BuyerProfile): BuyerProfileInput {
 /** One line of address; an address typed twice (the ward stands in for a missing street) is shown once. */
 export const addressLine = (detail: string | null, ward: string | null, province: string | null) => [detail === ward ? null : detail, ward, province && dataLabel(province)].filter(Boolean).join(", ");
 
+/** An address the server put together, with its province in the chosen language. */
+export const localAddress = (address: string | null) => address?.split(", ").map(dataLabel).join(", ");
+
 /** All but the last three digits hidden. */
 export const maskId = (id: string) => "•".repeat(Math.max(0, id.length - 3)) + id.slice(-3);
 

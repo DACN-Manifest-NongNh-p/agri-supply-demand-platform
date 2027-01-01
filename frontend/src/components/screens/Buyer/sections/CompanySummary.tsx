@@ -5,15 +5,15 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { DetailList, SectionCard } from "@/components/farmora/display";
 import { Button } from "@/components/ui/button";
-import { DecisionHistory, LegalNotice, PhoneEditor, TrustLine } from "@/components/verification/profileParts";
+import { LegalNotice, PhoneEditor, SentProfiles, TrustLine } from "@/components/verification/profileParts";
 import { formatCalendarDate } from "@/lib/format";
 import { buyerApi } from "@/lib/verification/api";
 import { addressLine, buyerInput } from "@/lib/verification/forms";
 import { BUSINESS_TYPE_LABEL } from "@/lib/verification/labels";
-import type { BusinessType, BuyerProfile } from "@/lib/verification/types";
+import type { BusinessType, BuyerProfile, OwnProfile } from "@/lib/verification/types";
 import { t } from "@/i18n";
 
-export function CompanySummary({ profile, onChange }: { profile: BuyerProfile; onChange: (next: BuyerProfile) => void }) {
+export function CompanySummary({ profile, sent, onChange }: { profile: BuyerProfile; sent: OwnProfile[]; onChange: (next: BuyerProfile) => void }) {
   const { review } = profile;
   const verified = review.status === "VERIFIED";
   const details: [string, ReactNode][] = [
@@ -55,7 +55,7 @@ export function CompanySummary({ profile, onChange }: { profile: BuyerProfile; o
           </div>
         </SectionCard>
       </div>
-      <DecisionHistory decisions={profile.decisions} />
+      <SentProfiles profiles={sent} />
     </>
   );
 }

@@ -35,7 +35,7 @@ const WORKSPACE: Record<AppRole, { label: string; pages: AccountLink[] }> = {
     label: t("common.coordinator"),
     pages: [
       { label: t("common.overview"), to: "/coordinator", icon: LayoutDashboard },
-      { label: t("landing.navigation.profilesToReview"), to: "/coordinator/verification/profiles", icon: ClipboardCheck },
+      { label: t("landing.navigation.profilesToReview"), to: "/coordinator/verification", icon: ClipboardCheck },
     ],
   },
   ADMIN: { label: t("landing.navigation.admin"), pages: [{ label: t("landing.navigation.adminConsole"), to: "/admin", icon: LayoutDashboard }] },

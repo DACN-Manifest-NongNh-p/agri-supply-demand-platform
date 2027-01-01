@@ -140,25 +140,6 @@ public class SupplyLotRepository {
                 """, new MapSqlParameterSource("today", Date.valueOf(today)), UUID.class);
     }
 
-    /** Ids of a supplier's lots on an area that are on offer, for the "hidden for now" notice (SRD02-D08). */
-    public List<String> offeringCodesOnArea(UUID areaId) {
-        return jdbc.queryForList("SELECT code FROM supply_lot WHERE production_area_id = :area "
-                        + "AND status IN ('PUBLISHED', 'PARTIALLY_RESERVED')",
-                new MapSqlParameterSource("area", areaId), String.class);
-    }
-
-    public List<String> offeringCodesOfSupplier(String supplierId) {
-        return jdbc.queryForList("SELECT code FROM supply_lot WHERE supplier_id = :supplier "
-                        + "AND status IN ('PUBLISHED', 'PARTIALLY_RESERVED')",
-                new MapSqlParameterSource("supplier", supplierId), String.class);
-    }
-
-    /** What is held for trades in progress, over all the supplier's lots. */
-    public BigDecimal reservedOfSupplier(String supplierId) {
-        return jdbc.queryForObject("SELECT COALESCE(SUM(reserved_quantity), 0) FROM supply_lot WHERE supplier_id = :supplierId",
-                new MapSqlParameterSource("supplierId", supplierId), BigDecimal.class);
-    }
-
     public UUID insert(UUID planId, String supplierId, UUID areaId, long productId, long varietyId, LotBasics basics, long unitId) {
         return jdbc.queryForObject("""
                 INSERT INTO supply_lot (production_plan_id, supplier_id, production_area_id, product_id, variety_id,

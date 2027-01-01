@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { formatDay } from "./labels";
 // What each document asks for, typed in instead of uploaded. Mirrors DocumentFields.java on the backend.
 // A document asks only for what is printed on it and not already in the profile: names, the citizen ID number,
 // the enterprise or tax code, the representative and the PUC code are entered once, in the profile.
@@ -54,5 +55,6 @@ export function missingFields(type: string, values: Record<string, string>) {
 
 /** How a value reads: the option's label for a choice. */
 export function displayValue(field: DocField, value: string) {
+  if (field.kind === "date") return formatDay(value);
   return field.options?.find((option) => option.value === value)?.label ?? value;
 }

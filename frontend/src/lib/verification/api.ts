@@ -1,6 +1,6 @@
 // Calls to the entity verification endpoints (SRD-01). Every call goes out signed in.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
-import { ApiError, apiRequest, getPublic, openProtectedFile } from "@/lib/api";
+import { ApiError, apiRequest, fetchProtectedFile, getPublic, openProtectedFile } from "@/lib/api";
 import { createStore } from "@/lib/store";
 import type {
   AddressSuggestion,
@@ -8,15 +8,11 @@ import type {
   AreaChange,
   BuyerProfile,
   BuyerProfileInput,
-  BuyerStage,
   Decision,
-  DocumentStatus,
+  OwnProfile,
   PlaceDetail,
-  QueueItem,
-  StageResult,
-  SubjectDetail,
-  SubjectPath,
-  SubjectType,
+  ProfileDetail,
+  ProfileItem,
   Summary,
   SupplierProfile,
   SupplierProfileInput,
@@ -39,12 +35,15 @@ const clean = <T extends object>(input: T): T =>
 /** An area with its crop rows cleaned the same way. */
 const cleanArea = (input: AreaChange): AreaChange => ({ ...clean(input), crops: input.crops?.map((crop) => clean(crop)) });
 
+/** newProfile starts profile x + 1; otherwise the latest profile is edited. */
+type Submission = { profileName: string; newProfile: boolean; consent: boolean };
+
 export const supplierApi = {
   profile: () => apiRequest<SupplierProfile>("api/supplier/profile"),
   save: (input: SupplierProfileInput) => apiRequest<SupplierProfile>("api/supplier/profile", "PUT", clean(input)),
-  /** Sends the identity and, when given, the first production area in one go. */
-  submitVerification: (areaId: string | null, consent: boolean) =>
-    apiRequest<{ profile: SupplierProfile; area: Area | null }>("api/supplier/verification/submit", "POST", { areaId, consent }),
+  /** Sends the identity and, when given, a production area as one profile. Without `identity`, the saved draft is sent. */
+  submitVerification: ({ identity, ...body }: Submission & { areaId: string | null; identity: SupplierProfileInput | null }) =>
+    apiRequest<{ profile: SupplierProfile; area: Area | null }>("api/supplier/verification/submit", "POST", { ...body, identity: identity && clean(identity) }),
   upload: (file: File, type: string) => apiRequest<SupplierProfile>("api/supplier/profile/documents", "POST", upload(file, type)),
   declare: (type: string, fields: Record<string, string>) => apiRequest<SupplierProfile>("api/supplier/profile/documents", "POST", { documentType: type, fields }),
   remove: (docId: string) => apiRequest<SupplierProfile>(`api/supplier/profile/documents/${docId}`, "DELETE"),
@@ -64,38 +63,23 @@ export const supplierApi = {
 export const buyerApi = {
   profile: () => apiRequest<BuyerProfile>("api/buyer/profile"),
   save: (input: BuyerProfileInput) => apiRequest<BuyerProfile>("api/buyer/profile", "PUT", clean(input)),
-  submit: (consent: boolean) => apiRequest<BuyerProfile>("api/buyer/profile/submit", "POST", { consent }),
+  submit: ({ profile, ...body }: Submission & { profile: BuyerProfileInput | null }) => apiRequest<BuyerProfile>("api/buyer/profile/submit", "POST", { ...body, profile: profile && clean(profile) }),
   upload: (file: File, type: string) => apiRequest<BuyerProfile>("api/buyer/profile/documents", "POST", upload(file, type)),
   declare: (type: string, fields: Record<string, string>) => apiRequest<BuyerProfile>("api/buyer/profile/documents", "POST", { documentType: type, fields }),
   remove: (docId: string) => apiRequest<BuyerProfile>(`api/buyer/profile/documents/${docId}`, "DELETE"),
   open: (docId: string) => openProtectedFile(`api/buyer/profile/documents/${docId}/file`),
 };
 
-export const PATH_OF: Record<SubjectType, SubjectPath> = { SUPPLIER_IDENTITY: "suppliers", PRODUCTION_AREA: "areas", BUYER: "buyers" };
-const base = (kind: SubjectPath, id: string) => `api/coordinator/verification/${kind}/${encodeURIComponent(id)}`;
+/** The profiles the signed-in party sent, newest version first. */
+export const ownProfiles = () => apiRequest<OwnProfile[]>("api/me/verification/profiles");
+
+const profilePath = (id: string) => `api/coordinator/verification/profiles/${encodeURIComponent(id)}`;
 
 export const coordinatorApi = {
-  queue: (filter: { type?: SubjectType; status?: string[]; mine?: boolean } = {}) => {
-    const params = new URLSearchParams();
-    if (filter.type) params.set("type", filter.type);
-    filter.status?.forEach((status) => params.append("status", status));
-    if (filter.mine) params.set("mine", "true");
-    const query = params.toString();
-    return apiRequest<QueueItem[]>(`api/coordinator/verification/queue${query ? `?${query}` : ""}`);
-  },
-  detail: (kind: SubjectPath, id: string) => apiRequest<SubjectDetail>(base(kind, id)),
-  claim: (kind: SubjectPath, id: string) => apiRequest<SubjectDetail>(`${base(kind, id)}/claim`, "POST"),
-  release: (kind: SubjectPath, id: string) => apiRequest<SubjectDetail>(`${base(kind, id)}/release`, "POST"),
-  decide: (kind: SubjectPath, id: string, body: { decision: Decision; note?: string; requestedDocumentTypes?: string[]; pucConfirmed?: boolean; locationConfirmed?: boolean }) =>
-    apiRequest<SubjectDetail>(`${base(kind, id)}/decision`, "POST", body),
-  decideStage: (id: string, body: { stage: BuyerStage; result: StageResult; note?: string; requestedDocumentTypes?: string[]; authorizationExpiryDate?: string | null }) =>
-    apiRequest<SubjectDetail>(`${base("buyers", id)}/stage-decision`, "POST", body),
-  reviewDocument: (kind: SubjectPath, id: string, docId: string, status: DocumentStatus, note?: string) =>
-    apiRequest<SubjectDetail>(`${base(kind, id)}/documents/${docId}`, "PATCH", { status, note: note || null }),
-  openDocument: (kind: SubjectPath, id: string, docId: string) => openProtectedFile(`${base(kind, id)}/documents/${docId}/file`),
-  requestInspection: (id: string, reason?: string) => apiRequest<SubjectDetail>(`${base("areas", id)}/inspection`, "POST", { reason: reason || null }),
-  recordInspection: (id: string, result: string) => apiRequest<SubjectDetail>(`${base("areas", id)}/inspection`, "PUT", { result }),
-  reverify: (kind: SubjectPath, id: string, reason: string) => apiRequest<SubjectDetail>(`${base(kind, id)}/reverification`, "POST", { reason }),
+  profiles: () => apiRequest<ProfileItem[]>("api/coordinator/verification/profiles"),
+  profile: (id: string) => apiRequest<ProfileDetail>(profilePath(id)),
+  decide: (id: string, decision: Decision, note: string | null) => apiRequest<ProfileDetail>(`${profilePath(id)}/decision`, "POST", { decision, note }),
+  file: (id: string, docId: string) => fetchProtectedFile(`${profilePath(id)}/documents/${docId}/file`),
 };
 
 export const geoApi = {

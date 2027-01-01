@@ -1,35 +1,21 @@
 {
   "attributes": [
     {
-      "name": "username",
-      "displayName": "${username}",
+      "name": "account_type",
+      "displayName": "${farmoraAccountType}",
       "validations": {
-        "length": {
-          "min": 3,
-          "max": 255
-        },
-        "username-prohibited-characters": {},
-        "up-username-not-idn-homograph": {}
+        "options": {
+          "options": [
+            "BUYER",
+            "SUPPLIER"
+          ]
+        }
       },
-      "permissions": {
-        "view": [
-          "admin",
-          "user"
-        ],
-        "edit": [
-          "admin",
-          "user"
-        ]
-      },
-      "multivalued": false
-    },
-    {
-      "name": "email",
-      "displayName": "${email}",
-      "validations": {
-        "email": {},
-        "length": {
-          "max": 254
+      "annotations": {
+        "inputType": "select-radiobuttons",
+        "inputOptionLabels": {
+          "BUYER": "${farmoraRoleBuyer}",
+          "SUPPLIER": "${farmoraRoleSupplier}"
         }
       },
       "required": {
@@ -84,6 +70,50 @@
         },
         "person-name-prohibited-characters": {}
       },
+      "permissions": {
+        "view": [
+          "admin",
+          "user"
+        ],
+        "edit": [
+          "admin",
+          "user"
+        ]
+      },
+      "multivalued": false
+    },
+    {
+      "name": "username",
+      "displayName": "${username}",
+      "validations": {
+        "length": {
+          "min": 3,
+          "max": 255
+        },
+        "username-prohibited-characters": {},
+        "up-username-not-idn-homograph": {}
+      },
+      "permissions": {
+        "view": [
+          "admin",
+          "user"
+        ],
+        "edit": [
+          "admin",
+          "user"
+        ]
+      },
+      "multivalued": false
+    },
+    {
+      "name": "email",
+      "displayName": "${email}",
+      "validations": {
+        "email": {},
+        "length": {
+          "max": 100
+        }
+      },
       "required": {
         "roles": [
           "user"
@@ -103,50 +133,15 @@
     },
     {
       "name": "phone",
-      "displayName": "Phone number",
+      "displayName": "${phoneNumber}",
       "validations": {
         "pattern": {
           "pattern": "^(0|\\+84)[0-9]{9,10}$",
-          "error-message": "Enter a Vietnamese phone number: 0 or +84 followed by 9-10 digits"
+          "error-message": "farmoraPhoneInvalid"
         }
       },
       "annotations": {
         "inputType": "html5-tel"
-      },
-      "required": {
-        "roles": [
-          "user"
-        ]
-      },
-      "permissions": {
-        "view": [
-          "admin",
-          "user"
-        ],
-        "edit": [
-          "admin",
-          "user"
-        ]
-      },
-      "multivalued": false
-    },
-    {
-      "name": "account_type",
-      "displayName": "How will you use Farmora?",
-      "validations": {
-        "options": {
-          "options": [
-            "BUYER",
-            "SUPPLIER"
-          ]
-        }
-      },
-      "annotations": {
-        "inputType": "select-radiobuttons",
-        "inputOptionLabels": {
-          "BUYER": "Buyer",
-          "SUPPLIER": "Supplier (farm / cooperative)"
-        }
       },
       "required": {
         "roles": [

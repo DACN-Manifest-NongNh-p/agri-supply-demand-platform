@@ -56,9 +56,9 @@ class VerificationViews {
         Review review = s.review();
         return new SupplierProfileView(userId, true, s.supplierType(), s.legalName(), s.address(), s.contactName(),
                 s.contactPhone(), s.contactEmail(), s.representative(), s.taxCode(), s.businessRegNo(), s.identityDocNo(),
-                VerificationWorkflow.view(review, VerificationWorkflow.resubmitAvailableAt(review,
+                VerificationWorkflow.view(review, VerificationWorkflow.waitAfterRejection(review.status(),
                         history.lastRejection(userId, null), waitHours())),
-                VerificationRules.supplierDocuments(s), documents(Scope.SUPPLIER, userId),
+                VerificationRules.supplierDocuments(s.supplierType()), documents(Scope.SUPPLIER, userId),
                 history.decisions(userId, null), history.events(SubjectType.SUPPLIER_IDENTITY, userId));
     }
 
@@ -72,9 +72,9 @@ class VerificationViews {
                 a.locationSource(), a.placeRef(), a.latitude(), a.longitude(), a.totalAreaHa(), a.ownershipType(), a.puc(),
                 a.pucVerified(), a.locationConfirmed(),
                 new InspectionView(a.inspectionRequested(), a.inspectionRequestedAt(), a.inspectionResult(), a.inspectionRecordedAt()),
-                VerificationWorkflow.view(review, VerificationWorkflow.resubmitAvailableAt(review,
+                VerificationWorkflow.view(review, VerificationWorkflow.waitAfterRejection(review.status(),
                         history.lastRejection(null, a.id()), waitHours())),
-                areas.crops(a.id()), VerificationRules.areaDocuments(a), documents(Scope.AREA, a.id()),
+                areas.crops(a.id()), VerificationRules.areaDocuments(a.puc()), documents(Scope.AREA, a.id()),
                 history.decisions(null, a.id()), history.events(SubjectType.PRODUCTION_AREA, a.id().toString()));
     }
 
@@ -92,9 +92,9 @@ class VerificationViews {
                 b.province(), b.ward(), b.streetAddress(), b.addressPlaceRef(), b.repName(), b.repPosition(), b.repEmail(),
                 b.repPhone(), b.repType(), b.authorizationExpiryDate(), b.expectedPurchaseVolume(),
                 b.procurementFrequency(), buyers.procurementProducts(userId), buyers.preferredProvinces(userId),
-                VerificationWorkflow.view(review, VerificationWorkflow.resubmitAvailableAt(review,
+                VerificationWorkflow.view(review, VerificationWorkflow.waitAfterRejection(review.status(),
                         history.lastBuyerRejection(userId), waitHours())),
-                currentStage(b), VerificationRules.buyerDocuments(b), documents(Scope.BUYER, userId),
+                currentStage(b), VerificationRules.buyerDocuments(b.businessType(), b.repType()), documents(Scope.BUYER, userId),
                 history.buyerChecks(userId), history.events(SubjectType.BUYER, userId));
     }
 

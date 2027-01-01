@@ -1,6 +1,7 @@
 package com.agrisupply.platform.service;
 
 import static com.agrisupply.platform.service.VerificationFixtures.file;
+import static com.agrisupply.platform.service.VerificationFixtures.profiles;
 import static com.agrisupply.platform.service.VerificationFixtures.review;
 import static com.agrisupply.platform.service.VerificationFixtures.signedIn;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -8,6 +9,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -19,9 +21,12 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.agrisupply.platform.dto.VerificationDtos.BuyerProfileRequest;
+import com.agrisupply.platform.dto.VerificationDtos.BuyerSubmitRequest;
+import com.agrisupply.platform.dto.VerificationDtos.ProfileData;
 import com.agrisupply.platform.exception.ValidationFailedException;
 import com.agrisupply.platform.repository.BuyerRepository;
 import com.agrisupply.platform.repository.BuyerRepository.BuyerRow;
@@ -29,15 +34,18 @@ import com.agrisupply.platform.repository.SupplierRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.Scope;
 import com.agrisupply.platform.repository.VerificationHistoryRepository;
+import com.agrisupply.platform.repository.VerificationProfileRepository;
 
 class BuyerVerificationServiceTest {
 
     private final BuyerRepository buyers = mock(BuyerRepository.class);
     private final VerificationDocumentRepository documents = mock(VerificationDocumentRepository.class);
     private final DocumentStorage storage = mock(DocumentStorage.class);
-    private final BuyerVerificationService service = new BuyerVerificationService(signedIn("b1"), buyers,
+    private final VerificationProfileRepository table = mock(VerificationProfileRepository.class);
+    private final UserService users = signedIn("b1");
+    private final BuyerVerificationService service = new BuyerVerificationService(users, buyers,
             mock(SupplierRepository.class), documents, mock(VerificationHistoryRepository.class), storage,
-            mock(PlatformRuleService.class), mock(VerificationViews.class));
+            profiles(users, table), mock(VerificationViews.class));
 
     /** What is written to the row is what the next read returns. */
     private void stored(BuyerRow row) {
@@ -72,8 +80,12 @@ class BuyerVerificationServiceTest {
 
     /** Only what the form asks for. */
     private void save(String name, String type, String taxCode, String phone) {
-        service.update(null, new BuyerProfileRequest(name, type, null, taxCode, null, null, null, null, phone, null,
-                "Ho Chi Minh City", "Tan Thuan", "25 Huynh Tan Phat", null, "Tran Minh Anh", null, null, null, null, null, null, null, null));
+        service.update(null, form(name, type, taxCode, phone));
+    }
+
+    private static BuyerProfileRequest form(String name, String type, String taxCode, String phone) {
+        return new BuyerProfileRequest(name, type, null, taxCode, null, null, null, null, phone, null,
+                "Ho Chi Minh City", "Tan Thuan", "25 Huynh Tan Phat", null, "Tran Minh Anh", null, null, null, null, null, null, null, null);
     }
 
     private void waiting() {
@@ -86,7 +98,7 @@ class BuyerVerificationServiceTest {
         papers("BUSINESS_REGISTRATION", "REPRESENTATIVE_DOCUMENT");
 
         save("Nong san Xanh", "DISTRIBUTOR", "0312 345 678", "0901234567");
-        service.submit(null, true);
+        service.submit(null, new BuyerSubmitRequest(true, "First profile", true, null));
 
         waiting();
         BuyerRow row = buyers.find("b1").orElseThrow();
@@ -102,7 +114,7 @@ class BuyerVerificationServiceTest {
         papers("REPRESENTATIVE_DOCUMENT");
 
         save("Bep an tu thien", "OTHER", "0312345678", "0901234567");
-        service.submit(null, true);
+        service.submit(null, new BuyerSubmitRequest(true, "First profile", true, null));
 
         waiting();
         assertThat(buyers.find("b1").orElseThrow().taxCode()).isNull();
@@ -114,15 +126,17 @@ class BuyerVerificationServiceTest {
         papers("REPRESENTATIVE_DOCUMENT");
         save("Nong san Xanh", "DISTRIBUTOR", null, "0901234567");
 
-        assertThat(catchThrowableOfType(ValidationFailedException.class, () -> service.submit(null, true)).getErrors())
+        assertThat(catchThrowableOfType(ValidationFailedException.class, () -> service.submit(null, new BuyerSubmitRequest(true, "First profile", true, null))).getErrors())
                 .containsOnlyKeys("businessRegNo", "documents.BUSINESS_REGISTRATION");
     }
 
     @Test
     void consentIsRequired() {
         stored(verified());
+        papers("BUSINESS_REGISTRATION", "REPRESENTATIVE_DOCUMENT");
 
-        assertThat(catchThrowableOfType(ValidationFailedException.class, () -> service.submit(null, false)).getErrors())
+        assertThat(catchThrowableOfType(ValidationFailedException.class,
+                () -> service.submit(null, new BuyerSubmitRequest(false, "First profile", true, null))).getErrors())
                 .containsOnlyKeys("consent");
     }
 
@@ -140,13 +154,21 @@ class BuyerVerificationServiceTest {
     }
 
     @Test
-    void legalDetailsWaitWhilePurchasesAreOpen() {
+    void newLegalDetailsWaitInTheProfileWhileTheApprovedOnesStayInEffect() {
         stored(verified());
-        when(buyers.hasOpenCommitments("b1")).thenReturn(true);
+        papers("BUSINESS_REGISTRATION", "REPRESENTATIVE_DOCUMENT");
 
         assertThat(catchThrowableOfType(ResponseStatusException.class, () -> save("Another name", "DISTRIBUTOR", "0312345678", "0901234567"))
                 .getStatusCode().value()).isEqualTo(409);
+        service.submit(null, new BuyerSubmitRequest(true, "New name", true, form("Another name", "DISTRIBUTOR", "0312345678", "0908888888")));
+
+        var data = ArgumentCaptor.forClass(ProfileData.class);
+        verify(table).insert(eq("b1"), eq("BUYER"), eq("New name"), eq(1), eq(0), isNull(), data.capture());
+        assertThat(data.getValue().buyer().businessName()).isEqualTo("Another name");
         verify(buyers, never()).saveReview(any(), any());
+        BuyerRow row = buyers.find("b1").orElseThrow();
+        assertThat(row.businessName()).isEqualTo("Nong san Xanh");
+        assertThat(row.businessPhone()).isEqualTo("0908888888");
     }
 
     @Test

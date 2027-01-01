@@ -1,50 +1,55 @@
-// SUP-02: the supplier's identity and first production area, sent for review in one go.
+// SUP-02: the supplier's identity with a production area, sent for review as a named profile. A verified supplier sees
+// the data in effect and can send further profiles.
 import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Plus } from "lucide-react";
 import { LoadError, ListSkeleton } from "@/components/farmora/display";
-import { ConfirmDialog } from "@/components/farmora/dialogs";
 import { PageHeader } from "@/components/farmora/page-header";
 import { StatusBadge } from "@/components/farmora/status-badge";
 import { Button } from "@/components/ui/button";
-import { VerificationSteps } from "@/components/verification/profileParts";
-import { lotApi } from "@/lib/supply/api";
-import { refreshSummary, supplierApi, useResource } from "@/lib/verification/api";
-import type { Area, SupplierProfile } from "@/lib/verification/types";
+import { NewerProfile, VerificationSteps } from "@/components/verification/profileParts";
+import { ownProfiles, refreshSummary, supplierApi, useResource } from "@/lib/verification/api";
+import type { Area, OwnProfile, SupplierProfile } from "@/lib/verification/types";
 import { t } from "@/i18n";
 import { syncVerification } from "./model/store";
-import { IdentityForm } from "./verification/IdentityForm";
+import { IdentityForm, type FormKind } from "./verification/IdentityForm";
 import { IdentitySummary } from "./verification/IdentitySummary";
 
-type Page = { profile: SupplierProfile; area: Area | null };
-
-/** How many lots buyers see now; they are hidden while the identity is checked again. */
-const lotsOnSale = async () => (await lotApi.list()).filter((lot) => lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED").length;
+type Page = { profile: SupplierProfile; areas: Area[]; sent: OwnProfile[] };
 
 export default function VerificationPage() {
   const page = useResource<Page>(async () => {
-    const [profile, areas] = await Promise.all([supplierApi.profile(), supplierApi.areas()]);
-    return { profile, area: areas[0] ?? null };
+    const [profile, areas, sent] = await Promise.all([supplierApi.profile(), supplierApi.areas(), ownProfiles()]);
+    return { profile, areas, sent };
   });
-  const [unlocked, setUnlocked] = useState(false);
+  const [form, setForm] = useState<FormKind | null>(null);
   const profile = page.data?.profile;
-  const status = profile?.review.status;
-  const verified = status === "VERIFIED";
-  const onSale = useResource<number | null>(() => (verified ? lotsOnSale() : Promise.resolve(null)), [verified]).data;
 
   useEffect(() => {
     if (profile) syncVerification(profile, null);
   }, [profile]);
 
-  if (!profile || !status || !page.data) {
+  if (!profile || !page.data) {
     return <main className="ph-main bf-page pt-6">{page.error ? <LoadError onRetry={() => void page.reload()} /> : <ListSkeleton />}</main>;
   }
 
-  const onChange = (next: Partial<Page>) => {
-    page.replace((current) => current && { ...current, ...next });
+  const { areas, sent } = page.data;
+  const { status } = profile.review;
+  const verified = status === "VERIFIED";
+  const waiting = status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
+  const latest = sent[0];
+  const kind = verified ? form : waiting ? null : "first";
+
+  const onChange = ({ profile: nextProfile, area }: { profile?: SupplierProfile; area?: Area }) => {
+    page.replace(
+      (current) =>
+        current && {
+          ...current,
+          ...(nextProfile && { profile: nextProfile }),
+          ...(area && { areas: current.areas.some((item) => item.id === area.id) ? current.areas.map((item) => (item.id === area.id ? area : item)) : [...current.areas, area] }),
+        },
+    );
     void refreshSummary();
   };
-  const editable = status === "NOT_SUBMITTED" || status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED";
-  const editing = editable || (verified && unlocked);
 
   return (
     <main className="ph-main bf-page">
@@ -55,28 +60,35 @@ export default function VerificationPage() {
         badge={<StatusBadge group="verification" code={status} />}
         actions={
           verified &&
-          !unlocked && (
-            <ConfirmDialog
-              trigger={
-                <Button variant="outline">
-                  <Lock /> {t("verification.updateLegalDetails")}
-                </Button>
-              }
-              title={t("supplier.verification.unlockTitle")}
-              description={t("supplier.verification.unlockEffect")}
-              facts={onSale === null ? undefined : [[t("supplier.verification.lotsToHide"), onSale]]}
-              confirmLabel={t("verification.unlock")}
-              onConfirm={() => setUnlocked(true)}
-            />
+          !form &&
+          latest?.status !== "PENDING_VERIFICATION" && (
+            <Button variant="outline" onClick={() => setForm("new")}>
+              <Plus /> {t("verification.newProfile")}
+            </Button>
           )
         }
       />
       <div className="flex flex-col gap-4">
-        <VerificationSteps status={status} />
-        {editing ? (
-          <IdentityForm profile={profile} area={page.data.area} onChange={onChange} onDone={() => setUnlocked(false)} />
+        {!verified && <VerificationSteps status={status} />}
+        {kind ? (
+          <IdentityForm
+            key={kind}
+            kind={kind}
+            profile={profile}
+            areas={areas}
+            latest={latest}
+            onChange={onChange}
+            onSent={() => {
+              setForm(null);
+              void page.reload();
+            }}
+            onCancel={() => setForm(null)}
+          />
         ) : (
-          <IdentitySummary profile={profile} area={page.data.area} onChange={onChange} />
+          <>
+            {verified && <NewerProfile profile={latest} onEdit={() => setForm("edit")} />}
+            <IdentitySummary profile={profile} areas={areas} sent={sent} onChange={onChange} />
+          </>
         )}
       </div>
     </main>

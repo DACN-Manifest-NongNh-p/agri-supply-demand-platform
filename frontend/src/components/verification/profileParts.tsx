@@ -5,18 +5,19 @@ import { Link } from "react-router-dom";
 import { Notice, SectionCard } from "@/components/farmora/display";
 import { FileUpload } from "@/components/farmora/file-upload";
 import { Combobox, FormField } from "@/components/farmora/form";
-import { History, Steps } from "@/components/farmora/progress-steps";
+import { Steps } from "@/components/farmora/progress-steps";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDateTime } from "@/lib/format";
+import { formatCalendarDate, formatDateTime } from "@/lib/format";
 import { statusOf, TONE_CLASS } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { toProblem } from "@/lib/verification/api";
 import { cleanPhone, paperOf, provinceOf, provinceOptions, validPhone } from "@/lib/verification/forms";
 import { DOCUMENT_LABEL } from "@/lib/verification/labels";
-import type { DecisionRecord, Doc, PlaceDetail, Review } from "@/lib/verification/types";
+import type { Doc, OwnProfile, PlaceDetail, Review } from "@/lib/verification/types";
+import { ReviewTimeline } from "./ReviewTimeline";
 import { AddressSearch } from "./VerificationKit";
 import { serverText, t } from "@/i18n";
 
@@ -28,7 +29,7 @@ export function VerificationSteps({ status }: { status: Review["status"] }) {
 }
 
 /** What the coordinator wrote when asking for more or rejecting, word for word. */
-export function ReviewNote({ review }: { review: Review }) {
+export function ReviewNote({ review }: { review: Pick<Review, "status" | "note" | "resubmitAvailableAt"> }) {
   const rejected = review.status === "REJECTED";
   if (!rejected && review.status !== "NEEDS_ADDITIONAL_INFORMATION") return null;
   return (
@@ -144,28 +145,51 @@ export function PhoneEditor({ phone, editable, onSave }: { phone: string; editab
   );
 }
 
-const DECIDED: Record<string, string> = {
-  VERIFIED: t("verification.decidedVerified"),
-  PASSED: t("verification.decidedPassed"),
-  NEEDS_ADDITIONAL_INFORMATION: t("verification.decidedMoreInformation"),
-  REJECTED: t("verification.decidedRejected"),
-};
-
-/** The coordinator's decisions, newest first; nothing before the first one. */
-export function DecisionHistory({ decisions }: { decisions: DecisionRecord[] }) {
-  if (decisions.length === 0) return null;
-  const items = [...decisions]
-    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt))
-    .map((item) => ({
-      at: item.decidedAt,
-      who: t("common.coordinator"),
-      what: `${DECIDED[item.result] ?? item.result} ${t("verification.reviewRound", { round: item.reviewRound })}`,
-      note: item.note ? serverText(item.note) : undefined,
-    }));
+/** Every profile the account sent, the newest version first; nothing before the first one. */
+export function SentProfiles({ profiles }: { profiles: OwnProfile[] }) {
+  if (profiles.length === 0) return null;
   return (
-    <SectionCard title={t("verification.pastReviews")}>
-      <History items={items} />
+    <SectionCard title={t("verification.sentProfiles")}>
+      <ReviewTimeline
+        items={profiles.map(({ status, submittedAt, decidedAt, note, ...item }) => ({
+          ...item,
+          note: note && serverText(note),
+          line: t(decidedAt ? "verification.decidedOn" : "verification.sentOn", { status: statusOf("profile", status).label, date: formatCalendarDate(decidedAt ?? submittedAt) }),
+        }))}
+      />
     </SectionCard>
+  );
+}
+
+const isSentBack = (profile?: OwnProfile) => profile?.status === "NEEDS_ADDITIONAL_INFORMATION" || profile?.status === "REJECTED";
+
+/** A verified account whose latest profile is not approved yet: where that one stands. The approved data stays in effect. */
+export function NewerProfile({ profile, onEdit }: { profile?: OwnProfile; onEdit: () => void }) {
+  if (!profile || profile.status === "VERIFIED") return null;
+  const { label, tone } = statusOf("profile", profile.status);
+  return (
+    <Notice
+      tone={tone}
+      title={t("verification.newerProfile", { name: profile.name, version: profile.version, status: label })}
+      action={
+        isSentBack(profile) && (
+          <Button type="button" variant="outline" onClick={onEdit}>
+            <Pencil /> {t("verification.editProfile")}
+          </Button>
+        )
+      }
+    >
+      <p>{profile.note ? serverText(profile.note) : t("verification.approvedStaysInEffect")}</p>
+    </Notice>
+  );
+}
+
+/** The name the owner gives a profile, to tell one submission from another. */
+export function ProfileNameField({ value, onChange, error }: { value: string; onChange: (name: string) => void; error?: string }) {
+  return (
+    <FormField label={t("verification.profileName")} hint={t("verification.profileNameHint")} error={error} className="sm:col-span-2">
+      {(control) => <Input {...control} maxLength={150} value={value} onChange={(event) => onChange(event.target.value)} />}
+    </FormField>
   );
 }
 

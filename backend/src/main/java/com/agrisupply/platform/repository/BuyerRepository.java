@@ -101,18 +101,6 @@ public class BuyerRepository {
         }
     }
 
-    /** A demand, an award, a bid or an auction allocation of this buyer still waits for somebody. */
-    public boolean hasOpenCommitments(String buyerId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM demand d WHERE d.buyer_id = :buyer AND d.status IN ('PUBLISHED', 'CLOSED', 'UNDER_EVALUATION'))
-                    OR EXISTS (SELECT 1 FROM award_allocation aa JOIN award w ON w.id = aa.award_id JOIN demand d ON d.id = w.demand_id
-                               WHERE d.buyer_id = :buyer AND aa.status = 'PENDING_SUPPLIER_CONFIRMATION')
-                    OR EXISTS (SELECT 1 FROM bid b JOIN auction a ON a.id = b.auction_id
-                               WHERE b.buyer_id = :buyer AND b.status = 'SUBMITTED' AND a.status IN ('ACTIVE', 'ENDED'))
-                    OR EXISTS (SELECT 1 FROM auction_allocation x WHERE x.buyer_id = :buyer AND x.status = 'PENDING_CONFIRMATION')
-                """, new MapSqlParameterSource("buyer", buyerId), Boolean.class));
-    }
-
     public List<Long> procurementProducts(String userId) {
         return jdbc.queryForList("SELECT product_id FROM buyer_procurement_category WHERE buyer_id = :id ORDER BY product_id",
                 new MapSqlParameterSource("id", userId), Long.class);
@@ -130,11 +118,6 @@ public class BuyerRepository {
         }
         return jdbc.queryForList("SELECT id FROM product WHERE id IN (:ids) AND is_active",
                 new MapSqlParameterSource("ids", productIds), Long.class);
-    }
-
-    public void setAuthorizationExpiry(String userId, LocalDate date) {
-        jdbc.update("UPDATE buyer SET authorization_expiry_date = :date, updated_at = now(), updated_by = :id WHERE id = :id",
-                new MapSqlParameterSource("id", userId).addValue("date", date == null ? null : Date.valueOf(date), Types.DATE));
     }
 
     public void saveReview(String userId, Review review) {

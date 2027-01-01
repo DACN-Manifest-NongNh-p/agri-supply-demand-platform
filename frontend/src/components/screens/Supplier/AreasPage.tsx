@@ -1,11 +1,11 @@
-// B0.3–B0.4: the supplier's production areas. Each area is declared, sent and verified on its own,
-// as many times as the supplier adds one; sending needs the identity to have been submitted.
+// B0.3–B0.4: the supplier's production areas. An area goes to review with a profile of SUP-02, or from its own page once
+// the identity is verified.
 import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronRight, MapPin, Plus } from "lucide-react";
 import { PageHead } from "../Buyer/ui/parts";
 import { LoadFailed, Loading, StatusPill } from "@/components/verification/VerificationKit";
-import { refreshSummary, supplierApi, useResource } from "@/lib/verification/api";
+import { ownProfiles, refreshSummary, supplierApi, useResource } from "@/lib/verification/api";
 import type { Area } from "@/lib/verification/types";
 import { syncVerification } from "./model/store";
 import { AreaEditor } from "./verification/AreaEditor";
@@ -16,6 +16,7 @@ export default function AreasPage() {
   const navigate = useNavigate();
   const profile = useResource(() => supplierApi.profile());
   const areas = useResource(() => supplierApi.areas());
+  const sent = useResource(() => ownProfiles());
 
   useEffect(() => {
     if (areas.data) syncVerification(null, areas.data);
@@ -24,6 +25,7 @@ export default function AreasPage() {
   const onArea = (next: Area) => {
     areas.replace((current) => [next, ...(current ?? []).filter((item) => item.id !== next.id)].sort((a, b) => a.areaCode.localeCompare(b.areaCode)));
     void refreshSummary();
+    void sent.reload();
     if (id === "new") navigate(`/supplier/areas/${next.id}`, { replace: true });
   };
 
@@ -49,7 +51,7 @@ export default function AreasPage() {
 
   if (id && started) {
     const area = list.find((item) => item.id === id);
-    if (id === "new" || area) return <AreaEditor key={id === "new" ? "new" : area!.id} area={area} identity={identity} onChange={onArea} />;
+    if (id === "new" || area) return <AreaEditor key={id === "new" ? "new" : area!.id} area={area} identity={identity} waiting={sent.data?.find((item) => item.status === "PENDING_VERIFICATION")} onChange={onArea} />;
   }
 
   const needs = list.filter((area) => area.review.status === "NEEDS_ADDITIONAL_INFORMATION").length;
@@ -75,7 +77,7 @@ export default function AreasPage() {
           </Link>
         </p>
       ) : (
-        identity === "NOT_SUBMITTED" && (
+        identity !== "VERIFIED" && (
           <p className="bf-callout">
             {t("supplier.areas.draftAreasNowSentOnceIdentity")}
             <Link to="/supplier/verification" className="ph-link-btn">

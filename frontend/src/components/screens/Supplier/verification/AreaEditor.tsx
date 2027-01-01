@@ -18,7 +18,7 @@ import {
 import { requestedDocuments, useDraft, usePapers } from "@/components/verification/papers";
 import { supplierApi, useAction, useVarieties } from "@/lib/verification/api";
 import { canSubmit, formatWhen, METHOD_LABEL, ownerCanEdit, OWNERSHIP_LABEL } from "@/lib/verification/labels";
-import type { Area, AreaInput, CropInput, CultivationMethod, OwnershipType, Status } from "@/lib/verification/types";
+import type { Area, AreaInput, CropInput, CultivationMethod, OwnershipType, OwnProfile, Status } from "@/lib/verification/types";
 import { t } from "@/i18n";
 
 const emptyCrop = (): CropInput => ({ varietyId: null, cultivationAreaHa: null, cultivationMethod: "", season: "", plantingDate: "", harvestDate: "", expectedYieldKg: null });
@@ -74,18 +74,20 @@ function missingFields(input: AreaInput): string[] {
   return out;
 }
 
-/** One area, saved as a draft and sent to a coordinator on its own once the identity has been submitted. */
-export function AreaEditor({ area, identity, onChange }: { area?: Area; identity: Status; onChange: (area: Area) => void }) {
+/** One area, saved as a draft and sent to a coordinator on its own once the identity is verified. waiting: the profile in the queue. */
+export function AreaEditor({ area, identity, waiting, onChange }: { area?: Area; identity: Status; waiting?: OwnProfile; onChange: (area: Area) => void }) {
   const saved = useMemo(() => toInput(area), [area]);
   const [draft, setDraft] = useDraft<AreaInput>(saved);
   const varieties = useVarieties();
   const cropOptions = useMemo(() => toOptions(Array.from(new Set(varieties.map((item) => item.crop))).sort()), [varieties]);
   const { busy, problem, setProblem, run } = useAction();
   const [tried, setTried] = useState(false);
-  const identitySent = identity === "PENDING_VERIFICATION" || identity === "UNDER_REVIEW" || identity === "VERIFIED";
+  const identityVerified = identity === "VERIFIED";
 
   const status = area?.review.status ?? "NOT_SUBMITTED";
-  const editable = ownerCanEdit(status);
+  // The changes to a verified area wait in a profile, and nothing else can be sent until that one is decided.
+  const changeWaits = status === "VERIFIED" && !!waiting;
+  const editable = ownerCanEdit(status) && !(area && waiting?.areaId === area.id);
   const certified = draft.crops.some((crop) => CERTIFIED.includes(crop.cultivationMethod));
   const required = useMemo(() => ["LAND_USE_PROOF", ...(certified ? ["PRODUCTION_STANDARD_CERT"] : [])], [certified]);
   const proof = PROOF[draft.ownershipType] ?? null;
@@ -163,7 +165,7 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
             editable={editable}
             busy={busy}
             dirty={dirty}
-            canSend={canSubmit(status) && identitySent}
+            canSend={canSubmit(status) && identityVerified && !waiting}
             saveLabel={critical ? t("common.saveAndReVerify") : !area || canSubmit(status) ? t("common.saveDraft") : t("common.saveChanges")}
             onSave={() => void save()}
             onSubmit={() => void submit()}
@@ -171,7 +173,7 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
         }
       />
       <div className="vf-page vf-identity">
-          {canSubmit(status) && !identitySent && (
+          {canSubmit(status) && !identityVerified && (
             <p className="bf-callout bf-callout--warn">
               {t("supplier.areaEditor.submitIdentityFirstAreaSentAfter")}
               <Link to="/supplier/verification" className="ph-link-btn">
@@ -188,6 +190,7 @@ export function AreaEditor({ area, identity, onChange }: { area?: Area; identity
           {area && <CoordinatorAsk review={area.review} decisions={area.decisions} />}
           {area?.review.verifiedAt && status === "VERIFIED" && <p className="vf-meta">{t("supplier.areaEditor.verifiedVerifiedAtPucNote", { verifiedAt: formatWhen(area.review.verifiedAt), pucNote: area.pucVerified ? t("supplier.areaEditor.pucChecked") : "" })}</p>}
           {area?.inspection.requested && <p className="bf-callout">{t("supplier.areaEditor.fieldInspection", { status: area.inspection.result ? t("supplier.areaEditor.doneResult", { result: area.inspection.result }) : t("supplier.areaEditor.scheduled") })}</p>}
+          {waiting && (changeWaits || (canSubmit(status) && identityVerified)) && <p className="bf-callout">{t("supplier.areaEditor.profileWaits", { name: waiting.name, version: waiting.version })}</p>}
           {critical && <p className="bf-callout bf-callout--warn">{t("supplier.areaEditor.savingSendsAreaReVerification")}</p>}
           <ServerProblem problem={problem} />
 

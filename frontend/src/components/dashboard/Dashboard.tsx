@@ -19,7 +19,7 @@ export function DashPage({ children }: { children: ReactNode }) {
 }
 
 /** Opening block of an overview: the farm photo under forest green, joined to the menu bar. The first action, if any, is the main one. */
-export function DashHero({ name, summary, actions }: { name: string; summary: ReactNode; actions: { label: string; to: string; icon: LucideIcon }[] }) {
+export function DashHero({ name, summary, actions = [] }: { name: string; summary?: ReactNode; actions?: { label: string; to: string; icon: LucideIcon }[] }) {
   return (
     <section data-under-bar className="band db-hero relative overflow-hidden pb-20">
       <div aria-hidden className="absolute inset-0">
@@ -33,7 +33,7 @@ export function DashHero({ name, summary, actions }: { name: string; summary: Re
           <h1 className="title mt-1 text-3xl text-foreground md:text-4xl">
             {greeting()}, <span className="text-title-accent">{name}</span>
           </h1>
-          <div className="mt-2 max-w-xl">{summary}</div>
+          {summary && <div className="mt-2 max-w-xl">{summary}</div>}
           {actions.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-2 max-sm:*:flex-1">
               {actions.map(({ label, to, icon: Icon }, index) => (

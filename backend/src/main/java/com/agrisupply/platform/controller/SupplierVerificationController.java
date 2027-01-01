@@ -48,7 +48,7 @@ public class SupplierVerificationController {
         this.onboarding = onboarding;
     }
 
-    /** One submission for both: the identity, and the first area when it has a paper to check. */
+    /** Sends a named profile: the identity with a production area. */
     @PostMapping("/verification/submit")
     public VerificationSubmitView submitAll(@AuthenticationPrincipal Jwt jwt, @RequestBody VerificationSubmitRequest request) {
         return onboarding.submit(jwt, request);
@@ -62,11 +62,6 @@ public class SupplierVerificationController {
     @PutMapping("/profile")
     public SupplierProfileView update(@AuthenticationPrincipal Jwt jwt, @RequestBody SupplierProfileRequest request) {
         return identity.update(jwt, request);
-    }
-
-    @PostMapping("/profile/submit")
-    public SupplierProfileView submit(@AuthenticationPrincipal Jwt jwt) {
-        return identity.submit(jwt);
     }
 
     @PostMapping(value = "/profile/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -11,28 +11,30 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.agrisupply.platform.domain.PlatformRule;
 import com.agrisupply.platform.domain.VerificationTypes.Status;
 import com.agrisupply.platform.domain.VerificationTypes.SubjectType;
 import com.agrisupply.platform.domain.VerificationTypes.SupplierType;
 import com.agrisupply.platform.dto.UserDtos.UserView;
+import com.agrisupply.platform.dto.VerificationDtos.AreaRequest;
+import com.agrisupply.platform.dto.VerificationDtos.ProfileData;
 import com.agrisupply.platform.dto.VerificationDtos.SupplierProfileRequest;
 import com.agrisupply.platform.dto.VerificationDtos.VerificationSubmitRequest;
 import com.agrisupply.platform.dto.VerificationDtos.VerificationSubmitView;
 import com.agrisupply.platform.exception.FieldErrors;
 import com.agrisupply.platform.repository.ProductionAreaRepository;
 import com.agrisupply.platform.repository.ProductionAreaRepository.AreaRow;
-import com.agrisupply.platform.repository.ReviewSql.Review;
 import com.agrisupply.platform.repository.SupplierRepository;
 import com.agrisupply.platform.repository.SupplierRepository.SupplierRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.DocumentRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.Scope;
 import com.agrisupply.platform.repository.VerificationHistoryRepository;
+import com.agrisupply.platform.repository.VerificationProfileRepository.ProfileRow;
 
 /**
- * A supplier's single submission: the identity together with the first production area. The area joins the queue only
- * when it has a paper to check; without one the supplier can still sell, with the origin shown as declared.
+ * A supplier's submission: one named profile with the identity and a production area. The area's origin is checked only
+ * when it has a paper; without one the supplier can still sell, with the origin shown as declared. A verified supplier
+ * keeps trading on the approved data: the new data waits in the profile.
  */
 @Service
 public class SupplierOnboardingService {
@@ -45,19 +47,19 @@ public class SupplierOnboardingService {
     private final ProductionAreaService areaService;
     private final VerificationDocumentRepository documents;
     private final VerificationHistoryRepository history;
-    private final PlatformRuleService rules;
+    private final VerificationProfileService profiles;
     private final VerificationViews views;
 
     public SupplierOnboardingService(UserService users, SupplierRepository suppliers, ProductionAreaRepository areas,
                                      ProductionAreaService areaService, VerificationDocumentRepository documents,
-                                     VerificationHistoryRepository history, PlatformRuleService rules, VerificationViews views) {
+                                     VerificationHistoryRepository history, VerificationProfileService profiles, VerificationViews views) {
         this.users = users;
         this.suppliers = suppliers;
         this.areas = areas;
         this.areaService = areaService;
         this.documents = documents;
         this.history = history;
-        this.rules = rules;
+        this.profiles = profiles;
         this.views = views;
     }
 
@@ -65,19 +67,23 @@ public class SupplierOnboardingService {
     @Transactional
     public VerificationSubmitView submit(Jwt jwt, VerificationSubmitRequest request) {
         UserView me = users.sync(jwt);
-        SupplierRow supplier = suppliers.findForUpdate(me.id())
+        SupplierRow live = suppliers.findForUpdate(me.id())
                 .orElseThrow(() -> VerificationWorkflow.conflict("Fill in the profile before submitting it"));
         AreaRow area = request.areaId() == null ? null : ownArea(me.id(), request.areaId());
-        Review review = supplier.review();
-        requireSubmittable(me.id(), review);
+        profiles.requireSubmittable(me.id());
 
-        SupplierProfileRequest details = withDefaults(supplier, area, me);
-        boolean areaOpen = area == null || sendable(area);
+        boolean verified = VerificationWorkflow.status(live.review()) == Status.VERIFIED;
+        boolean asNew = Boolean.TRUE.equals(request.newProfile());
+        SupplierProfileRequest details = withDefaults(request.identity() == null ? VerificationRules.of(live)
+                : SupplierVerificationService.checked(request.identity(), live, me), area, me);
+        List<DocumentRow> papers = documents.active(Scope.SUPPLIER, me.id());
         List<DocumentRow> areaPapers = area == null ? List.of() : documents.active(Scope.AREA, area.id());
 
         FieldErrors errors = new FieldErrors();
-        VerificationRules.supplierComplete(filled(supplier, details), documents.active(Scope.SUPPLIER, me.id()), errors);
-        if (areaOpen) {
+        VerificationProfileService.checkName(request.profileName(), errors);
+        VerificationRules.supplierComplete(details, papers, errors);
+        boolean areaChecked = area != null && VerificationWorkflow.status(area.review()) == Status.VERIFIED;
+        if (!areaChecked && (area != null || !verified)) {
             areaProblems(area, areaPapers, errors);
         }
         if (!Boolean.TRUE.equals(request.consent())) {
@@ -85,36 +91,28 @@ public class SupplierOnboardingService {
         }
         errors.throwIfAny("The profile is not complete");
 
-        suppliers.updateDetails(me.id(), details);
-        Review next = VerificationWorkflow.submitted(review, Instant.now(), null);
-        suppliers.saveReview(me.id(), next);
-        history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), next.round(),
-                VerificationWorkflow.status(review) == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED",
-                me.id(), "SUPPLIER", VerificationWorkflow.CONSENT);
-        if (areaOpen && VerificationRules.hasOriginPaper(areaPapers)) {
+        ProfileData data = new ProfileData(details, area == null ? null : areaData(me.id(), area, asNew), null,
+                VerificationRules.sentDocuments(Stream.concat(papers.stream(), areaPapers.stream()).toList()));
+        int number = profiles.submit(me.id(), "SUPPLIER", request.profileName(), asNew, area == null ? null : area.id(), data);
+        if (verified) {
+            suppliers.updateDetails(me.id(), withPhone(VerificationRules.of(live), details.contactPhone()));
+        } else {
+            suppliers.updateDetails(me.id(), details);
+            suppliers.saveReview(me.id(), VerificationWorkflow.submitted(live.review(), Instant.now(), null));
+        }
+        history.event(SubjectType.SUPPLIER_IDENTITY, me.id(), number, asNew ? "SUBMITTED" : "RESUBMITTED", me.id(), "SUPPLIER",
+                VerificationWorkflow.CONSENT);
+        if (area != null && !areaChecked && VerificationRules.hasOriginPaper(areaPapers)) {
             areaService.submitForOrigin(me.id(), area, VerificationWorkflow.CONSENT);
         }
         return new VerificationSubmitView(views.supplier(me.id()), area == null ? null : views.area(area.id()));
     }
 
-    private void requireSubmittable(String supplierId, Review review) {
-        Status status = VerificationWorkflow.status(review);
-        if (status != Status.NOT_SUBMITTED && status != Status.NEEDS_ADDITIONAL_INFORMATION && status != Status.REJECTED) {
-            throw VerificationWorkflow.conflict("The profile is already submitted or verified");
-        }
-        if (status == Status.REJECTED) {
-            Instant at = VerificationWorkflow.resubmitAvailableAt(review, history.lastRejection(supplierId, null),
-                    rules.value(PlatformRule.VERIFICATION_RESUBMIT_WAIT_HOURS));
-            if (at != null) {
-                throw VerificationWorkflow.conflict("The profile can be submitted again from " + at);
-            }
-        }
-    }
-
-    /** An area already reviewed or under review keeps its own course. */
-    private static boolean sendable(AreaRow area) {
-        Status status = VerificationWorkflow.status(area.review());
-        return status == Status.NOT_SUBMITTED || status == Status.NEEDS_ADDITIONAL_INFORMATION;
+    /** The changes to a verified area that a coordinator sent back are kept; any other area is sent as it is saved. */
+    private AreaRequest areaData(String supplierId, AreaRow area, boolean asNew) {
+        ProfileRow back = asNew ? null : profiles.sentBack(supplierId);
+        return back != null && area.id().equals(back.areaId()) && VerificationWorkflow.status(area.review()) == Status.VERIFIED
+                ? back.data().area() : VerificationRules.of(area, null);
     }
 
     private static void areaProblems(AreaRow area, List<DocumentRow> papers, FieldErrors errors) {
@@ -123,13 +121,13 @@ public class SupplierOnboardingService {
         errors.required("area.totalAreaHa", area == null ? null : area.totalAreaHa());
         if (area != null && area.puc() != null) {
             FieldErrors missing = new FieldErrors();
-            VerificationRules.requireDocuments(VerificationRules.areaDocuments(area), papers, missing);
+            VerificationRules.requireDocuments(VerificationRules.areaDocuments(area.puc()), papers, missing);
             missing.asMap().forEach((key, message) -> errors.add("area." + key, message));
         }
     }
 
     /** What the form does not ask is taken from what it does: the contact address is the area's. */
-    private static SupplierProfileRequest withDefaults(SupplierRow s, AreaRow area, UserView me) {
+    private static SupplierProfileRequest withDefaults(SupplierProfileRequest s, AreaRow area, UserView me) {
         boolean farmer = SupplierType.INDIVIDUAL_FARMER.name().equals(s.supplierType());
         String representative = farmer ? null : s.representative();
         String taxCode = farmer ? null : s.taxCode();
@@ -140,15 +138,15 @@ public class SupplierOnboardingService {
                 farmer ? null : VerificationRules.firstOf(s.businessRegNo(), taxCode), s.identityDocNo());
     }
 
+    private static SupplierProfileRequest withPhone(SupplierProfileRequest s, String phone) {
+        return new SupplierProfileRequest(s.supplierType(), s.legalName(), s.address(), s.contactName(), phone, s.contactEmail(),
+                s.representative(), s.taxCode(), s.businessRegNo(), s.identityDocNo());
+    }
+
     private static String address(AreaRow area) {
         String detail = Objects.equals(area.detailAddress(), area.ward()) ? null : area.detailAddress();
         String line = Stream.of(detail, area.ward(), area.province()).filter(Objects::nonNull).collect(Collectors.joining(", "));
         return line.length() > ADDRESS_LENGTH ? line.substring(0, ADDRESS_LENGTH) : line;
-    }
-
-    private static SupplierRow filled(SupplierRow s, SupplierProfileRequest r) {
-        return new SupplierRow(s.userId(), r.supplierType(), r.legalName(), r.address(), r.contactName(), r.contactPhone(),
-                r.contactEmail(), r.representative(), r.taxCode(), r.businessRegNo(), r.identityDocNo(), s.review());
     }
 
     private AreaRow ownArea(String supplierId, UUID id) {

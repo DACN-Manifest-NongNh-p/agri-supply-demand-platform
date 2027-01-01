@@ -5,19 +5,21 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { DetailList, SectionCard } from "@/components/farmora/display";
 import { Button } from "@/components/ui/button";
-import { DecisionHistory, LegalNotice, PhoneEditor, TrustLine } from "@/components/verification/profileParts";
+import { LegalNotice, PhoneEditor, SentProfiles, TrustLine } from "@/components/verification/profileParts";
 import { formatCalendarDate, formatNumber } from "@/lib/format";
 import { supplierApi } from "@/lib/verification/api";
-import { addressLine, maskId } from "@/lib/verification/forms";
+import { addressLine, localAddress, maskId } from "@/lib/verification/forms";
 import { SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
-import type { Area, SupplierProfile, SupplierType } from "@/lib/verification/types";
+import type { Area, OwnProfile, SupplierProfile, SupplierType } from "@/lib/verification/types";
 import { t } from "@/i18n";
 import { identityInput } from "./identity";
 
-export function IdentitySummary({ profile, area, onChange }: { profile: SupplierProfile; area: Area | null; onChange: (next: { profile: SupplierProfile }) => void }) {
+export function IdentitySummary({ profile, areas, sent, onChange }: { profile: SupplierProfile; areas: Area[]; sent: OwnProfile[]; onChange: (next: { profile: SupplierProfile }) => void }) {
   const { review } = profile;
   const verified = review.status === "VERIFIED";
-  const origin = area?.review.status === "VERIFIED";
+  const checked = areas.find((item) => item.review.status === "VERIFIED");
+  const area = checked ?? areas[0];
+  const origin = !!checked;
   const farmer = profile.supplierType === "INDIVIDUAL_FARMER";
   const details: [string, ReactNode][] = [
     [t("verification.kind"), SUPPLIER_TYPE_LABEL[profile.supplierType as SupplierType] ?? "—"],
@@ -29,7 +31,7 @@ export function IdentitySummary({ profile, area, onChange }: { profile: Supplier
           [t("common.representative"), profile.representative || "—"],
         ] as [string, ReactNode][])),
     [t("verification.citizenIdNumber"), profile.identityDocNo ? <span aria-label={t("verification.endsWith", { digits: profile.identityDocNo.slice(-3) })}>{maskId(profile.identityDocNo)}</span> : "—"],
-    [t("verification.contactAddress"), profile.address || "—"],
+    [t("verification.contactAddress"), localAddress(profile.address) || "—"],
   ];
 
   return (
@@ -69,7 +71,7 @@ export function IdentitySummary({ profile, area, onChange }: { profile: Supplier
           </div>
         </SectionCard>
       </div>
-      <DecisionHistory decisions={profile.decisions} />
+      <SentProfiles profiles={sent} />
     </>
   );
 }

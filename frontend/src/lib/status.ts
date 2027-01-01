@@ -23,15 +23,20 @@ export const TONE_CLASS: Record<Tone, string> = {
 
 type Status = { label: string; tone: Tone; icon?: LucideIcon };
 
+const VERIFICATION = {
+  NOT_SUBMITTED: { label: t("common.notSubmitted"), tone: "neutral" },
+  PENDING_VERIFICATION: { label: t("verification.statusPending"), tone: "info", icon: Clock },
+  UNDER_REVIEW: { label: t("verification.statusPending"), tone: "info", icon: Clock },
+  NEEDS_ADDITIONAL_INFORMATION: { label: t("verification.statusNeedsMore"), tone: "warning" },
+  VERIFIED: { label: t("landing.trustLabels.identity"), tone: "success" },
+  REJECTED: { label: t("verification.statusRejected"), tone: "danger" },
+} satisfies Record<string, Status>;
+
 export const STATUS = {
-  verification: {
-    NOT_SUBMITTED: { label: t("common.notSubmitted"), tone: "neutral" },
-    PENDING_VERIFICATION: { label: t("verification.statusPending"), tone: "info", icon: Clock },
-    UNDER_REVIEW: { label: t("verification.statusPending"), tone: "info", icon: Clock },
-    NEEDS_ADDITIONAL_INFORMATION: { label: t("common.actionNeeded"), tone: "warning" },
-    VERIFIED: { label: t("landing.trustLabels.identity"), tone: "success" },
-    REJECTED: { label: t("common.rejected"), tone: "danger" },
-  },
+  /** An account or a production area. */
+  verification: VERIFICATION,
+  /** One profile sent for review. */
+  profile: { ...VERIFICATION, VERIFIED: { label: t("common.verified"), tone: "success" } },
 } satisfies Record<string, Record<string, Status>>;
 
 export type StatusGroup = keyof typeof STATUS;

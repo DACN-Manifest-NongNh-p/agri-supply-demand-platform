@@ -1,4 +1,5 @@
-// The form of BUY-02: sent once before verification, or changed after it is unlocked.
+// The form of BUY-02: one named profile. Before verification it is also a draft; a verified buyer keeps trading on the
+// approved data while the new profile waits.
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Notice } from "@/components/farmora/display";
@@ -6,12 +7,12 @@ import { Combobox, FormField, FormSection } from "@/components/farmora/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requestedDocuments } from "@/components/verification/papers";
-import { AddressFields, ConsentField, PaperField, ReviewNote } from "@/components/verification/profileParts";
+import { AddressFields, ConsentField, PaperField, ProfileNameField, ReviewNote } from "@/components/verification/profileParts";
 import { getKeycloakIdentity } from "@/lib/keycloak";
 import { buyerApi, toProblem } from "@/lib/verification/api";
 import { buyerInput, cleanPhone, focusFirstError, paperOf, refusedFile, validPhone, validTaxCode, type FieldMessages } from "@/lib/verification/forms";
 import { BUSINESS_TYPE_LABEL } from "@/lib/verification/labels";
-import type { BuyerProfile, BuyerProfileInput } from "@/lib/verification/types";
+import type { BuyerProfile, BuyerProfileInput, OwnProfile } from "@/lib/verification/types";
 import { t } from "@/i18n";
 
 const TYPES = Object.entries(BUSINESS_TYPE_LABEL).map(([value, label]) => ({ value, label }));
@@ -61,10 +62,16 @@ const papersOf = (type: Draft["businessType"]) => (type === "OTHER" ? ["REPRESEN
 
 const LEGAL: (keyof BuyerProfileInput)[] = ["businessName", "businessType", "taxCode", "businessRegNo", "province", "ward", "streetAddress", "repName"];
 
-type Props = { profile: BuyerProfile; onChange: (next: BuyerProfile) => void; /** Closes the unlocked form. */ onDone: () => void };
+/** first: until the account is verified. new: another profile of a verified account. edit: its latest one, sent back. */
+export type FormKind = "first" | "new" | "edit";
 
-export function CompanyForm({ profile, onChange, onDone }: Props) {
-  const verified = profile.review.status === "VERIFIED";
+type Props = { kind: FormKind; profile: BuyerProfile; /** The profile sent last. */ latest?: OwnProfile; onChange: (next: BuyerProfile) => void; onSent: () => void; onCancel: () => void };
+
+export function CompanyForm({ kind, profile: live, latest, onChange, onSent, onCancel }: Props) {
+  const first = kind === "first";
+  // An edit goes on from what was sent, not from the data in effect.
+  const profile = kind === "edit" ? ({ ...live, ...latest?.data.buyer } as BuyerProfile) : live;
+  const [name, setName] = useState(kind === "new" ? "" : (latest?.name ?? ""));
   const [draft, setDraft] = useState(() => toDraft(profile));
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [consent, setConsent] = useState(false);
@@ -88,6 +95,7 @@ export function CompanyForm({ profile, onChange, onDone }: Props) {
 
   const check = () => {
     const found: FieldMessages = {};
+    if (!name.trim()) found.profileName = t("verification.fillThisIn");
     for (const key of ["businessName", "businessType", "province", "ward", "streetAddress", "repName"] as const) {
       if (!draft[key].trim()) found[key] = t("verification.fillThisIn");
     }
@@ -97,15 +105,15 @@ export function CompanyForm({ profile, onChange, onDone }: Props) {
     for (const type of required) {
       if (!files[type] && !paperOf(profile.documents, type).usable) found[`documents.${type}`] = t("verification.addThisPaper");
     }
-    if (!verified && !consent) found.consent = t("verification.consentNeeded");
+    if (!consent) found.consent = t("verification.consentNeeded");
     return found;
   };
 
-  const upload = async (after: (next: BuyerProfile) => void) => {
+  const upload = async () => {
     for (const type of papers) {
       const file = files[type];
       if (!file) continue;
-      after(
+      onChange(
         await buyerApi.upload(file, type).catch((problem) => {
           throw refusedFile(problem, `documents.${type}`);
         }),
@@ -113,9 +121,10 @@ export function CompanyForm({ profile, onChange, onDone }: Props) {
       setFiles((current) => ({ ...current, [type]: null }));
     }
   };
+  /** The details of a verified account stay as they are: the new ones go with the profile. */
   const save = async () => {
-    onChange(await buyerApi.save(toSave(draft, profile)));
-    await upload(onChange);
+    if (first) onChange(await buyerApi.save(toSave(draft, profile)));
+    await upload();
   };
 
   const attempt = async (action: () => Promise<void>) => {
@@ -134,23 +143,25 @@ export function CompanyForm({ profile, onChange, onDone }: Props) {
     }
   };
 
+  const saveDraft = () =>
+    void attempt(async () => {
+      await save();
+      setErrors({});
+      toast.success(t("verification.draftSaved"));
+    });
+
   const submit = () => {
     const found = check();
     if (Object.keys(found).length > 0) return fail(found);
     const next = toSave(draft, profile);
-    if (verified && !LEGAL.some((key) => String(next[key]).trim() !== (profile[key] ?? ""))) return void toast.info(t("verification.nothingChanged"));
+    const same = LEGAL.every((key) => String(next[key]).trim() === (live[key] ?? ""));
+    if (kind === "new" && same && !Object.values(files).some(Boolean)) return void toast.info(t("verification.nothingChanged"));
     setErrors({});
     void attempt(async () => {
-      if (verified) {
-        // The papers go first: saving the new details sends the profile to review and locks it.
-        await upload(() => undefined);
-        onChange(await buyerApi.save(next));
-        onDone();
-      } else {
-        await save();
-        onChange(await buyerApi.submit(consent));
-      }
+      await save();
+      onChange(await buyerApi.submit({ consent, profileName: name.trim(), newProfile: kind === "new", profile: first ? null : next }));
       toast.success(t("verification.profileSent"));
+      onSent();
     });
   };
 
@@ -181,9 +192,17 @@ export function CompanyForm({ profile, onChange, onDone }: Props) {
         submit();
       }}
     >
-      <ReviewNote review={profile.review} />
+      <ReviewNote review={kind === "edit" && latest ? latest : live.review} />
 
       <FormSection title={t("buyer.verification.sectionCompany")} description={t("buyer.verification.sectionCompanyHint")}>
+        <ProfileNameField
+          value={name}
+          error={errors.profileName}
+          onChange={(next) => {
+            setName(next);
+            clear("profileName");
+          }}
+        />
         <FormField label={t("verification.organisationName")} error={errors.businessName} className="sm:col-span-2">
           {(control) => <Input {...control} maxLength={255} autoComplete="organization" value={draft.businessName} onChange={(event) => set({ businessName: event.target.value }, "businessName")} />}
         </FormField>
@@ -217,40 +236,21 @@ export function CompanyForm({ profile, onChange, onDone }: Props) {
         </div>
       </FormSection>
 
-      {!verified && (
-        <ConsentField
-          checked={consent}
-          error={errors.consent}
-          onChange={(checked) => {
-            setConsent(checked);
-            clear("consent");
-          }}
-        />
-      )}
+      <ConsentField
+        checked={consent}
+        error={errors.consent}
+        onChange={(checked) => {
+          setConsent(checked);
+          clear("consent");
+        }}
+      />
       {count > 0 && <Notice tone="danger" title={t("verification.leftToFix", { count })} />}
       <div className="flex gap-3 max-sm:*:flex-1 sm:justify-end">
-        {verified ? (
-          <Button type="button" variant="outline" disabled={busy} onClick={onDone}>
-            {t("common.cancel")}
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void attempt(async () => {
-                await save();
-                setErrors({});
-                toast.success(t("verification.draftSaved"));
-              })
-            }
-          >
-            {t("common.saveDraft")}
-          </Button>
-        )}
-        <Button type="submit" disabled={busy || (!verified && !!profile.review.resubmitAvailableAt)}>
-          {verified ? t("verification.saveAndSend") : t("verification.sendProfile")}
+        <Button type="button" variant="outline" disabled={busy} onClick={first ? saveDraft : onCancel}>
+          {first ? t("common.saveDraft") : t("common.cancel")}
+        </Button>
+        <Button type="submit" disabled={busy || !!(latest?.resubmitAvailableAt ?? live.review.resubmitAvailableAt)}>
+          {t("verification.sendProfile")}
         </Button>
       </div>
     </form>

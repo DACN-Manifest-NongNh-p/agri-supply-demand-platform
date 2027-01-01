@@ -58,8 +58,8 @@ export function hectaresOf(text: string) {
   return text.trim() && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-/** An area already under review, or reviewed, is changed on its own page. */
-export const areaOpen = (area: Area | null) => !area || area.review.status === "NOT_SUBMITTED" || area.review.status === "NEEDS_ADDITIONAL_INFORMATION";
+/** An area waiting for its review, or verified, is changed on its own page. */
+export const areaOpen = (area: Area | null) => !area || ["NOT_SUBMITTED", "NEEDS_ADDITIONAL_INFORMATION", "REJECTED"].includes(area.review.status);
 
 /** The profile as it is saved. The registration number follows the tax code unless it was given separately. */
 export function toSave(draft: SupplierProfileInput, profile: SupplierProfile): SupplierProfileInput {

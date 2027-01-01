@@ -1,302 +1,253 @@
+/*
+ * Arranges Keycloak's own forms as in the Farmora design (PUB-02 sign-up, PUB-03 log-in). The server does every
+ * check again, and the forms still work without this script. All texts come from #farmora-copy (footer.ftl).
+ */
 (() => {
-  const COPY = {
-    signin: {
-      label: "Welcome to Farmora",
-      heading: "Welcome back.",
-      description: "Sign in and keep bringing supply, demand, and delivery into sync.",
-    },
-    signup: {
-      label: "Join Farmora",
-      heading: "Good things grow together.",
-      description: "Join the network connecting verified suppliers and buyers of agricultural produce.",
-    },
-    reset: {
-      label: "Reset your Farmora password",
-      heading: "A fresh start is close.",
-      description: "We will help you get back to coordinating your harvest.",
-    },
-  };
-
-  // Replaces the native Keycloak switch link text with "<prompt> <link>" under the form.
-  const rewriteSwitchLink = (link, prompt, text) => {
-    if (!link) return;
-    const line = link.parentElement;
-    link.textContent = text;
-    line.classList.add("farmora-switch-line");
-    line.replaceChildren(...(prompt ? [`${prompt} `, link] : [link]));
-  };
-
-  const buildPanel = (container, mode) => {
-    const copy = COPY[mode];
-    const panel = document.createElement("aside");
-    panel.className = "farmora-switch-panel";
-    panel.setAttribute("aria-label", copy.label);
-
-    const brand = document.createElement("div");
-    brand.className = "farmora-switch-brand";
-
-    const logo = document.createElement("img");
-    const themeScript = [...document.scripts].find((script) =>
-      script.src.includes("/farmora/js/auth-panel.js"),
-    );
-    if (themeScript) logo.src = new URL("../img/logo-full.svg", themeScript.src).href;
-    logo.alt = "Farmora";
-
-    brand.append(logo);
-
-    const eyebrow = document.createElement("p");
-    eyebrow.className = "farmora-switch-eyebrow";
-    eyebrow.textContent = "GROW TOGETHER";
-
-    const heading = document.createElement("h2");
-    heading.textContent = copy.heading;
-
-    const description = document.createElement("p");
-    description.className = "farmora-switch-description";
-    description.textContent = copy.description;
-
-    panel.append(brand, eyebrow, heading, description);
-    container.append(panel);
-    container.classList.add(`auth-mode-${mode}`);
-  };
-
-  const initialize = () => {
-    const container = document.querySelector(".pf-v5-c-login__container");
-    const registrationForm = document.querySelector("#kc-register-form");
-    const loginForm = document.querySelector("#kc-form-login");
-    const resetForm = document.querySelector("#kc-reset-password-form");
-
-    if (!container || (!registrationForm && !loginForm && !resetForm)) return;
-
-    const mode = registrationForm ? "signup" : resetForm ? "reset" : "signin";
-    buildPanel(container, mode);
-
-    const findLink = (pattern) =>
-      [...container.querySelectorAll(".pf-v5-c-login__main a[href]")].find((link) =>
-        pattern.test(link.href),
-      );
-
-    if (registrationForm) setUpRegistration(registrationForm);
-    if (loginForm) setUpLogin(loginForm);
-
-    if (mode === "signin") {
-      rewriteSwitchLink(findLink(/login-actions\/registration/), "Don't have an account?", "Create an account");
-    } else if (mode === "signup") {
-      rewriteSwitchLink(findLink(/login-actions\/authenticate/), "Already have an account?", "Sign in");
-    } else {
-      rewriteSwitchLink(findLink(/login-actions\/authenticate/), "", "Back to sign in");
-    }
-  };
-
-  // ── Registration: floating labels, then a second step to choose how the account is used ────────────────
+  const PHONE = /^(0|\+84)[0-9]{9,10}$/;
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   const svg = (paths) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-
   const ICONS = {
     SUPPLIER: svg('<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>'),
-    BUYER: svg('<path d="M3 9h18l-1.5 10.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/><path d="M9 13v3"/><path d="M15 13v3"/>'),
-    CHECK: svg('<path d="M20 6 9 17l-5-5"/>'),
-    BACK: svg('<path d="m15 18-6-6 6-6"/>'),
-    NEXT: svg('<path d="m9 18 6-6-6-6"/>'),
+    BUYER: svg('<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20v3a2 2 0 0 1-4 1.5 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-4 0A2 2 0 0 1 2 10z"/>'),
   };
 
-  const ROLES = {
-    SUPPLIER: {
-      title: "I sell produce",
-      tag: "Supplier",
-      text: "Farms, cooperatives and growers' groups.",
-      points: ["Register production areas and plans", "List harvested lots for buyers", "Bid on demands and run auctions"],
-    },
-    BUYER: {
-      title: "I buy produce",
-      tag: "Buyer",
-      text: "Retailers, wholesalers, processors, exporters.",
-      points: ["Browse verified supply lots", "Post demands and place buy orders", "Track contracts through delivery"],
-    },
+  const byId = (id) => document.getElementById(id);
+  const groupOf = (node) => node?.closest(".pf-v5-c-form__group");
+
+  const element = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
   };
 
-  const FIELDS = ["firstName", "lastName", "username", "phone", "email", "password", "password-confirm"];
-  const LABELS = { "password-confirm": "Confirm password", phone: "Phone number" };
+  /** "Home" on the left and "VI | EN" on the right, above the title. */
+  const buildTopRow = (copy) => {
+    const top = element("div", "farmora-top");
+    const home = byId("farmora-home");
+    if (home) top.append(home);
 
-  const group = (form, id) => form.querySelector(`#${CSS.escape(id)}`)?.closest(".pf-v5-c-form__group");
-
-  /** Puts the field's name inside the box: it sits in the middle while empty and moves up when typed in. */
-  const floatLabel = (form, id) => {
-    const input = form.querySelector(`#${CSS.escape(id)}`);
-    const box = input?.closest(".pf-v5-c-form-control");
-    const fieldGroup = group(form, id);
-    if (!input || !box || !fieldGroup) return;
-    const original = fieldGroup.querySelector(".pf-v5-c-form__label-text");
-    const label = document.createElement("label");
-    label.className = "farmora-float-label";
-    label.htmlFor = id;
-    label.textContent = LABELS[id] ?? original?.textContent.trim() ?? id;
-    input.placeholder = " ";
-    input.after(label);
-    fieldGroup.classList.add("farmora-float", `farmora-field-${id}`);
-    fieldGroup.querySelector(".pf-v5-c-form__group-label")?.remove();
-    fieldGroup.querySelectorAll('[id^="form-help-text"], .pf-v5-c-form__helper-text:not([id]):empty').forEach((node) => node.remove());
+    const select = byId("login-select-toggle");
+    if (select) {
+      const languages = element("nav", "farmora-languages");
+      languages.setAttribute("aria-label", copy.language);
+      [...select.options]
+        .map((option) => ({ url: option.value, name: option.text.trim(), current: option.selected, id: new URL(option.value, location.href).searchParams.get("kc_locale") ?? "" }))
+        .sort((a, b) => b.id.localeCompare(a.id))
+        .forEach(({ url, name, current, id }) => {
+          const link = element("a", "", id.toUpperCase());
+          link.href = url;
+          link.lang = id;
+          link.setAttribute("aria-label", name);
+          if (current) link.setAttribute("aria-current", "true");
+          languages.append(link);
+        });
+      select.closest(".pf-v5-c-login__main-header-utilities").remove();
+      top.append(languages);
+    }
+    document.querySelector(".pf-v5-c-login__main-header").prepend(top);
   };
 
-  const setError = (form, id, message) => {
-    const container = form.querySelector(`#input-error-container-${CSS.escape(id)}`);
-    const input = form.querySelector(`#${CSS.escape(id)}`);
-    if (!container) return;
-    container.querySelector(".farmora-field-error")?.remove();
-    if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
-    container.querySelectorAll(".pf-v5-c-form__helper-text").forEach((node) => node.remove());
-    if (!message) return;
-    const line = document.createElement("p");
-    line.className = "farmora-field-error";
-    line.textContent = message;
-    container.append(line);
+  const addLead = (text) => byId("kc-page-title").after(element("p", "farmora-lead", text));
+
+  /** Shows an error under a field (or removes it) in the place Keycloak uses for its own. */
+  const setError = (id, message) => {
+    const input = byId(id);
+    const container = byId(`input-error-container-${id}`);
+    if (input) {
+      if (message) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    }
+    container?.replaceChildren(...(message ? [element("p", "farmora-error", message)] : []));
   };
 
-  const RULES = {
-    firstName: (v) => (v ? "" : "Enter your first name."),
-    lastName: (v) => (v ? "" : "Enter your last name."),
-    username: (v) => (v.length >= 3 ? "" : "At least 3 characters."),
-    phone: (v) => (/^(0|\+84)[0-9]{9,10}$/.test(v) ? "" : "0 or +84 followed by 9-10 digits."),
-    email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "" : "Enter a valid email address."),
-    password: (v) => (v ? "" : "Choose a password."),
-    "password-confirm": (v, form) => (v && v === form.querySelector("#password")?.value ? "" : "The passwords do not match."),
-  };
-
-  const validate = (form) => {
-    let first = null;
-    FIELDS.forEach((id) => {
-      const input = form.querySelector(`#${CSS.escape(id)}`);
-      if (!input) return;
-      const message = RULES[id](input.value.trim(), form);
-      setError(form, id, message);
-      if (message && !first) first = input;
+  /**
+   * Checks the fields before sending. `rules` maps a field id to a function that returns its error, or "".
+   * The button is locked while sending, so a second click cannot send the form twice.
+   */
+  const validateOnSubmit = (form, rules) => {
+    const ids = Object.keys(rules).filter(byId);
+    const button = form.querySelector('[type="submit"]');
+    ids.forEach((id) => {
+      const input = byId(id);
+      const describedBy = [input.getAttribute("aria-describedby"), `input-error-container-${id}`].filter(Boolean).join(" ");
+      input.setAttribute("aria-describedby", describedBy);
+      const recheck = () => {
+        if (input.getAttribute("aria-invalid") === "true") setError(id, rules[id]());
+      };
+      input.addEventListener("input", recheck);
+      input.addEventListener("change", recheck);
     });
-    first?.focus();
-    return !first;
-  };
-
-  const roleCards = (form, roleGroup) => {
-    const choices = document.createElement("div");
-    choices.className = "farmora-roles";
-    choices.setAttribute("role", "radiogroup");
-    choices.setAttribute("aria-label", "How will you use Farmora?");
-    ["SUPPLIER", "BUYER"].forEach((value) => {
-      const radio = form.querySelector(`#account_type-${value}`);
-      if (!radio) return;
-      const role = ROLES[value];
-      const card = document.createElement("label");
-      card.className = "farmora-role";
-      card.htmlFor = radio.id;
-      card.innerHTML = `
-        <span class="farmora-role-icon">${ICONS[value]}</span>
-        <span class="farmora-role-body">
-          <span class="farmora-role-tag">${role.tag}</span>
-          <strong>${role.title}</strong>
-          <span class="farmora-role-text">${role.text}</span>
-          <ul>${role.points.map((point) => `<li>${ICONS.CHECK}${point}</li>`).join("")}</ul>
-        </span>
-        <span class="farmora-role-mark">${ICONS.CHECK}</span>`;
-      radio.classList.add("farmora-role-input");
-      choices.append(radio, card);
-    });
-    roleGroup.querySelector(".pf-v5-c-form__group-label")?.remove();
-    [...roleGroup.children].filter((node) => !node.id).forEach((node) => node.remove());
-    roleGroup.prepend(choices);
-  };
-
-  /** Sign in: the same floating labels as registration, and no "Remember me". */
-  const setUpLogin = (form) => {
-    ["username", "password"].forEach((id) => floatLabel(form, id));
-    form.querySelector("#rememberMe")?.closest(".pf-v5-c-check:not(label)")?.remove();
-    form.querySelector("#rememberMe")?.closest("label")?.remove();
-  };
-
-  const setUpRegistration = (form) => {
-    const main = document.querySelector(".pf-v5-c-login__main");
-    const title = document.querySelector("#kc-page-title");
-    const submit = form.querySelector('#kc-form-buttons [type="submit"]');
-    const roleGroup = form.querySelector('input[name="account_type"]')?.closest(".pf-v5-c-form__group");
-    if (!submit || !roleGroup) return;
-
-    document.querySelectorAll(".pf-v5-c-login__main-body .subtitle").forEach((node) => node.closest("div[class]")?.remove());
-    FIELDS.forEach((id) => floatLabel(form, id));
-
-    const detailsStep = document.createElement("div");
-    detailsStep.className = "farmora-step farmora-step-details";
-    FIELDS.map((id) => group(form, id)).filter(Boolean).forEach((node) => detailsStep.append(node));
-    const next = document.createElement("button");
-    next.type = "button";
-    next.className = "pf-v5-c-button pf-m-primary pf-m-block farmora-next";
-    next.innerHTML = `Continue ${ICONS.NEXT}`;
-    detailsStep.append(next);
-
-    const roleStep = document.createElement("div");
-    roleStep.className = "farmora-step farmora-step-role";
-    roleCards(form, roleGroup);
-    const lead = document.createElement("p");
-    lead.className = "farmora-step-lead";
-    lead.innerHTML = "<strong>Choose your role.</strong> Your workspace is set up for it, and a coordinator verifies your business before you trade.";
-    const actions = document.createElement("div");
-    actions.className = "farmora-step-actions";
-    const back = document.createElement("button");
-    back.type = "button";
-    back.className = "pf-v5-c-button farmora-back";
-    back.innerHTML = `${ICONS.BACK} Back`;
-    submit.value = "Create account";
-    actions.append(back, submit);
-    roleStep.append(lead, roleGroup, actions);
-
-    const progress = document.createElement("ol");
-    progress.className = "farmora-progress";
-    progress.innerHTML = "<li>Your details</li><li>Your role</li>";
-
-    form.querySelector("#kc-form-buttons")?.remove();
-    form.prepend(progress, detailsStep, roleStep);
-
-    const radios = [...form.querySelectorAll('input[name="account_type"]')];
-    const sync = () => {
-      submit.disabled = !radios.some((radio) => radio.checked);
-    };
-    radios.forEach((radio) => radio.addEventListener("change", () => {
-      sync();
-      setError(form, "account_type", "");
-      form.querySelector("#input-error-container-account_type")?.replaceChildren();
-    }));
-
-    if (title) title.textContent = "Create your account";
-    const show = (step, animate = true) => {
-      if (animate) form.dataset.dir = step === "role" ? "forward" : "back";
-      form.dataset.step = step;
-      main?.scrollTo({ top: 0 });
-      if (step === "role") (radios.find((radio) => radio.checked) ?? radios[0])?.focus();
-      else form.querySelector("#firstName")?.focus({ preventScroll: true });
-    };
-
-    next.addEventListener("click", () => {
-      if (validate(form)) show("role");
-    });
-    back.addEventListener("click", () => show("details"));
     form.addEventListener("submit", (event) => {
-      if (form.dataset.step !== "role") {
+      const failed = ids.filter((id) => {
+        const message = rules[id]();
+        setError(id, message);
+        return message;
+      });
+      if (failed.length) {
         event.preventDefault();
-        if (validate(form)) show("role");
-      } else if (submit.disabled) {
-        event.preventDefault();
+        const first = byId(failed[0]);
+        (first.matches(".farmora-roles") ? first.querySelector("input") : first).focus();
       }
+      button.disabled = failed.length === 0;
     });
-    FIELDS.forEach((id) => form.querySelector(`#${CSS.escape(id)}`)?.addEventListener("input", (event) => {
-      if (event.target.getAttribute("aria-invalid") === "true") setError(form, id, RULES[id](event.target.value.trim(), form));
-    }));
-
-    sync();
-    // Keycloak sends the page back with errors (and empty passwords): start again from the details.
-    show("details", false);
+    // Coming back with the browser's Back button must not leave the button locked.
+    window.addEventListener("pageshow", () => {
+      button.disabled = false;
+    });
   };
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initialize, { once: true });
-  } else {
-    initialize();
-  }
+  const value = (id) => byId(id).value.trim();
+
+  /** One password field: the repeat field is hidden and sent with the same text. */
+  const setUpNewPassword = (form, id, copy) => {
+    const input = byId(id);
+    const confirm = byId("password-confirm");
+    const hint = element("p", "farmora-hint", copy.passwordHint);
+    hint.id = `${id}-hint`;
+    input.setAttribute("aria-describedby", hint.id);
+    input.closest(".pf-v5-c-input-group").after(hint);
+    groupOf(confirm).hidden = true;
+    form.addEventListener("submit", () => {
+      confirm.value = input.value;
+    });
+    return () => (input.value ? (input.value.length < 8 ? copy.shortPassword : "") : copy.missingPassword);
+  };
+
+  const buildRoleCards = (copy) => {
+    const radios = ["SUPPLIER", "BUYER"].map((role) => byId(`account_type-${role}`));
+    if (radios.some((radio) => !radio)) return null;
+    const group = groupOf(radios[0]);
+    const question = group.querySelector(".pf-v5-c-form__label");
+    const title = element("span", "pf-v5-c-form__label", copy.roleQuestion);
+    title.id = "farmora-role-question";
+    question.replaceWith(title);
+
+    const roles = element("div", "farmora-roles");
+    roles.id = "account_type";
+    roles.setAttribute("role", "radiogroup");
+    roles.setAttribute("aria-labelledby", title.id);
+    if (byId("input-error-account_type")) roles.setAttribute("aria-invalid", "true");
+    const oldOptions = radios[0].closest(".pf-v5-c-form__group > div");
+    radios.forEach((radio) => {
+      const role = radio.value.toLowerCase();
+      const card = element("label", "farmora-role");
+      const text = element("span");
+      text.append(element("strong", "", copy[`${role}Title`]), element("small", "", copy[`${role}Text`]));
+      radio.className = "";
+      radio.removeAttribute("aria-invalid");
+      card.innerHTML = ICONS[radio.value];
+      card.append(text, element("span", "farmora-role-mark"), radio);
+      roles.append(card);
+    });
+    oldOptions.replaceWith(roles);
+    return { chosen: () => radios.some((radio) => radio.checked) };
+  };
+
+  const setUpSignUp = (form, copy) => {
+    const roles = buildRoleCards(copy);
+    const inputTypes = { firstName: ["text", "name"], email: ["email", "email"], phone: ["tel", "tel"] };
+    Object.entries(inputTypes).forEach(([id, [type, autocomplete]]) => {
+      const input = byId(id);
+      if (!input) return;
+      input.type = type;
+      input.inputMode = type;
+      input.autocomplete = autocomplete;
+    });
+    const passwordRule = setUpNewPassword(form, "password", copy);
+    // Keycloak puts the password right after the email; the design has it last.
+    form.prepend(...["account_type", "firstName", "lastName", "username", "email", "phone", "password"].map((id) => groupOf(byId(id))).filter(Boolean));
+
+    const required = (id) => groupOf(byId(id))?.querySelector(".pf-v5-c-form__label-required");
+    const phone = () => byId("phone").value.replace(/\s/g, "");
+    const rules = {
+      account_type: () => (roles.chosen() ? "" : copy.missingRole),
+      firstName: () => (value("firstName") ? "" : copy.missingFirstName),
+      lastName: () => (value("lastName") || !required("lastName") ? "" : copy.missingLastName),
+      username: () => (value("username") ? "" : copy.missingUsername),
+      email: () => (EMAIL.test(value("email")) ? "" : value("email") ? copy.invalidEmail : copy.missingEmail),
+      phone: () => (PHONE.test(phone()) ? "" : copy.invalidPhone),
+      password: passwordRule,
+      termsAccepted: () => (byId("termsAccepted").checked ? "" : copy.missingTerms),
+    };
+    form.addEventListener("submit", () => {
+      byId("phone").value = phone();
+    });
+    validateOnSubmit(form, rules);
+
+    const logIn = form.querySelector("#kc-form-options a");
+    if (logIn) {
+      logIn.textContent = copy.logIn;
+      logIn.parentElement.className = "farmora-switch";
+      logIn.before(`${copy.haveAccount} `);
+    }
+    focusFirstError(form);
+  };
+
+  const focusFirstError = (form) => {
+    const first = form.querySelector('[aria-invalid="true"]');
+    (first?.matches(".farmora-roles") ? first.querySelector("input") : first)?.focus();
+  };
+
+  const setUpLogin = (form, copy) => {
+    addLead(copy.loginLead);
+    byId("username").type = "text";
+    const signUp = document.querySelector("#kc-registration a");
+    if (signUp) signUp.textContent = copy.signUp;
+
+    // One message for a wrong email and a wrong password, above the form instead of under the email.
+    const serverError = byId("input-error-username");
+    if (serverError) {
+      const alert = element("p", "farmora-alert", serverError.textContent.trim());
+      alert.setAttribute("role", "alert");
+      form.before(alert);
+      setError("username", "");
+    }
+    validateOnSubmit(form, {
+      username: () => (value("username") ? "" : copy.missingEmail),
+      password: () => (byId("password").value ? "" : copy.missingPassword),
+    });
+    if (serverError) byId("password").focus();
+  };
+
+  const setUpReset = (form, copy) => {
+    const info = byId("kc-info");
+    addLead(info.textContent.trim());
+    info.remove();
+    form.noValidate = true;
+    const button = form.querySelector('[type="submit"]');
+    button.textContent = copy.resetSubmit;
+    byId("username").autocomplete = "username";
+    validateOnSubmit(form, { username: () => (value("username") ? "" : copy.missingEmail) });
+  };
+
+  const setUpUpdatePassword = (form, copy) => {
+    form.querySelector('[type="submit"]').textContent = copy.passwordSubmit;
+    validateOnSubmit(form, { "password-new": setUpNewPassword(form, "password-new", copy) });
+  };
+
+  const initialize = () => {
+    const copyNode = byId("farmora-copy");
+    if (!copyNode) return;
+    const copy = { ...copyNode.dataset };
+    buildTopRow(copy);
+    document.querySelectorAll(".pf-v5-c-alert").forEach((node) => {
+      node.setAttribute("role", node.matches(".pf-m-danger") ? "alert" : "status");
+    });
+    const pages = {
+      "kc-register-form": setUpSignUp,
+      "kc-form-login": setUpLogin,
+      "kc-reset-password-form": setUpReset,
+      "kc-passwd-update-form": setUpUpdatePassword,
+    };
+    Object.entries(pages).forEach(([id, setUp]) => {
+      const form = byId(id);
+      if (form) setUp(form, copy);
+    });
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
 })();

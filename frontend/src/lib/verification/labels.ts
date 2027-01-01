@@ -1,5 +1,5 @@
 // Short labels for every value set of entity verification.
-import type { BusinessType, CultivationMethod, DocumentStatus, Frequency, OwnershipType, RepType, Season, Status, SubjectType, SupplierType } from "./types";
+import type { BusinessType, CultivationMethod, DocumentStatus, Frequency, OwnershipType, RepType, Season, Status, SupplierType } from "./types";
 import { codeLabel, LOCALE, t } from "@/i18n";
 
 export type Tone = "neutral" | "info" | "good" | "warn" | "bad" | "muted";
@@ -26,8 +26,6 @@ export const STATUS_TONE: Record<Status, Tone> = {
 export const ownerCanEdit = (status: Status) => status === "NOT_SUBMITTED" || status === "NEEDS_ADDITIONAL_INFORMATION" || status === "VERIFIED" || status === "REJECTED";
 export const canSubmit = (status: Status) => status === "NOT_SUBMITTED" || status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED";
 export const isOpen = (status: Status) => status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
-
-export const SUBJECT_LABEL: Record<SubjectType, string> = { SUPPLIER_IDENTITY: t("common.supplier"), PRODUCTION_AREA: t("common.productionArea"), BUYER: t("common.buyer") };
 
 export const SUPPLIER_TYPE_LABEL: Record<SupplierType, string> = {
   INDIVIDUAL_FARMER: t("verification.individualFarmer"),

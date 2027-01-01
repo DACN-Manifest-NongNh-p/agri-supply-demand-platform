@@ -70,6 +70,22 @@ class UserServiceTest {
     }
 
     @Test
+    void signInKeepsTheFullNameOfTheOneFieldSignUpForm() {
+        Jwt jwt = token().subject("u-2").claim("preferred_username", "minh@example.com").claim("given_name", "Nguyễn Văn Minh")
+                .claim("account_type", "SUPPLIER").claim("realm_access", Map.of("roles", List.of("SUPPLIER"))).build();
+        AppUser user = stored("u-2", "minh@example.com", "SUPPLIER");
+        when(user.getFirstName()).thenReturn("Nguyễn Văn Minh");
+        when(repository.findById("u-2")).thenReturn(Optional.of(user));
+
+        UserView view = service.sync(jwt);
+
+        verify(repository).upsert(eq("u-2"), eq("minh@example.com"), isNull(), isNull(), eq("Nguyễn Văn Minh"), isNull(),
+                eq(false), eq("SUPPLIER"), eq("SUPPLIER"), any(Instant.class));
+        assertThat(view.firstName()).isEqualTo("Nguyễn Văn Minh");
+        assertThat(view.lastName()).isNull();
+    }
+
+    @Test
     void aTokenWithoutUserIdOrUsernameIsRejected() {
         Jwt noUsername = token().subject("u-2").build();
 

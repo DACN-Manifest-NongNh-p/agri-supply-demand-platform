@@ -2,9 +2,12 @@ package com.agrisupply.platform.service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -125,7 +128,7 @@ final class VerificationRules {
     }
 
     /** Required information and documents by supplier type (SRD01 §5.2). */
-    static void supplierComplete(SupplierRow s, List<DocumentRow> documents, FieldErrors errors) {
+    static void supplierComplete(SupplierProfileRequest s, List<DocumentRow> documents, FieldErrors errors) {
         errors.required("supplierType", s.supplierType());
         SupplierType type = VerificationTypes.parse(SupplierType.class, s.supplierType());
         if (type == null) {
@@ -149,11 +152,11 @@ final class VerificationRules {
                 errors.required("representative", s.representative());
             }
         }
-        requireDocuments(supplierDocuments(s), documents, errors);
+        requireDocuments(supplierDocuments(s.supplierType()), documents, errors);
     }
 
-    static List<String> supplierDocuments(SupplierRow s) {
-        SupplierType type = s == null ? null : VerificationTypes.parse(SupplierType.class, s.supplierType());
+    static List<String> supplierDocuments(String supplierType) {
+        SupplierType type = VerificationTypes.parse(SupplierType.class, supplierType);
         if (type == null) {
             return List.of();
         }
@@ -168,7 +171,7 @@ final class VerificationRules {
     }
 
     /** Type, name, identity number, tax code, registration number, representative (SRD01 §5.4). */
-    static List<String> supplierCriticalChanges(SupplierRow before, SupplierRow after) {
+    static List<String> supplierCriticalChanges(SupplierProfileRequest before, SupplierProfileRequest after) {
         List<String> changed = new ArrayList<>();
         diff(changed, "supplierType", before.supplierType(), after.supplierType());
         diff(changed, "legalName", before.legalName(), after.legalName());
@@ -227,7 +230,7 @@ final class VerificationRules {
     }
 
     /** What an area needs for its origin to be checked. Crops are declared later, with the production plan. */
-    static void areaComplete(AreaRow a, List<DocumentRow> documents, FieldErrors errors) {
+    static void areaComplete(AreaRequest a, List<DocumentRow> documents, FieldErrors errors) {
         errors.required("areaName", a.areaName());
         errors.required("province", a.province());
         errors.required("ward", a.ward());
@@ -236,13 +239,13 @@ final class VerificationRules {
         errors.required("totalAreaHa", a.totalAreaHa());
         errors.required("ownershipType", a.ownershipType());
         if (!hasOriginPaper(documents)) {
-            requireDocuments(areaDocuments(a), documents, errors);
+            requireDocuments(areaDocuments(a.puc()), documents, errors);
         }
     }
 
     /** One paper is enough: the certificate of the declared PUC code, otherwise a proof of the right to use the land. */
-    static List<String> areaDocuments(AreaRow a) {
-        return List.of((a.puc() == null ? AreaDocumentType.LAND_USE_PROOF : AreaDocumentType.PUC_CERTIFICATE).name());
+    static List<String> areaDocuments(String puc) {
+        return List.of((puc == null ? AreaDocumentType.LAND_USE_PROOF : AreaDocumentType.PUC_CERTIFICATE).name());
     }
 
     /** A usable paper a coordinator can check the origin of the goods against. */
@@ -252,7 +255,7 @@ final class VerificationRules {
     }
 
     /** Address, location, total area, ownership, PUC, the crops and their areas (SRD01 §5.4). */
-    static List<String> areaCriticalChanges(AreaRow before, List<CropView> cropsBefore, AreaRow after, List<CropView> cropsAfter) {
+    static List<String> areaCriticalChanges(AreaRequest before, AreaRequest after) {
         List<String> changed = new ArrayList<>();
         diff(changed, "province", before.province(), after.province());
         diff(changed, "ward", before.ward(), after.ward());
@@ -263,13 +266,13 @@ final class VerificationRules {
         diff(changed, "totalAreaHa", before.totalAreaHa(), after.totalAreaHa());
         diff(changed, "ownershipType", before.ownershipType(), after.ownershipType());
         diff(changed, "puc", before.puc(), after.puc());
-        if (!cropKeys(cropsBefore).equals(cropKeys(cropsAfter))) {
+        if (!cropKeys(before.crops()).equals(cropKeys(after.crops()))) {
             changed.add("crops");
         }
         return changed;
     }
 
-    private static List<String> cropKeys(List<CropView> crops) {
+    private static List<String> cropKeys(List<CropRequest> crops) {
         return crops.stream().map(c -> c.varietyId() + "@" + c.cultivationAreaHa().stripTrailingZeros().toPlainString()).toList();
     }
 
@@ -310,7 +313,7 @@ final class VerificationRules {
     }
 
     /** Groups A, B and C, and the documents for the business type and representative type (SRD01-FR-23, FR-25). */
-    static void buyerComplete(BuyerRow b, List<DocumentRow> documents, FieldErrors errors) {
+    static void buyerComplete(BuyerProfileRequest b, List<DocumentRow> documents, FieldErrors errors) {
         errors.required("businessName", b.businessName());
         errors.required("businessType", b.businessType());
         errors.required("businessPhone", b.businessPhone());
@@ -324,24 +327,24 @@ final class VerificationRules {
         errors.required("repName", b.repName());
         errors.required("repPhone", b.repPhone());
         errors.required("repType", b.repType());
-        requireDocuments(buyerDocuments(b), documents, errors);
+        requireDocuments(buyerDocuments(b.businessType(), b.repType()), documents, errors);
     }
 
     /** The registration certificate (unless the type has none), the representative's citizen ID, the authorisation. */
-    static List<String> buyerDocuments(BuyerRow b) {
+    static List<String> buyerDocuments(String businessType, String repType) {
         List<String> types = new ArrayList<>();
-        if (b == null || !BusinessType.OTHER.name().equals(b.businessType())) {
+        if (!BusinessType.OTHER.name().equals(businessType)) {
             types.add(BuyerDocumentType.BUSINESS_REGISTRATION.name());
         }
         types.add(BuyerDocumentType.REPRESENTATIVE_DOCUMENT.name());
-        if (b != null && RepresentativeType.AUTHORIZED_REPRESENTATIVE.name().equals(b.repType())) {
+        if (RepresentativeType.AUTHORIZED_REPRESENTATIVE.name().equals(repType)) {
             types.add(BuyerDocumentType.AUTHORIZATION_DOCUMENT.name());
         }
         return types;
     }
 
-    /** Business details whose change voids a business check already passed in this round. */
-    static List<String> buyerBusinessChanges(BuyerRow before, BuyerRow after) {
+    /** Name, type, registration number, tax code, head office address and the whole representative group (SRD01 §5.4). */
+    static List<String> buyerCriticalChanges(BuyerProfileRequest before, BuyerProfileRequest after) {
         List<String> changed = new ArrayList<>();
         diff(changed, "businessName", before.businessName(), after.businessName());
         diff(changed, "businessType", before.businessType(), after.businessType());
@@ -351,18 +354,49 @@ final class VerificationRules {
         diff(changed, "province", before.province(), after.province());
         diff(changed, "ward", before.ward(), after.ward());
         diff(changed, "streetAddress", before.streetAddress(), after.streetAddress());
-        return changed;
-    }
-
-    /** Name, type, registration number, tax code, head office address and the whole representative group (SRD01 §5.4). */
-    static List<String> buyerCriticalChanges(BuyerRow before, BuyerRow after) {
-        List<String> changed = buyerBusinessChanges(before, after);
         diff(changed, "repName", before.repName(), after.repName());
         diff(changed, "repPosition", before.repPosition(), after.repPosition());
         diff(changed, "repEmail", before.repEmail(), after.repEmail());
         diff(changed, "repPhone", before.repPhone(), after.repPhone());
         diff(changed, "repType", before.repType(), after.repType());
         return changed;
+    }
+
+    // ── Stored rows as requests, and what an approval puts into effect ──────
+
+    static SupplierProfileRequest of(SupplierRow s) {
+        return new SupplierProfileRequest(s.supplierType(), s.legalName(), s.address(), s.contactName(), s.contactPhone(),
+                s.contactEmail(), s.representative(), s.taxCode(), s.businessRegNo(), s.identityDocNo());
+    }
+
+    static AreaRequest of(AreaRow a, List<CropView> crops) {
+        return new AreaRequest(a.areaName(), a.province(), a.ward(), a.detailAddress(), a.locationSource(), a.placeRef(),
+                a.latitude(), a.longitude(), a.totalAreaHa(), a.ownershipType(), a.puc(), crops == null ? null : crops.stream()
+                .map(c -> new CropRequest(c.varietyId(), c.cultivationAreaHa(), c.cultivationMethod(), c.season(),
+                        c.plantingDate(), c.harvestDate(), c.expectedYieldKg())).toList());
+    }
+
+    static BuyerProfileRequest of(BuyerRow b, List<Long> products, List<String> provinces) {
+        return new BuyerProfileRequest(b.businessName(), b.businessType(), b.businessRegNo(), b.taxCode(), b.industry(),
+                b.businessDescription(), b.website(), b.businessEmail(), b.businessPhone(), b.country(), b.province(), b.ward(),
+                b.streetAddress(), b.addressPlaceRef(), b.repName(), b.repPosition(), b.repEmail(), b.repPhone(), b.repType(),
+                b.expectedPurchaseVolume(), b.procurementFrequency(), products, provinces);
+    }
+
+    /** The submitted legal details, with the contact details as they are now: those may have changed since. */
+    static SupplierProfileRequest inEffect(SupplierProfileRequest sent, SupplierRow live) {
+        return new SupplierProfileRequest(sent.supplierType(), sent.legalName(), firstOf(live.address(), sent.address()),
+                sent.contactName(), firstOf(live.contactPhone(), sent.contactPhone()), firstOf(live.contactEmail(), sent.contactEmail()),
+                sent.representative(), sent.taxCode(), sent.businessRegNo(), sent.identityDocNo());
+    }
+
+    /** As for a supplier; the procurement details are never part of a review. */
+    static BuyerProfileRequest inEffect(BuyerProfileRequest sent, BuyerRow live, List<Long> products, List<String> provinces) {
+        return new BuyerProfileRequest(sent.businessName(), sent.businessType(), sent.businessRegNo(), sent.taxCode(),
+                live.industry(), live.businessDescription(), live.website(), firstOf(live.businessEmail(), sent.businessEmail()),
+                firstOf(live.businessPhone(), sent.businessPhone()), sent.country(), sent.province(), sent.ward(), sent.streetAddress(),
+                sent.addressPlaceRef(), sent.repName(), sent.repPosition(), sent.repEmail(), sent.repPhone(), sent.repType(),
+                live.expectedPurchaseVolume(), live.procurementFrequency(), products, provinces);
     }
 
     // ── Shared ─────────────────────────────────────────────────────────────
@@ -378,10 +412,30 @@ final class VerificationRules {
     }
 
     private static Set<String> usableTypes(List<DocumentRow> documents) {
-        return documents.stream()
-                .filter(d -> d.removedAt() == null)
-                .filter(d -> DocumentStatus.PENDING.name().equals(d.status()) || DocumentStatus.ACCEPTED.name().equals(d.status()))
-                .map(DocumentRow::documentType).collect(Collectors.toSet());
+        return documents.stream().filter(VerificationRules::usable).map(DocumentRow::documentType).collect(Collectors.toSet());
+    }
+
+    private static boolean usable(DocumentRow d) {
+        return d.removedAt() == null
+                && (DocumentStatus.PENDING.name().equals(d.status()) || DocumentStatus.ACCEPTED.name().equals(d.status()));
+    }
+
+    /** The papers that go with a submission: the newest usable one of each type, and every other supporting paper. */
+    static List<UUID> sentDocuments(List<DocumentRow> oldestFirst) {
+        List<UUID> others = new ArrayList<>();
+        Map<String, UUID> newest = new LinkedHashMap<>();
+        for (DocumentRow d : oldestFirst) {
+            if (!usable(d)) {
+                continue;
+            }
+            if ("OTHER".equals(d.documentType())) {
+                others.add(d.id());
+            } else {
+                newest.put(d.documentType(), d.id());
+            }
+        }
+        others.addAll(0, newest.values());
+        return others;
     }
 
     /** The files a new upload of this type takes the place of: not accepted or rejected ones, and never OTHER. */

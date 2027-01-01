@@ -3,8 +3,6 @@
 export type Status = "NOT_SUBMITTED" | "PENDING_VERIFICATION" | "UNDER_REVIEW" | "NEEDS_ADDITIONAL_INFORMATION" | "VERIFIED" | "REJECTED";
 export type DocumentStatus = "PENDING" | "ACCEPTED" | "NEEDS_REPLACEMENT" | "REJECTED";
 export type Decision = "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED";
-export type SubjectType = "SUPPLIER_IDENTITY" | "PRODUCTION_AREA" | "BUYER";
-export type SubjectPath = "suppliers" | "areas" | "buyers";
 
 export type SupplierType = "INDIVIDUAL_FARMER" | "HOUSEHOLD_BUSINESS" | "COOPERATIVE" | "ENTERPRISE";
 export type OwnershipType = "OWNED" | "LEASED" | "CONTRACT_FARMING" | "COOPERATIVE_MANAGED" | "OTHER";
@@ -15,7 +13,6 @@ export type BusinessType = "PROCESSING_COMPANY" | "DISTRIBUTOR" | "WHOLESALER" |
 export type RepType = "LEGAL_REPRESENTATIVE" | "AUTHORIZED_REPRESENTATIVE";
 export type Frequency = "DAILY" | "WEEKLY" | "MONTHLY" | "SEASONAL" | "AD_HOC";
 export type BuyerStage = "BUSINESS" | "REPRESENTATIVE";
-export type StageResult = "PASSED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED";
 
 export type Review = {
   status: Status;
@@ -178,35 +175,48 @@ export type BuyerProfile = { [K in keyof BuyerProfileInput]: BuyerProfileInput[K
     currentStage: BuyerStage | null;
   };
 
-export type QueueItem = {
-  subjectType: SubjectType;
-  subjectId: string;
-  title: string;
-  kind: string;
+// ── Profiles sent for review ────────────────────────────────────────────────
+
+export type ProfileRole = "SUPPLIER" | "BUYER";
+export type ProfileStatus = "PENDING_VERIFICATION" | Decision;
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
+export type SupplierData = Nullable<SupplierProfileInput>;
+/** Without crops, the declared ones stay as they are. */
+export type AreaData = Nullable<AreaInput>;
+export type BuyerData = Nullable<BuyerProfileInput>;
+
+/** One submission in the coordinator's queue. version is x.y: profile x, edit y. */
+export type ProfileItem = {
+  id: string;
+  role: ProfileRole;
+  name: string;
+  version: string;
   ownerId: string;
-  ownerName: string | null;
-  status: Status;
-  reviewRound: number;
-  submittedAt: string | null;
-  assignedCoordinatorId: string | null;
-  assignedCoordinatorName: string | null;
+  ownerName: string;
+  status: ProfileStatus;
+  submittedAt: string;
+  /** 0 once decided. */
   waitingHours: number;
   overdue: boolean;
-  currentStage: BuyerStage | null;
-  /** For a production area, its supplier's identity status. */
-  identityStatus: Status;
 };
 
-export type Account = { id: string; username: string; name: string | null; email: string | null; phone: string | null };
+export type ProfileReview = { id: string; name: string; version: string; status: Decision; note: string | null; reviewerName: string | null; decidedAt: string };
 
-export type SubjectDetail = {
-  subjectType: SubjectType;
-  subjectId: string;
-  owner: Account | null;
-  supplier: SupplierProfile | null;
-  area: Area | null;
-  buyer: BuyerProfile | null;
-  autoCheckProblems: Record<string, string>;
+export type ProfileDetail = { profile: ProfileItem; supplier: SupplierData | null; area: AreaData | null; buyer: BuyerData | null; documents: Doc[]; history: ProfileReview[] };
+
+/** A submission as its owner sees it, with the data it was sent with. */
+export type OwnProfile = {
+  id: string;
+  name: string;
+  version: string;
+  status: ProfileStatus;
+  submittedAt: string;
+  decidedAt: string | null;
+  note: string | null;
+  resubmitAvailableAt: string | null;
+  areaId: string | null;
+  data: { supplier: SupplierData | null; area: AreaData | null; buyer: BuyerData | null; documentIds: string[] };
 };
 
 export type Blocker = { code: string; message: string; step: string };

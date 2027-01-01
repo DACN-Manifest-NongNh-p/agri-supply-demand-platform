@@ -7,7 +7,7 @@ import { Combobox } from "@/components/ui/Combobox";
 import { toOptions } from "@/components/ui/options";
 import { displayValue, fieldsOf, missingFields, type DocField } from "@/lib/verification/documentFields";
 import { geoApi, type Problem } from "@/lib/verification/api";
-import { DOC_STATUS_LABEL, DOC_STATUS_TONE, DOCUMENT_LABEL, eventLabel, formatDay, formatSize, formatWhen, PROVINCES, STATUS_LABEL, STATUS_TONE } from "@/lib/verification/labels";
+import { DOC_STATUS_LABEL, DOC_STATUS_TONE, DOCUMENT_LABEL, eventLabel, formatSize, formatWhen, PROVINCES, STATUS_LABEL, STATUS_TONE } from "@/lib/verification/labels";
 import type { AddressSuggestion, DecisionRecord, Doc, EventRecord, PlaceDetail, Review, Status } from "@/lib/verification/types";
 import { useNow } from "@/components/orders/useNow";
 import type { Papers } from "./papers";
@@ -126,7 +126,7 @@ function DeclaredValues({ doc }: { doc: Doc }) {
       {fields.map((field) => (
         <div key={field.key} className={field.kind === "long" ? "vf-decl-item is-wide" : "vf-decl-item"}>
           <dt>{field.label}</dt>
-          <dd>{field.kind === "date" ? formatDay(values[field.key]) : displayValue(field, values[field.key])}</dd>
+          <dd>{displayValue(field, values[field.key])}</dd>
         </div>
       ))}
     </dl>

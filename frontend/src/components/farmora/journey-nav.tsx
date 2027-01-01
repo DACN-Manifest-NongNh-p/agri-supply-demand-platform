@@ -1,4 +1,5 @@
 // The apps of a role on one line, in the order of the work: circles on a line, and a fork where several ways are open.
+// Apps to look things up in stand apart as squares, after a divider.
 import { Lock, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ export type JourneyApp = {
   count?: number | null;
   locked?: boolean;
 };
-export type JourneySegment = { kind: "line" | "fork"; apps: JourneyApp[] };
+export type JourneySegment = { kind: "line" | "fork" | "lookup"; apps: JourneyApp[] };
 
 /** Overlaps the lower edge of the opening block of a home page. Below 1280px it is a plain grid of icons. */
 export function JourneyNav({ segments }: { segments: JourneySegment[] }) {
@@ -32,10 +33,16 @@ export function JourneyNav({ segments }: { segments: JourneySegment[] }) {
                 <AppLink key={app.name} app={app} pill />
               ))}
             </div>
+          ) : kind === "lookup" ? (
+            <div key={index} className="contents xl:flex xl:border-l" style={{ flex: `${apps.length} 1 0` }}>
+              {apps.map((app) => (
+                <AppLink key={app.name} app={app} square />
+              ))}
+            </div>
           ) : (
             <div key={index} className="contents xl:relative xl:flex" style={{ flex: `${apps.length} 1 0` }}>
               {/* The line starts at the first circle of the journey and ends at the last one. */}
-              <span aria-hidden className="absolute top-[27px] h-1.5 bg-border max-xl:hidden" style={{ left: index === 0 ? half : 0, right: index === segments.length - 1 ? half : 0 }} />
+              <span aria-hidden className="absolute top-[27px] h-1.5 bg-border max-xl:hidden" style={{ left: index === 0 ? half : 0, right: !segments[index + 1] || segments[index + 1].kind === "lookup" ? half : 0 }} />
               {apps.map((app) => (
                 <AppLink key={app.name} app={app} />
               ))}
@@ -47,7 +54,7 @@ export function JourneyNav({ segments }: { segments: JourneySegment[] }) {
   );
 }
 
-function AppLink({ app: { icon: Icon, name, label = name, to, count, locked }, pill }: { app: JourneyApp; pill?: boolean }) {
+function AppLink({ app: { icon: Icon, name, label = name, to, count, locked }, pill, square }: { app: JourneyApp; pill?: boolean; square?: boolean }) {
   const mark = cn("absolute -top-1 left-[calc(50%+0.75rem)] grid h-5.5 min-w-5.5 place-items-center rounded-full px-1.5 text-xs font-semibold xl:left-[calc(50%+1rem)]", pill && "xl:static xl:ml-auto");
   return (
     <Link
@@ -61,6 +68,7 @@ function AppLink({ app: { icon: Icon, name, label = name, to, count, locked }, p
       <span
         className={cn(
           "grid size-12 shrink-0 place-items-center rounded-full border bg-secondary text-primary group-hover/app:border-primary/50 group-hover/app:bg-accent xl:size-15",
+          square && "rounded-xl",
           pill && "xl:size-auto xl:border-0 xl:bg-transparent xl:group-hover/app:bg-transparent",
           locked && "text-muted-foreground"
         )}

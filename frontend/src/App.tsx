@@ -159,10 +159,12 @@ function App() {
           }
         >
           <Route index element={<CoordinatorHome />} />
-          <Route path="verification" element={<Navigate to="/coordinator/verification/profiles" replace />} />
-          <Route path="verification/profiles" element={<VerificationQueuePage key="profiles" group="profiles" />} />
-          <Route path="verification/areas" element={<VerificationQueuePage key="areas" group="areas" />} />
-          <Route path="verification/:kind/:id" element={<VerificationReviewPage />} />
+          <Route path="verification" element={<VerificationQueuePage />} />
+          {/* Old links: profiles and areas were two lists, and a review was found by its kind. */}
+          <Route path="verification/profiles" element={<Navigate to="/coordinator/verification" replace />} />
+          <Route path="verification/areas" element={<Navigate to="/coordinator/verification" replace />} />
+          <Route path="verification/:kind/:id" element={<Navigate to="/coordinator/verification" replace />} />
+          <Route path="verification/:id" element={<VerificationReviewPage />} />
           <Route path="sessions" element={<SessionsPage />} />
           <Route path="transactions" element={<TransactionsMonitorPage />} />
           <Route path="cases" element={<CasesPage />} />

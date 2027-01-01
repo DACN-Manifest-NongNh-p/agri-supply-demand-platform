@@ -1,67 +1,58 @@
-import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { Leaf } from "lucide-react";
-import { loginWithKeycloak, registerWithKeycloak } from "@/lib/keycloak";
-import { LanguageSwitch } from "@/components/workspace/LanguageSwitch";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import authPhoto from "@/assets/auth-pic.jpg";
 import { Logo } from "@/components/workspace/Logo";
-import "./auth.css";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { t } from "@/i18n";
+import { checkKeycloakReachable, getRoleHomePath, isKeycloakAuthenticated, loginWithKeycloak, registerWithKeycloak } from "@/lib/keycloak";
 
+/** The same two-column frame as the Keycloak pages (docker/keycloak/themes/farmora), so the change of page is not noticed. */
 function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <main className="auth-page">
-      <section className="auth-shell" aria-label={t("auth.farmoraAccountAccess")}>
-        <div className="auth-visual">
-          <Link to="/" className="auth-brand" aria-label={t("auth.farmoraHome")}>
-            <Logo className="logo-large" />
-          </Link>
-          <div className="auth-visual-copy">
-            <span className="auth-kicker"><Leaf size={15} /> {t("auth.growTogether")}</span>
-            <h2>{t("auth.goodThingsGrowWhenWorkTogether")}</h2>
-            <p>{t("auth.onePlaceBringAgriculturalSupplyDemand")}</p>
-          </div>
-          <span className="auth-visual-caption">{t("auth.supplyDemandCoordination")}</span>
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4 md:px-6 md:py-8">
+      <section className="grid w-full max-w-260 flex-1 md:min-h-155 md:flex-none md:grid-cols-[45%_1fr] md:overflow-hidden md:rounded-xl md:border md:bg-card md:shadow-lg" aria-label={t("auth.farmoraAccountAccess")}>
+        <div className="dark relative hidden p-7 md:block">
+          <img src={authPhoto} alt="" className="absolute inset-0 size-full object-cover" />
+          <span aria-hidden className="absolute inset-0 bg-linear-to-b from-background/80 to-transparent to-50%" />
+          <Logo className="logo-large relative" />
         </div>
-        <div className="auth-content">
-          <div className="mb-4 flex justify-end"><LanguageSwitch /></div>
-          {children}
+        <div className="flex flex-col md:px-14 md:py-7">
+          <Link to="/" className="inline-flex h-control w-fit items-center gap-2 font-medium hover:underline"><ArrowLeft className="size-4.5" aria-hidden /> {t("common.home")}</Link>
+          <div className="flex flex-1 flex-col items-start justify-center gap-3">{children}</div>
         </div>
       </section>
-      <p className="auth-footer">{t("common.yearFarmora", { year: new Date().getFullYear() })}</p>
+      <p className="text-sm text-muted-foreground">{t("common.yearFarmora", { year: new Date().getFullYear() })}</p>
     </main>
   );
 }
 
+/** `/signup` and `/login` only send the visitor on to Keycloak; the page is seen while waiting or when Keycloak cannot be reached. */
 function AuthRedirectPage({ registration }: { registration: boolean }) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
+  const signedIn = isKeycloakAuthenticated();
 
-  async function handleContinue() {
-    setLoading(true);
-    setError("");
-    try {
-      await (registration ? registerWithKeycloak() : loginWithKeycloak());
-    } catch {
-      setError(t("auth.keycloakUnavailableStartLocalServicesTry"));
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    if (signedIn || failed) return;
+    checkKeycloakReachable()
+      .then(() => (registration ? registerWithKeycloak() : loginWithKeycloak()))
+      .catch(() => setFailed(true));
+  }, [registration, signedIn, failed]);
+
+  if (signedIn) return <Navigate to={getRoleHomePath() ?? "/"} replace />;
 
   return (
     <AuthShell>
-      <div className="auth-heading">
-        <span className="auth-step">{t("auth.yourFarmoraAccount")}</span>
-        <h1>{registration ? t("auth.createYourAccount") : t("auth.logInToFarmora")}</h1>
-        <p>{registration ? t("auth.createSecureFarmoraAccountGetStarted") : t("auth.accessFarmoraAccountContinueCoordinating")}</p>
-      </div>
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      <button className="auth-submit" type="button" onClick={() => void handleContinue()} disabled={loading}>
-        {loading ? <><span className="auth-spinner" aria-hidden="true" /> {t("auth.redirecting")}</> : registration ? t("auth.continueToRegistration") : t("auth.continueToLogin")}
-        </button>
-      <p className="auth-switch">
-        {registration ? t("auth.alreadyHaveAnAccount") : t("auth.newToFarmora")}
-        <Link to={registration ? "/login" : "/signup"}>{registration ? t("common.logIn") : t("auth.createAnAccount")}</Link>
-      </p>
+      {failed ? (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <h1 className="title m-0 text-3xl">{registration ? t("auth.signUpUnavailable") : t("auth.loginUnavailable")}</h1>
+          <p className="text-muted-foreground">{t("auth.checkConnectionTryAgain")}</p>
+          <Button onClick={() => setFailed(false)}>{t("auth.tryAgain")}</Button>
+        </div>
+      ) : (
+        <p className="flex items-center gap-2" role="status"><Spinner aria-hidden /> {t("auth.redirecting")}</p>
+      )}
     </AuthShell>
   );
 }

@@ -93,13 +93,18 @@ export async function apiRequest<T>(path: string, method: "GET" | "POST" | "PUT"
   return readJson<T>(response);
 }
 
+/** Signed-in download to show on the page. Whoever asks for it gives the address back with URL.revokeObjectURL. */
+export async function fetchProtectedFile(path: string) {
+  const response = await apiFetch(path);
+  if (!response.ok) await readJson(response);
+  return URL.createObjectURL(await response.blob());
+}
+
 /** Signed-in download, opened in a new tab (documents are served with the user's token, not a public link). */
 export async function openProtectedFile(path: string) {
   const tab = window.open("", "_blank");
   try {
-    const response = await apiFetch(path);
-    if (!response.ok) await readJson(response);
-    const url = URL.createObjectURL(await response.blob());
+    const url = await fetchProtectedFile(path);
     if (tab) tab.location.href = url;
     else window.location.href = url;
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);

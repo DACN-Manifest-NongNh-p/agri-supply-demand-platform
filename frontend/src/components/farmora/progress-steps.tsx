@@ -1,7 +1,6 @@
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { t } from "@/i18n"
-import { formatDateTime } from "@/lib/format"
 
 export type Step = { label: string; note?: string }
 
@@ -37,29 +36,6 @@ export function Steps({ steps, current, label }: { steps: Step[]; current: numbe
           </li>
         )
       })}
-    </ol>
-  )
-}
-
-export type HistoryItem = { at: string; who: string; what: string; note?: string }
-
-/** What happened, newest first. */
-export function History({ items }: { items: HistoryItem[] }) {
-  return (
-    <ol className="flex flex-col">
-      {items.map((item, index) => (
-        <li key={item.at + item.what} className="relative flex gap-3 pb-4 last:pb-0">
-          {index < items.length - 1 && <span aria-hidden className="absolute top-3 bottom-0 left-1 w-px -translate-x-1/2 bg-border" />}
-          <span aria-hidden className={cn("relative mt-1.5 size-2 shrink-0 rounded-full border-2 border-primary", index === 0 ? "bg-primary" : "bg-card")} />
-          <div>
-            <p>
-              <span className="font-medium">{item.who}</span> {item.what}
-            </p>
-            {item.note && <p className="text-muted-foreground">{item.note}</p>}
-            <time className="text-sm text-muted-foreground">{formatDateTime(item.at)}</time>
-          </div>
-        </li>
-      ))}
     </ol>
   )
 }

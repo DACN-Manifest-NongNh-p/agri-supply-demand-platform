@@ -1,40 +1,53 @@
-// The form of SUP-02. Before verification it sends the identity and the first production area together; once
-// verified and unlocked it changes the legal details only.
+// The form of SUP-02: one named profile with the identity and a production area. Before verification it is also a
+// draft; a verified supplier keeps selling on the approved data while the new profile waits.
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Notice } from "@/components/farmora/display";
-import { FormField, FormSection } from "@/components/farmora/form";
+import { Combobox, FormField, FormSection } from "@/components/farmora/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { AddressFields, ConsentField, PaperField, ReviewNote } from "@/components/verification/profileParts";
+import { AddressFields, ConsentField, PaperField, ProfileNameField, ReviewNote } from "@/components/verification/profileParts";
 import { requestedDocuments } from "@/components/verification/papers";
 import { ApiError } from "@/lib/api";
 import { supplierApi, toProblem } from "@/lib/verification/api";
-import { focusFirstError, refusedFile, type FieldMessages } from "@/lib/verification/forms";
+import { addressLine, focusFirstError, refusedFile, type FieldMessages } from "@/lib/verification/forms";
 import { SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
-import type { Area, AreaChange, SupplierProfile, SupplierProfileInput, SupplierType } from "@/lib/verification/types";
+import type { Area, AreaChange, OwnProfile, SupplierProfile, SupplierProfileInput, SupplierType } from "@/lib/verification/types";
 import { t } from "@/i18n";
 import { areaDraft, areaErrors, areaOpen, CERTIFICATE, hectaresOf, identityDraft, identityErrors, legalChanged, papersOf, toSave, type AreaDraft, type Files } from "./identity";
 
+/** first: until the account is verified. new: another profile of a verified account. edit: its latest one, sent back. */
+export type FormKind = "first" | "new" | "edit";
+
 type Props = {
+  kind: FormKind;
   profile: SupplierProfile;
-  area: Area | null;
-  onChange: (next: { profile?: SupplierProfile; area?: Area | null }) => void;
-  /** Closes the unlocked form. */
-  onDone: () => void;
+  areas: Area[];
+  /** The profile sent last. */
+  latest?: OwnProfile;
+  onChange: (next: { profile?: SupplierProfile; area?: Area }) => void;
+  onSent: () => void;
+  onCancel: () => void;
 };
+
+const NO_AREA = "none";
+const NEW_AREA = "new";
 
 /** The papers of the production area have their messages under "area.". */
 const kindOf = (paper: string) => (paper === "LAND_USE_PROOF" || paper === "PUC_CERTIFICATE" ? "area." : "");
 
-export function IdentityForm({ profile, area, onChange, onDone }: Props) {
-  const verified = profile.review.status === "VERIFIED";
-  const withArea = !verified && areaOpen(area);
-  const [identity, setIdentity] = useState(() => identityDraft(profile));
+export function IdentityForm({ kind, profile, areas, latest, onChange, onSent, onCancel }: Props) {
+  const first = kind === "first";
+  const [name, setName] = useState(kind === "new" ? "" : (latest?.name ?? ""));
+  const [identity, setIdentity] = useState(() => identityDraft(kind === "edit" ? { ...profile, ...latest?.data.supplier } : profile));
+  const [choice, setChoice] = useState(() => (kind === "new" ? NO_AREA : (latest?.areaId ?? (first ? (areas[0]?.id ?? NEW_AREA) : NO_AREA))));
+  const area = areas.find((item) => item.id === choice) ?? null;
   const [garden, setGarden] = useState(() => areaDraft(area));
+  const withArea = choice !== NO_AREA && areaOpen(area);
   const [files, setFiles] = useState<Files>({});
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<FieldMessages>({});
@@ -43,7 +56,8 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
 
   const type = identity.supplierType as SupplierType;
   const organisation = type !== "INDIVIDUAL_FARMER";
-  const waitUntil = profile.review.resubmitAvailableAt;
+  const review = kind === "edit" && latest ? latest : profile.review;
+  const waitUntil = latest?.resubmitAvailableAt ?? profile.review.resubmitAvailableAt;
   const count = Object.keys(errors).length;
 
   const clear = (...keys: string[]) => setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))));
@@ -58,6 +72,12 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
   const choose = (paper: string, key: string) => (file: File | null) => {
     setFiles((current) => ({ ...current, [paper]: file }));
     clear(key);
+  };
+  const pickArea = (next: string) => {
+    setChoice(next);
+    setGarden(areaDraft(areas.find((item) => item.id === next) ?? null));
+    setFiles((current) => ({ ...current, LAND_USE_PROOF: null, PUC_CERTIFICATE: null }));
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("area."))));
   };
   const fail = (found: FieldMessages) => {
     setErrors(found);
@@ -76,9 +96,12 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
     }
   };
 
-  /** Saves the details, then the area once it has a place and a size, then the files. Returns the area's id. */
+  /**
+   * Saves the details, then the area once it has a place and a size, then the files. Returns the area's id.
+   * The details of a verified account stay as they are: the new ones go with the profile.
+   */
   const save = async () => {
-    onChange({ profile: await supplierApi.save(toSave(identity, profile)) });
+    if (first) onChange({ profile: await supplierApi.save(toSave(identity, profile)) });
     await upload(identityPapers, async (file, paper) => onChange({ profile: await supplierApi.upload(file, paper) }));
     if (!withArea) return area?.id ?? null;
 
@@ -91,6 +114,7 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
       throw new ApiError(problem.message, problem.status, Object.fromEntries(Object.entries(problem.fields).map(([key, text]) => [`area.${key}`, text])));
     });
     onChange({ area: saved });
+    setChoice(saved.id);
     await upload(["LAND_USE_PROOF", "PUC_CERTIFICATE"], async (file, paper) => onChange({ area: await supplierApi.uploadArea(saved.id, file, paper) }));
     return saved.id;
   };
@@ -118,25 +142,21 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
     });
 
   const submit = () => {
-    const found = {
+    const found: FieldMessages = {
+      ...(!name.trim() && { profileName: t("verification.fillThisIn") }),
       ...identityErrors(identity, files, profile),
       ...(withArea && areaErrors(garden, files, area)),
-      ...(!verified && !consent && { consent: t("verification.consentNeeded") }),
+      ...(!consent && { consent: t("verification.consentNeeded") }),
     };
     if (Object.keys(found).length > 0) return fail(found);
-    if (verified && !legalChanged(identity, profile)) return void toast.info(t("verification.nothingChanged"));
+    if (kind === "new" && choice === NO_AREA && !Object.values(files).some(Boolean) && !legalChanged(identity, profile)) return void toast.info(t("verification.nothingChanged"));
     setErrors({});
     void attempt(async () => {
-      if (verified) {
-        // The papers go first: saving the new details sends the profile to review and locks it.
-        await upload(identityPapers, async (file, paper) => void (await supplierApi.upload(file, paper)));
-        onChange({ profile: await supplierApi.save(toSave(identity, profile)) });
-        onDone();
-      } else {
-        const sent = await supplierApi.submitVerification(await save(), consent);
-        onChange({ profile: sent.profile, ...(sent.area && { area: sent.area }) });
-      }
+      const areaId = await save();
+      const sent = await supplierApi.submitVerification({ areaId, consent, profileName: name.trim(), newProfile: kind === "new", identity: first ? null : toSave(identity, profile) });
+      onChange({ profile: sent.profile, ...(sent.area && { area: sent.area }) });
       toast.success(t("verification.profileSent"));
+      onSent();
     });
   };
 
@@ -170,6 +190,11 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
       {...props}
     />
   );
+  const areaChoices = [
+    { value: NO_AREA, label: t("supplier.verification.noArea") },
+    ...areas.filter((item) => areaOpen(item) || item.id === latest?.areaId).map((item) => ({ value: item.id, label: item.areaName, hint: addressLine(null, item.ward, item.province) })),
+    { value: NEW_AREA, label: t("supplier.verification.newArea") },
+  ];
   const extra = identityPapers.filter((kind) => !papersOf(type).includes(kind));
 
   return (
@@ -182,9 +207,17 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
         submit();
       }}
     >
-      <ReviewNote review={profile.review} />
+      <ReviewNote review={review} />
 
       <FormSection title={t("supplier.verification.sectionIdentity")} description={t("supplier.verification.sectionIdentityHint")}>
+        <ProfileNameField
+          value={name}
+          error={errors.profileName}
+          onChange={(next) => {
+            setName(next);
+            clear("profileName");
+          }}
+        />
         <RadioGroup value={type} onValueChange={(value) => set("supplierType", value)} aria-label={t("verification.kind")} className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
           {(Object.keys(SUPPLIER_TYPE_LABEL) as SupplierType[]).map((kind) => (
             <Label key={kind} className="cursor-pointer rounded-lg border bg-card p-4 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-accent">
@@ -206,68 +239,77 @@ export function IdentityForm({ profile, area, onChange, onDone }: Props) {
         </div>
       </FormSection>
 
-      {withArea && (
-        <FormSection title={t("supplier.verification.sectionArea")} description={t("supplier.verification.sectionAreaHint")}>
-          <AddressFields
-            value={{ province: garden.province, ward: garden.ward, detail: garden.detailAddress }}
-            errors={{ province: errors["area.province"], ward: errors["area.ward"], detail: errors["area.detailAddress"] }}
-            optionalDetail
-            onChange={({ detail, ...change }) =>
-              // Typed by hand, the address no longer matches the point on the map.
-              setArea({ ...change, ...(detail !== undefined && { detailAddress: detail }), locationSource: "MANUAL", placeRef: null, latitude: null, longitude: null }, ...Object.keys(change).map((key) => `area.${key}`), "area.detailAddress")
-            }
-            onPick={(place, { province, ward, detail }) =>
-              setArea(
-                { province, ward, detailAddress: detail, locationSource: place.latitude !== null && place.longitude !== null ? "SUGGESTION" : "MANUAL", placeRef: place.placeRef, latitude: place.latitude, longitude: place.longitude },
-                "area.province",
-                "area.ward",
-                "area.detailAddress",
-              )
-            }
-          />
-          <FormField label={t("supplier.verification.hectares")} error={errors["area.totalAreaHa"]}>
-            {(control) => (
-              <InputGroup>
-                <InputGroupInput {...control} inputMode="decimal" className="tabular" value={garden.hectares} onChange={(event) => setArea({ hectares: event.target.value }, "area.totalAreaHa")} />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupText>ha</InputGroupText>
-                </InputGroupAddon>
-              </InputGroup>
-            )}
-          </FormField>
-          <FormField label={t("supplier.verification.puc")} optional error={errors["area.puc"]}>
-            {(control) => <Input {...control} maxLength={50} value={garden.puc} onChange={(event) => setArea({ puc: event.target.value }, "area.puc", "area.documents.PUC_CERTIFICATE")} />}
-          </FormField>
-          <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-            {areaPaper("LAND_USE_PROOF", { optional: true, hint: t("supplier.verification.landPaperOptional") })}
-            {garden.puc.trim() && areaPaper("PUC_CERTIFICATE", {})}
-          </div>
+      {(withArea || !first) && (
+        <FormSection title={first ? t("supplier.verification.sectionArea") : t("supplier.verification.sectionOtherArea")} description={t("supplier.verification.sectionAreaHint")}>
+          {!first && (
+            <FormField label={t("supplier.verification.chooseArea")} className="sm:col-span-2">
+              {(control) => <Combobox {...control} options={areaChoices} value={choice} onChange={pickArea} />}
+            </FormField>
+          )}
+          {area && !withArea && (
+            <p className="sm:col-span-2">
+              {t("supplier.verification.areaKept")}{" "}
+              <Link to={`/supplier/areas/${area.id}`} className="text-primary underline underline-offset-4">
+                {t("supplier.verification.openArea")}
+              </Link>
+            </p>
+          )}
+          {withArea && (
+            <>
+              <AddressFields
+                value={{ province: garden.province, ward: garden.ward, detail: garden.detailAddress }}
+                errors={{ province: errors["area.province"], ward: errors["area.ward"], detail: errors["area.detailAddress"] }}
+                optionalDetail
+                onChange={({ detail, ...change }) =>
+                  // Typed by hand, the address no longer matches the point on the map.
+                  setArea({ ...change, ...(detail !== undefined && { detailAddress: detail }), locationSource: "MANUAL", placeRef: null, latitude: null, longitude: null }, ...Object.keys(change).map((key) => `area.${key}`), "area.detailAddress")
+                }
+                onPick={(place, { province, ward, detail }) =>
+                  setArea(
+                    { province, ward, detailAddress: detail, locationSource: place.latitude !== null && place.longitude !== null ? "SUGGESTION" : "MANUAL", placeRef: place.placeRef, latitude: place.latitude, longitude: place.longitude },
+                    "area.province",
+                    "area.ward",
+                    "area.detailAddress",
+                  )
+                }
+              />
+              <FormField label={t("supplier.verification.hectares")} error={errors["area.totalAreaHa"]}>
+                {(control) => (
+                  <InputGroup>
+                    <InputGroupInput {...control} inputMode="decimal" className="tabular" value={garden.hectares} onChange={(event) => setArea({ hectares: event.target.value }, "area.totalAreaHa")} />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupText>ha</InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                )}
+              </FormField>
+              <FormField label={t("supplier.verification.puc")} optional error={errors["area.puc"]}>
+                {(control) => <Input {...control} maxLength={50} value={garden.puc} onChange={(event) => setArea({ puc: event.target.value }, "area.puc", "area.documents.PUC_CERTIFICATE")} />}
+              </FormField>
+              <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                {areaPaper("LAND_USE_PROOF", { optional: true, hint: t("supplier.verification.landPaperOptional") })}
+                {garden.puc.trim() && areaPaper("PUC_CERTIFICATE", {})}
+              </div>
+            </>
+          )}
         </FormSection>
       )}
 
-      {!verified && (
-        <ConsentField
-          checked={consent}
-          error={errors.consent}
-          onChange={(checked) => {
-            setConsent(checked);
-            clear("consent");
-          }}
-        />
-      )}
+      <ConsentField
+        checked={consent}
+        error={errors.consent}
+        onChange={(checked) => {
+          setConsent(checked);
+          clear("consent");
+        }}
+      />
       {count > 0 && <Notice tone="danger" title={t("verification.leftToFix", { count })} />}
       <div className="flex gap-3 max-sm:*:flex-1 sm:justify-end">
-        {verified ? (
-          <Button type="button" variant="outline" disabled={busy} onClick={onDone}>
-            {t("common.cancel")}
-          </Button>
-        ) : (
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void saveDraft()}>
-            {t("common.saveDraft")}
-          </Button>
-        )}
-        <Button type="submit" disabled={busy || (!verified && !!waitUntil)}>
-          {verified ? t("verification.saveAndSend") : t("verification.sendProfile")}
+        <Button type="button" variant="outline" disabled={busy} onClick={first ? () => void saveDraft() : onCancel}>
+          {first ? t("common.saveDraft") : t("common.cancel")}
+        </Button>
+        <Button type="submit" disabled={busy || !!waitUntil}>
+          {t("verification.sendProfile")}
         </Button>
       </div>
     </form>

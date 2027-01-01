@@ -101,6 +101,15 @@ public class VerificationDocumentRepository {
                 .stream().findFirst();
     }
 
+    /** The documents among ids, also those out of use since, oldest first. */
+    public List<DocumentRow> byIds(Scope scope, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(select(scope) + " WHERE id IN (:ids) AND " + scope.ownerColumn + " IS NOT NULL ORDER BY uploaded_at",
+                new MapSqlParameterSource("ids", ids), (rs, i) -> row(rs, scope));
+    }
+
     /** Documents stay in the database once uploaded; removing one only takes it out of use (DR-G06). */
     public void markRemoved(Scope scope, UUID id) {
         jdbc.update("UPDATE " + scope.table + " SET removed_at = now(), updated_at = now() WHERE id = :id AND removed_at IS NULL",
