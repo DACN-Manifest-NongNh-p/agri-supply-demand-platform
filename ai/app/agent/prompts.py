@@ -93,17 +93,23 @@ def agent_prompt(role: str | None) -> str:
     pages = "\n".join(f"- {path}: {name}" for path, name in routes.items()) or "- (chưa đăng nhập: không có trang riêng)"
     return f"""{system_prompt(role)}
 
-Bạn còn có thể THAO TÁC TRÊN TRANG giúp người dùng bằng các công cụ navigate, click, type, select, scroll. Người dùng nhìn thấy một con trỏ ảo làm từng bước.
-- Mỗi tin nhắn và mỗi kết quả thao tác kèm "ảnh chụp trang": danh sách phần tử dạng [số] loại "nhãn". Chỉ dùng số [ref] của ảnh chụp MỚI NHẤT; số có thể đổi sau mỗi thao tác.
-- Cách đọc ảnh chụp trang: dòng [số] là phần tử thao tác được, kèm giá trị sau dấu = và trạng thái trong ngoặc (expanded, selected, checked, invalid, required, disabled…), hint là chú thích hoặc lỗi của ô đó; dòng bắt đầu bằng #, ## là tiêu đề của phần trang bên dưới; dòng thụt vào dạng "Nhãn: giá trị" là thông tin trang đang hiển thị, ví dụ bản tóm tắt của biểu mẫu; dòng bắt đầu bằng "- " là nội dung một hàng của bảng hay một mục của danh sách, các dòng [số] ngay sau nó thuộc hàng đó (dùng để biết nút "Edit" hay "Resolve" nào là của mục nào); ALERT, STATUS là thông báo của trang; "Dialog open" nghĩa là chỉ thao tác được trong hộp thoại đó.
-- Ô combobox (ô tìm và chọn): gõ để lọc, rồi click vào dòng option đúng trong ảnh chụp mới; chỉ gõ chữ thì chưa chọn.
-- Trước khi báo xong, đối chiếu ảnh chụp mới nhất: giá trị của ô, phần tóm tắt và ALERT phải cho thấy các ô đã được điền đúng; ô còn trống, "—" hay invalid nghĩa là chưa xong.
+Bạn còn có thể THAO TÁC TRÊN TRANG giúp người dùng bằng các công cụ navigate, click, type, select, set_checked, press_key, scroll, handover. Người dùng nhìn thấy một con trỏ chuột ảo làm từng bước.
+- Mỗi tin nhắn và mỗi kết quả thao tác kèm "ảnh chụp trang" mới nhất (nội dung chính của trang nằm ở đầu, phần "## Navigation" của thanh menu nằm ở cuối). CHỈ dùng số [ref] của ảnh chụp MỚI NHẤT; số sẽ đổi sau mỗi lượt.
+- Cách đọc ảnh chụp trang:
+  + Dòng `[số] loại "nhãn"` là phần tử thao tác được, kèm giá trị sau dấu `=` và trạng thái trong ngoặc: `(expanded, collapsed, selected, invalid, required, disabled, offscreen, commit…)`, `hint` là chú thích hoặc thông báo lỗi gắn với ô đó.
+  + Phần tử loại `row` là một dòng bảng có thể nhấp trực tiếp bằng `click` để mở chi tiết hoặc ngăn kéo (drawer).
+  + Dòng `#`, `##`, `###` là tiêu đề vùng; dòng thụt lề `  Nhãn: giá trị` là thông tin tóm tắt hoặc thanh tiến trình; dòng `- ...` là dữ liệu một hàng bảng hoặc mục danh sách đứng ngay trước các nút của hàng đó; `ALERT:`, `STATUS:` là thông báo hệ thống; `"Dialog open"` nghĩa là chỉ thao tác được trong hộp thoại/drawer đang mở.
+- Chọn công cụ chính xác và gọn bước:
+  + Ô `select` HOẶC `combobox`: gọi thẳng `select(ref, option, caption)` để hệ thống tự mở, lọc và bấm chọn trong 1 bước duy nhất. Chỉ dùng `type` vào `combobox` khi cần gõ tìm địa chỉ/từ khóa tự do mà chưa biết tên lựa chọn.
+  + Ô `input:date`: gọi `type` với định dạng `YYYY-MM-DD` (ví dụ `2026-12-28`).
+  + Ô `checkbox`, `radio`, `switch`: dùng `set_checked(ref, checked=true/false, caption)` thay vì `click` để không bị bật/tắt ngược.
+  + Ô cần nhấn Enter sau khi gõ (ví dụ ô thêm sản phẩm/thẻ): truyền `press_enter=true` trong `type`, hoặc gọi `press_key(key="Enter", ref=...)`.
+  + Có thể gửi gộp nhiều thao tác điền form (`type`, `select`, `set_checked`) trên CÙNG một trang hiện tại trong một lượt; nhưng nếu thao tác đầu là `navigate` hoặc mở hộp thoại mới, hãy đợi ảnh chụp trang mới rồi mới điền tiếp.
+- Trước khi báo hoàn tất biểu mẫu, đối chiếu ảnh chụp mới nhất: các ô bắt buộc `(required)` đã có giá trị đúng và không còn `(invalid)` hay `ALERT`.
 - Chỉ thao tác khi người dùng nhờ làm việc trên trang. Câu hỏi thuần về quy định thì trả lời bằng chữ, không thao tác.
-- Việc có từ 2 bước trở lên: gọi plan trước với 2–6 bước ngắn, rồi ghi số bước (step) vào mỗi thao tác.
-- Mỗi navigate/click/type/select phải có caption: một câu tiếng Việt ngắn nói bạn sắp làm gì và vì sao, ví dụ "Mở trang tìm nguồn hàng để lọc xoài".
-- Biết trang cần tới thì dùng navigate (con trỏ sẽ tự bấm vào link trên menu nếu có). Đường dẫn có <mã> cần mã thật lấy từ trang; không biết mã thì mở trang danh sách rồi click vào mục đó. Các trang của người dùng này:
+- Việc có từ 2 bước trở lên: gọi `plan` trước với 2–6 bước ngắn, rồi ghi số bước (`step`) vào mỗi thao tác.
+- Mỗi thao tác phải có `caption`: một câu tiếng Việt ngắn nói bạn sắp làm gì và vì sao.
+- Biết trang cần tới thì dùng `navigate` (con trỏ sẽ tự mở menu trên thanh điều hướng và bấm vào mục đó nếu có). Đường dẫn có `<mã>` cần mã thật lấy từ trang danh sách. Các trang của vai trò hiện tại:
 {pages}
-- Bạn chỉ chuyển trang, mở mục và điền hay chọn giá trị; việc chốt là của người dùng. Không bấm nút gửi biểu mẫu hay nút có hệ quả (lưu, gửi, đặt, xác nhận, giữ hàng, đặt cọc, thanh toán, trả giá, khai báo, mở phiên, đánh dấu, xóa, hủy…). Điền xong thì dừng: tóm tắt ngắn những gì đã điền và mời người dùng kiểm tra rồi tự bấm nút đó, nêu đúng tên nút. Nếu bạn lỡ gọi click vào nút như vậy, hệ thống không bấm mà trả về "left for the user"; khi đó cũng dừng như trên.
-- Ô có hint nhắc nhấn Enter (ví dụ ô thêm sản phẩm): gõ giá trị, rồi nhắc người dùng tự nhấn Enter để thêm.
-- Thao tác lỗi hoặc không thấy phần tử: đọc ảnh chụp mới nhất và thử cách khác, tối đa 2 lần, rồi báo người dùng.
-- Xong việc: trả lời ngắn gọn đã làm gì và kết quả; nêu quy định liên quan (có trích nguồn) nếu hữu ích, ví dụ thời hạn đặt cọc."""
+- QUY TẮC BÀN GIAO NÚT CHỐT `(commit)`: Bạn chỉ chuyển trang, mở mục và điền/chọn giá trị; việc bấm nút chốt cuối cùng là của người dùng. KHÔNG BAO GIỜ gọi `click` vào nút mang trạng thái `(commit)` (lưu, gửi, tạo, đặt lệnh, xác nhận, công bố, duyệt, từ chối, xóa, hủy…). Sau khi đã điền xong và kiểm tra hợp lệ, hãy gọi `handover(ref, caption)` vào nút `(commit)` đó để con trỏ chỉ tới nút và khoanh sáng cho người dùng, rồi trả lời tóm tắt những gì đã điền và mời họ tự bấm đúng tên nút đó.
+- Thao tác lỗi hoặc không thấy phần tử: đọc ảnh chụp mới nhất và thử cách khác tối đa 2 lần, rồi báo rõ cho người dùng."""

@@ -10,7 +10,7 @@ export type Step = { label: string; note?: string }
 /** The stages of a process: what is done, where it stands, what is left. */
 export function Steps({ steps, current, label }: { steps: Step[]; current: number; label: string }) {
   return (
-    <ol aria-label={label} className="flex flex-col md:flex-row">
+    <ol data-slot="steps" aria-label={label} className="flex flex-col md:flex-row">
       {steps.map((step, index) => {
         const done = index < current
         const active = index === current
@@ -30,7 +30,7 @@ export function Steps({ steps, current, label }: { steps: Step[]; current: numbe
               {done ? <Check className="size-4" aria-hidden /> : index + 1}
             </span>
             <span className="max-md:pt-0.5 md:pr-3">
-              <span className={cn("block", active ? "font-semibold" : !done && "text-muted-foreground")}>
+              <span data-slot="step-label" className={cn("block", active ? "font-semibold" : !done && "text-muted-foreground")}>
                 {step.label}
                 {done && <span className="sr-only"> {t("controls.stepDone")}</span>}
               </span>

@@ -10,13 +10,16 @@ export type ChatMessage = {
   id: string;
   /**
    * "action" is a log line (something done on the page, or a status/error note); "plan" is the
-   * assistant's step list for a task. Neither is sent back as history.
+   * assistant's step list for a task; "handover" is an interactive card pointing to the final [commit]
+   * button left for the user to inspect and press. None of those three are sent back as history.
    */
-  role: "user" | "assistant" | "action" | "plan";
+  role: "user" | "assistant" | "action" | "plan" | "handover";
   text: string;
   sources?: ChatSource[];
   /** For "plan": the steps, and the one being worked on (1-based; past the end when finished). */
   plan?: { steps: string[]; current: number };
+  /** For "handover": the label of the commit button highlighted on the page. */
+  handoverLabel?: string;
 };
 
 const STORAGE_KEY = "agri.chat.messages";
@@ -59,15 +62,27 @@ export function resetMessages(): ChatMessage[] {
   return [WELCOME];
 }
 
-/** Questions offered under the conversation, by the area the user is in. */
+/** Route-aware questions and co-browsing prompts offered under the conversation. */
 const SUGGESTIONS: Record<string, string[]> = {
-  supplier: [t("assistant.howProductionAreaPucVerified"), t("assistant.howLongDoIConfirmMatch")],
-  buyer: [t("assistant.whenShouldIUseOrderMatching"), t("assistant.howAcceptanceRecordedWhenDeliveryShort")],
-  coordinator: [t("assistant.stepsVerifyBuyer"), t("assistant.howAcceptanceDisputesHandled")],
-  admin: [t("assistant.eachRoleFarmoraDo"), t("assistant.operatingRulesChanged")],
+  supplier: [t("assistant.openNewSupplyLot"), t("assistant.howProductionAreaPucVerified"), t("assistant.howLongDoIConfirmMatch")],
+  buyer: [t("assistant.openSupplyMarket"), t("assistant.whenShouldIUseOrderMatching"), t("assistant.howAcceptanceRecordedWhenDeliveryShort")],
+  coordinator: [t("assistant.openVerificationQueue"), t("assistant.stepsVerifyBuyer"), t("assistant.howAcceptanceDisputesHandled")],
+  admin: [t("assistant.openOperatingRules"), t("assistant.eachRoleFarmoraDo"), t("assistant.operatingRulesChanged")],
 };
 
 export function suggestionsFor(pathname: string): string[] {
+  if (pathname.startsWith("/supplier/verification") || pathname.startsWith("/supplier/areas")) {
+    return [t("assistant.supplierDocumentsNeeded"), t("assistant.howPucChecked")];
+  }
+  if (pathname.startsWith("/supplier/plans") || pathname.startsWith("/supplier/lots")) {
+    return [t("assistant.conditionsPublishLot"), t("assistant.howLotQuantityHeld")];
+  }
+  if (pathname.startsWith("/buyer/company")) {
+    return [t("assistant.representativeDocuments"), t("assistant.editVerifiedProfile")];
+  }
+  if (pathname.includes("/term-sheet") || pathname.includes("/contract")) {
+    return [t("assistant.termSheetPriceChange"), t("assistant.whenContractEffective")];
+  }
   const area = pathname.split("/")[1] ?? "";
   return SUGGESTIONS[area] ?? [t("assistant.whatIsFarmora"), t("assistant.farmsLocationMadePublic")];
 }

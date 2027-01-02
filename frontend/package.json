@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource/anton": "^6.0.1",
+    "@floating-ui/dom": "^1.8.1",
     "@internationalized/date": "^3.12.4",
     "@ricky0123/vad-web": "^0.0.31",
     "class-variance-authority": "^0.7.1",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bot, Check, Circle, LoaderCircle, Mic, MousePointer2, RotateCcw, SendHorizontal, Square, X } from "lucide-react";
+import { Bot, Check, Circle, Crosshair, Gauge, LoaderCircle, Mic, MousePointer2, RotateCcw, SendHorizontal, Square, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChatWindow } from "@/components/messages/ChatWindow";
 import { ASSISTANT, closeWindow, openWindow, useChatWindows } from "@/components/messages/chatWindows";
@@ -10,7 +10,7 @@ import { AUTH_CALLBACK_PATH, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { cn } from "@/lib/utils";
 import { historyFor, loadMessages, newMessage, resetMessages, saveMessages, suggestionsFor, type ChatMessage, type ChatSource } from "./chatStore";
 import { looksLikeCommand, runCommands } from "./agent/commands";
-import { clearMarkForUser, hideBadges, hideCursor } from "./agent/cursor";
+import { clearMarkForUser, focusHandover, getAgentSpeed, hideBadges, hideCursor, setAgentSpeed, type AgentSpeed } from "./agent/cursor";
 import { runAgentTurn } from "./agent/runner";
 import { RichText } from "./RichText";
 import { useVoiceInput, type VoicePhase } from "./voice/useVoiceInput";
@@ -22,13 +22,20 @@ const HIDDEN_ON = ["/login", "/signup", AUTH_CALLBACK_PATH];
 
 /** What the input box says while the microphone is in use. */
 const VOICE_PLACEHOLDER: Record<VoicePhase, string> = {
-  idle: t("assistant.askAboutFarmorasRules"),
+  idle: t("assistant.askOrDoOnPage"),
   starting: t("assistant.openingTheMicrophone"),
   listening: t("assistant.listeningSayYourQuestion"),
   hearing: t("assistant.listeningStopTalkingFinish"),
   recording: t("assistant.recordingPressWhenDone"),
   transcribing: t("assistant.turningSpeechIntoText"),
 };
+
+/** How fast the pointer works the page; the header button steps through them. */
+const SPEEDS: { id: AgentSpeed; mark: string; name: string }[] = [
+  { id: "normal", mark: "1×", name: t("assistant.speedNormal") },
+  { id: "fast", mark: "2×", name: t("assistant.speedFast") },
+  { id: "instant", mark: "3×", name: t("assistant.speedInstant") },
+];
 
 /**
  * The assistant's button in the bottom-right corner, and its window beside it. The window is one of the small chat
@@ -42,6 +49,7 @@ export function ChatWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [speed, setSpeed] = useState<AgentSpeed>(getAgentSpeed);
   const runRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -89,6 +97,23 @@ export function ChatWidget() {
   const log = (role: ChatMessage["role"], text: string, sources?: ChatSource[]) =>
     setMessages((current) => [...current, newMessage(role, text, sources)]);
 
+  const speedIndex = SPEEDS.findIndex((item) => item.id === speed);
+  const current = SPEEDS[speedIndex];
+  const changeSpeed = () => {
+    const next = SPEEDS[(speedIndex + 1) % SPEEDS.length].id;
+    setSpeed(next);
+    setAgentSpeed(next);
+  };
+
+  const logHandover = (buttonLabel: string) =>
+    setMessages((list) => [...list, { ...newMessage("handover", t("assistant.checkInfoThenPress", { label: buttonLabel })), handoverLabel: buttonLabel }]);
+
+  const locateHandover = async () => {
+    // On a phone the window covers the page: close it so the button can be seen.
+    if (phone) closeWindow(ASSISTANT);
+    if (!(await focusHandover())) log("action", t("assistant.handoverGone"));
+  };
+
   const send = async (text: string) => {
     const prompt = text.trim();
     if (!prompt || busy) return;
@@ -110,13 +135,14 @@ export function ChatWidget() {
     try {
       if (command) {
         // Typed page commands (help, read, click…) for testing the page actions.
-        await runCommands(prompt, { navigate, signal: run.signal }, log);
+        await runCommands(prompt, { navigate, signal: run.signal, speed }, log);
       } else {
         // The assistant may answer straight away or work the page first (agent/runner.ts).
         const planId = newMessage("plan", "").id;
-        const reply = await runAgentTurn(prompt, history, { navigate, signal: run.signal }, {
+        const reply = await runAgentTurn(prompt, history, { navigate, signal: run.signal, speed }, {
           onAction: (summary) => log("action", summary),
           onNarration: (text) => log("action", text),
+          onHandover: logHandover,
           onPlan: (steps, current) => {
             if (!steps.length) return;
             setMessages((list) =>
@@ -159,6 +185,7 @@ export function ChatWidget() {
   const clear = () => {
     runRef.current?.abort();
     hideBadges();
+    clearMarkForUser();
     setMessages(resetMessages());
   };
 
@@ -199,6 +226,10 @@ export function ChatWidget() {
                   <Square />
                 </Button>
               )}
+              <Button variant="ghost" size={phone ? "default" : "sm"} className="px-2 tabular-nums" aria-label={t("assistant.pointerSpeed", { speed: current.name })} title={t("assistant.pointerSpeed", { speed: current.name })} onClick={changeSpeed}>
+                <Gauge />
+                {current.mark}
+              </Button>
               <Button variant="ghost" size={phone ? "icon" : "icon-sm"} aria-label={t("assistant.clearChat")} title={t("assistant.clearChat")} disabled={messages.length === 1} onClick={clear}>
                 <RotateCcw />
               </Button>
@@ -207,7 +238,7 @@ export function ChatWidget() {
         >
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain p-3 *:first:mt-auto" ref={listRef} aria-live="polite">
             {messages.map((message) => (
-              <Line key={message.id} message={message} />
+              <Line key={message.id} message={message} onLocate={() => void locateHandover()} />
             ))}
             {busy && (
               <p className="flex w-fit gap-1 rounded-lg bg-muted px-3 py-3.5">
@@ -279,8 +310,20 @@ export function ChatWidget() {
   );
 }
 
-/** One line of the conversation: a question, an answer with its sources, the steps of a task, or a note on what was done. */
-function Line({ message }: { message: ChatMessage }) {
+/** One line of the conversation: a question, an answer with its sources, the steps of a task, a button left to press, or a note on what was done. */
+function Line({ message, onLocate }: { message: ChatMessage; onLocate: () => void }) {
+  if (message.role === "handover") {
+    return (
+      <div role="status" className="flex flex-col items-start gap-2 rounded-lg border bg-tint p-3">
+        <p className="font-semibold wrap-anywhere">{t("assistant.yourTurn", { label: message.handoverLabel ?? t("common.confirm") })}</p>
+        <p className="text-sm text-muted-foreground">{t("assistant.reviewHighlighted")}</p>
+        <Button variant="outline" size="sm" onClick={onLocate}>
+          <Crosshair />
+          {t("assistant.showAgain")}
+        </Button>
+      </div>
+    );
+  }
   if (message.role === "plan" && message.plan) {
     const { steps, current } = message.plan;
     return (

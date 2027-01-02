@@ -149,3 +149,80 @@ describe("typeInto", () => {
     await expect(typeInto(input, "", signal)).resolves.toBe("");
   });
 });
+
+describe("Combobox, set_checked and press_key actions", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("picks an option from a custom Combobox in one select action (accent-insensitive)", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { act, createElement } = await import("react");
+    const { Combobox } = await import("@/components/ui/Combobox");
+    const { takeSnapshot } = await import("./snapshot");
+    const { runAction } = await import("./actions");
+
+    let picked = "";
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+    act(() => {
+      root.render(
+        createElement(Combobox, {
+          ariaLabel: "Giống xoài",
+          value: "",
+          options: [
+            { value: "cat_chu", label: "Xoài Cát Chu" },
+            { value: "hoa_loc", label: "Xoài Cát Hòa Lộc" },
+          ],
+          onChange: (val: string) => {
+            picked = val;
+          },
+        }),
+      );
+    });
+
+    // Give elements a non-zero bounding box in happy-dom.
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = () =>
+      ({ width: 40, height: 24, top: 20, left: 20, right: 60, bottom: 44, x: 20, y: 20, toJSON: () => ({}) }) as DOMRect;
+    try {
+      takeSnapshot();
+      await act(async () => {
+        await runAction(
+          { type: "select", ref: 1, option: "xoai cat hoa loc" },
+          { navigate: () => {}, signal: new AbortController().signal, captionMs: 0, speed: "instant" },
+        );
+      });
+      expect(picked).toBe("hoa_loc");
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
+
+  it("toggles checkboxes idempotently with set_checked", async () => {
+    const { takeSnapshot } = await import("./snapshot");
+    const { runAction } = await import("./actions");
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = () =>
+      ({ width: 20, height: 20, top: 10, left: 10, right: 30, bottom: 30, x: 10, y: 10, toJSON: () => ({}) }) as DOMRect;
+    try {
+      document.body.innerHTML = `<label><input type="checkbox" checked /> Allow partial supply</label>`;
+      const box = document.querySelector("input")!;
+      takeSnapshot();
+      const ctx = { navigate: () => {}, signal: new AbortController().signal, captionMs: 0, speed: "instant" as const };
+      // Already checked -> stays checked!
+      await runAction({ type: "set_checked", ref: 1, checked: true }, ctx);
+      expect(box.checked).toBe(true);
+      // Uncheck -> becomes false!
+      await runAction({ type: "set_checked", ref: 1, checked: false }, ctx);
+      expect(box.checked).toBe(false);
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+    }
+  });
+});

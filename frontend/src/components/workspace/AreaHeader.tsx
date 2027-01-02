@@ -45,7 +45,7 @@ export function AreaHeader({ label, nav, actions }: Props) {
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3">
         {t("workspace.skipToContent")}
       </a>
-      <header ref={bar} data-merged={merged || undefined} className="band glass sticky top-0 z-40 text-base">
+      <header ref={bar} data-nav-chrome data-merged={merged || undefined} className="band glass sticky top-0 z-40 text-base">
         <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-2 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:max-xl:gap-2">
           <Brand to="/" label={t("common.farmoraHomePage")} compact={compact} />
           <nav aria-label={label} className={cn("flex items-center gap-1 max-md:hidden", many && "md:max-lg:[&_svg]:hidden lg:*:px-2")}>
@@ -67,6 +67,9 @@ export function AreaHeader({ label, nav, actions }: Props) {
     </>
   );
 }
+
+/** The pages behind a section's button, so the assistant knows which one to open (chatbot/agent/actions.ts). */
+const targetsOf = (group: NavGroup) => group.pages.map((page) => page.to).join(" ");
 
 function Tab({ item, here, className }: { item: NavItem; here: string; className?: string }) {
   if (isGroup(item)) return <GroupTab group={item} here={here} className={className} />;
@@ -127,6 +130,7 @@ function GroupTab({ group, here, className }: { group: NavGroup; here: string; c
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open}
+          data-nav-targets={targetsOf(group)}
           data-current={current || undefined}
           className={cn(TAB, open && "bg-accent text-foreground", current && TAB_ON, className)}
           onPointerEnter={(event) => event.pointerType === "mouse" && !open && later(true)}
@@ -253,7 +257,7 @@ function BottomMenu({ label, items, here }: { label: string; items: NavItem[]; h
         {items.map((item) => {
           const current = isCurrent(here, item);
           return isGroup(item) ? (
-            <button key={item.label} type="button" aria-haspopup="dialog" className={cell(current)} onClick={() => setOpen(item.label)}>
+            <button key={item.label} type="button" aria-haspopup="dialog" data-nav-targets={targetsOf(item)} className={cell(current)} onClick={() => setOpen(item.label)}>
               {face(item, current)}
             </button>
           ) : (

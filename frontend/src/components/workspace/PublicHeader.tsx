@@ -73,7 +73,7 @@ export function PublicHeader({ overPhoto }: { overPhoto?: boolean }) {
   ));
 
   return (
-    <header ref={bar} data-merged={(merged && !open) || undefined} className={cn("band glass inset-x-0 top-0 z-50", overPhoto ? "fixed" : "sticky")}>
+    <header ref={bar} data-nav-chrome data-merged={(merged && !open) || undefined} className={cn("band glass inset-x-0 top-0 z-50", overPhoto ? "fixed" : "sticky")}>
       <div className="mx-auto flex h-14 max-w-[78rem] items-center gap-2 px-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         <Brand to="/" label={t("common.farmoraHomePage")} compact={compact} />
         <nav aria-label={t("landing.navigation.main")} className="flex items-center gap-1 max-xl:hidden">

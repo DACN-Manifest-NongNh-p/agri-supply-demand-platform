@@ -6,7 +6,7 @@ round trips: each /agent/step call returns either actions for the browser or the
 """
 import logging
 
-from google.genai import types # type: ignore
+from google.genai import types  # type: ignore
 
 from app.agent import sessions
 from app.agent.loop import AgentError, _cited, _history, get_client
@@ -19,55 +19,91 @@ log = logging.getLogger(__name__)
 # Page actions per turn, and model calls per round trip (searches and plans run here).
 MAX_BROWSER_STEPS = 15
 MAX_SERVER_CALLS = 6
-# A big page is cut so the prompt stays small; the agent can scroll for more.
+# A big page is cut so the prompt stays small; the frontend already trims navigation first.
 MAX_PAGE_CHARS = 8000
+
+PAGE_PREFIX = "Ảnh chụp trang hiện tại:\n"
+SUPERSEDED_PAGE = "Ảnh chụp trang: (đã cập nhật ở bước sau — chỉ dùng số [ref] của ảnh chụp mới nhất)"
 
 
 def _page(page: str) -> str:
     page = page.strip()
     if len(page) > MAX_PAGE_CHARS:
         page = page[:MAX_PAGE_CHARS] + "\n… (còn nữa, cuộn trang để xem thêm)"
-    return f"Ảnh chụp trang hiện tại:\n{page}" if page else "Ảnh chụp trang: (trống)"
+    return f"{PAGE_PREFIX}{page}" if page else "Ảnh chụp trang: (trống)"
 
 
 def _response_part(call_id: str | None, name: str, response: dict) -> types.Part:
     return types.Part(function_response=types.FunctionResponse(id=call_id, name=name, response=response))
 
 
-def start_turn(user: str,
-                role: str | None, # buyer, supplier, ...
-                message: str, 
-                history: list[dict], 
-                page: str # snapshot page
-                ) -> dict:
+def _compact_stale_snapshots(contents: list[types.Content]) -> None:
+    """Replaces superseded full-page snapshots in earlier turn messages with a one-line placeholder.
 
-    # build prompt: combine user information (role) + hisotry + page snapshot
-    prompt = types.Content(role="user",
-                            parts=[types.Part.from_text(text=f"{message}\n\n{_page(page)}")]
+    Keeps token usage flat across multi-step browser turns and prevents the model from accidentally
+    referencing stale [ref] numbers from an earlier DOM state.
+    """
+    for content in contents:
+        if not content.parts:
+            continue
+        new_parts: list[types.Part] = []
+        changed = False
+        for part in content.parts:
+            if part.text and PAGE_PREFIX in part.text:
+                prefix, _ = part.text.split(PAGE_PREFIX, 1)
+                new_parts.append(types.Part.from_text(text=f"{prefix}{SUPERSEDED_PAGE}"))
+                changed = True
+            elif part.function_response and isinstance(part.function_response.response, dict) and "page" in part.function_response.response:
+                resp = dict(part.function_response.response)
+                if resp.get("page") != SUPERSEDED_PAGE:
+                    resp["page"] = SUPERSEDED_PAGE
+                    new_parts.append(
+                        types.Part(
+                            function_response=types.FunctionResponse(
+                                id=part.function_response.id,
+                                name=part.function_response.name,
+                                response=resp,
+                            )
                         )
-    # agent turn state mng (func call, ....)
-    # session: qly trạng thái phiên bản (gồm nhiều turn)
-    # turn: 1 lượt thực thi (call hàm, gọi lấy doc_index,...) 
+                    )
+                    changed = True
+                else:
+                    new_parts.append(part)
+            else:
+                new_parts.append(part)
+        if changed:
+            content.parts = new_parts
 
-    # hàm start turn tiếp theo
-    turn = sessions.start(user,
-                        role,
-                        [*_history(history),
-                        prompt]
-                        )
+
+def start_turn(
+    user: str,
+    role: str | None,
+    message: str,
+    history: list[dict],
+    page: str,
+) -> dict:
+    prompt = types.Content(
+        role="user",
+        parts=[types.Part.from_text(text=f"{message}\n\n{_page(page)}")],
+    )
+    turn = sessions.start(user, role, [*_history(history), prompt])
     return _advance(turn)
 
 
-def continue_turn(user: str, 
-                  turn_id: str, 
-                  results: list[dict], 
-                  page: str
-                  ) -> dict:
+def continue_turn(
+    user: str,
+    turn_id: str,
+    results: list[dict],
+    page: str,
+) -> dict:
     turn = sessions.resume(turn_id, user)
     if turn is None:
         raise AgentError("This assistant turn has expired; ask again.")
     if not turn.pending:
         raise AgentError("This turn is not waiting for page results.")
+
+    # Compact earlier snapshots before appending the new current page snapshot.
+    _compact_stale_snapshots(turn.contents)
 
     browser_slots = [slot for slot in turn.pending if isinstance(slot, tuple)]
     replies: dict[int, types.Part] = {}
@@ -78,45 +114,37 @@ def continue_turn(user: str,
             # The page as it is now goes with the last result, so the model's next refs are current.
             response["page"] = _page(page)
         replies[id(slot)] = _response_part(slot[0], slot[1], response)
-    # Every call of the model's last reply is answered in one message, in call order.
     parts = [replies[id(slot)] if isinstance(slot, tuple) else slot for slot in turn.pending]
     turn.contents.append(types.Content(role="user", parts=parts))
     turn.pending = []
     return _advance(turn)
 
-# Mỗi lần call llm sẽ rơi vào 3 bước:
-#   1) message, ko gọi tool -> done session -> trả answer
-#   2) call tool 
-#   3) Thao tác trang -> done session -> trả action cho browser
+
 def _advance(turn: sessions.Turn) -> dict:
     settings = get_settings()
     client = get_client()
 
-    # Max là 6 là 6 turn 1 session
     for _ in range(MAX_SERVER_CALLS):
-
         out_of_steps = turn.browser_steps >= MAX_BROWSER_STEPS
         config = types.GenerateContentConfig(
             system_instruction=agent_prompt(turn.role),
-            # Out of page actions: no tools, so the model has to answer.
             tools=None if out_of_steps else AGENT_TOOLS,
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             temperature=0.2,
         )
 
         try:
-            response = client.models.generate_content(model=settings.gemini_model,
-                                                    contents=turn.contents, 
-                                                    config=config
-                                                    )
-        except Exception as error:  # the SDK raises several error types for API failures
-            # end session
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=turn.contents,
+                config=config,
+            )
+        except Exception as error:
             sessions.finish(turn.id)
             raise AgentError(f"Gemini request failed: {error}") from error
 
         calls = response.function_calls or []
 
-        # 1) message -> trả lời lun 
         if not calls:
             sessions.finish(turn.id)
             answer = (response.text or "").strip()
@@ -130,12 +158,10 @@ def _advance(turn: sessions.Turn) -> dict:
         for call in calls:
             args = dict(call.args or {})
             log.info("Tool %s %s", call.name, args)
-            # action trang
             if call.name in BROWSER_TOOLS:
                 slots.append((call.id, call.name))
                 browser_calls.append({"name": call.name, "args": args})
                 continue
-            # call tool 
             if call.name == "plan":
                 turn.plan = [str(step) for step in args.get("steps") or []][:6]
                 result = {"ok": True}
@@ -147,7 +173,6 @@ def _advance(turn: sessions.Turn) -> dict:
             turn.contents.append(types.Content(role="user", parts=slots))
             continue
 
-        # Answered once the browser sends its results (continue_turn).
         turn.pending = slots
         turn.browser_steps += len(browser_calls)
         narration = " ".join(part.text.strip() for part in content.parts or [] if part.text and not part.thought)

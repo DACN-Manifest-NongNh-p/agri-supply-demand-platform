@@ -16,7 +16,7 @@ type Props = {
 export function SiteFooter({ home, links, bottomMenu }: Props) {
   const link = "rounded-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
   return (
-    <footer className={cn("soft relative mt-auto overflow-hidden border-t pt-10 text-base md:pt-12 md:pb-6", bottomMenu ? "pb-36" : "pb-24")}>
+    <footer data-nav-chrome className={cn("soft relative mt-auto overflow-hidden border-t pt-10 text-base md:pt-12 md:pb-6", bottomMenu ? "pb-36" : "pb-24")}>
       <Sprig className="absolute -bottom-10 left-[38%] size-60 text-primary/5 max-md:hidden" />
       <div className="relative mx-auto max-w-[78rem] px-4 md:max-[86rem]:pr-20">
         <div className="grid gap-8 md:grid-cols-[minmax(15rem,1fr)_fit-content(36rem)] md:gap-16">
