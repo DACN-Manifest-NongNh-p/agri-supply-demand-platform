@@ -80,6 +80,7 @@ export const coordinatorApi = {
   profile: (id: string) => apiRequest<ProfileDetail>(profilePath(id)),
   decide: (id: string, decision: Decision, note: string | null) => apiRequest<ProfileDetail>(`${profilePath(id)}/decision`, "POST", { decision, note }),
   file: (id: string, docId: string) => fetchProtectedFile(`${profilePath(id)}/documents/${docId}/file`),
+  openFile: (id: string, docId: string) => openProtectedFile(`${profilePath(id)}/documents/${docId}/file`),
 };
 
 export const geoApi = {

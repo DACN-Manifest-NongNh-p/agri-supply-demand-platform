@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import type { AllocationView } from "@/lib/procurement/api";
 import { formatDateTime } from "@/lib/format";
 import { serverText, t } from "@/i18n";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 export function AwardResults({ allocations }: { allocations: AllocationView[] }) {
   const columns: Column<AllocationView>[] = [
-    { key: "supplier", header: t("common.supplier"), mobile: "title", cell: (row) => <span className="font-medium">{row.supplierName}</span> },
+    { key: "supplier", header: t("common.supplier"), mobile: "title", cell: (row) => <PartyLink userId={row.supplierId} name={row.supplierName} /> },
     { key: "quantity", header: t("common.quantity"), measure: { kind: "weight", value: (row) => Number(row.quantity) } },
     { key: "price", header: t("buyer.demandDetail.unitPrice"), measure: { kind: "price", value: (row) => Number(row.price) } },
     { key: "status", header: t("common.status"), mobile: "corner", cell: (row) => <StatusBadge group="award" code={row.status} /> },

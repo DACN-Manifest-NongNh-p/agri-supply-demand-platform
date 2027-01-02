@@ -7,6 +7,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -23,6 +24,9 @@ import com.agrisupply.platform.exception.ValidationFailedException;
 import io.minio.GetObjectArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
+import io.minio.StatObjectResponse;
 import io.minio.errors.ErrorResponseException;
 import io.minio.errors.MinioException;
 
@@ -79,6 +83,68 @@ public class DocumentStorage {
             throw unavailable(failure);
         }
         return new StoredFile(key, fileName(file.getOriginalFilename(), EXTENSIONS.get(contentType)), contentType, file.getSize());
+    }
+
+    /** A profile photo as stored: its type, and when it last changed (so a browser asks again). */
+    public record AvatarInfo(String contentType, long version) {
+    }
+
+    /** Replaces the user's profile photo (USR-01): one object per user, JPEG or PNG only. */
+    public void storeAvatar(String userId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw invalid("Choose a file to upload");
+        }
+        long maxBytes = rules.value(PlatformRule.MAX_EVIDENCE_FILE_SIZE_MB).longValue() * 1024 * 1024;
+        if (file.getSize() > maxBytes) {
+            throw invalid("The file is larger than " + maxBytes / (1024 * 1024) + " MB");
+        }
+        String contentType;
+        try (InputStream in = file.getInputStream()) {
+            contentType = detect(in.readNBytes(8));
+        } catch (IOException failure) {
+            throw invalid("The file could not be read");
+        }
+        if (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType)) {
+            throw invalid("The profile photo must be a JPG or PNG file");
+        }
+        try (InputStream in = file.getInputStream()) {
+            minio.putObject(PutObjectArgs.builder().bucket(bucket).object(avatarKey(userId))
+                    .stream(in, file.getSize(), -1).contentType(contentType).build());
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
+    }
+
+    /** Empty when the user has no photo. */
+    public Optional<AvatarInfo> avatar(String userId) {
+        try {
+            StatObjectResponse stat = minio.statObject(StatObjectArgs.builder().bucket(bucket).object(avatarKey(userId)).build());
+            return Optional.of(new AvatarInfo(stat.contentType(), stat.lastModified().toInstant().toEpochMilli()));
+        } catch (ErrorResponseException failure) {
+            if ("NoSuchKey".equals(failure.errorResponse().code())) {
+                return Optional.empty();
+            }
+            throw unavailable(failure);
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
+    }
+
+    public Resource loadAvatar(String userId) {
+        return load(avatarKey(userId));
+    }
+
+    /** Removing a photo that is not there is not an error. */
+    public void removeAvatar(String userId) {
+        try {
+            minio.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(avatarKey(userId)).build());
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
+    }
+
+    private static String avatarKey(String userId) {
+        return "avatars/" + userId;
     }
 
     /** Streams the file from MinIO; Spring closes the stream once the response is sent. */

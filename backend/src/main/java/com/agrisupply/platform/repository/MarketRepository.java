@@ -52,7 +52,7 @@ public class MarketRepository {
                    v.name AS variety_name, g.code AS grade_code, g.name AS grade_name, g.rank AS grade_rank, a.province,
                    z.code AS zone_code, z.name AS zone_name, l.available_quantity,
                    u.code AS unit_code, l.available_from, l.available_to, t.asking_price, cu.code AS currency_code,
-                   pu.code AS price_unit_code, t.delivery_method, a.is_puc_verified, s.legal_name, l.published_at,
+                   pu.code AS price_unit_code, t.delivery_method, a.is_puc_verified, s.legal_name, l.supplier_id, l.published_at,
                    ARRAY(SELECT COALESCE(qs.name, ls.other_name) FROM supply_lot_standard ls
                          LEFT JOIN quality_standard qs ON qs.id = ls.quality_standard_id WHERE ls.supply_lot_id = l.id
                          ORDER BY qs.id NULLS LAST, ls.other_name) AS standards,
@@ -184,7 +184,7 @@ public class MarketRepository {
                 rs.getString("unit_code"), ProductionPlanRepository.date(rs, "available_from"),
                 ProductionPlanRepository.date(rs, "available_to"), price, rs.getString("currency_code"),
                 rs.getString("price_unit_code"), rs.getString("delivery_method"), rs.getBoolean("is_puc_verified"), names,
-                rs.getString("legal_name"), rs.getObject("image_id", UUID.class), ReviewSql.instant(rs, "published_at"),
+                rs.getString("legal_name"), rs.getString("supplier_id"), rs.getObject("image_id", UUID.class), ReviewSql.instant(rs, "published_at"),
                 rs.getBoolean("origin_checked"), rs.getObject("own_lot_id", UUID.class),
                 rs.getBigDecimal("minimum_order_quantity"), rs.getString("puc"));
     }

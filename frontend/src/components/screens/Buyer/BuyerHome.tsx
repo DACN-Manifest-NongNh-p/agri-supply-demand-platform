@@ -3,7 +3,8 @@ import { useState } from "react";
 import { ArrowRight, Building2, CalendarClock, Clock, Gavel, Handshake, ListChecks, ListOrdered, MapPin, Megaphone, Package, Truck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useNow } from "@/components/orders/useNow";
-import { useProfile } from "@/components/profile/profileStore";
+import { useMyProfile } from "@/lib/profile/api";
+import { getKeycloakIdentity } from "@/lib/keycloak";
 import { SHIPMENT_LABEL, useFulfilmentState, type Fulfilment } from "@/lib/fulfilmentStore";
 import { Bars, DashCard, DashEmpty, DashHero, DashPage, DashRow, Kpi, KpiRow, type DotTone } from "@/components/dashboard/Dashboard";
 import { SESSION_TYPE_LABEL, VERIFICATION_LABEL } from "./model/catalog";
@@ -348,7 +349,8 @@ function OnTheMarket() {
 
 export default function BuyerHome() {
   const data = useBuyerData();
-  const profile = useProfile("buyer");
+  const profile = useMyProfile();
+  const myName = profile?.operating.firstName || getKeycloakIdentity().name || "";
   const shipments = useMyShipments();
   const now = useNow(30_000);
   const pending = pendingActions(data, now);
@@ -362,7 +364,7 @@ export default function BuyerHome() {
   return (
     <DashPage>
       <DashHero
-        name={profile.name.split(" ").at(-1) ?? profile.name}
+        name={myName.split(" ").at(-1) ?? myName}
         summary={t("buyer.home.wayNextSession", { decisions, decisionsWait: decisions === 1 ? "decision waits" : "decisions wait", shipments: shipments.length, scheduled: formatTime(upcomingSlot(now, data).scheduled) })}
         actions={[
           { label: t("buyer.common.placeABuyOrder"), to: "/buyer/orders/new", icon: ListOrdered },

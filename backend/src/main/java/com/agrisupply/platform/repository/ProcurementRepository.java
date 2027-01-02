@@ -121,9 +121,9 @@ public class ProcurementRepository {
                 """, new MapSqlParameterSource("p", productId).addValue("v", varietyId), Boolean.class));
     }
 
-    /** Provinces of the supplier's verified production areas (for a demand restricted to regions). */
-    public List<String> verifiedProvinces(String supplierId) {
-        return jdbc.queryForList("SELECT DISTINCT province FROM production_area WHERE supplier_id = :s AND status = 'VERIFIED' AND province IS NOT NULL",
+    /** Provinces of the supplier's usable production areas (for a demand restricted to regions). */
+    public List<String> usableProvinces(String supplierId) {
+        return jdbc.queryForList("SELECT DISTINCT province FROM production_area WHERE supplier_id = :s AND status <> 'REJECTED' AND province IS NOT NULL",
                 new MapSqlParameterSource("s", supplierId), String.class);
     }
 

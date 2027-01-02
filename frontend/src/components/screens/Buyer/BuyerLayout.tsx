@@ -2,13 +2,11 @@ import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { BuyerShell } from "./sections/BuyerShell";
 import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
-import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
-import { SELF, startBuyerClock, syncBuyerProfile, syncProcurement } from "./model/store";
+import { startBuyerClock, syncBuyerProfile, syncProcurement } from "./model/store";
 import { buyerApi } from "@/lib/verification/api";
 import { startFulfilmentClock } from "@/lib/fulfilmentStore";
 import { VerificationBanner } from "./ui/parts";
-import { syncBuyerDetails } from "@/components/profile/verifiedDetails";
 // The buyer area reuses the producer styles (same layout, cards and palette) and adds its own.
 import "@/styles/workspace.css";
 import "@/styles/supply.css";
@@ -29,7 +27,6 @@ export default function BuyerLayout() {
       .then((profile) => {
         if (!live) return;
         syncBuyerProfile(profile);
-        syncBuyerDetails(profile);
       })
       .catch(() => undefined);
     // Demands, proposals and awards (B3.1) live on the backend too.
@@ -58,7 +55,6 @@ export default function BuyerLayout() {
         {location.pathname !== "/buyer/company" && <VerificationBanner />}
         <Outlet />
       </BuyerShell>
-      <PartyDrawer viewer={{ area: "buyer", self: SELF }} />
     </div>
   );
 }

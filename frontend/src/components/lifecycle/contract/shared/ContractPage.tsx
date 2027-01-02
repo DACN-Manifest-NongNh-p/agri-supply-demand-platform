@@ -80,9 +80,9 @@ export function ContractPage({ side }: { side: PartySide }) {
       {data.contract ? (
         <ContractDetail side={side} code={code} contract={data.contract} amendments={data.amendments} onChanged={reload} onMessage={message} />
       ) : side === "BUYER" ? (
-        <TermsReview code={code} sheet={data.sheet} versions={data.versions} onChanged={reload} onAskCoordinator={askCoordinator} />
+        <TermsReview code={code} partnerId={data.trade.summary.counterpartId} sheet={data.sheet} versions={data.versions} onChanged={reload} onAskCoordinator={askCoordinator} />
       ) : (
-        <TermsEditor code={code} sheet={data.sheet} versions={data.versions} onChanged={reload} onAskCoordinator={askCoordinator} />
+        <TermsEditor code={code} partnerId={data.trade.summary.counterpartId} sheet={data.sheet} versions={data.versions} onChanged={reload} onAskCoordinator={askCoordinator} />
       )}
     </main>
   );

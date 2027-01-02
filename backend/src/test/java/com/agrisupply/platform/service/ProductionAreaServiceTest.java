@@ -25,11 +25,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.agrisupply.platform.dto.VerificationDtos.AreaRequest;
 import com.agrisupply.platform.dto.VerificationDtos.ProfileData;
+import com.agrisupply.platform.exception.ValidationFailedException;
 import com.agrisupply.platform.repository.ProductionAreaRepository;
 import com.agrisupply.platform.repository.ProductionAreaRepository.AreaRow;
 import com.agrisupply.platform.repository.SupplierRepository;
 import com.agrisupply.platform.repository.SupplierRepository.SupplierRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
+import com.agrisupply.platform.repository.VerificationDocumentRepository.DocumentRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.Scope;
 import com.agrisupply.platform.repository.VerificationHistoryRepository;
 import com.agrisupply.platform.repository.VerificationProfileRepository;
@@ -102,6 +104,45 @@ class ProductionAreaServiceTest {
         save("Vườn xoài", "2.50");
 
         verify(areas).updateDetails(eq(AREA), argThat(a -> "Vườn xoài".equals(a.areaName())));
+    }
+
+    private void draft(String puc, DocumentRow... papers) {
+        stored("VERIFIED", "NOT_SUBMITTED");
+        when(areas.findForUpdate(AREA)).thenReturn(Optional.of(new AreaRow(AREA, "PA-1", "s1", "Vườn 2", "Dong Thap", "My Xuong",
+                "Ap My Thanh", "MANUAL", null, null, null, new BigDecimal("2.5"), "OTHER", puc, false, false, false, null, null,
+                null, review("NOT_SUBMITTED"))));
+        when(documents.active(Scope.AREA, AREA)).thenReturn(List.of(papers));
+        when(table.byOwner("s1")).thenReturn(List.of(profile("s1", "1.1", "VERIFIED", null, DATA)));
+    }
+
+    @Test
+    void aNewAreaNeedsNoCrops() {
+        when(suppliers.find("s1")).thenReturn(Optional.of(new SupplierRow("s1", "INDIVIDUAL_FARMER", null, null, null, null, null,
+                null, null, null, null, review("NOT_SUBMITTED"))));
+        when(areas.insert("s1")).thenReturn(AREA);
+
+        service.create(null, new AreaRequest(null, "Dong Thap", "My Xuong", null, null, null, null, null, new BigDecimal("1"),
+                null, null, null));
+
+        verify(areas).replaceCrops(AREA, List.of());
+    }
+
+    @Test
+    void thePucCertificateAloneIsEnoughToSend() {
+        draft("VN-1", file("PUC_CERTIFICATE", "PENDING"));
+
+        service.submit(null, AREA);
+
+        verify(areas).saveReview(eq(AREA), argThat(r -> "PENDING_VERIFICATION".equals(r.status())));
+    }
+
+    @Test
+    void anAreaWithoutAPaperAsksForOne() {
+        draft(null);
+
+        ValidationFailedException refused = catchThrowableOfType(ValidationFailedException.class, () -> service.submit(null, AREA));
+
+        assertThat(refused.getErrors()).containsOnlyKeys("documents.LAND_USE_PROOF");
     }
 
     @Test

@@ -2535,3 +2535,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The home page's carrier chart: area names in full, wrapping rather than cut. */
+.co-area .db-bar-name {
+  white-space: normal;
+}
+@media (min-width: 641px) {
+  .co-area .db-bars :is(a, div) {
+    grid-template-columns: 190px minmax(0, 1fr) 36px;
+  }
+}

@@ -5,9 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChatDock, MessagesButton } from "@/components/messages/ChatDock";
 import { NotificationBell, type Notice } from "@/components/notifications/NotificationBell";
 import { useAnnouncementNotices } from "@/components/notifications/announcements";
-import { AccountMenu } from "@/components/profile/AccountMenu";
 import { ProfileMenu } from "@/components/profile/ProfileMenu";
-import { getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
 import { notificationApi } from "@/lib/supply/api";
 import type { Audience } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -54,11 +52,7 @@ export function AreaShell({ area, audience, roleLabel, nav, menu = [], notices =
                 else if (!announcements.dismiss(id)) onDismiss?.(id);
               }}
             />
-            {area === "admin" ? (
-              <AccountMenu name={isKeycloakAuthenticated() ? getKeycloakUsername() : t("admin.navigation.farmoraAdmin")} org={roleLabel} darkMode />
-            ) : (
-              <ProfileMenu area={area} roleLabel={roleLabel} links={menu} profilePage={area !== "coordinator"} />
-            )}
+            <ProfileMenu area={area} roleLabel={roleLabel} links={menu} />
           </>
         }
       />

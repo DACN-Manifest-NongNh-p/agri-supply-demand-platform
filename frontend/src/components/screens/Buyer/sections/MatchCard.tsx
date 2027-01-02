@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Circle, XCircle } from "lucide-react";
-import { PartyLink } from "@/components/parties/PartyLink";
 import { GRADE_LABEL, MATCH_LABEL, SESSION_TYPE_LABEL } from "../model/catalog";
 import { confirmMatch, rejectMatch, useBuyerData } from "../model/store";
 import { formatDateTime } from "../model/time";
@@ -50,7 +49,7 @@ export function MatchCard({ match, showOrder = true }: { match: MatchResult; sho
             {kg(match.quantity)} {dataLabel(match.crop).toLowerCase()} · {dataLabel(match.variety)}, {GRADE_LABEL[match.grade]}
           </h3>
           <p className="bf-sub">
-            {t("common.from")} <PartyLink name={match.supplier} role="supplier" />{t("buyer.matchCard.lot")} <Link to={`/buyer/market/${match.lotCode}`}>{match.lotCode}</Link>
+            {t("common.from")} {match.supplier}{t("buyer.matchCard.lot")} <Link to={`/buyer/market/${match.lotCode}`}>{match.lotCode}</Link>
           </p>
         </div>
         <Pill tone={MATCH_TONE[match.status]}>{MATCH_LABEL[match.status]}</Pill>

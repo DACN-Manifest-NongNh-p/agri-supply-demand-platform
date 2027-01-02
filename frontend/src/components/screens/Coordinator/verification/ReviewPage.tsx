@@ -1,7 +1,8 @@
 // COO-03: one profile with its papers on the left, what its owner declared on the right, and one button to decide.
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { toast } from "sonner";
 import { ListSkeleton, LoadError, SectionCard } from "@/components/farmora/display";
 import { PageHeader } from "@/components/farmora/page-header";
 import { StatusBadge } from "@/components/farmora/status-badge";
@@ -11,14 +12,15 @@ import { ReviewTimeline } from "@/components/verification/ReviewTimeline";
 import { nextWaiting, waits } from "@/lib/coordinator/queue";
 import { formatCalendarDate, formatNumber } from "@/lib/format";
 import { statusOf } from "@/lib/status";
-import { coordinatorApi, useResource } from "@/lib/verification/api";
+import { coordinatorApi, toProblem, useResource } from "@/lib/verification/api";
 import { addressLine, localAddress } from "@/lib/verification/forms";
 import { BUSINESS_TYPE_LABEL, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
-import type { AreaData, BusinessType, ProfileDetail, SupplierType } from "@/lib/verification/types";
+import type { AreaData, BusinessType, Doc, ProfileDetail, SupplierType } from "@/lib/verification/types";
 import { dataLabel, t } from "@/i18n";
 import { DecisionDialog } from "./DecisionDialog";
 import { EvidenceViewer } from "./EvidenceViewer";
 import { refreshQueue, useQueue } from "./openQueue";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Fact = [label: string, value: ReactNode];
 
@@ -42,21 +44,43 @@ function declared({ profile, supplier, buyer }: ProfileDetail): Fact[] {
       ];
   return [
     [t("verification.profileName"), profile.name],
-    [t("coordinator.queue.userName"), profile.ownerName],
+    [t("coordinator.queue.userName"), <PartyLink userId={profile.ownerId} name={profile.ownerName} className="font-semibold" />],
     ...own.filter(([, value]) => value),
     [t("coordinator.queue.submittedOn"), formatCalendarDate(profile.submittedAt)],
     [t("coordinator.queue.version"), profile.version],
   ];
 }
 
-const garden = (area: AreaData, landPaper: boolean): Fact[] => [
+/** The land papers by file name, each opening in a new tab; one declared without a file only says it is there. */
+function landPapers(profileId: string, papers: Doc[]): ReactNode {
+  if (papers.length === 0) return t("coordinator.review.notAttached");
+  const files = papers.filter((paper) => paper.fileName);
+  if (files.length === 0) return t("coordinator.review.attached");
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {files.map((paper) => (
+        <Button
+          key={paper.id}
+          type="button"
+          variant="link"
+          className="h-auto max-w-full justify-start p-0 text-left whitespace-normal"
+          onClick={() => void coordinatorApi.openFile(profileId, paper.id).catch((error) => toast.error(toProblem(error).message))}
+        >
+          <span className="min-w-0 break-all">{paper.fileName}</span> <ExternalLink />
+        </Button>
+      ))}
+    </span>
+  );
+}
+
+const garden = (area: AreaData, landPaper: ReactNode): Fact[] => [
   [t("coordinator.review.areaName"), area.areaName || "—"],
   [t("verification.province"), area.province ? dataLabel(area.province) : "—"],
   [t("verification.ward"), area.ward || "—"],
   [t("verification.detailAddress"), area.detailAddress && area.detailAddress !== area.ward ? area.detailAddress : "—"],
   [t("supplier.verification.hectares"), area.totalAreaHa === null ? "—" : `${formatNumber(area.totalAreaHa)} ha`],
-  [t("supplier.verification.puc"), area.puc || "—"],
-  [t("coordinator.review.landPaper"), landPaper ? t("coordinator.review.attached") : t("coordinator.review.notAttached")],
+  [t("supplier.verification.puc"), area.puc || t("coordinator.review.noPuc")],
+  [t("coordinator.review.landPaper"), landPaper],
 ];
 
 function Facts({ items }: { items: Fact[] }) {
@@ -65,7 +89,7 @@ function Facts({ items }: { items: Fact[] }) {
       {items.map(([label, value]) => (
         <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="tabular font-medium wrap-break-word">{value}</dd>
+          <dd className="tabular font-semibold wrap-break-word">{value}</dd>
         </div>
       ))}
     </dl>
@@ -86,7 +110,7 @@ export function VerificationReviewPage() {
   const next = nextWaiting(queue.items ?? [], profile);
   const tabs: { key: string; label: string; facts: Fact[] }[] = [
     { key: "profile", label: t("coordinator.review.profileTab"), facts: declared(detail) },
-    ...(area ? [{ key: "area", label: t("coordinator.review.areaTab"), facts: garden(area, documents.some((doc) => doc.documentType === "LAND_USE_PROOF")) }] : []),
+    ...(area ? [{ key: "area", label: t("coordinator.review.areaTab"), facts: garden(area, landPapers(id, documents.filter((doc) => doc.documentType === "LAND_USE_PROOF"))) }] : []),
   ];
 
   return (
@@ -111,14 +135,19 @@ export function VerificationReviewPage() {
                   page.replace(decided);
                   void refreshQueue();
                 }}
+                onTaken={() => {
+                  void page.reload();
+                  void refreshQueue();
+                }}
               />
             )}
           </>
         }
       />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,17fr)_minmax(0,13fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,17fr)_minmax(0,13fr)]">
         <EvidenceViewer key={id} documents={documents} load={(docId) => coordinatorApi.file(id, docId)} />
-        <div className="flex min-w-0 flex-col gap-4">
+        {/* The last card takes what is left, so both columns end on one line. */}
+        <div className="flex min-w-0 flex-col gap-4 *:last:grow">
           <section className="rounded-xl border bg-card px-4 py-3 md:px-6">
             <Tabs key={id} defaultValue="profile">
               <TabsList variant="line" className="-ml-3.5">
@@ -128,16 +157,20 @@ export function VerificationReviewPage() {
                   </TabsTrigger>
                 ))}
               </TabsList>
-              {tabs.map(({ key, facts }) => (
-                <TabsContent key={key} value={key} className="-mx-4 border-t px-4 pt-1 md:-mx-6 md:px-6">
-                  <Facts items={facts} />
-                </TabsContent>
-              ))}
+              {/* The tabs share one cell, so the card keeps its height when the other one is chosen. */}
+              <div className="-mx-4 grid grid-cols-1 border-t px-4 pt-1 md:-mx-6 md:px-6">
+                {tabs.map(({ key, facts }) => (
+                  <TabsContent key={key} value={key} forceMount className="col-start-1 row-start-1 min-w-0 data-[state=inactive]:invisible">
+                    <Facts items={facts} />
+                  </TabsContent>
+                ))}
+              </div>
             </Tabs>
           </section>
           {history.length > 0 && (
             <SectionCard title={t("coordinator.review.history")}>
               <ReviewTimeline
+                strong
                 items={history.map(({ status, reviewerName, decidedAt, ...item }) => ({
                   ...item,
                   line: t("coordinator.review.decidedBy", { result: statusOf("profile", status).label, reviewer: reviewerName ?? t("common.coordinator"), date: formatCalendarDate(decidedAt) }),

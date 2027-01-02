@@ -18,6 +18,7 @@ import { statusOf } from "@/lib/status";
 import type { ProfileRole, ProfileStatus } from "@/lib/verification/types";
 import { t } from "@/i18n";
 import { refreshQueue, useQueue } from "./openQueue";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 const ALL = "ALL";
 const STATUSES: ProfileStatus[] = ["PENDING_VERIFICATION", "NEEDS_ADDITIONAL_INFORMATION", "VERIFIED", "REJECTED"];
@@ -91,7 +92,17 @@ export function VerificationQueuePage() {
       {!items ? (
         problem ? <LoadError onRetry={() => void refreshQueue()} /> : <ListSkeleton rows={5} />
       ) : rows.length === 0 ? (
-        <EmptyState title={filtered ? t("coordinator.queue.noMatch") : t("coordinator.queue.empty")} description={filtered ? t("coordinator.queue.noMatchHint") : t("coordinator.queue.emptyHint")} />
+        <EmptyState
+          title={filtered ? t("coordinator.queue.noMatch") : t("coordinator.queue.empty")}
+          description={filtered ? t("coordinator.queue.noMatchHint") : t("coordinator.queue.emptyHint")}
+          action={
+            filtered && (
+              <Button type="button" variant="outline" onClick={clear}>
+                {t("coordinator.queue.clear")}
+              </Button>
+            )
+          }
+        />
       ) : (
         <DataTable
           // Another list or filter starts again on its first page.
@@ -101,7 +112,7 @@ export function VerificationQueuePage() {
           rowKey={(row) => row.id}
           columns={[
             { key: "name", header: t("verification.profileName"), mobile: "title", sort: (row) => row.name, cell: (row) => <span className="font-medium whitespace-normal">{row.name}</span> },
-            { key: "owner", header: t("coordinator.queue.userName"), sort: (row) => row.ownerName, cell: (row) => <span className="whitespace-normal">{row.ownerName}</span> },
+            { key: "owner", header: t("coordinator.queue.userName"), sort: (row) => row.ownerName, cell: (row) => <PartyLink userId={row.ownerId} name={row.ownerName} className="whitespace-normal" /> },
             { key: "submitted", header: t("coordinator.queue.submittedOn"), sort: (row) => Date.parse(row.submittedAt), cell: (row) => <span className="tabular">{formatCalendarDate(row.submittedAt)}</span> },
             { key: "version", header: t("coordinator.queue.version"), cell: (row) => <span className="tabular">{row.version}</span> },
             { key: "status", header: t("coordinator.queue.status"), mobile: "corner", sort: (row) => STATUSES.indexOf(row.status), cell: (row) => <StatusBadge group="profile" code={row.status} /> },

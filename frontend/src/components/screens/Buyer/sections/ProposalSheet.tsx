@@ -20,6 +20,7 @@ import type { CatalogGrade, EvidenceType } from "@/lib/supply/types";
 import { useUnits, type Units } from "@/lib/units";
 import { serverText, t } from "@/i18n";
 import { gradeName } from "../model/demandText";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Props = {
   proposal: ProposalView;
@@ -50,6 +51,7 @@ export function ProposalSheet({ proposal, grades, product, negotiable, onClose, 
     >
       <DetailList
         items={[
+          [t("common.supplier"), <PartyLink key="supplier" userId={proposal.supplierId} name={proposal.supplierName} />],
           [t("common.supplyLot"), <Link key="lot" className="text-primary underline" to={`/buyer/market/${proposal.lotCode}`}>{proposal.lotCode}</Link>],
           [t("buyer.demandDetail.origin"), <OriginBadge key="origin" checked={proposal.originChecked} />],
           [t("buyer.demandForm.grade"), proposal.lotGrade ? gradeName(grades, product, proposal.lotGrade) : "—"],

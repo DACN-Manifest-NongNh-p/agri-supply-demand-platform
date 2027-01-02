@@ -26,7 +26,7 @@ public final class PlanRules {
      * What the checks need to know beyond the request.
      *
      * @param areaFound        the area exists and belongs to the supplier
-     * @param areaVerified     the area is VERIFIED
+     * @param areaUsable       the area is not REJECTED (an unverified origin is shown as self-declared)
      * @param identityVerified the supplier identity is VERIFIED
      * @param areaProductIds   crop types the area declares (D04)
      * @param varietyProductId crop type of the chosen variety, or null if the variety is unknown or inactive
@@ -36,7 +36,7 @@ public final class PlanRules {
      * @param lotHarvestFrom   earliest harvest date of the plan's lots, or null
      * @param lotHarvestTo     latest harvest date of the plan's lots, or null
      */
-    public record Context(boolean areaFound, boolean areaVerified, boolean identityVerified, Set<Long> areaProductIds,
+    public record Context(boolean areaFound, boolean areaUsable, boolean identityVerified, Set<Long> areaProductIds,
                           Long varietyProductId, boolean unitIsWeight, BigDecimal freeHa, Stored before,
                           LocalDate lotHarvestFrom, LocalDate lotHarvestTo, LocalDate today) {
     }
@@ -64,24 +64,25 @@ public final class PlanRules {
             }
         }
 
-        // B1-VAL01: a verified area of the supplier, and a verified supplier.
+        // B1-VAL01: a usable area of the supplier, and a verified supplier.
         errors.required("productionAreaId", plan.productionAreaId());
         if (plan.productionAreaId() != null && !errors.has("productionAreaId")) {
             if (!context.areaFound()) {
                 errors.add("productionAreaId", "Choose one of your production areas");
             } else if (!context.identityVerified()) {
                 errors.add("productionAreaId", "Your supplier identity must be verified first");
-            } else if (!context.areaVerified()) {
-                errors.add("productionAreaId", "Choose a verified production area");
+            } else if (!context.areaUsable()) {
+                errors.add("productionAreaId", "This production area was rejected; choose another one");
             }
         }
 
-        // B1-VAL02, VAL03: a catalog variety of a crop the area declares (D04).
+        // B1-VAL02, VAL03: a catalog variety; of a crop the area declares, when it declares any (D04).
         errors.required("varietyId", plan.varietyId());
         if (plan.varietyId() != null && !errors.has("varietyId")) {
             if (context.varietyProductId() == null) {
                 errors.add("varietyId", "Choose a variety from the catalog");
-            } else if (context.areaFound() && !context.areaProductIds().contains(context.varietyProductId())) {
+            } else if (context.areaFound() && !context.areaProductIds().isEmpty()
+                    && !context.areaProductIds().contains(context.varietyProductId())) {
                 errors.add("varietyId", "This crop is not declared for the production area");
             }
         }

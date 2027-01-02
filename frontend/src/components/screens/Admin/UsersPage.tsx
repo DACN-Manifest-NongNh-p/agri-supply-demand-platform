@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { KEYCLOAK_CONSOLE, keycloakUserUrl, listUsers, syncUsers, type AppUser } from "./data/adminApi";
 import { LOCALE, t } from "@/i18n";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 const ACCOUNT_LABEL: Record<string, string> = { BUYER: t("common.buyer"), SUPPLIER: t("common.supplier") };
 
@@ -107,7 +108,10 @@ export default function UsersPage() {
                 {shown.map((user) => (
                   <tr key={user.id} className={user.enabled ? undefined : "is-off"}>
                     <td>
-                      <strong>{fullName(user) || user.username}</strong>
+                      <strong>
+                        {/* Only suppliers and buyers have a public profile. */}
+                        <PartyLink userId={user.roles.includes("SUPPLIER") || user.roles.includes("BUYER") ? user.id : null} name={fullName(user) || user.username} />
+                      </strong>
                       {fullName(user) && <span className="ad-muted">{user.username}</span>}
                       {!user.enabled && <span className="ad-state ad-state--off">{t("admin.users.disabled")}</span>}
                     </td>

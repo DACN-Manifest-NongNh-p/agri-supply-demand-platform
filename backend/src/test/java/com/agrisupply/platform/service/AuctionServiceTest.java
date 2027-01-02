@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,9 +30,11 @@ import com.agrisupply.platform.repository.SupplyLotRepository;
 class AuctionServiceTest {
 
     private final AuctionRepository repo = mock(AuctionRepository.class);
+    private final LotQuantityService quantities = mock(LotQuantityService.class);
+    private final TermSheetService termSheets = mock(TermSheetService.class);
     private final AuctionService service = new AuctionService(signedIn("b1"), repo, mock(SupplyLotRepository.class),
-            mock(LotQuantityService.class), mock(VerificationGateService.class), mock(PlatformRuleService.class),
-            mock(NotificationService.class));
+            quantities, mock(VerificationGateService.class), mock(PlatformRuleService.class),
+            mock(NotificationService.class), termSheets);
 
     @Test
     void anAuctionThatHasNotOpenedTakesNoBid() {
@@ -43,6 +46,32 @@ class AuctionServiceTest {
         assertThat(catchThrowable(() -> service.bid(null, "AU-1", new BidRequest(BigDecimal.TEN, BigDecimal.TEN, null, null))))
                 .hasMessageContaining("not taking bids");
         verify(repo, never()).insertBid(any(), anyString(), any(), any(), any(), any());
+    }
+
+    @Test
+    void confirmingAResultFormsATransactionAndItsTermSheet() {
+        UUID id = UUID.randomUUID();
+        AllocationRow allocation = mock(AllocationRow.class);
+        when(allocation.id()).thenReturn(id);
+        when(allocation.buyerId()).thenReturn("b1");
+        when(allocation.status()).thenReturn("PENDING_CONFIRMATION");
+        when(allocation.auctionCode()).thenReturn("AU-1");
+        when(allocation.quantity()).thenReturn(new BigDecimal("500"));
+        when(allocation.price()).thenReturn(new BigDecimal("32000"));
+        when(repo.allocationForUpdate(id)).thenReturn(Optional.of(allocation));
+        AuctionRow auction = mock(AuctionRow.class);
+        when(auction.code()).thenReturn("AU-1");
+        when(auction.quantity()).thenReturn(new BigDecimal("500"));
+        when(auction.status()).thenReturn("PENDING_CONFIRMATION");
+        when(repo.auctionForUpdate("AU-1")).thenReturn(Optional.of(auction));
+        when(repo.auction("AU-1")).thenReturn(Optional.of(auction));
+        when(repo.unitId(anyString())).thenReturn(Optional.of(1L));
+        when(repo.insertTransaction(any(), eq("b1"))).thenReturn("FM-1");
+
+        service.answer(null, id, new AllocationAnswer("CONFIRM", null));
+
+        verify(quantities).commit(any(), eq(new BigDecimal("500")), any(), eq("b1"));
+        verify(termSheets).createFor("FM-1", "b1");
     }
 
     @Test

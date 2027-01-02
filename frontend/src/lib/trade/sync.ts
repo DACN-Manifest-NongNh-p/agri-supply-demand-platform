@@ -2,6 +2,7 @@
 // their own API.
 import { syncFulfilmentFromTrade, type Side } from "@/lib/fulfilmentStore";
 import type { TradeDetail } from "./api";
+import { deliveryText, qualityText } from "./text";
 
 export function syncTrade(data: TradeDetail, side: Side) {
   const trade = data.summary;
@@ -18,10 +19,10 @@ export function syncTrade(data: TradeDetail, side: Side) {
       variety: trade.varietyName ?? "",
       quantity: Number(trade.quantity),
       price: Number(trade.agreedPrice),
-      deliveryTerms: data.deliveryTerms,
+      deliveryTerms: deliveryText(data.deliveryTerms),
       createdAt: Date.parse(trade.confirmedAt),
       sourceRef: trade.sourceCode ?? undefined,
-      qualityTerms: data.qualityTerms ?? undefined,
+      qualityTerms: data.qualityTerms ? qualityText(data.qualityTerms) : undefined,
     },
     side,
     {

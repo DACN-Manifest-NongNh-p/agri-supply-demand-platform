@@ -7,7 +7,10 @@ import { DetailList } from "./display"
 import { FormField } from "./form"
 
 type Props = {
-  trigger: ReactNode
+  /** Left out when the page itself opens the dialog with "open". */
+  trigger?: ReactNode
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   title: string
   description: string
   confirmLabel: string
@@ -27,8 +30,13 @@ export function ReasonDialog({ onConfirm, reader, ...props }: Omit<Props, "onCon
   return <ActionDialog {...props} reader={reader} onConfirm={onConfirm} />
 }
 
-function ActionDialog({ trigger, title, description, confirmLabel, danger, facts, reader, onConfirm }: Omit<Props, "onConfirm"> & { reader?: string; onConfirm: (reason: string) => void }) {
-  const [open, setOpen] = useState(false)
+function ActionDialog({ trigger, open: shown, onOpenChange, title, description, confirmLabel, danger, facts, reader, onConfirm }: Omit<Props, "onConfirm"> & { reader?: string; onConfirm: (reason: string) => void }) {
+  const [own, setOwn] = useState(false)
+  const open = shown ?? own
+  const setOpen = (next: boolean) => {
+    setOwn(next)
+    onOpenChange?.(next)
+  }
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string>()
   return (
@@ -40,8 +48,8 @@ function ActionDialog({ trigger, title, description, confirmLabel, danger, facts
         setError(undefined)
       }}
     >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent className="z-101">
         <form
           className="contents"
           noValidate

@@ -40,7 +40,7 @@ class MarketServiceTest {
                 List.of("BUYER"), Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, null));
         MarketLotCard card = new MarketLotCard(LOT, 1, "Mango", "Xoài", "Cát Hòa Lộc", null, null, null, "Đồng Tháp",
                 null, null, new BigDecimal(2000), "KG", LocalDate.of(2027, 1, 10), LocalDate.of(2027, 1, 25), null, null,
-                null, null, false, List.of(), "HTX Xoài", null, Instant.EPOCH, true, ownLotId, null, null);
+                null, null, false, List.of(), "HTX Xoài", "s1", null, Instant.EPOCH, true, ownLotId, null, null);
         when(market.card(eq(LOT), eq(me), any())).thenReturn(Optional.of(card));
         LotRow lot = mock(LotRow.class);
         when(lots.findByCode(LOT)).thenReturn(Optional.of(lot));

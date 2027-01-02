@@ -26,9 +26,12 @@ import { dataLabel, t } from "@/i18n";
 import { failed } from "../shared/sides";
 import { TermsView } from "../shared/TermsView";
 import { VersionList } from "../shared/VersionList";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Props = {
   code: string;
+  /** The other side's account, for the link on its name. */
+  partnerId: string;
   sheet: TermSheetView;
   versions: TermVersion[];
   onChanged: () => void;
@@ -372,7 +375,7 @@ function Editor({ code, sheet, onChanged }: Pick<Props, "code" | "sheet" | "onCh
   );
 }
 
-export function TermsEditor({ code, sheet, versions, onChanged, onAskCoordinator }: Props) {
+export function TermsEditor({ code, partnerId, sheet, versions, onChanged, onAskCoordinator }: Props) {
   const writable = sheet.status === "PENDING_SUPPLIER_INPUT" || sheet.status === "REVISION_REQUESTED";
   const deal = sheet.transaction;
   const sent = versions.find((version) => version.versionNo === sheet.currentVersion);
@@ -418,7 +421,7 @@ export function TermsEditor({ code, sheet, versions, onChanged, onAskCoordinator
             <DetailList
               columns={4}
               items={[
-                [t("common.buyer"), deal.buyerName],
+                [t("common.buyer"), <PartyLink userId={partnerId} name={deal.buyerName} />],
                 [t("common.product"), `${dataLabel(deal.crop)} · ${dataLabel(deal.variety)}`],
                 [t("common.supplyLot"), deal.lotCode],
                 [t("common.quantity"), kg(deal.quantity)],

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ApiError } from "@/lib/api";
 import { coordinatorApi, useAction } from "@/lib/verification/api";
 import { DOCUMENT_LABEL } from "@/lib/verification/labels";
 import type { Decision, ProfileDetail } from "@/lib/verification/types";
@@ -19,7 +20,14 @@ const RESULTS: { value: Decision; label: string }[] = [
   { value: "REJECTED", label: t("common.reject") },
 ];
 
-export function DecisionDialog({ detail, onDecided }: { detail: ProfileDetail; onDecided: (next: ProfileDetail) => void }) {
+type Props = {
+  detail: ProfileDetail;
+  onDecided: (next: ProfileDetail) => void;
+  /** Someone else decided while this dialog was open: the page has to load the profile again. */
+  onTaken: () => void;
+};
+
+export function DecisionDialog({ detail, onDecided, onTaken }: Props) {
   const { id, name, ownerName } = detail.profile;
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Decision | "">("");
@@ -40,7 +48,15 @@ export function DecisionDialog({ detail, onDecided }: { detail: ProfileDetail; o
   const send = async () => {
     setTried(true);
     if (!result || (explains && !note.trim())) return;
-    const next = await run("decide", () => coordinatorApi.decide(id, result, explains ? note.trim() : null));
+    const next = await run("decide", () =>
+      coordinatorApi.decide(id, result, explains ? note.trim() : null).catch((error: unknown) => {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
+        toggle(false);
+        toast.error(error.message);
+        onTaken();
+        return undefined;
+      }),
+    );
     if (!next) return;
     toggle(false);
     toast.success(t("coordinator.review.resultSent"));
@@ -65,7 +81,8 @@ export function DecisionDialog({ detail, onDecided }: { detail: ProfileDetail; o
         >
           <DialogHeader>
             <DialogTitle>{t("coordinator.review.decideTitle")}</DialogTitle>
-            <DialogDescription className="text-base">
+            {/* Not in the design to the eye; a screen reader still hears whose profile this is. */}
+            <DialogDescription className="sr-only">
               {name}, {ownerName}
             </DialogDescription>
           </DialogHeader>
@@ -94,8 +111,10 @@ export function DecisionDialog({ detail, onDecided }: { detail: ProfileDetail; o
               )}
             </FormField>
             {explains && (
-              <FormField label={t("coordinator.review.note")} hint={t("coordinator.review.noteHint")} error={noteError}>
-                {(control) => <Textarea {...control} rows={4} maxLength={4000} value={note} onChange={(event) => setNote(event.target.value)} />}
+              <FormField label={t("coordinator.review.note")} error={noteError}>
+                {(control) => (
+                  <Textarea {...control} className="min-h-40" placeholder={t("coordinator.review.noteHint")} maxLength={4000} value={note} onChange={(event) => setNote(event.target.value)} />
+                )}
               </FormField>
             )}
             {problem && !problem.fields.note && (

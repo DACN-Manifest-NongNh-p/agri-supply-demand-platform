@@ -1,29 +1,32 @@
 import { UserRound } from "lucide-react";
 import { AccountMenu, type AccountLink } from "./AccountMenu";
-import { useProfile, type ProfileArea } from "./profileStore";
+import { useMyProfile } from "@/lib/profile/api";
+import { getKeycloakIdentity, getKeycloakUsername } from "@/lib/keycloak";
 import { t } from "@/i18n";
 
 type Props = {
-  area: ProfileArea;
+  area: "supplier" | "buyer" | "coordinator" | "admin";
   /** Shown when the account has no organisation, e.g. "Coordinator". */
   roleLabel: string;
-  /** More pages for this area, listed under "Your profile". */
+  /** More pages for this area, listed under the profile. */
   links?: AccountLink[];
-  /** False for an area without a profile page (coordinator). */
-  profilePage?: boolean;
 };
 
-/** The account menu of the supplier, buyer and coordinator areas, filled from the profile. */
-export function ProfileMenu({ area, roleLabel, links = [], profilePage = true }: Props) {
-  const profile = useProfile(area);
+/** The account menu of the signed-in areas, filled from the profile on the server. */
+export function ProfileMenu({ area, roleLabel, links = [] }: Props) {
+  const profile = useMyProfile();
+  const identity = getKeycloakIdentity();
+  const operating = profile?.operating;
+  const fullName = [operating?.lastName, operating?.firstName].filter(Boolean).join(" ");
   return (
     <AccountMenu
-      name={profile.name}
-      org={profile.org.name || roleLabel}
-      email={profile.email}
-      photo={profile.photo}
-      links={profilePage ? [{ label: t("profile.yourProfile"), to: `/${area}/profile`, icon: UserRound }, ...links] : links}
-      demoReset
+      name={operating?.contactName || fullName || identity.name || getKeycloakUsername() || roleLabel}
+      org={profile?.legal?.legalName || roleLabel}
+      email={profile?.account.loginEmail ?? identity.email}
+      photo={profile?.account.avatarUrl ?? null}
+      links={[{ label: t("profile.title"), to: `/${area}/profile`, icon: UserRound }, ...links]}
+      darkMode={area === "admin"}
+      demoReset={area !== "admin"}
     />
   );
 }

@@ -6,7 +6,6 @@ import { CalendarClock, ClipboardCheck, Handshake, LayoutGrid, ReceiptText, Truc
 import { AreaShell } from "@/components/workspace/AreaShell";
 import type { NavItem } from "@/components/workspace/nav";
 import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
-import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { isLate } from "@/lib/coordinator/home";
 import { waits } from "@/lib/coordinator/queue";
 import { useFulfilmentState } from "@/lib/fulfilmentStore";
@@ -30,7 +29,7 @@ export default function CoordinatorLayout() {
 
   const waiting = (queue.items ?? []).filter(waits);
   const openCases = cases.filter((item) => item.status === "OPEN").length;
-  const late = Object.values(records).some((record) => isLate(record));
+  const late = Object.values(records).filter((record) => isLate(record)).length;
 
   useEffect(() => {
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
@@ -48,12 +47,13 @@ export default function CoordinatorLayout() {
 
   const nav: NavItem[] = [
     { label: t("common.overview"), to: "/coordinator", end: true, icon: LayoutGrid },
-    { label: t("common.verification"), to: "/coordinator/verification", icon: ClipboardCheck, dot: waiting.length > 0 },
-    { label: t("common.matchingSessions"), to: "/coordinator/sessions", icon: CalendarClock },
-    { label: t("coordinator.navigation.orders"), to: "/coordinator/transactions", icon: ReceiptText, dot: late },
+    { label: t("common.verification"), to: "/coordinator/verification", icon: ClipboardCheck, dot: waiting.length > 0, barCount: waiting.length },
+    { label: t("coordinator.navigation.sessions"), to: "/coordinator/sessions", icon: CalendarClock },
+    { label: t("coordinator.navigation.orders"), to: "/coordinator/transactions", icon: ReceiptText, dot: late > 0, barCount: late },
     {
       label: t("coordinator.navigation.casesAndTransport"),
       icon: Handshake,
+      barCount: openCases,
       pages: [
         { label: t("coordinator.navigation.cases"), to: "/coordinator/cases", icon: Handshake, count: openCases },
         { label: t("coordinator.navigation.carriers"), to: "/coordinator/logistics", icon: Truck },
@@ -67,7 +67,6 @@ export default function CoordinatorLayout() {
         <AnnouncementBanner audience="COORDINATOR" />
         <Outlet />
       </AreaShell>
-      <PartyDrawer viewer={{ area: "coordinator" }} />
     </div>
   );
 }

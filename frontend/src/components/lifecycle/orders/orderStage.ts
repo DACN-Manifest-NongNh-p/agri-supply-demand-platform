@@ -17,7 +17,8 @@ export function orderStage(trade: TradeSummary, record?: Fulfilment): OrderStage
   // An expired contract says nothing about whether the goods were delivered or paid for.
   if (trade.contractStatus === "EXPIRED") return "EXPIRED";
   if (trade.step !== "FULFILMENT") return "WAITING_CONTRACT";
-  if (!record) return "SHIPPING";
+  // A record that has no contract yet is an old draft: it knows nothing about delivery.
+  if (!record?.contract) return "SHIPPING";
   if (record.acceptance?.status === "DISCREPANCY_PROCESSING" || record.settlement?.status === "DISPUTED") return "DISPUTED";
   const stage = stageOf(record);
   if (stage === "ACCEPTANCE") return "WAITING_ACCEPTANCE";
@@ -30,5 +31,5 @@ export function isMyTurn(trade: TradeSummary, record?: Fulfilment): boolean {
   const stage = orderStage(trade, record);
   if (CLOSED.includes(stage)) return false;
   if (trade.step !== "FULFILMENT") return trade.turn === "ME" || trade.turn === "BOTH";
-  return !!record && nextStep(record).who === (trade.side as Side);
+  return !!record?.contract && nextStep(record).who === (trade.side as Side);
 }

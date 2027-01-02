@@ -67,7 +67,7 @@ export function NumberInput({ value, onChange, unit, ...control }: Partial<Contr
 export type Option = { value: string; label: string; hint?: string }
 
 /** A list with a search box that ignores accents, for more than about 7 choices. */
-export function Combobox({ options, value, onChange, placeholder = t("common.choose"), searchPlaceholder = t("controls.search"), ...control }: Partial<ControlProps> & { options: Option[]; value: string; onChange: (value: string) => void; placeholder?: string; searchPlaceholder?: string }) {
+export function Combobox({ options, value, onChange, placeholder = t("common.choose"), searchPlaceholder = t("controls.search"), ...control }: Partial<ControlProps> & { disabled?: boolean; options: Option[]; value: string; onChange: (value: string) => void; placeholder?: string; searchPlaceholder?: string }) {
   const [open, setOpen] = useState(false)
   const selected = options.find((option) => option.value === value)
   return (
@@ -78,7 +78,7 @@ export function Combobox({ options, value, onChange, placeholder = t("common.cho
           <ChevronsUpDown className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-64 p-0">
+      <PopoverContent align="start" className="z-101 w-(--radix-popover-trigger-width) min-w-64 p-0">
         <Command filter={(_, search, keywords) => (plain(keywords?.join(" ") ?? "").includes(plain(search)) ? 1 : 0)}>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>

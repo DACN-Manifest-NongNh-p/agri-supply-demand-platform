@@ -15,6 +15,8 @@ export type NavPage = {
   count?: number;
   /** Something is left to do on this page: a dot beside its name on the menu bar. */
   dot?: boolean;
+  /** An area whose design numbers its menu bar: shown beside the name instead of the dot (not on a phone). */
+  barCount?: number;
   /** Other path prefixes that belong to this page. */
   match?: string[];
 };
@@ -25,7 +27,15 @@ export type NavSummary = {
   action?: { label: string; to: string };
 };
 
-export type NavGroup = { label: string; short?: string; icon: LucideIcon; summary?: NavSummary; pages: NavPage[] };
+export type NavGroup = {
+  label: string;
+  short?: string;
+  icon: LucideIcon;
+  summary?: NavSummary;
+  pages: NavPage[];
+  /** As on a page. A numbered section also shows that it opens. */
+  barCount?: number;
+};
 
 /** A single page, or a section of pages shown in a panel. */
 export type NavItem = NavPage | NavGroup;

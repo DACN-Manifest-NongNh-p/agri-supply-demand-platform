@@ -1,13 +1,14 @@
 // BUY-04: one lot on offer as a buyer sees it (SRD02-FR-55, FR-56): the offer, where it comes from, the quality the
 // seller declares, and the three ways to buy. No way to order this lot directly: every order comes from a demand,
-// an auction or a matching session. Lots of the trading demo open on the demo page.
+// an auction or a matching session. Lots of the trading demo open on the demo page. SUP-06 shows the same page to a
+// supplier with the seller card in place of the ways to buy.
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, ChartColumn, ChevronDown, ExternalLink, Gavel, Plus } from "lucide-react";
+import { ArrowRight, ChartColumn, ChevronDown, ExternalLink, Gavel, Pencil, Plus } from "lucide-react";
 import { DetailList, EmptyState, ListSkeleton, LoadError, Notice, SectionCard } from "@/components/farmora/display";
 import { PageHeader } from "@/components/farmora/page-header";
 import { PhotoGallery } from "@/components/farmora/photo-gallery";
-import { StatusBadge } from "@/components/farmora/status-badge";
+import { StatusBadge, ToneBadge } from "@/components/farmora/status-badge";
 import { IdentityBadge, OriginBadge } from "@/components/farmora/trust-labels";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -15,7 +16,7 @@ import { ApiError } from "@/lib/api";
 import { formatCalendarDate, formatDayMonth, plain } from "@/lib/format";
 import { marketApi } from "@/lib/supply/api";
 import { DELIVERY_LABEL, EVIDENCE_LABEL, METHOD_LABEL, PACKAGING_LABEL, SEASON_LABEL } from "@/lib/supply/labels";
-import { lotName, lotPeriod, lotPrice, lotWeight } from "@/lib/supply/lotDisplay";
+import { lotName, lotPeriod, lotPrice, lotWeight, marketPath, type MarketViewer } from "@/lib/supply/lotDisplay";
 import type { MarketLotDetail } from "@/lib/supply/types";
 import { useUnits } from "@/lib/units";
 import { useResource } from "@/lib/verification/api";
@@ -25,24 +26,25 @@ import { GRADE_LABEL, zoneLabel } from "./model/catalog";
 import { useBuyerData } from "./model/store";
 import { formatTime } from "./model/time";
 import { useVerified } from "./ui/format";
+import { PartyLink } from "@/components/parties/PartyLink";
 
-export default function MarketLotPage() {
+export default function MarketLotPage({ viewer = "buyer" }: { viewer?: MarketViewer }) {
   const { code = "" } = useParams();
   const lot = useResource(() => marketApi.get(code).catch((error) => (error instanceof ApiError && error.status === 404 ? null : Promise.reject(error))), [code]);
   const { lots } = useBuyerData();
 
   if (lot.error) return <main className="ph-main pt-6"><LoadError onRetry={() => void lot.reload()} /></main>;
   if (lot.loading) return <main className="ph-main pt-6"><ListSkeleton /></main>;
-  if (lot.data) return <Detail lot={lot.data} />;
-  if (lots.some((item) => item.code === code)) return <DemoLotDetailPage />;
+  if (lot.data) return <Detail lot={lot.data} viewer={viewer} />;
+  if (viewer === "buyer" && lots.some((item) => item.code === code)) return <DemoLotDetailPage />;
   return (
     <main className="ph-main pt-6">
       <EmptyState
         title={t("buyer.marketLot.noLongerOnOffer")}
-        description={t("buyer.marketLot.noLongerOnOfferHint")}
+        description={viewer === "buyer" ? t("buyer.marketLot.noLongerOnOfferHint") : undefined}
         action={
           <Button variant="outline" asChild>
-            <Link to="/buyer/market">{t("buyer.supplyMarket.title")}</Link>
+            <Link to={marketPath(viewer)}>{viewer === "buyer" ? t("buyer.supplyMarket.title") : t("supplier.market.title")}</Link>
           </Button>
         }
       />
@@ -61,7 +63,7 @@ function useLatestClearing(crop: string, variety: string) {
   return same.sort((a, b) => b.at - a.at || b.volume - a.volume)[0];
 }
 
-function Detail({ lot }: { lot: MarketLotDetail }) {
+function Detail({ lot, viewer }: { lot: MarketLotDetail; viewer: MarketViewer }) {
   const card = lot.card;
   const name = lotName(card);
   const units = useUnits();
@@ -72,14 +74,15 @@ function Detail({ lot }: { lot: MarketLotDetail }) {
   const terms = lot.terms;
   const minimum = lot.minimumOrderQuantity === null ? null : lotWeight(units, lot.minimumOrderQuantity, card.quantityUnit);
 
+  const mine = viewer === "supplier" && !!card.ownLotId;
   const quality = lot.quality.filter((item) => item.value).map((item) => `${dataLabel(item.attribute)} ${item.value}${item.unit ? ` ${item.unit}` : ""}`).join(" · ");
 
   return (
     <main className="ph-main">
       <PageHeader
-        crumbs={[{ label: t("buyer.supplyMarket.title"), to: "/buyer/market" }]}
+        crumbs={[{ label: viewer === "buyer" ? t("buyer.supplyMarket.title") : t("supplier.market.title"), to: marketPath(viewer) }]}
         title={name}
-        badge={<StatusBadge group="lot" code="PUBLISHED" />}
+        badge={mine ? <ToneBadge tone="info">{t("supplier.market.yourLot")}</ToneBadge> : <StatusBadge group="lot" code="PUBLISHED" />}
         description={[t("common.supplyLotCode", { code: card.lotCode }), card.gradeName && `${t("buyer.supplyMarket.grade")} ${dataLabel(card.gradeName)}`, t("buyer.supplyMarket.deliveryPeriod", { period: lotPeriod(card) })].filter(Boolean).join(" · ")}
       />
 
@@ -120,7 +123,7 @@ function Detail({ lot }: { lot: MarketLotDetail }) {
           <SectionCard tone="soft" title={t("buyer.marketLot.traceability")} action={<IdentityBadge />}>
             <DetailList
               items={[
-                [t("common.supplier"), card.supplierName ?? "—"],
+                [t("common.supplier"), <PartyLink userId={card.supplierId} name={card.supplierName ?? "—"} />],
                 [
                   t("common.productionArea"),
                   <span className="flex flex-wrap items-center gap-2">
@@ -183,11 +186,37 @@ function Detail({ lot }: { lot: MarketLotDetail }) {
           </SectionCard>
         </div>
 
-        <Ways lot={lot} />
+        {viewer === "buyer" ? <Ways lot={lot} /> : <Seller lot={lot} />}
       </div>
       {/* Outside the grid, so that it stays at the foot of the screen along the whole page. */}
-      <WaysBar lot={lot} />
+      {viewer === "buyer" && <WaysBar lot={lot} />}
     </main>
+  );
+}
+
+/** Who sells it, as a supplier looking the lot up reads it; its own lot leads to the editor. */
+function Seller({ lot }: { lot: MarketLotDetail }) {
+  const { card } = lot;
+  return (
+    <SectionCard tone="leaf" title={t("supplier.market.seller")} className="lg:sticky lg:top-20">
+      <div className="flex flex-col gap-3">
+        <div>
+          <p className="font-semibold"><PartyLink userId={card.supplierId} name={card.supplierName ?? "—"} /></p>
+          <p className="text-sm text-muted-foreground">{[lot.ward, card.province && dataLabel(card.province)].filter(Boolean).join(", ")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <IdentityBadge />
+          <OriginBadge checked={card.originChecked} />
+        </div>
+        {card.ownLotId && (
+          <Button asChild>
+            <Link to={`/supplier/lots/${encodeURIComponent(card.lotCode)}`}>
+              <Pencil /> {t("supplier.market.editLot")}
+            </Link>
+          </Button>
+        )}
+      </div>
+    </SectionCard>
   );
 }
 

@@ -23,6 +23,7 @@ import { useResource } from "@/lib/verification/api";
 import { dataLabel, t } from "@/i18n";
 import { auctionGrade, auctionProduce, opensAt, shownStatus } from "./model/auctionText";
 import { useVerified } from "./ui/format";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 const BACK = { label: t("buyer.auctions.title"), to: "/buyer/auctions" };
 const REFRESH_MS = 10_000;
@@ -97,7 +98,11 @@ function Auction({ bundle, view, staleSince, reload }: { bundle: AuctionBundle; 
         crumbs={[BACK]}
         title={view.name}
         badge={<StatusBadge group="auction" code={status} />}
-        description={[view.code, produce, grade, view.supplierName].filter(Boolean).join(" · ")}
+        description={
+          <>
+            {[view.code, produce, grade].filter(Boolean).join(" · ")} · <PartyLink userId={view.supplierId} name={view.supplierName} />
+          </>
+        }
       />
       {staleSince !== null && (
         <div className="mb-4">

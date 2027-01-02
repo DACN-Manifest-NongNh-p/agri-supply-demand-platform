@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { CropArt } from "./crop-art";
 
-export function PhotoGallery({ lotCode, product, name, photos, className }: { lotCode: string; /** English name, to pick the drawing. */ product: string; name: string; photos: Evidence[]; className?: string }) {
+export function PhotoGallery({ lotCode, product, name, photos, className, pathOf }: { lotCode: string; /** English name, to pick the drawing. */ product: string; name: string; photos: Evidence[]; className?: string; /** Where a photo is read when it is not on the market: the owner's own lot. */ pathOf?: (photo: Evidence) => string }) {
+  const path = pathOf ?? ((photo: Evidence) => marketApi.evidencePath(lotCode, photo.id));
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number; index: number } | null>(null);
   const [index, setIndex] = useState(0);
@@ -57,7 +58,7 @@ export function PhotoGallery({ lotCode, product, name, photos, className }: { lo
         >
           {slides.map((photo, at) => (
             <div key={photo?.id ?? at} className="aspect-square w-full shrink-0 snap-center max-sm:aspect-4/3">
-              <Slide lotCode={lotCode} product={product} name={name} photo={photo} />
+              <Slide path={path} product={product} name={name} photo={photo} />
             </div>
           ))}
         </div>
@@ -73,7 +74,7 @@ export function PhotoGallery({ lotCode, product, name, photos, className }: { lo
         <div className="mt-2 flex gap-2 overflow-x-auto p-0.5">
           {slides.map((photo, at) => (
             <button key={photo?.id ?? at} type="button" aria-label={t("buyer.marketLot.showPhoto", { index: at + 1 })} aria-current={at === index} onClick={() => go(at)} className={cn("size-14 shrink-0 overflow-hidden rounded-md opacity-70 ring-1 ring-border outline-none hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50", at === index && "opacity-100 ring-2 ring-primary")}>
-              <Slide lotCode={lotCode} product={product} name={name} photo={photo} small />
+              <Slide path={path} product={product} name={name} photo={photo} small />
             </button>
           ))}
         </div>
@@ -82,8 +83,8 @@ export function PhotoGallery({ lotCode, product, name, photos, className }: { lo
   );
 }
 
-function Slide({ lotCode, product, name, photo, small }: { lotCode: string; product: string; name: string; photo?: Evidence; small?: boolean }) {
-  const url = useProtectedImage(photo?.contentType.startsWith("image/") ? marketApi.evidencePath(lotCode, photo.id) : null);
+function Slide({ path, product, name, photo, small }: { path: (photo: Evidence) => string; product: string; name: string; photo?: Evidence; small?: boolean }) {
+  const url = useProtectedImage(photo?.contentType.startsWith("image/") ? path(photo) : null);
   if (url) return <img src={url} alt={small ? "" : photo!.description ?? name} draggable={false} className="size-full object-cover" />;
   const crop = cropOf(product);
   return (

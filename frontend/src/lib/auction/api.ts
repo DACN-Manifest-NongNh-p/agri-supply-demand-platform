@@ -8,7 +8,9 @@ export type AuctionView = {
   code: string;
   name: string;
   description: string | null;
+  lotId: string;
   lotCode: string;
+  supplierId: string;
   supplierName: string;
   productName: string;
   varietyName: string | null;
@@ -29,12 +31,18 @@ export type AuctionView = {
   /** Null until someone bids. */
   highestPrice: number | null;
   originChecked: boolean;
+  /** Kilograms the winners confirmed. */
+  confirmedQuantity: number | null;
 };
 
 export type BidStatus = "SUBMITTED" | "ACCEPTED" | "REJECTED" | "CONFIRMED" | "WITHDRAWN" | "DECLINED" | "EXPIRED";
 
 export type BidView = {
   id: string;
+  code: string;
+  buyerId: string;
+  buyerName: string;
+  deliveryPreference: string | null;
   auctionCode: string;
   price: number;
   quantity: number;
@@ -49,6 +57,9 @@ export type AuctionAllocationView = {
   id: string;
   auctionCode: string;
   bidId: string;
+  bidCode: string;
+  buyerId: string;
+  buyerName: string;
   quantity: number;
   price: number;
   status: "PENDING_CONFIRMATION" | "CONFIRMED" | "DECLINED" | "EXPIRED";
@@ -77,3 +88,32 @@ export function myBid(bids: BidView[], auctionCode: string) {
 /** A result still waiting for the buyer's answer, before its deadline. */
 export const pendingAllocation = (allocations: AuctionAllocationView[], auctionCode: string, now = Date.now()) =>
   allocations.find((item) => item.auctionCode === auctionCode && item.status === "PENDING_CONFIRMATION" && (!item.due || Date.parse(item.due) > now));
+
+// ── Supplier side (SUP-08) ──────────────────────────────────────────────────
+
+export type AuctionInput = {
+  lotId: string | null;
+  name: string;
+  quantity: number | null;
+  minimumBidQuantity: number | null;
+  startingPrice: number | null;
+  startAt: string | null;
+  endAt: string | null;
+  deliveryLocation: string;
+  additionalConditions: string | null;
+};
+
+const own = (code: string) => `api/supplier/auctions/${encodeURIComponent(code)}`;
+
+export const supplierAuctionApi = {
+  list: () => apiRequest<AuctionBundle>("api/supplier/auctions"),
+  get: (code: string) => apiRequest<AuctionBundle>(own(code)),
+  create: (input: AuctionInput) => apiRequest<AuctionBundle>("api/supplier/auctions", "POST", input),
+  update: (code: string, input: AuctionInput) => apiRequest<AuctionBundle>(own(code), "PUT", input),
+  remove: (code: string) => apiRequest<void>(own(code), "DELETE"),
+  publish: (code: string) => apiRequest<AuctionBundle>(`${own(code)}/publish`, "POST"),
+  cancel: (code: string, reason: string) => apiRequest<AuctionBundle>(`${own(code)}/cancel`, "POST", { reason }),
+  end: (code: string, reason: string) => apiRequest<AuctionBundle>(`${own(code)}/end`, "POST", { reason }),
+  allocate: (code: string, allocations: { bidId: string; quantity: number }[]) => apiRequest<AuctionBundle>(`${own(code)}/allocate`, "POST", { allocations }),
+  finish: (code: string) => apiRequest<AuctionBundle>(`${own(code)}/finish`, "POST"),
+};

@@ -9,6 +9,7 @@ export type TradeSummary = {
   sourceCode: string | null;
   side: "BUYER" | "SUPPLIER";
   counterpartName: string;
+  counterpartId: string;
   counterpartProvince: string | null;
   lotCode: string;
   productName: string;

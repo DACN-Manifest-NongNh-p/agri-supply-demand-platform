@@ -65,7 +65,7 @@ const CONSEQUENTIAL_LABELS: MessageId[] = [
   "fulfilment.declarePayment",
   "fulfilment.recordAcceptance",
   "supplier.auctions.deleteDraft",
-  "common.removeItem",
+  "profile.removeAvatar",
   "buyer.buyOrderDetail.cancelOrder",
   "coordinator.operations.cancelTransaction",
   "buyer.demandDetail.reopen",

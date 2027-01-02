@@ -7,7 +7,8 @@ import { loadSaved, saveState } from "@/lib/persist";
 import type { Area as ServerArea, SupplierProfile as ServerSupplierProfile } from "@/lib/verification/types";
 import { METHOD_LABEL, OWNERSHIP_LABEL, SEASON_LABEL } from "@/lib/verification/labels";
 import { ensureFulfilment } from "@/lib/fulfilmentStore";
-import { errorsOf, supplierProcurementApi, toMyProposal, toOpenDemand, type DemandView, type ProposalView } from "@/lib/procurement/api";
+import { supplierAuctionApi, type AuctionBundle } from "@/lib/auction/api";
+import { supplierProcurementApi, toMyProposal, toOpenDemand, type DemandView, type ProposalView } from "@/lib/procurement/api";
 import type { Notice } from "@/components/notifications/NotificationBell";
 import { CROPS, zoneForProvince } from "../../Buyer/model/catalog";
 import { addDays, DAY, endOfDay, formatDate, HOUR, MINUTE, nextSlot, todayIso, vnInstant, type SessionSlot } from "../../Buyer/model/time";
@@ -575,8 +576,6 @@ export function demoMatchNow() {
 
 // ── B3.1 demands and proposals (backend: /api/supplier/demands, /api/supplier/proposals) ────────
 
-export type ProposalDraft = { lotId: string; quantity: number; price: number; deliveryDate: string; deliveryMethod: DeliveryMethod; terms?: string };
-
 let lastProcurementSync = 0;
 
 /** An award the supplier confirmed formed a transaction on the server; the fulfilment demo starts from it here. */
@@ -612,225 +611,49 @@ export async function syncProcurement() {
   formTransactions(bundle.proposals, bundle.demands);
 }
 
-/** Runs a call on one proposal, puts the answer into the store and reloads the demands it touches. */
-async function proposalCall(call: () => Promise<ProposalView>): Promise<Result<string>> {
-  try {
-    const view = await call();
-    const proposal = toMyProposal(view);
-    set((current) => ({
-      ...current,
-      proposals: current.proposals.some((item) => item.code === proposal.code) ? current.proposals.map((item) => (item.code === proposal.code ? proposal : item)) : [proposal, ...current.proposals],
-    }));
-    if (view.award?.transactionCode) await syncProcurement();
-    return ok(proposal.code);
-  } catch (error) {
-    return fail(errorsOf(error));
-  }
-}
-
-export function submitProposal(demandCode: string, draft: ProposalDraft): Promise<Result<string>> {
-  const blocked = gate();
-  if (blocked) return Promise.resolve(fail(blocked));
-  if (!draft.lotId) return Promise.resolve(fail({ lotCode: t("supplier.activity.chooseOnePublishedLots") }));
-  return proposalCall(() => supplierProcurementApi.submit(demandCode, { ...draft, terms: draft.terms?.trim() || undefined }));
-}
-
-export function withdrawProposal(code: string): Promise<Result<string>> {
-  return proposalCall(() => supplierProcurementApi.withdraw(code));
-}
-
-export function answerRound(code: string, answer: "ACCEPT" | "REJECT"): Promise<Result<string>> {
-  return proposalCall(() => supplierProcurementApi.answerRound(code, answer));
-}
-
-export function counterRound(code: string, input: { price?: number; quantity?: number; note?: string }): Promise<Result<string>> {
-  return proposalCall(() => supplierProcurementApi.counter(code, input));
-}
-
-/** Confirm (the server commits the lot quantity and forms the transaction) or decline (it is released). */
-export function answerAward(code: string, answer: "CONFIRM" | "DECLINE", reason?: string): Promise<Result<string>> {
-  if (answer === "CONFIRM") {
-    const blocked = gate();
-    if (blocked) return Promise.resolve(fail(blocked));
-  }
-  return proposalCall(() => supplierProcurementApi.answerAward(code, answer, reason));
-}
-
 /** While the other side may answer, reload every 30 s (called from the clock). */
 function refreshProcurement(now: number) {
   const waiting = state.proposals.some((item) => ["SUBMITTED", "UNDER_REVIEW", "SELECTED"].includes(item.status) && (!item.award || item.award.status === "PENDING_SUPPLIER_CONFIRMATION"));
   if (waiting && now - lastProcurementSync > 30_000) void syncProcurement().catch(() => undefined);
 }
 
-// ── B3.2 auctions ───────────────────────────────────────────────────────────
+// ── B3.2 auctions (backend: /api/supplier/auctions) ──────────────────────────
 
-export type AuctionDraft = { lotCode: string; name: string; description?: string; quantity: number; minBid: number; startingPrice: number; startTime: number; endTime: number; deliveryLocation: string; deliveryTerms?: string; conditions?: string };
-
-export function validateAuction(draft: AuctionDraft, ignore?: string): Errors {
-  const errors: Errors = {};
-  const lot = state.lots.find((item) => item.code === draft.lotCode);
-  if (!lotTradable(lot)) errors.lotCode = t("supplier.activity.choosePublishedLotKilogramsFree");
-  if (!draft.name.trim()) errors.name = t("supplier.activity.nameTheAuction");
-  if (!(draft.quantity > 0)) errors.quantity = t("supplier.activity.enterTheQuantity");
-  else if (lot && draft.quantity > lotAvailable(lot)) errors.quantity = t("supplier.activity.onlyKgLotFreeBrB3", { lot: lotAvailable(lot).toLocaleString(LOCALE) });
-  if (!(draft.minBid > 0) || draft.minBid > draft.quantity) errors.minBid = t("supplier.activity.between1KgAuctionQuantity");
-  if (!(draft.startingPrice > 0)) errors.startingPrice = t("supplier.activity.enterTheStartingPrice");
-  if (!(draft.endTime > draft.startTime)) errors.endTime = t("supplier.activity.mustEndAfterStarts");
-  else if (draft.endTime < Date.now() + 10 * MINUTE) errors.endTime = t("supplier.activity.leaveLeast10MinutesBids");
-  if (!draft.deliveryLocation.trim()) errors.deliveryLocation = t("supplier.activity.whereHandedOver");
-  if (ignore === "__") errors.form = "";
-  return errors;
-}
-
-export function saveAuction(draft: AuctionDraft, code?: string): Result<string> {
-  const blocked = gate();
-  if (blocked) return fail(blocked);
-  const failed = failIf(validateAuction(draft));
-  if (failed) return failed;
-  const lot = state.lots.find((item) => item.code === draft.lotCode)!;
-  if (code) {
-    set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code && item.status === "DRAFT" ? { ...item, ...draft, history: [...item.history, log("SUPPLIER", t("supplier.activity.edited"))] } : item)) }));
-    return ok(code);
+/** A result a buyer confirmed formed a transaction on the server; the fulfilment demo starts from it here. */
+export function addAuctionOrders({ auctions, allocations }: AuctionBundle) {
+  for (const item of allocations) {
+    const code = item.transactionCode;
+    const auction = auctions.find((other) => other.code === item.auctionCode);
+    if (item.status !== "CONFIRMED" || !code || !auction || state.transactions.some((other) => other.code === code)) continue;
+    createTransaction(
+      {
+        mechanism: "SUPPLIER_LED_AUCTION",
+        sourceRef: item.bidCode,
+        sourceParent: auction.code,
+        buyer: item.buyerName,
+        lotCode: auction.lotCode,
+        crop: auction.productName,
+        variety: auction.varietyName ?? "",
+        quantity: Number(item.quantity),
+        price: Number(item.price),
+        deliveryTerms: auction.deliveryLocation,
+      },
+      code,
+    );
   }
-  const next = nextId("AU");
-  set((current) => ({ ...current, auctions: [{ ...draft, code: next, crop: lot.crop, variety: lot.variety, grade: lot.grade, status: "DRAFT", history: [log("SUPPLIER", t("common.created"))] }, ...current.auctions] }));
-  return ok(next);
 }
 
-export function deleteDraftAuction(code: string) {
-  set((current) => ({ ...current, auctions: current.auctions.filter((item) => !(item.code === code && item.status === "DRAFT")) }));
-}
+export const syncAuctionOrders = async () => addAuctionOrders(await supplierAuctionApi.list());
 
-export function publishAuction(code: string): Result {
-  const blocked = gate();
-  if (blocked) return fail(blocked);
-  const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || auction.status !== "DRAFT") return fail({ form: t("supplier.activity.onlyDraftPublished") });
-  const failed = failIf(validateAuction(auction));
-  if (failed) return failed;
-  reserve(auction.lotCode, auction.quantity);
-  const status = auction.startTime <= Date.now() ? "ACTIVE" : "SCHEDULED";
-  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status, history: [...item.history, log("SUPPLIER", t("common.published"), t("supplier.activity.kgHeldOn", { quantity: auction.quantity.toLocaleString(LOCALE), lotCode: auction.lotCode }))] } : item)) }));
-  return ok(undefined);
-}
-
-function closeAuction(code: string, status: "NO_WINNER" | "COMPLETED" | "CANCELLED", note?: string) {
-  const auction = state.auctions.find((item) => item.code === code)!;
-  const confirmed = state.allocations.filter((item) => item.auctionCode === code && item.status === "CONFIRMED").reduce((sum, item) => sum + item.quantity, 0);
-  release(auction.lotCode, auction.quantity - confirmed);
-  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status, cancelReason: status === "CANCELLED" ? note : item.cancelReason, history: [...item.history, log(status === "CANCELLED" ? "SUPPLIER" : "SYSTEM", status === "CANCELLED" ? t("common.cancelled") : status === "NO_WINNER" ? t("common.noWinner") : t("common.completed"), note)] } : item)) }));
-}
-
-export function cancelAuction(code: string, reason: string): Result {
-  const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || !["SCHEDULED", "ACTIVE"].includes(auction.status)) return fail({ form: t("supplier.activity.onlyScheduledOpenAuctionCancelled") });
-  if (!reason.trim()) return fail({ reason: t("supplier.activity.giveReasonBiddersTold") });
-  closeAuction(code, "CANCELLED", reason);
-  set((current) => ({ ...current, bids: current.bids.map((bid) => (bid.auctionCode === code && bid.status === "SUBMITTED" ? { ...bid, status: "REJECTED" } : bid)) }));
-  return ok(undefined);
-}
-
-function endAuction(code: string, reason: string, by: Actor) {
-  const bids = state.bids.filter((bid) => bid.auctionCode === code && bid.status === "SUBMITTED");
-  set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === code ? { ...item, status: "ENDED", endedAt: Date.now(), endReason: reason, history: [...item.history, log(by, reason)] } : item)) }));
-  if (bids.length === 0) closeAuction(code, "NO_WINNER", t("supplier.activity.noBids"));
-  else notify(t("supplier.activity.auctionEnded"), t("supplier.activity.bidsChooseGetsHowMuch", { code, bids: bids.length, pluralSuffix: bids.length === 1 ? "" : "s" }), `/supplier/auctions/${code}`, "warning");
-}
-
-export function endEarly(code: string, reason: string): Result {
-  const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || auction.status !== "ACTIVE") return fail({ form: t("supplier.activity.onlyOpenAuctionEndEarly") });
-  if (!reason.trim()) return fail({ reason: t("common.giveAReason") });
-  endAuction(code, t("supplier.activity.endedEarly", { reason }), "SUPPLIER");
-  return ok(undefined);
-}
-
-/** Choose bids and how much each gets (B3.2.4); also used to pick replacement bids (B3.2.5). */
-export function allocate(code: string, split: Record<string, number>): Result {
-  const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || !["ENDED", "PENDING_CONFIRMATION"].includes(auction.status)) return fail({ form: t("supplier.activity.bidsChosenOnceAuctionEndedB3") });
-  const chosen = Object.entries(split).filter(([, kg]) => kg > 0);
-  if (chosen.length === 0) return fail({ form: t("supplier.activity.giveQuantityLeastOneBid") });
-  const errors: Errors = {};
-  for (const [bidCode, kg] of chosen) {
-    const bid = state.bids.find((item) => item.code === bidCode && item.auctionCode === code);
-    if (!bid || !["SUBMITTED", "REJECTED"].includes(bid.status) || bid.submittedAt > (auction.endedAt ?? auction.endTime)) errors[bidCode] = t("supplier.activity.bidCannotChosenB32VAL24");
-    else if (kg > bid.quantity) errors[bidCode] = t("supplier.activity.mostKgBidB32VAL25", { quantity: bid.quantity.toLocaleString(LOCALE) });
-  }
-  const live = state.allocations.filter((item) => item.auctionCode === code && ["PENDING_CONFIRMATION", "CONFIRMED"].includes(item.status)).reduce((sum, item) => sum + item.quantity, 0);
-  const total = chosen.reduce((sum, [, kg]) => sum + kg, 0);
-  if (live + total > auction.quantity) errors.form = t("supplier.activity.totalKgMoreKgAuctionedB3", { live: (live + total).toLocaleString(LOCALE), quantity: auction.quantity.toLocaleString(LOCALE) });
-  const failed = failIf(errors);
-  if (failed) return failed;
-  const deadline = Date.now() + confirmHours() * HOUR;
-  const created: Allocation[] = chosen.map(([bidCode, kg]) => {
-    const bid = state.bids.find((item) => item.code === bidCode)!;
-    return { id: nextId("AL"), auctionCode: code, bidCode, buyer: bid.buyer, quantity: kg, price: bid.price, deadline, status: "PENDING_CONFIRMATION", createdAt: Date.now() };
-  });
-  const first = auction.status === "ENDED";
-  set((current) => ({
-    ...current,
-    allocations: [...created, ...current.allocations],
-    bids: current.bids.map((bid) => (bid.auctionCode !== code ? bid : split[bid.code] > 0 ? { ...bid, status: "ACCEPTED" } : first && bid.status === "SUBMITTED" ? { ...bid, status: "REJECTED" } : bid)),
-    auctions: current.auctions.map((item) => (item.code === code ? { ...item, status: "PENDING_CONFIRMATION", history: [...item.history, log("SUPPLIER", first ? t("supplier.activity.choseBids") : t("supplier.activity.choseReplacementBids"), created.map((a) => t("supplier.activity.buyerQuantityKg", { buyer: a.buyer, quantity: a.quantity.toLocaleString(LOCALE) })).join(" · "))] } : item)),
-  }));
-  // Buyers answer a moment later: the cheapest chosen bid declines in the demo, the others confirm.
-  created.forEach((allocation, index) => later(5000 + index * 2500, () => answerAllocation(allocation.id, created.length > 1 && index === created.length - 1 ? "DECLINED" : "CONFIRMED")));
-  return ok(undefined);
-}
-
-function answerAllocation(id: string, status: "CONFIRMED" | "DECLINED" | "EXPIRED") {
-  const allocation = state.allocations.find((item) => item.id === id);
-  if (!allocation || allocation.status !== "PENDING_CONFIRMATION") return;
-  const auction = state.auctions.find((item) => item.code === allocation.auctionCode)!;
-  if (status === "CONFIRMED") {
-    commit(auction.lotCode, allocation.quantity);
-    createTransaction({ mechanism: "SUPPLIER_LED_AUCTION", sourceRef: id, sourceParent: auction.code, buyer: allocation.buyer, lotCode: auction.lotCode, crop: auction.crop, variety: auction.variety, quantity: allocation.quantity, price: allocation.price, deliveryTerms: `${auction.deliveryLocation}${auction.deliveryTerms ? ` · ${auction.deliveryTerms}` : ""}` });
-  } else notify(status === "DECLINED" ? t("supplier.activity.aBuyerDeclined") : t("supplier.activity.aResultExpired"), t("supplier.activity.kgChooseReplacementBid", { buyer: allocation.buyer, outcome: status === "DECLINED" ? t("supplier.activity.declined") : t("supplier.activity.didNotConfirm"), quantity: allocation.quantity.toLocaleString(LOCALE) }), `/supplier/auctions/${auction.code}`, "warning");
-  set((current) => ({
-    ...current,
-    allocations: current.allocations.map((item) => (item.id === id ? { ...item, status } : item)),
-    bids: current.bids.map((bid) => (bid.code === allocation.bidCode ? { ...bid, status: status === "CONFIRMED" ? "CONFIRMED" : status } : bid)),
-  }));
-  maybeComplete(auction.code);
-}
-
-/** Done when nothing waits and the supplier is not choosing a replacement (FR-B3.2-34). */
-function maybeComplete(code: string) {
-  const all = state.allocations.filter((item) => item.auctionCode === code);
-  if (all.some((item) => item.status === "PENDING_CONFIRMATION")) return;
-  const confirmed = all.filter((item) => item.status === "CONFIRMED").reduce((sum, item) => sum + item.quantity, 0);
-  const auction = state.auctions.find((item) => item.code === code)!;
-  const spare = state.bids.some((bid) => bid.auctionCode === code && bid.status === "REJECTED");
-  if (confirmed >= auction.quantity || !spare) closeAuction(code, confirmed > 0 ? "COMPLETED" : "NO_WINNER");
-}
-
-/** Close with what is confirmed and give the rest back to the lot. */
-export function finishAuction(code: string): Result {
-  const auction = state.auctions.find((item) => item.code === code);
-  if (!auction || auction.status !== "PENDING_CONFIRMATION") return fail({ form: t("supplier.activity.nothingToFinish") });
-  if (state.allocations.some((item) => item.auctionCode === code && item.status === "PENDING_CONFIRMATION")) return fail({ form: t("supplier.activity.waitBuyersStillConfirm") });
-  const confirmed = state.allocations.some((item) => item.auctionCode === code && item.status === "CONFIRMED");
-  closeAuction(code, confirmed ? "COMPLETED" : "NO_WINNER", t("supplier.activity.closedByYou"));
-  return ok(undefined);
-}
-
-// ── Clock: deadlines, sessions, simulated bids ──────────────────────────────
+// ── Clock: deadlines and sessions ──────────────────────────────
 
 let started = false;
-let tick = 0;
 export function startSupplierClock() {
   if (started) return;
   started = true;
   window.setInterval(() => {
     const now = Date.now();
-    tick += 1;
     refreshProcurement(now);
-    state.auctions.forEach((auction) => {
-      if (auction.status === "SCHEDULED" && now >= auction.startTime) set((current) => ({ ...current, auctions: current.auctions.map((item) => (item.code === auction.code ? { ...item, status: "ACTIVE", history: [...item.history, log("SYSTEM", t("common.opened"))] } : item)) }));
-      if (auction.status === "ACTIVE" && now >= auction.endTime) endAuction(auction.code, t("supplier.activity.endedOnTime"), "SYSTEM");
-    });
-    state.allocations.forEach((item) => item.status === "PENDING_CONFIRMATION" && now > item.deadline && answerAllocation(item.id, "EXPIRED"));
     state.matches.forEach((match) => {
       if (["PENDING_CONFIRMATION", "PARTIALLY_CONFIRMED"].includes(match.status) && now > match.deadline) {
         if (match.supplier === "PENDING" || match.buyerSide === "PENDING") {
@@ -844,19 +667,6 @@ export function startSupplierClock() {
     });
     const slot = nextSlot(now - 11 * MINUTE);
     if (now >= slot.scheduled && !state.sessions.includes(slot.code)) runSupplierSession(slot);
-    // Every ~45 s a simulated buyer bids on one of your open auctions (bids stay sealed to other buyers).
-    if (tick % 45 === 0) {
-      const auction = state.auctions.find((item) => item.status === "ACTIVE");
-      if (auction) {
-        const taken = new Set(state.bids.filter((bid) => bid.auctionCode === auction.code).map((bid) => bid.buyer));
-        const buyer = BUYERS.find((name) => !taken.has(name));
-        if (buyer) {
-          const bid: BuyerBid = { code: nextId("BD"), auctionCode: auction.code, buyer, price: auction.startingPrice + 100 * ((tick / 45) % 15), quantity: Math.max(auction.minBid, Math.round(auction.quantity / 3 / 50) * 50), submittedAt: now, status: "SUBMITTED" };
-          set((current) => ({ ...current, bids: [...current.bids, bid] }));
-          notify(t("supplier.activity.newBid"), t("supplier.activity.bidOn", { buyer, code: auction.code }), `/supplier/auctions/${auction.code}`);
-        }
-      }
-    }
   }, 1000);
 }
 

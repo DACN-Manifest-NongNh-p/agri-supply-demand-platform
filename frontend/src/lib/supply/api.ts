@@ -53,11 +53,13 @@ export const planApi = {
 };
 
 export type LotSections = { basics?: LotBasics; quality?: LotQuality; terms?: LotTerms };
+export type LotSource = { productionPlanId: string } | { quickPlan: { productionAreaId: string; varietyId: number; cultivationAreaHa: number } };
 
 export const lotApi = {
   list: (filter: { status?: string; planId?: string } = {}) => apiRequest<LotSummary[]>(`api/supplier/lots${query(filter)}`),
   get: (id: string) => apiRequest<Lot>(`api/supplier/lots/${id}`),
-  create: (productionPlanId: string, basics: LotBasics) => apiRequest<Lot>("api/supplier/lots", "POST", { productionPlanId, basics: clean(basics) }),
+  /** From a plan, or from an area and a variety: the server then makes the season plan too. */
+  create: (source: LotSource, basics: LotBasics) => apiRequest<Lot>("api/supplier/lots", "POST", { ...source, basics: clean(basics) }),
   saveDraft: (id: string, sections: LotSections) => apiRequest<Lot>(`api/supplier/lots/${id}`, "PUT", clean(sections)),
   addEvidence: (id: string, evidenceType: string, file: File, description?: string) => {
     const form = new FormData();

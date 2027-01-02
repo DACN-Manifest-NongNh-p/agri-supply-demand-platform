@@ -20,9 +20,12 @@ import { dataLabel, t } from "@/i18n";
 import { failed } from "../shared/sides";
 import { TermsView } from "../shared/TermsView";
 import { VersionList } from "../shared/VersionList";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Props = {
   code: string;
+  /** The other side's account, for the link on its name. */
+  partnerId: string;
   sheet: TermSheetView;
   versions: TermVersion[];
   onChanged: () => void;
@@ -104,7 +107,7 @@ function RequestChange({ code, onChanged }: { code: string; onChanged: () => voi
   );
 }
 
-export function TermsReview({ code, sheet, versions, onChanged, onAskCoordinator }: Props) {
+export function TermsReview({ code, partnerId, sheet, versions, onChanged, onAskCoordinator }: Props) {
   const [busy, setBusy] = useState(false);
   const mine = sheet.status === "PENDING_BUYER_REVIEW";
   const deal = sheet.transaction;
@@ -164,7 +167,7 @@ export function TermsReview({ code, sheet, versions, onChanged, onAskCoordinator
             <DetailList
               columns={4}
               items={[
-                [t("common.supplier"), deal.supplierName],
+                [t("common.supplier"), <PartyLink userId={partnerId} name={deal.supplierName} />],
                 [t("common.product"), `${dataLabel(deal.crop)} · ${dataLabel(deal.variety)}`],
                 [t("common.supplyLot"), deal.lotCode],
                 [t("common.quantity"), kg(deal.quantity)],

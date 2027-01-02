@@ -101,6 +101,22 @@ public class BuyerRepository {
         }
     }
 
+    /** The six columns outside verification only (USR01-BR-01). */
+    public void updateOperatingDetails(String userId, String businessPhone, String businessEmail, String industry,
+                                       String website, String expectedPurchaseVolume, String businessDescription) {
+        jdbc.update("""
+                UPDATE buyer SET business_phone = :phone, business_email = :email, industry = :industry, website = :website,
+                    expected_purchase_volume = :volume, business_description = :description, updated_at = now(), updated_by = :id
+                WHERE id = :id
+                """, new MapSqlParameterSource("id", userId)
+                .addValue("phone", businessPhone, Types.VARCHAR)
+                .addValue("email", businessEmail, Types.VARCHAR)
+                .addValue("industry", industry, Types.VARCHAR)
+                .addValue("website", website, Types.VARCHAR)
+                .addValue("volume", expectedPurchaseVolume, Types.VARCHAR)
+                .addValue("description", businessDescription, Types.VARCHAR));
+    }
+
     public List<Long> procurementProducts(String userId) {
         return jdbc.queryForList("SELECT product_id FROM buyer_procurement_category WHERE buyer_id = :id ORDER BY product_id",
                 new MapSqlParameterSource("id", userId), Long.class);

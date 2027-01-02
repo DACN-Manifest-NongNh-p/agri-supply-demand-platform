@@ -37,7 +37,7 @@ const apps = (waiting: number, late: number, openCases: number): JourneySegment[
     kind: "line",
     apps: [
       { icon: ClipboardCheck, name: t("coordinator.queue.title"), to: QUEUE, count: waiting },
-      { icon: CalendarClock, name: t("common.matchingSessions"), to: "/coordinator/sessions" },
+      { icon: CalendarClock, name: t("coordinator.navigation.sessions"), to: "/coordinator/sessions" },
       { icon: ReceiptText, name: t("coordinator.navigation.orders"), to: ORDERS, count: late },
       { icon: Handshake, name: t("coordinator.navigation.cases"), to: "/coordinator/cases", count: openCases },
     ],
@@ -128,7 +128,7 @@ export function CoordinatorHome() {
           />
         </DashCard>
 
-        <DashCard title={t("coordinator.home.sessionsTitle")} action={{ label: t("common.matchingSessions"), to: "/coordinator/sessions" }} span={7}>
+        <DashCard title={t("coordinator.home.sessionsTitle")} action={{ label: t("coordinator.navigation.sessions"), to: "/coordinator/sessions" }} span={7}>
           <DataTable
             bare
             caption={t("coordinator.home.sessionsTitle")}

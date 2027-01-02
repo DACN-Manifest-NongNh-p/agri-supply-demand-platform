@@ -1,378 +1,350 @@
-// The signed-in user's profile, in three groups that follow who may change what:
-//   1. Account (User): name, login email, phone and password live in Keycloak and change there, no review.
-//   2. Business identity (SupplierProfile / BuyerProfile): what the coordinator verified. Read-only here;
-//      a change goes through the verification page and is checked again (passed in as `identity`).
-//   3. Operating details: contact phone and email, products, volume, about… changed directly here.
+// Personal information of the signed-in user (USR-01), one page for the four roles: the account and the verified
+// details are shown locked; the photo and the contact or operating details are changed here.
 import { useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Camera, Check, Eye, EyeOff, KeyRound, Mail, Pencil, Phone, ShieldCheck, UserRound, X } from "lucide-react";
+import { ArrowRight, Camera, Eye, KeyRound, Lock, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { usePartyParam } from "@/components/parties/usePartyParam";
-import { SELF_BUYER_ID, SELF_SUPPLIER_ID } from "@/lib/parties";
+import { toast } from "sonner";
+import { DetailList, ListSkeleton, LoadError, SectionCard } from "@/components/farmora/display";
+import { FormField } from "@/components/farmora/form";
+import { PageHeader } from "@/components/farmora/page-header";
+import { StatusBadge, ToneBadge } from "@/components/farmora/status-badge";
 import { NotificationSettings } from "@/components/notifications/NotificationSettings";
-import { getKeycloakIdentity, getKeycloakUsername, isKeycloakAuthenticated, openAccountConsole } from "@/lib/keycloak";
+import { useBuyerData } from "@/components/screens/Buyer/model/store";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ApiError } from "@/lib/api";
+import { isKeycloakAuthenticated, openAccountConsole, type AppRole } from "@/lib/keycloak";
+import { dayText, profileApi, type OperatingField, type PersonalProfile } from "@/lib/profile/api";
+import { useResource } from "@/lib/verification/api";
+import { BUSINESS_TYPE_LABEL, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
+import type { BusinessType, SupplierType } from "@/lib/verification/types";
+import { dataLabel, LOCALE, t } from "@/i18n";
 import { Avatar } from "./Avatar";
-import { PROFILE_FIELD_LABEL, saveProfile, squarePhoto, useProfile, type Profile, type ProfileArea, type ProfileField } from "./profileStore";
 import "./profile.css";
-import { t } from "@/i18n";
 
-type Props = {
-  area: Exclude<ProfileArea, "coordinator">;
-  roleLabel: string;
-  /** The verified business identity card (group 2). */
-  identity: ReactNode;
-  /** Shown under the name in the header: the verification state. */
-  badge?: ReactNode;
-  /** Extra cards in the side column (production areas, delivery points). */
-  aside?: ReactNode;
-  /**
-   * Also writes the operating details that the verification record holds (contact phone and email…).
-   * Resolves to a note when the record could not be updated now, null when it was.
-   */
-  onSaveOperating?: (profile: Profile) => Promise<string | null>;
+const ROLE_LABEL: Record<AppRole, string> = {
+  SUPPLIER: t("common.supplier"),
+  BUYER: t("common.buyer"),
+  COORDINATOR: t("common.coordinator"),
+  ADMIN: t("common.administrator"),
 };
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^(0|\+84)[0-9 ]{9,13}$/;
+type Field = { name: OperatingField; label: string; optional?: boolean; type?: "tel" | "email"; max: number; long?: boolean };
 
-function problems(profile: Profile) {
-  const list: string[] = [];
-  if (profile.email.trim() && !EMAIL.test(profile.email.trim())) list.push(t("profile.enterValidContactEmail"));
-  if (profile.phone.trim() && !PHONE.test(profile.phone.trim())) list.push(t("profile.enterVietnamesePhoneNumber084"));
-  return list;
-}
+const FIELDS: Record<"SUPPLIER" | "BUYER" | "STAFF", Field[]> = {
+  SUPPLIER: [
+    { name: "contactName", label: t("profile.contactName"), max: 150 },
+    { name: "contactPhone", label: t("verification.contactPhone"), type: "tel", max: 20 },
+    { name: "contactEmail", label: t("profile.contactEmail"), type: "email", optional: true, max: 254 },
+  ],
+  BUYER: [
+    { name: "businessPhone", label: t("verification.contactPhone"), type: "tel", max: 20 },
+    { name: "businessEmail", label: t("profile.businessEmail"), type: "email", optional: true, max: 254 },
+    { name: "industry", label: t("profile.industry"), optional: true, max: 150 },
+    { name: "website", label: t("common.website"), optional: true, max: 255 },
+    { name: "expectedPurchaseVolume", label: t("profile.purchaseVolume"), optional: true, max: 100 },
+    { name: "businessDescription", label: t("profile.about"), optional: true, max: 1000, long: true },
+  ],
+  STAFF: [
+    { name: "lastName", label: t("profile.lastName"), max: 100 },
+    { name: "firstName", label: t("profile.firstName"), max: 100 },
+    { name: "phone", label: t("profile.workPhone"), type: "tel", optional: true, max: 20 },
+  ],
+};
 
-/** Who may change a group, shown next to its title. */
-export function Policy({ review }: { review: boolean }) {
-  return review ? (
-    <span className="pf-policy pf-policy--review">
-      <ShieldCheck size={12} /> {t("common.coordinatorReview")}
-    </span>
-  ) : (
-    <span className="pf-policy">
-      <Pencil size={12} /> {t("profile.editAnytime")}
-    </span>
-  );
-}
+const Locked = ({ label, value, wide }: { label: string; value: string | null | undefined; wide?: boolean }) => (
+  <FormField label={label} className={wide ? "sm:col-span-2" : undefined}>
+    {(control) => <Input {...control} disabled readOnly value={value || "—"} />}
+  </FormField>
+);
 
-function Tags({ items, placeholder, onChange }: { items: string[]; placeholder: string; onChange: (items: string[]) => void }) {
-  const [text, setText] = useState("");
-  const add = () => {
-    const value = text.trim();
-    if (value && !items.some((item) => item.toLowerCase() === value.toLowerCase())) onChange([...items, value]);
-    setText("");
-  };
-  return (
-    <div className="pf-tags">
-      {items.map((item) => (
-        <span key={item} className="pf-tag">
-          {item}
-          <button type="button" aria-label={t("common.removeItem", { item })} onClick={() => onChange(items.filter((other) => other !== item))}>
-            <X size={12} />
-          </button>
-        </span>
-      ))}
-      <input
-        value={text}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={add}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === ",") {
-            event.preventDefault();
-            add();
-          } else if (event.key === "Backspace" && !text && items.length > 0) {
-            onChange(items.slice(0, -1));
-          }
-        }}
-      />
-    </div>
-  );
-}
+export default function ProfilePage() {
+  const record = useResource(() => profileApi.mine(), []);
+  // Saving and photo changes answer with the new profile; shown without loading the page again.
+  const [saved, setSaved] = useState<PersonalProfile | null>(null);
+  const profile = saved ?? record.data;
 
-/** Public / private switch next to a field label. */
-function Shown({ field, profile, onChange }: { field: ProfileField; profile: Profile; onChange: (field: ProfileField, value: boolean) => void }) {
-  const on = profile.visibility[field];
-  return (
-    <button
-      type="button"
-      className={on ? "pf-vis is-public" : "pf-vis"}
-      // Said with the field it belongs to: there are a dozen of these on the page.
-      aria-label={`${PROFILE_FIELD_LABEL[field]}: ${on ? t("profile.public") : t("profile.private")}`}
-      aria-pressed={on}
-      title={on ? t("profile.buyersSuppliersSeeClickKeepPrivate") : t("profile.onlyFarmoraCoordinatorsSeeClickPublish")}
-      onClick={() => onChange(field, !on)}
-    >
-      {on ? <Eye size={12} /> : <EyeOff size={12} />} {on ? t("profile.public") : t("profile.private")}
-    </button>
-  );
-}
-
-function Label({ text, field, profile, onChange }: { text: string; field: ProfileField; profile: Profile; onChange: (field: ProfileField, value: boolean) => void }) {
-  return (
-    <span className="pf-label">
-      {text} <Shown field={field} profile={profile} onChange={onChange} />
-    </span>
-  );
-}
-
-export function ProfilePage({ area, roleLabel, identity, badge, aside, onSaveOperating }: Props) {
-  const saved = useProfile(area);
-  const [draft, setDraft] = useState<Profile>(saved);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [status, setStatus] = useState<{ tone: "ok" | "note"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
-  const authenticated = isKeycloakAuthenticated();
-  const account = getKeycloakIdentity();
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const supplier = area === "supplier";
-
-  // The profile changes under the form when the verification record syncs; follow it while nothing is edited.
-  const [seen, setSeen] = useState(saved);
-  if (seen !== saved) {
-    setSeen(saved);
-    if (!dirty) setDraft(saved);
+  if (!profile) {
+    return <main className="mx-auto w-full max-w-6xl px-4 py-6">{record.error ? <LoadError onRetry={() => void record.reload()} /> : <ListSkeleton rows={3} />}</main>;
   }
+  return <Profile profile={profile} onChange={setSaved} />;
+}
 
-  const edit = (patch: Partial<Profile>) => {
-    setDraft((current) => ({ ...current, ...patch }));
-    setStatus(null);
-  };
-  const editOrg = (patch: Partial<Profile["org"]>) => edit({ org: { ...draft.org, ...patch } });
-  const setShown = (field: ProfileField, value: boolean) => edit({ visibility: { ...draft.visibility, [field]: value } });
-  const { open: openParty } = usePartyParam();
-  const fields = (Object.keys(draft.visibility) as ProfileField[]).filter((field) => supplier || (field !== "hectares" && field !== "certifications"));
-  const publicCount = fields.filter((field) => draft.visibility[field]).length;
+function Profile({ profile, onChange }: { profile: PersonalProfile; onChange: (next: PersonalProfile) => void }) {
+  const { account, legal } = profile;
+  const role = account.primaryRole;
+  const trader = role === "SUPPLIER" || role === "BUYER";
+  const area = role === "SUPPLIER" ? "supplier" : "buyer";
 
-  const pickPhoto = async (file: File | undefined) => {
-    if (!file) return;
-    setPhotoError("");
-    try {
-      edit({ photo: await squarePhoto(file) });
-    } catch (cause) {
-      setPhotoError(cause instanceof Error ? cause.message : t("profile.couldNotReadImage"));
-    }
-  };
+  return (
+    <main className={trader ? "mx-auto w-full max-w-6xl px-4 pb-10" : "mx-auto w-full max-w-3xl px-4 pb-10"}>
+      <PageHeader
+        title={t("profile.title")}
+        accent={t("profile.titleAccent")}
+        badge={legal ? <StatusBadge group="verification" code={legal.verificationStatus} /> : <ToneBadge tone="info">{ROLE_LABEL[role]}</ToneBadge>}
+        description={trader ? t("profile.subtitle") : t("profile.subtitleStaff")}
+        actions={
+          trader && (
+            <Button variant="outline" asChild className="max-sm:h-11">
+              <Link to={`/${area}/users/${account.userId}`}>
+                <Eye /> {t("profile.previewPublic")}
+              </Link>
+            </Button>
+          )
+        }
+      />
 
-  const save = async () => {
-    const found = problems(draft);
-    setErrors(found);
-    if (found.length > 0) return;
-    const clean: Profile = {
-      ...draft,
-      title: draft.title.trim(),
-      email: draft.email.trim(),
-      phone: draft.phone.trim(),
-      org: { ...draft.org, about: draft.org.about.trim(), website: draft.org.website.trim(), volume: draft.org.volume.trim() },
-    };
+      <div className={trader ? "grid items-start gap-5 lg:grid-cols-3" : ""}>
+        <div className={trader ? "flex min-w-0 flex-col gap-5 lg:col-span-2" : "flex flex-col gap-5"}>
+          <AccountCard profile={profile} onChange={onChange} />
+          {legal && <LegalCard legal={legal} supplier={role === "SUPPLIER"} />}
+          <OperatingForm profile={profile} onChange={onChange} />
+        </div>
+        {trader && (
+          <aside className="flex min-w-0 flex-col gap-5">
+            {role === "SUPPLIER" ? <AreasCard summary={profile.areasSummary} /> : <WarehousesCard />}
+            <NotificationSettings area={area} contact={{ email: profile.operating.contactEmail ?? profile.operating.businessEmail ?? account.loginEmail ?? "", phone: profile.operating.contactPhone ?? profile.operating.businessPhone ?? "" }} />
+          </aside>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function AccountCard({ profile, onChange }: { profile: PersonalProfile; onChange: (next: PersonalProfile) => void }) {
+  const { account, operating, legal } = profile;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // The same name as the menu bar, so both show the same initials.
+  const name = operating.contactName || [operating.lastName, operating.firstName].filter(Boolean).join(" ") || legal?.legalName || account.username;
+
+  const change = async (action: () => Promise<void>, done: string) => {
     setBusy(true);
+    setError("");
     try {
-      const note = onSaveOperating ? await onSaveOperating(clean) : null;
-      saveProfile(area, clean);
-      setDraft(clean);
-      setStatus(note ? { tone: "note", text: note } : { tone: "ok", text: t("common.saved") });
+      await action();
+      onChange(await profileApi.mine());
+      toast.success(done);
     } catch (cause) {
-      setErrors([cause instanceof Error ? cause.message : t("profile.couldNotSaveDetails")]);
+      setError(cause instanceof ApiError ? (cause.fields.file ?? cause.message) : t("controls.loadFailed"));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <main className="ph-main pf-page">
-      <Link to={`/${area}`} className="ph-back">
-        <ArrowLeft size={16} /> {t("common.backToHome")}
-      </Link>
-
-      <section className="ph-card pf-hero">
-        <div className="pf-photo">
-          <Avatar name={draft.name || "?"} photo={draft.photo} size={92} />
-          <button type="button" className="pf-photo-btn" aria-label={t("profile.changePhoto")} title={t("profile.changePhoto")} onClick={() => fileRef.current?.click()}>
-            <Camera size={15} />
-          </button>
+    <SectionCard title={t("profile.avatarAndAccount")}>
+      <div className="flex flex-wrap items-center gap-4">
+        <Avatar name={name} photo={account.avatarUrl} size={80} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" className="max-sm:h-11" disabled={busy} onClick={() => fileRef.current?.click()}>
+              <Camera /> {t("profile.changeAvatar")}
+            </Button>
+            {account.avatarUrl && (
+              <Button type="button" variant="ghost" className="max-sm:h-11" disabled={busy} onClick={() => void change(profileApi.removeAvatar, t("profile.avatarRemovedToast"))}>
+                <Trash2 /> {t("profile.removeAvatar")}
+              </Button>
+            )}
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("profile.avatarHint")}</p>
+          )}
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png"
             hidden
             onChange={(event) => {
-              void pickPhoto(event.target.files?.[0]);
+              const file = event.target.files?.[0];
               event.target.value = "";
+              if (file) void change(() => profileApi.uploadAvatar(file), t("profile.avatarSavedToast"));
             }}
           />
         </div>
-        <div className="pf-hero-text">
-          <p className="ph-eyebrow">{roleLabel}</p>
-          <h1>{draft.name || t("profile.yourName")}</h1>
-          {(draft.title || draft.org.name) && <p className="pf-hero-sub">{[draft.title, draft.org.name].filter(Boolean).join(" · ")}</p>}
-          {badge}
-          {draft.photo && (
-            <button type="button" className="ph-link-btn pf-remove-photo" onClick={() => edit({ photo: null })}>
-              {t("profile.removePhoto")}
-            </button>
-          )}
-          {photoError && <p className="ph-field-error">{photoError}</p>}
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Locked label={t("profile.username")} value={account.username} />
+        <Locked label={t("profile.signInEmail")} value={account.loginEmail} />
+        <Locked label={t("profile.role")} value={ROLE_LABEL[account.primaryRole]} />
+        <Locked label={t("profile.memberSince")} value={dayText(account.memberSince)} />
+      </div>
+      {isKeycloakAuthenticated() && (
+        <Button type="button" variant="outline" className="mt-4 max-sm:h-11" onClick={() => void openAccountConsole().catch(console.error)}>
+          <KeyRound /> {t("profile.changePasswordPortal")}
+        </Button>
+      )}
+    </SectionCard>
+  );
+}
+
+function LegalCard({ legal, supplier }: { legal: NonNullable<PersonalProfile["legal"]>; supplier: boolean }) {
+  const individual = legal.entityType === "INDIVIDUAL_FARMER";
+  const type = legal.entityType && (supplier ? SUPPLIER_TYPE_LABEL[legal.entityType as SupplierType] : BUSINESS_TYPE_LABEL[legal.entityType as BusinessType]);
+  const address = legal.registeredAddress?.split(", ").map(dataLabel).join(", ");
+  return (
+    <SectionCard
+      tone="soft"
+      title={t("profile.verifiedLegalTitle")}
+      action={
+        <ToneBadge tone="neutral" icon={Lock}>
+          {t("profile.lockedByVerification")}
+        </ToneBadge>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        {supplier ? (
+          <>
+            <Locked label={t("profile.entityType")} value={type} />
+            <Locked label={individual ? t("common.fullName") : t("common.legalName")} value={legal.legalName} />
+            {!individual && <Locked label={t("common.representative")} value={legal.representative} />}
+            <Locked label={t("profile.citizenId")} value={legal.maskedIdentityDocNo} />
+            {!individual && <Locked label={t("common.taxCode")} value={legal.taxCode} />}
+            <Locked label={t("common.registeredAddress")} value={address} wide />
+          </>
+        ) : (
+          <>
+            <Locked label={t("profile.organisationName")} value={legal.legalName} />
+            <Locked label={t("profile.entityType")} value={type} />
+            <Locked label={t("common.taxCode")} value={legal.taxCode} />
+            <Locked label={t("common.legalRepresentative")} value={legal.representative} />
+            <Locked label={t("profile.headOffice")} value={address} wide />
+          </>
+        )}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t("profile.legalFoot")}</p>
+        <Button variant="outline" asChild className="max-sm:h-11">
+          <Link to={legal.verificationPath}>
+            {t("profile.openVerificationPage")} <ArrowRight />
+          </Link>
+        </Button>
+      </div>
+    </SectionCard>
+  );
+}
+
+function OperatingForm({ profile, onChange }: { profile: PersonalProfile; onChange: (next: PersonalProfile) => void }) {
+  const role = profile.account.primaryRole;
+  const group = role === "SUPPLIER" || role === "BUYER" ? role : "STAFF";
+  const fields = FIELDS[group];
+  const stored = () => Object.fromEntries(fields.map(({ name }) => [name, profile.operating[name] ?? ""])) as Record<OperatingField, string>;
+  const [form, setForm] = useState(stored);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const dirty = fields.some(({ name }) => form[name] !== (profile.operating[name] ?? ""));
+
+  const save = async () => {
+    setSaving(true);
+    setErrors({});
+    try {
+      const next = await profileApi.save(form);
+      onChange(next);
+      setForm(Object.fromEntries(fields.map(({ name }) => [name, next.operating[name] ?? ""])) as Record<OperatingField, string>);
+      toast.success(t("profile.savedToast"));
+    } catch (cause) {
+      if (cause instanceof ApiError && Object.keys(cause.fields).length > 0) {
+        setErrors(cause.fields);
+        requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+      }
+      else toast.error(cause instanceof Error ? cause.message : t("controls.loadFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const title = { SUPPLIER: t("profile.contactTitle"), BUYER: t("profile.buyerContactTitle"), STAFF: t("profile.staffContactTitle") }[group];
+  return (
+    <SectionCard title={title} description={group === "STAFF" ? undefined : group === "SUPPLIER" ? t("profile.contactHint") : t("profile.buyerContactHint")}>
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {fields.map((field) => (
+            <FormField key={field.name} label={field.label} optional={field.optional} error={errors[field.name]} className={field.long ? "sm:col-span-2" : undefined}>
+              {(control) => {
+                const common = { ...control, value: form[field.name], maxLength: field.max };
+                return field.long ? (
+                  <Textarea {...common} rows={3} onChange={(event) => setForm({ ...form, [field.name]: event.target.value })} />
+                ) : (
+                  <Input {...common} type={field.type} inputMode={field.type} onChange={(event) => setForm({ ...form, [field.name]: event.target.value })} />
+                );
+              }}
+            </FormField>
+          ))}
         </div>
-      </section>
-
-      <div className="pf-columns">
-        <div className="pf-main-col">
-          {/* 1. Account */}
-          <section className="ph-card pf-section" aria-labelledby="pf-account">
-            <div className="pf-section-head">
-              <h2 id="pf-account">
-                <UserRound size={18} /> {t("common.account")}
-              </h2>
-              <Policy review={false} />
-            </div>
-            <p className="ph-muted pf-hint">{t("profile.howSignFarmoraYoursNotChange", { owner: supplier ? t("profile.farms") : t("profile.companys") })}</p>
-            <dl className="pf-grid">
-              <div>
-                <dt>{t("common.fullName")}</dt>
-                <dd>{account.name || draft.name || "—"}</dd>
-              </div>
-              <div>
-                <dt>{t("profile.username")}</dt>
-                <dd>{getKeycloakUsername() || t("profile.demoAccount")}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Mail size={12} /> {t("profile.signInEmail")}
-                </dt>
-                <dd>{account.email || "—"}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Phone size={12} /> {t("profile.accountPhone")}
-                </dt>
-                <dd>{account.phone || "—"}</dd>
-              </div>
-            </dl>
-            {authenticated && (
-              <button type="button" className="ph-btn" onClick={() => void openAccountConsole()}>
-                <KeyRound size={15} /> {t("profile.changeNameEmailPhonePassword")}
-              </button>
-            )}
-          </section>
-
-          {/* 2. Business identity */}
-          {identity}
-
-          {/* 3. Operating details */}
-          <form
-            className="ph-card pf-section"
-            aria-labelledby="pf-operating"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
+        <div className="mt-4 flex justify-end gap-2 max-sm:*:flex-1">
+          <Button
+            type="button"
+            variant="outline"
+            className="max-sm:h-11"
+            disabled={!dirty || saving}
+            onClick={() => {
+              setForm(stored());
+              setErrors({});
             }}
           >
-            <div className="pf-section-head">
-              <h2 id="pf-operating">
-                <Pencil size={18} /> {t("profile.operatingDetails")}
-              </h2>
-              <Policy review={false} />
-            </div>
-            <p className="ph-muted pf-hint">
-              {t("profile.howBuyersSuppliersReachUse", { activity: supplier ? t("profile.grow") : t("profile.buy") })} <strong>{t("profile.public")}</strong> / <strong>{t("profile.private")}</strong> {t("profile.chooseAppearsCardPrivateDetailsShared")}
-            </p>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <Label text={t("profile.yourJobTitle")} field="contact" profile={draft} onChange={setShown} />
-                <input value={draft.title} placeholder={supplier ? t("profile.eGFarmOwner") : t("profile.eGPurchasingManager")} onChange={(event) => edit({ title: event.target.value })} autoComplete="organization-title" />
-              </label>
-              <label className="ph-field">
-                <Label text={t("common.website")} field="website" profile={draft} onChange={setShown} />
-                <input value={draft.org.website} placeholder={supplier ? t("profile.eGHoaphatCoop") : t("profile.eGGreenbasketVn")} onChange={(event) => editOrg({ website: event.target.value })} autoComplete="url" />
-              </label>
-            </div>
-            <div className="ph-field-row">
-              <label className="ph-field">
-                <Label text={t("profile.businessContactPhone")} field="phone" profile={draft} onChange={setShown} />
-                <input type="tel" value={draft.phone} placeholder="e.g. 0912 345 678" onChange={(event) => edit({ phone: event.target.value })} autoComplete="tel" />
-              </label>
-              <label className="ph-field">
-                <Label text={t("profile.businessContactEmail")} field="email" profile={draft} onChange={setShown} />
-                <input type="email" value={draft.email} placeholder={t("profile.eGSalesHoaphatCoop")} onChange={(event) => edit({ email: event.target.value })} autoComplete="email" />
-              </label>
-            </div>
-            <div className="ph-field">
-              <Label text={supplier ? t("profile.whatYouGrow") : t("profile.whatYouUsuallyBuy")} field="products" profile={draft} onChange={setShown} />
-              <Tags items={draft.org.products} placeholder={t("profile.addAProduct")} onChange={(products) => editOrg({ products })} />
-            </div>
-            <div className={supplier ? "ph-field-row" : "ph-field-row pf-row-single"}>
-              <label className="ph-field">
-                <Label text={supplier ? t("profile.typicalHarvestVolume") : t("profile.typicalOrderVolume")} field="volume" profile={draft} onChange={setShown} />
-                <input value={draft.org.volume} placeholder={supplier ? t("profile.eGAbout25TMonth") : t("profile.eG4060TMonth")} onChange={(event) => editOrg({ volume: event.target.value })} />
-              </label>
-              {supplier && (
-                <div className="ph-field">
-                  <Label text={t("common.certifications")} field="certifications" profile={draft} onChange={setShown} />
-                  <Tags items={draft.org.certifications} placeholder={t("profile.vietGAPGlobalGAP")} onChange={(certifications) => editOrg({ certifications })} />
-                </div>
-              )}
-            </div>
-            <label className="ph-field">
-              <Label text={t("common.about")} field="about" profile={draft} onChange={setShown} />
-              <textarea rows={3} value={draft.org.about} placeholder={t("profile.lineTwoAboutDo")} onChange={(event) => editOrg({ about: event.target.value })} />
-            </label>
-
-            {errors.length > 0 && (
-              <ul className="ph-form-errors" role="alert">
-                {errors.map((error) => (
-                  <li key={error}>{error}</li>
-                ))}
-              </ul>
-            )}
-
-            <div className="pf-actions">
-              {status && !dirty && (
-                <span className={status.tone === "ok" ? "pf-saved" : "pf-saved pf-saved--note"} role="status">
-                  <Check size={15} /> {status.text}
-                </span>
-              )}
-              <button
-                type="button"
-                className="ph-btn"
-                disabled={!dirty || busy}
-                onClick={() => {
-                  setDraft(saved);
-                  setErrors([]);
-                }}
-              >
-                {t("common.cancel")}
-              </button>
-              <button type="submit" className="ph-btn ph-btn--primary" disabled={!dirty || busy}>
-                {busy ? t("common.saving") : t("common.saveChanges")}
-              </button>
-            </div>
-          </form>
-
-          <NotificationSettings area={area} contact={{ email: saved.email || account.email, phone: saved.phone || account.phone }} />
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" className="max-sm:h-11" disabled={!dirty || saving}>
+            {saving ? t("common.saving") : t("common.saveChanges")}
+          </Button>
         </div>
+      </form>
+    </SectionCard>
+  );
+}
 
-        <aside className="pf-aside">
-          {aside}
-          <section className="ph-card pf-section" aria-labelledby="pf-visibility">
-            <h2 id="pf-visibility">{t("profile.whatOthersSee")}</h2>
-            <p className="ph-muted">
-              {t("profile.ofDetailsArePublic", { publicCount, fields: fields.length })}
-            </p>
-            <ul className="pf-vis-list">
-              {fields.map((field) => (
-                <li key={field}>
-                  {PROFILE_FIELD_LABEL[field]} <Shown field={field} profile={draft} onChange={setShown} />
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="ph-btn pf-wide" disabled={dirty} title={dirty ? t("profile.saveYourChangesFirst") : undefined} onClick={() => openParty(supplier ? SELF_SUPPLIER_ID : SELF_BUYER_ID, area)}>
-              <Eye size={15} /> {t("profile.previewMyCard")}
-            </button>
-          </section>
-        </aside>
-      </div>
-    </main>
+function SideCard({ title, facts, to, action }: { title: string; facts: [string, ReactNode][]; to: string; action: string }) {
+  return (
+    <SectionCard title={title}>
+      <DetailList columns={1} items={facts} />
+      <Button variant="outline" asChild className="mt-4 w-full max-sm:h-11">
+        <Link to={to}>
+          {action} <ArrowRight />
+        </Link>
+      </Button>
+    </SectionCard>
+  );
+}
+
+const AreasCard = ({ summary }: { summary: PersonalProfile["areasSummary"] }) => (
+  <SideCard
+    title={t("common.productionAreas")}
+    facts={[
+      [t("profile.declaredAreasCount"), summary?.totalAreas ?? 0],
+      [t("profile.verifiedAreasCount"), summary?.verifiedAreas ?? 0],
+      [t("profile.totalArea"), `${Number(summary?.totalAreaHa ?? 0).toLocaleString(LOCALE)} ha`],
+    ]}
+    to="/supplier/areas"
+    action={t("profile.manageAreas")}
+  />
+);
+
+function WarehousesCard() {
+  const { addresses } = useBuyerData();
+  return (
+    <SideCard
+      title={t("profile.warehouses")}
+      facts={[
+        [t("profile.warehouseCount"), addresses.length],
+        [t("profile.defaultWarehouse"), addresses[0]?.label ?? "—"],
+      ]}
+      to="/buyer/delivery-points"
+      action={t("profile.openAddressBook")}
+    />
   );
 }

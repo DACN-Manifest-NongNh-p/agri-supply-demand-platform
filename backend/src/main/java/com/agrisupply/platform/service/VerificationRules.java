@@ -238,8 +238,11 @@ final class VerificationRules {
         errors.required("locationSource", a.locationSource());
         errors.required("totalAreaHa", a.totalAreaHa());
         errors.required("ownershipType", a.ownershipType());
-        if (!hasOriginPaper(documents)) {
+        // A declared PUC code needs its certificate; without one, any origin paper will do.
+        if (a.puc() != null) {
             requireDocuments(areaDocuments(a.puc()), documents, errors);
+        } else if (!hasOriginPaper(documents)) {
+            requireDocuments(areaDocuments(null), documents, errors);
         }
     }
 
@@ -386,7 +389,7 @@ final class VerificationRules {
     /** The submitted legal details, with the contact details as they are now: those may have changed since. */
     static SupplierProfileRequest inEffect(SupplierProfileRequest sent, SupplierRow live) {
         return new SupplierProfileRequest(sent.supplierType(), sent.legalName(), firstOf(live.address(), sent.address()),
-                sent.contactName(), firstOf(live.contactPhone(), sent.contactPhone()), firstOf(live.contactEmail(), sent.contactEmail()),
+                firstOf(live.contactName(), sent.contactName()), firstOf(live.contactPhone(), sent.contactPhone()), firstOf(live.contactEmail(), sent.contactEmail()),
                 sent.representative(), sent.taxCode(), sent.businessRegNo(), sent.identityDocNo());
     }
 

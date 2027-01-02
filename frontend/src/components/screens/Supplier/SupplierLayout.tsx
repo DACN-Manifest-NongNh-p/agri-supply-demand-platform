@@ -4,12 +4,10 @@ import { ChartColumn, FileSignature, Gavel, LayoutGrid, MapPin, Megaphone, Packa
 import { AreaShell } from "@/components/workspace/AreaShell";
 import type { NavItem } from "@/components/workspace/nav";
 import { AnnouncementBanner } from "@/components/notifications/AnnouncementBanner";
-import { PartyDrawer } from "@/components/parties/PartyDrawer";
 import { useMessageSimulation } from "@/lib/messageStore";
 import { supplierApi } from "@/lib/verification/api";
 import { startFulfilmentClock } from "@/lib/fulfilmentStore";
-import { dismissNotice, syncProcurement, syncVerification, SELF, startSupplierClock, useSupplierData } from "./model/store";
-import { syncSupplierDetails } from "@/components/profile/verifiedDetails";
+import { dismissNotice, syncAuctionOrders, syncProcurement, syncVerification, SELF, startSupplierClock, useSupplierData } from "./model/store";
 import "@/styles/workspace.css";
 import "@/styles/supply.css";
 import "../Buyer/styles/Buyer.css";
@@ -38,10 +36,11 @@ export default function SupplierLayout() {
       const server = profile.status === "fulfilled" ? profile.value : null;
       const serverAreas = areas.status === "fulfilled" ? areas.value : null;
       syncVerification(server, serverAreas);
-      syncSupplierDetails(server, serverAreas);
     });
     // Demands and proposals (B3.1) live on the backend too.
     void syncProcurement().catch(() => undefined);
+    // So do auctions (B3.2): a confirmed result shows up under orders.
+    void syncAuctionOrders().catch(() => undefined);
     return () => {
       live = false;
     };
@@ -110,7 +109,6 @@ export default function SupplierLayout() {
         <AnnouncementBanner audience="SUPPLIER" />
         <Outlet />
       </AreaShell>
-      <PartyDrawer viewer={{ area: "supplier", self: SELF }} />
     </div>
   );
 }

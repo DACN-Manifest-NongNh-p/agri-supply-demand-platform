@@ -16,6 +16,7 @@ import { tradeApi, type TradeSummary } from "@/lib/trade/api";
 import { useResource } from "@/lib/verification/api";
 import { dataLabel, t } from "@/i18n";
 import { SIDES } from "./sides";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 const OPEN_CONTRACT = ["PENDING_REVIEW", "PENDING_SIGNING", "PARTIALLY_SIGNED"];
 
@@ -85,7 +86,7 @@ export function ContractsPage({ side }: { side: PartySide }) {
           </span>
         ),
     },
-    { key: "party", header: list.party, sort: (row) => row.counterpartName, cell: (row) => <CellPair main={<span className="block min-w-40 max-w-64 whitespace-normal">{row.counterpartName}</span>} sub={row.counterpartProvince && dataLabel(row.counterpartProvince)} /> },
+    { key: "party", header: list.party, sort: (row) => row.counterpartName, cell: (row) => <CellPair main={<span className="block min-w-40 max-w-64 whitespace-normal"><PartyLink userId={row.counterpartId} name={row.counterpartName} /></span>} sub={row.counterpartProvince && dataLabel(row.counterpartProvince)} /> },
     { key: "status", header: t("common.status"), mobile: "corner", sort: stateOf, cell: (row) => <StatusIcon group={view.states} code={stateOf(row)} overdue={row.overdue && row.contractStatus !== "ACTIVE"} /> },
     {
       key: "due",

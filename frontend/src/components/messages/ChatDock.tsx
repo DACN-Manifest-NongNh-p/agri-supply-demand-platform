@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MessageThread } from "@/components/farmora/message-thread";
 import { messageTime } from "@/lib/messageTime";
-import { initials } from "@/components/profile/profileStore";
+import { initials } from "@/lib/format";
 import { conversationsOf, markRead, otherSide, sendMessage, unreadIn, useConversations, type Conversation } from "@/lib/messageStore";
 import { partyId } from "@/lib/parties";
 import { matchesQuery } from "@/lib/text";

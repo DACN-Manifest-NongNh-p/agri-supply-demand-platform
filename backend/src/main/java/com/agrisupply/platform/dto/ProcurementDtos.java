@@ -63,6 +63,14 @@ public final class ProcurementDtos {
                              String scope, List<String> regions, Instant submissionDeadline, List<CriterionView> criteria,
                              String status, Instant createdAt, Instant publishedAt, Instant closedAt, String closeReason,
                              String cancelReason, int proposalCount) {
+
+        /** What a supplier reads: the buyer's budget is its own business. */
+        public DemandView withoutBudget() {
+            return new DemandView(id, code, buyerId, buyerName, title, description, productId, productName, productNameVi, varietyId,
+                    varietyName, productDescription, quantity, unit, grade, qualityNotes, deliveryFrom, deliveryTo, deliveryLocation, null,
+                    commercialTerms, certifications, additionalRequirements, scope, regions, submissionDeadline, criteria, status,
+                    createdAt, publishedAt, closedAt, closeReason, cancelReason, proposalCount);
+        }
     }
 
     public record RoundView(int round, String by, BigDecimal price, BigDecimal quantity, String terms, String note,

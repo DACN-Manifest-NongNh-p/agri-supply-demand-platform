@@ -48,6 +48,16 @@ class DocumentStorageTest {
     }
 
     @Test
+    void aProfilePhotoMustBeAJpegOrPng() {
+        MinioClient minio = mock(MinioClient.class);
+        DocumentStorage storage = new DocumentStorage(minio, BUCKET, rules);
+
+        assertThatThrownBy(() -> storage.storeAvatar("u1", upload("photo.png", PDF))).isInstanceOf(ValidationFailedException.class);
+        assertThatThrownBy(() -> storage.storeAvatar("u1", upload("empty.png", new byte[0]))).isInstanceOf(ValidationFailedException.class);
+        verifyNoInteractions(minio);
+    }
+
+    @Test
     void answers503WhenMinioIsDown() {
         DocumentStorage storage = new DocumentStorage(client("http://localhost:1"), BUCKET, rules);
 

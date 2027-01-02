@@ -76,18 +76,18 @@ public class VerificationGateService {
         return new VerificationSummary(role, null, null, false, false, blockers);
     }
 
-    /** For the supply flows: the supplier is verified and the area is theirs and VERIFIED (SRD01-FR-41, FR-42). */
+    /** For the supply flows: the supplier is verified and the area is theirs and not rejected. */
     @Transactional(readOnly = true)
-    public void requireVerifiedArea(String supplierId, UUID areaId) {
+    public void requireUsableArea(String supplierId, UUID areaId) {
         boolean identity = suppliers.find(supplierId).map(s -> Status.VERIFIED.name().equals(s.review().status())).orElse(false);
         if (!identity) {
             throw VerificationWorkflow.conflict("Your supplier identity must be verified first");
         }
         boolean area = areas.find(areaId)
                 .filter(a -> a.supplierId().equals(supplierId))
-                .map(a -> Status.VERIFIED.name().equals(a.review().status())).orElse(false);
+                .map(a -> !Status.REJECTED.name().equals(a.review().status())).orElse(false);
         if (!area) {
-            throw VerificationWorkflow.conflict("Choose a verified production area of yours as the origin");
+            throw VerificationWorkflow.conflict("Choose a production area of yours that was not rejected");
         }
     }
 

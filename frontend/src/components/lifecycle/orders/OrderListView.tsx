@@ -1,4 +1,4 @@
-// BUY-08 (and later SUP-10): every confirmed order of one side, those waiting for that side first.
+// BUY-08 and SUP-10: every confirmed order of one side, those waiting for that side first.
 import { Link, useSearchParams } from "react-router-dom";
 import { ProductCell } from "@/components/farmora/crop-art";
 import { CellPair, DataTable, type Column } from "@/components/farmora/data-table";
@@ -17,14 +17,21 @@ import { tradeApi, type TradeSummary } from "@/lib/trade/api";
 import { useResource } from "@/lib/verification/api";
 import { dataLabel, t } from "@/i18n";
 import { isMyTurn, orderStage, STAGE_PARAM, type OrderStage } from "./orderStage";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Row = TradeSummary & { product: string; stage: OrderStage; mine: boolean };
 
 const STAGES: OrderStage[] = ["WAITING_CONTRACT", "SHIPPING", "WAITING_ACCEPTANCE", "SETTLING", "DONE", "EXPIRED", "CANCELLED"];
 
+/** The menu links to one stage at a time, so a new stage starts the list over. */
 export function OrderListView({ side }: { side: Side }) {
-  const area = side === "BUYER" ? "buyer" : "supplier";
   const [params] = useSearchParams();
+  return <OrderList key={params.get("stage")} side={side} stage={STAGE_PARAM[params.get("stage") ?? ""]} />;
+}
+
+function OrderList({ side, stage: wanted }: { side: Side; stage?: OrderStage }) {
+  const area = side === "BUYER" ? "buyer" : "supplier";
+  const selling = side === "SUPPLIER";
   const trades = useResource(() => tradeApi.all());
   const { records } = useFulfilmentState();
   const rows: Row[] = (trades.data ?? [])
@@ -36,7 +43,6 @@ export function OrderListView({ side }: { side: Side }) {
       mine: isMyTurn(trade, records[trade.code]),
     }))
     .sort((a, b) => Number(b.mine) - Number(a.mine));
-  const wanted = STAGE_PARAM[params.get("stage") ?? ""];
   const filter = useFilters(
     rows,
     (row) => `${row.code} ${row.counterpartName} ${row.product}`,
@@ -44,10 +50,13 @@ export function OrderListView({ side }: { side: Side }) {
     wanted ? { stage: wanted } : {},
   );
   const pathOf = (row: Row) => `/${area}/transactions/${row.code}`;
+  // Writing the term sheet has its own page, so the supplier goes straight there.
+  const writesTerms = (row: Row) => selling && row.mine && row.step === "TERM_SHEET";
+  const title = selling ? t("supplier.transactions.title") : t("buyer.transactions.title");
 
   const columns: Column<Row>[] = [
     { key: "order", header: t("buyer.transactions.order"), mobile: "title", cell: (row) => <ProductCell name={row.product} sub={row.code} /> },
-    { key: "party", header: side === "BUYER" ? t("common.supplier") : t("common.buyer"), sort: (row) => row.counterpartName, cell: (row) => <CellPair main={<span className="block min-w-40 max-w-48 whitespace-normal">{row.counterpartName}</span>} sub={row.counterpartProvince && dataLabel(row.counterpartProvince)} /> },
+    { key: "party", header: side === "BUYER" ? t("common.supplier") : t("common.buyer"), sort: (row) => row.counterpartName, cell: (row) => <CellPair main={<span className="block min-w-40 max-w-48 whitespace-normal"><PartyLink userId={row.counterpartId} name={row.counterpartName} /></span>} sub={row.counterpartProvince && dataLabel(row.counterpartProvince)} /> },
     { key: "quantity", header: t("common.weight"), measure: { kind: "weight", value: (row) => Number(row.quantity), sum: true } },
     { key: "price", header: t("buyer.transactions.unitPrice"), measure: { kind: "price", value: (row) => Number(row.agreedPrice) } },
     { key: "total", header: t("buyer.transactions.amount"), mobile: "corner", measure: { kind: "money", value: (row) => Number(row.totalAmount), sum: true, strong: true } },
@@ -73,7 +82,7 @@ export function OrderListView({ side }: { side: Side }) {
       align: "right",
       cell: (row) => (
         <Button size="sm" variant={row.mine ? "default" : "outline"} className="relative z-10" asChild>
-          <Link to={pathOf(row)}>{row.mine ? t("buyer.transactions.handleNow") : t("buyer.transactions.openOrder")}</Link>
+          <Link to={writesTerms(row) ? `/${area}/contracts/${row.code}` : pathOf(row)}>{writesTerms(row) ? t("supplier.transactions.writeNow") : row.mine ? t("buyer.transactions.handleNow") : t("buyer.transactions.openOrder")}</Link>
         </Button>
       ),
     },
@@ -81,33 +90,48 @@ export function OrderListView({ side }: { side: Side }) {
 
   return (
     <main className="ph-main pb-8">
-      <PageHeader title={t("buyer.transactions.title")} accent={t("buyer.transactions.titleAccent")} description={t("buyer.transactions.description")} />
+      <PageHeader
+        title={title}
+        accent={selling ? t("supplier.transactions.titleAccent") : t("buyer.transactions.titleAccent")}
+        description={selling ? t("supplier.transactions.description") : t("buyer.transactions.description")}
+      />
       {trades.error && !trades.data ? (
         <LoadError onRetry={() => void trades.reload()} />
       ) : !trades.data ? (
         <ListSkeleton />
       ) : rows.length === 0 ? (
         <EmptyState
-          title={t("buyer.transactions.none")}
-          description={t("buyer.transactions.noneHint")}
+          title={selling ? t("supplier.transactions.none") : t("buyer.transactions.none")}
+          description={selling ? t("supplier.transactions.noneHint") : t("buyer.transactions.noneHint")}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button asChild>
-                <Link to="/buyer/market">{t("buyer.transactions.openMarket")}</Link>
+                <Link to={`/${area}/market`}>{t("buyer.transactions.openMarket")}</Link>
               </Button>
-              <Button variant="outline" asChild>
-                <Link to="/buyer/demands/new">{t("buyer.demands.create")}</Link>
-              </Button>
+              {selling ? (
+                <>
+                  <Button variant="outline" asChild>
+                    <Link to="/supplier/demands">{t("supplier.navigation.demands")}</Link>
+                  </Button>
+                  <Button variant="outline" asChild>
+                    <Link to="/supplier/auctions">{t("supplier.navigation.auctions")}</Link>
+                  </Button>
+                </>
+              ) : (
+                <Button variant="outline" asChild>
+                  <Link to="/buyer/demands/new">{t("buyer.demands.create")}</Link>
+                </Button>
+              )}
             </div>
           }
         />
       ) : (
         <>
-          <FilterBar {...filter.bar} placeholder={t("buyer.transactions.searchPlaceholder")} noun={t("buyer.transactions.noun")} tools={<UnitSwitch />} />
+          <FilterBar {...filter.bar} placeholder={selling ? t("supplier.transactions.searchPlaceholder") : t("buyer.transactions.searchPlaceholder")} noun={t("buyer.transactions.noun")} tools={<UnitSwitch />} />
           {filter.rows.length === 0 ? (
             <EmptyState title={t("buyer.transactions.noneMatching")} description={t("buyer.transactions.noneMatchingHint")} />
           ) : (
-            <DataTable caption={t("buyer.transactions.title")} columns={columns} rows={filter.rows} rowKey={(row) => row.code} rowHref={pathOf} />
+            <DataTable caption={title} columns={columns} rows={filter.rows} rowKey={(row) => row.code} rowHref={pathOf} />
           )}
         </>
       )}

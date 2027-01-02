@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, MessageCircle, MessageSquare, Send } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { conversationsOf, markRead, openConversation, otherSide, sendMessage, unreadIn, useConversations } from "@/lib/messageStore";
-import { partyId, useParties } from "@/lib/parties";
-import { PartyLink } from "@/components/parties/PartyLink";
+import { partyId, PARTIES } from "@/lib/parties";
 import "@/components/parties/parties.css";
 import { codeLabel, LOCALE, t } from "@/i18n";
 
@@ -19,7 +18,6 @@ const when = (at: number) => (new Date(at).toDateString() === new Date().toDateS
  */
 export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self: string }) {
   const all = useConversations();
-  const parties = useParties();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
@@ -35,7 +33,7 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
   const selectedId = params.get("c");
   const selected = mine.find((item) => item.id === selectedId);
   const otherRole = area === "supplier" ? "buyer" : "supplier";
-  const others = parties.filter((party) => party.role === otherRole);
+  const others = PARTIES.filter((party) => party.role === otherRole);
 
   useEffect(() => {
     if (selected) markRead(selected.id, self);
@@ -119,7 +117,7 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
                     <ArrowLeft size={14} /> {t("common.all")}
                   </button>
                   <h2>
-                    <PartyLink name={otherSide(selected, self)} role={otherRole} />
+                    {otherSide(selected, self)}
                   </h2>
                 </div>
                 {selected.context && <span className="ms-context">{selected.context.label}</span>}

@@ -35,8 +35,33 @@ const VERIFICATION = {
 export const STATUS = {
   /** An account or a production area. */
   verification: VERIFICATION,
-  /** A lot the market shows. */
-  lot: { PUBLISHED: { label: t("buyer.supplyMarket.onOffer"), tone: "success" }, PARTIALLY_RESERVED: { label: t("buyer.supplyMarket.onOffer"), tone: "success" } },
+  /** A production area, as its owner sees it: the origin is declared until a coordinator checked it. */
+  production_area: {
+    NOT_SUBMITTED: { label: t("supplier.verification.originDeclared"), tone: "neutral" },
+    PENDING_VERIFICATION: { label: t("supplier.areas.waiting"), tone: "info", icon: Clock },
+    UNDER_REVIEW: { label: t("supplier.areas.waiting"), tone: "info", icon: Clock },
+    NEEDS_ADDITIONAL_INFORMATION: { label: t("verification.statusNeedsMore"), tone: "warning" },
+    VERIFIED: { label: t("landing.trustLabels.origin"), tone: "success" },
+    REJECTED: { label: t("verification.statusRejected"), tone: "danger" },
+  },
+  /** A season plan; growing and harvesting are both "active" on the server. */
+  plan: {
+    GROWING: { label: t("supplier.plans.growing"), tone: "info" },
+    HARVESTING: { label: t("supplier.plans.harvesting"), tone: "success" },
+    CLOSED: { label: t("common.closed"), tone: "neutral" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral" },
+  },
+  /** A lot: the market shows the first two; the rest only its owner sees. */
+  lot: {
+    PUBLISHED: { label: t("buyer.supplyMarket.onOffer"), tone: "success" },
+    PARTIALLY_RESERVED: { label: t("buyer.supplyMarket.onOffer"), tone: "success" },
+    DRAFT: { label: t("common.draft"), tone: "neutral" },
+    FULLY_RESERVED: { label: t("common.fullyReserved"), tone: "warning" },
+    IN_TRANSACTION: { label: t("common.inTransaction"), tone: "info" },
+    COMPLETED: { label: t("common.completed"), tone: "neutral" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral" },
+    EXPIRED: { label: t("common.expired"), tone: "neutral" },
+  },
   /** A buyer's demand. */
   demand: {
     DRAFT: { label: t("common.draft"), tone: "neutral" },
@@ -55,6 +80,49 @@ export const STATUS = {
     NOT_SELECTED: { label: t("buyer.demandDetail.proposalNotSelected"), tone: "neutral" },
     INVALID: { label: t("buyer.demandDetail.proposalInvalid"), tone: "danger" },
     WITHDRAWN: { label: t("common.withdrawn"), tone: "neutral" },
+  },
+  /** The supplier's own proposal, with what the negotiation and the award add to it. */
+  supplierProposal: {
+    SUBMITTED: { label: t("supplier.demands.state.sent"), tone: "info" },
+    UNDER_REVIEW: { label: t("supplier.demands.state.underReview"), tone: "info" },
+    ANSWER: { label: t("supplier.demands.state.answer"), tone: "warning" },
+    WAIT_BUYER: { label: t("supplier.demands.state.waitBuyer"), tone: "info", icon: Clock },
+    AWARD_PENDING: { label: t("supplier.demands.awardWaiting"), tone: "warning" },
+    AWARD_CONFIRMED: { label: t("supplier.demands.state.ordered"), tone: "success" },
+    AWARD_DECLINED: { label: t("supplier.demands.state.declined"), tone: "neutral" },
+    AWARD_LAPSED: { label: t("supplier.demands.state.lapsed"), tone: "neutral", icon: CalendarX },
+    SELECTED: { label: t("supplier.demands.awardWaiting"), tone: "warning" },
+    NOT_SELECTED: { label: t("supplier.demands.state.notSelected"), tone: "neutral" },
+    INVALID: { label: t("supplier.demands.state.invalid"), tone: "danger" },
+    WITHDRAWN: { label: t("common.withdrawn"), tone: "neutral" },
+  },
+  /** The supplier's own auction: what waits for it is the allocation. */
+  supplierAuction: {
+    DRAFT: { label: t("common.draft"), tone: "neutral" },
+    SCHEDULED: { label: t("buyer.auctions.statusScheduled"), tone: "info", icon: Clock },
+    ACTIVE: { label: t("buyer.auctions.statusActive"), tone: "success", icon: Clock },
+    ENDED: { label: t("supplier.auctions.groupToAllocate"), tone: "warning" },
+    PENDING_CONFIRMATION: { label: t("supplier.auctions.stateConfirming"), tone: "info", icon: Clock },
+    COMPLETED: { label: t("common.completed"), tone: "success" },
+    NO_WINNER: { label: t("common.noWinner"), tone: "neutral" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral", icon: Ban },
+  },
+  /** A buyer's bid, as the supplier reads it. */
+  supplierBid: {
+    SUBMITTED: { label: t("supplier.auctions.bidWaiting"), tone: "info" },
+    ACCEPTED: { label: t("supplier.auctions.bidChosen"), tone: "warning" },
+    CONFIRMED: { label: t("supplier.auctions.bidConfirmed"), tone: "success" },
+    REJECTED: { label: t("supplier.auctions.bidNotChosen"), tone: "neutral" },
+    WITHDRAWN: { label: t("common.withdrawn"), tone: "neutral" },
+    DECLINED: { label: t("supplier.auctions.bidDeclined"), tone: "danger" },
+    EXPIRED: { label: t("supplier.auctions.bidExpired"), tone: "neutral", icon: CalendarX },
+  },
+  /** What a winner answered. */
+  supplierAllocation: {
+    PENDING_CONFIRMATION: { label: t("supplier.auctions.stateConfirming"), tone: "warning", icon: Clock },
+    CONFIRMED: { label: t("supplier.auctions.bidConfirmed"), tone: "success" },
+    DECLINED: { label: t("supplier.auctions.bidDeclined"), tone: "danger" },
+    EXPIRED: { label: t("supplier.auctions.bidExpired"), tone: "neutral", icon: CalendarX },
   },
   /** What a supplier answered to an award. */
   award: {

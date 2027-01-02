@@ -275,6 +275,8 @@ export type LotSummary = {
   hiddenReason: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** The first photo of the produce. */
+  imageEvidenceId: string | null;
 };
 
 export type OverPlan = { expectedQuantity: number; declaredQuantity: number; toleranceQuantity: number; excessQuantity: number; quantityUnit: string };
@@ -339,6 +341,7 @@ export type MarketLotCard = {
   deliveryMethod: DeliveryMethod | null;
   pucVerified: boolean;
   standards: string[];
+  supplierId: string;
   supplierName: string | null;
   imageEvidenceId: string | null;
   publishedAt: string;

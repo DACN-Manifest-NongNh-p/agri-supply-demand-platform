@@ -145,6 +145,7 @@ export type ProposalInput = { lotId: string; quantity: number; price: number; de
 
 export const supplierProcurementApi = {
   bundle: () => apiRequest<ProcurementBundle>("api/supplier/procurement"),
+  demand: (code: string) => apiRequest<DemandDetail>(`api/supplier/demands/${encodeURIComponent(code)}`),
   submit: (demandCode: string, input: ProposalInput) => apiRequest<ProposalView>(`api/supplier/demands/${demandCode}/proposals`, "POST", input),
   withdraw: (code: string) => apiRequest<ProposalView>(`api/supplier/proposals/${code}/withdraw`, "POST"),
   answerRound: (code: string, answer: "ACCEPT" | "REJECT") => apiRequest<ProposalView>(`api/supplier/proposals/${code}/round-answer`, "POST", { answer }),

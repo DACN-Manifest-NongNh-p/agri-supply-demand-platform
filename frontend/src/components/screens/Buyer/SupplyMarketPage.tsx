@@ -1,11 +1,13 @@
-// BUY-04: lots on offer, and the prices past matching sessions cleared at. The tab, the view and the filters live
-// in the page address, so a search can be shared or come back to.
+// BUY-04 and SUP-06: lots on offer, and the prices past matching sessions cleared at. The tab, the view and the
+// filters live in the page address, so a search can be shared or come back to. A supplier only looks up: it can
+// buy nothing here, and edits its own lots.
 import { Link, useSearchParams } from "react-router-dom";
-import { ChartLine, LayoutGrid, List, Package, Plus } from "lucide-react";
+import { ChartLine, LayoutGrid, List, Package, Pencil, Plus } from "lucide-react";
 import { EmptyState, LoadError } from "@/components/farmora/display";
 import { LotCard } from "@/components/farmora/lot-card";
 import { LotRow } from "@/components/farmora/lot-row";
 import { PageHeader } from "@/components/farmora/page-header";
+import { ToneBadge } from "@/components/farmora/status-badge";
 import { MarketFilters, type SetFilter } from "@/components/market/MarketFilters";
 import { PriceBoardTab } from "@/components/market/PriceBoardTab";
 import { Button } from "@/components/ui/button";
@@ -18,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { marketApi } from "@/lib/supply/api";
-import { lotPath } from "@/lib/supply/lotDisplay";
+import { lotPath, type MarketViewer } from "@/lib/supply/lotDisplay";
 import type { MarketFilter, MarketPage } from "@/lib/supply/types";
 import { useResource } from "@/lib/verification/api";
 import { t } from "@/i18n";
@@ -47,24 +49,28 @@ function changed(params: URLSearchParams, changes: Parameters<SetFilter>[0]) {
   return next;
 }
 
-export default function SupplyMarketPage() {
+export default function SupplyMarketPage({ viewer = "buyer" }: { viewer?: MarketViewer }) {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "prices" ? "prices" : "lots";
 
   return (
     <main className="ph-main">
-      <PageHeader
-        title={t("buyer.supplyMarket.title")}
-        accent={t("buyer.supplyMarket.titleAccent")}
-        description={t("buyer.supplyMarket.intro")}
-        actions={
-          <Button asChild>
-            <Link to="/buyer/demands/new">
-              <Plus /> {t("buyer.marketLot.createDemand")}
-            </Link>
-          </Button>
-        }
-      />
+      {viewer === "supplier" ? (
+        <PageHeader title={t("supplier.market.title")} accent={t("supplier.market.titleAccent")} description={t("supplier.market.intro")} />
+      ) : (
+        <PageHeader
+          title={t("buyer.supplyMarket.title")}
+          accent={t("buyer.supplyMarket.titleAccent")}
+          description={t("buyer.supplyMarket.intro")}
+          actions={
+            <Button asChild>
+              <Link to="/buyer/demands/new">
+                <Plus /> {t("buyer.marketLot.createDemand")}
+              </Link>
+            </Button>
+          }
+        />
+      )}
       <Tabs value={tab} onValueChange={(next) => setParams(changed(params, { tab: next === "prices" ? next : undefined }), { replace: true })} className="gap-4">
         <TabsList variant="line" className="max-sm:w-full">
           <TabsTrigger value="lots">
@@ -75,17 +81,17 @@ export default function SupplyMarketPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="lots">
-          <LotsTab />
+          <LotsTab viewer={viewer} />
         </TabsContent>
         <TabsContent value="prices">
-          <PriceBoardTab />
+          <PriceBoardTab viewer={viewer} />
         </TabsContent>
       </Tabs>
     </main>
   );
 }
 
-function LotsTab() {
+function LotsTab({ viewer }: { viewer: MarketViewer }) {
   const [params, setParams] = useSearchParams();
   const filter = readFilter(params);
   const view = params.get("view") === "list" ? "list" : "grid";
@@ -160,15 +166,17 @@ function LotsTab() {
               <Button variant="outline" onClick={clear}>
                 {t("common.clearFilters")}
               </Button>
-              <Button variant="outline" asChild>
-                <Link to="/buyer/demands/new">{t("buyer.marketLot.createDemand")}</Link>
-              </Button>
+              {viewer === "buyer" && (
+                <Button variant="outline" asChild>
+                  <Link to="/buyer/demands/new">{t("buyer.marketLot.createDemand")}</Link>
+                </Button>
+              )}
             </div>
           }
         />
       ) : (
         <>
-          <Results data={data} view={view} />
+          <Results data={data} view={view} viewer={viewer} />
           <Pager data={data} address={(at) => changed(params, { page: at || undefined })} go={(next) => setParams(next, { replace: true })} />
         </>
       )}
@@ -176,16 +184,28 @@ function LotsTab() {
   );
 }
 
-function Results({ data, view }: { data: MarketPage; view: string }) {
+function Results({ data, view, viewer }: { data: MarketPage; view: string; viewer: MarketViewer }) {
   return (
     <div className={view === "grid" ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col gap-3"}>
       {data.items.map((lot) => {
-        const open = (
-          <Button variant="outline" asChild>
-            <Link to={lotPath(lot)}>{t("buyer.supplyMarket.viewLot")}</Link>
-          </Button>
+        const to = lotPath(lot, viewer);
+        const mine = viewer === "supplier" && !!lot.ownLotId;
+        const actions = (
+          <>
+            <Button variant="outline" asChild>
+              <Link to={to}>{t("buyer.supplyMarket.viewLot")}</Link>
+            </Button>
+            {mine && (
+              <Button variant="outline" asChild>
+                <Link to={`/supplier/lots/${encodeURIComponent(lot.lotCode)}`}>
+                  <Pencil /> {t("supplier.market.editLot")}
+                </Link>
+              </Button>
+            )}
+          </>
         );
-        return view === "grid" ? <LotCard key={lot.lotCode} lot={lot} actions={open} /> : <LotRow key={lot.lotCode} lot={lot} actions={open} />;
+        const tags = mine && <ToneBadge tone="info">{t("supplier.market.yourLot")}</ToneBadge>;
+        return view === "grid" ? <LotCard key={lot.lotCode} lot={lot} actions={actions} tags={tags} /> : <LotRow key={lot.lotCode} lot={lot} to={to} actions={<div className="flex flex-col gap-2 md:items-end">{actions}</div>} tags={tags} />;
       })}
     </div>
   );

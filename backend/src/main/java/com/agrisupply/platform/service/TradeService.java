@@ -101,7 +101,7 @@ public class TradeService {
         boolean buyer = me.equals(row.buyerId());
         TradeSteps.Step step = TradeSteps.of(row, buyer, durations.termSheetReview(), durations.contractSigning());
         return new TradeSummary(row.code(), row.sourceMechanism(), row.sourceCode(), buyer ? "BUYER" : "SUPPLIER",
-                buyer ? row.supplierName() : row.buyerName(), buyer ? row.originProvince() : row.buyerProvince(), row.lotCode(),
+                buyer ? row.supplierName() : row.buyerName(), buyer ? row.supplierId() : row.buyerId(), buyer ? row.originProvince() : row.buyerProvince(), row.lotCode(),
                 row.productName(), row.productNameVi(), row.varietyName(), row.quantity(), row.quantityUnit(), row.price(),
                 row.priceUnit(), row.total(), step.step(), row.termSheetStatus(), row.contractStatus(),
                 buyer ? row.buyerSigning() : row.supplierSigning(), buyer ? row.supplierSigning() : row.buyerSigning(),

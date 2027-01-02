@@ -20,6 +20,7 @@ import { formatCalendarDate, formatDayMonth, plain } from "@/lib/format";
 import { priceGroups, type PriceTrend as Group } from "@/lib/prices";
 import { useSite } from "@/lib/site";
 import { useCatalog } from "@/lib/supply/api";
+import { marketPath, type MarketViewer } from "@/lib/supply/lotDisplay";
 import { useUnits } from "@/lib/units";
 import { dataLabel, t } from "@/i18n";
 import { PriceChange } from "./PriceChange";
@@ -35,7 +36,7 @@ const percentOf = (group: Group) => {
 };
 const sessionTime = (at: number) => `${formatTime(at)}, ${formatDayMonth(at)}`;
 
-export function PriceBoardTab() {
+export function PriceBoardTab({ viewer = "buyer" }: { viewer?: MarketViewer }) {
   const { prices } = useBuyerData();
   const groups = priceGroups(prices);
   const units = useUnits();
@@ -64,7 +65,7 @@ export function PriceBoardTab() {
   const values = (key: "crop" | "grade" | "zone") => [...new Set(groups.map((group) => group[key]))].sort();
 
   const columns: Column<Group>[] = [
-    { key: "product", header: t("common.produce"), mobile: "title", sort: nameOf, cell: (group) => <HistorySheet group={group} /> },
+    { key: "product", header: t("common.produce"), mobile: "title", sort: nameOf, cell: (group) => <HistorySheet group={group} viewer={viewer} /> },
     { key: "zone", header: t("buyer.priceBoard.receivingZone"), cell: (group) => zoneLabel(group.zone) },
     { key: "price", header: t("buyer.priceBoard.clearingPrice"), mobile: "corner", measure: { kind: "price", value: (group) => latestOf(group).price, strong: true } },
     { key: "change", header: t("buyer.priceBoard.change"), align: "right", sort: percentOf, cell: (group) => <PriceChange price={latestOf(group).price} previous={previousOf(group)} units={units} /> },
@@ -165,7 +166,7 @@ function SessionStrip({ groups }: { groups: Group[] }) {
 }
 
 /** The group's name, which opens its past sessions without leaving the board. */
-function HistorySheet({ group }: { group: Group }) {
+function HistorySheet({ group, viewer }: { group: Group; viewer: MarketViewer }) {
   const units = useUnits();
   const verified = useVerified();
   const site = useSite();
@@ -194,11 +195,13 @@ function HistorySheet({ group }: { group: Group }) {
       }
       footer={
         <>
-          <Button variant="outline" asChild>
-            <Link to={verified ? `/buyer/orders/new?${order}` : "/buyer/company"}>{t("common.placeBuyOrder")}</Link>
-          </Button>
+          {viewer === "buyer" && (
+            <Button variant="outline" asChild>
+              <Link to={verified ? `/buyer/orders/new?${order}` : "/buyer/company"}>{t("common.placeBuyOrder")}</Link>
+            </Button>
+          )}
           <Button asChild>
-            <Link to={`/buyer/market${lots && `?${lots}`}`}>{t("buyer.priceBoard.viewLots")}</Link>
+            <Link to={`${marketPath(viewer)}${lots && `?${lots}`}`}>{t("buyer.priceBoard.viewLots")}</Link>
           </Button>
         </>
       }

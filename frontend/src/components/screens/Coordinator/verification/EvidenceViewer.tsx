@@ -13,7 +13,8 @@ const STEP = 50;
 const SMALLEST = 50;
 const LARGEST = 400;
 
-const labelOf = (doc: Doc) => DOCUMENT_LABEL[doc.documentType] ?? doc.documentType;
+// The land paper goes by the short name the facts beside it use.
+const labelOf = (doc: Doc) => (doc.documentType === "LAND_USE_PROOF" ? t("coordinator.review.landPaper") : (DOCUMENT_LABEL[doc.documentType] ?? doc.documentType));
 
 export function EvidenceViewer({ documents, load }: { documents: Doc[]; /** Returns the address of a downloaded file. */ load: (docId: string) => Promise<string> }) {
   const [index, setIndex] = useState(0);
@@ -33,14 +34,14 @@ export function EvidenceViewer({ documents, load }: { documents: Doc[]; /** Retu
     <section aria-label={t("common.documents")} className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 md:p-6">
       <div className="flex flex-wrap gap-2">
         {documents.map((item, position) => (
-          <Button key={item.id} type="button" variant={position === index ? "secondary" : "outline"} aria-pressed={position === index} className={position === index ? "border-primary font-semibold" : undefined} onClick={() => show(position)}>
+          <Button key={item.id} type="button" variant={position === index ? "default" : "outline"} aria-pressed={position === index} onClick={() => show(position)}>
             {labelOf(item)}
           </Button>
         ))}
       </div>
 
       {/* Focusable, so the keyboard can scroll an enlarged photo. */}
-      <div tabIndex={0} role="group" aria-label={labelOf(doc)} className="h-96 overflow-auto rounded-lg border bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/60 md:h-[33rem]">
+      <div tabIndex={0} role="group" aria-label={labelOf(doc)} className="h-96 grow overflow-auto rounded-lg border bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/60 md:h-[33rem]">
         {doc.fileName ? <PaperFile key={doc.id} doc={doc} load={load} zoom={zoom} turn={turn} /> : <TypedPaper doc={doc} />}
       </div>
 

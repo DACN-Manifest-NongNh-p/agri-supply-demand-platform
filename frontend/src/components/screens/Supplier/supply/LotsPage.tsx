@@ -1,143 +1,130 @@
-// The signed-in supplier's supply lots (SRD02-F03 → F08): drafts to finish, lots on offer with their counters,
-// and lots that ended. A lot hidden for now says why.
-import { Link, useSearchParams } from "react-router-dom";
-import { EyeOff, Package, PackagePlus } from "lucide-react";
-import { PageHead, Tabs } from "../../Buyer/ui/parts";
-import { LoadFailed, Loading } from "@/components/verification/VerificationKit";
+// SUP-05: the supplier's supply lots, with what is left, held and sold of each. A lot hidden for now says why.
+import { Link } from "react-router-dom";
+import { EyeOff, Plus } from "lucide-react";
+import { CellPair, DataTable, type Column } from "@/components/farmora/data-table";
+import { EmptyState, ListSkeleton, LoadError } from "@/components/farmora/display";
+import { FilterBar } from "@/components/farmora/filter-bar";
+import { PageHeader } from "@/components/farmora/page-header";
+import { StatusBadge, ToneBadge } from "@/components/farmora/status-badge";
+import { UnitSwitch } from "@/components/farmora/unit-switch";
+import { optionsOf, useFilters } from "@/components/farmora/use-filters";
+import { Button } from "@/components/ui/button";
+import { formatCalendarDate } from "@/lib/format";
+import { statusOf } from "@/lib/status";
 import { lotApi } from "@/lib/supply/api";
-import { cropName, dayRange, price, qty } from "@/lib/supply/labels";
-import type { LotStatus, LotSummary } from "@/lib/supply/types";
+import { cropName } from "@/lib/supply/labels";
+import type { LotSummary } from "@/lib/supply/types";
+import { useUnits } from "@/lib/units";
 import { useResource } from "@/lib/verification/api";
-import { Empty, LotStatusPill, Stat } from "./parts";
-import { dataLabel, serverText, t } from "@/i18n";
+import { serverText, t } from "@/i18n";
+import { inKg, isHidden, produceName, STOCK_PARTS, stockLine, stockOf } from "./lotFacts";
+import { LotPhoto, StockBar, Swatch } from "./parts";
 
-type Filter = "offer" | "drafts" | "committed" | "ended" | "all";
-
-const GROUP: Record<LotStatus, Filter> = {
-  DRAFT: "drafts",
-  PUBLISHED: "offer",
-  PARTIALLY_RESERVED: "offer",
-  FULLY_RESERVED: "committed",
-  IN_TRANSACTION: "committed",
-  COMPLETED: "ended",
-  CANCELLED: "ended",
-  EXPIRED: "ended",
-};
+/** A draft opens in the form; a published lot on its own page. */
+const addressOf = (lot: LotSummary) => (lot.status === "DRAFT" ? `/supplier/lots/${lot.id}/edit` : `/supplier/lots/${lot.lotCode}`);
+const stateOf = (lot: LotSummary) => (isHidden(lot) ? t("supplier.lots.hidden") : statusOf("lot", lot.status).label);
 
 export default function LotsPage() {
   const lots = useResource(() => lotApi.list(), []);
-  const [params, setParams] = useSearchParams();
-  const list = lots.data ?? [];
-  const filter = (params.get("tab") ?? (list.some((lot) => lot.status === "DRAFT") && !list.some((lot) => GROUP[lot.status] === "offer") ? "drafts" : "offer")) as Filter;
-  const count = (group: Filter) => list.filter((lot) => GROUP[lot.status] === group).length;
-  const rows = list.filter((lot) => filter === "all" || GROUP[lot.status] === filter);
-  const onOffer = list.filter((lot) => lot.offering);
+  const units = useUnits();
+  const all = lots.data ?? [];
+  const { rows, bar } = useFilters(all, (lot) => `${lot.lotCode} ${lot.lotName ?? ""} ${produceName(lot)}`, [
+    { key: "status", label: t("common.status"), options: optionsOf(all, stateOf) },
+    { key: "crop", label: t("supplier.plans.filterCrop"), options: optionsOf(all, (lot) => cropName(lot.productName, lot.productNameVi)) },
+  ]);
+
+  const columns: Column<LotSummary>[] = [
+    {
+      key: "lot",
+      header: t("common.lot"),
+      mobile: "title",
+      sort: (lot) => produceName(lot),
+      cell: (lot) => (
+        <span className="flex min-w-56 items-center gap-3 whitespace-normal">
+          <LotPhoto lotId={lot.id} evidenceId={lot.imageEvidenceId} product={lot.productName} className="size-12" />
+          <span>
+            <span className="block font-medium">{produceName(lot)}</span>
+            <span className="block text-sm text-muted-foreground">
+              {lot.lotCode}
+              {lot.areaName && ` · ${lot.areaName}`}
+            </span>
+            {isHidden(lot) && (
+              <span className="flex items-center gap-1 text-sm text-warning">
+                <EyeOff className="size-3.5 shrink-0" aria-hidden /> {serverText(lot.hiddenReason)}
+              </span>
+            )}
+          </span>
+        </span>
+      ),
+    },
+    { key: "grade", header: t("supplier.lots.grade"), cell: (lot) => lot.gradeName ?? t("supplier.lotEditor.ungraded") },
+    { key: "price", header: t("common.askingPrice"), sort: (lot) => lot.askingPrice ?? 0, cell: (lot) => <span className="tabular font-medium">{lot.askingPrice === null ? t("supplier.lots.negotiable") : units.text("price", lot.askingPrice)}</span> },
+    { key: "until", header: t("supplier.common.supplyDeadline"), sort: (lot) => lot.availableUntil ?? "", cell: (lot) => <span className="tabular">{lot.availableUntil ? formatCalendarDate(lot.availableUntil) : "—"}</span> },
+    {
+      key: "stock",
+      header: t("supplier.lots.stock"),
+      cell: (lot) =>
+        lot.status === "DRAFT" ? (
+          <CellPair plain main={units.text("weight", inKg(lot.totalQuantity, lot.quantityUnit))} sub={t("supplier.lots.notOnSaleYet")} />
+        ) : (
+          <span className="block w-48 whitespace-normal max-md:ml-auto">
+            <StockBar stock={stockOf(lot)} total={inKg(lot.totalQuantity, lot.quantityUnit)} />
+            <span className="tabular mt-1 block text-sm text-muted-foreground">{stockLine(stockOf(lot), units)}</span>
+          </span>
+        ),
+    },
+    { key: "status", header: t("common.status"), mobile: "corner", cell: (lot) => (isHidden(lot) ? <ToneBadge tone="neutral" icon={EyeOff}>{t("supplier.lots.hidden")}</ToneBadge> : <StatusBadge group="lot" code={lot.status} />) },
+    {
+      key: "action",
+      header: t("supplier.plans.columnAction"),
+      mobile: "action",
+      cell: (lot) => (
+        <Button asChild variant="outline" size="sm" className="relative z-10">
+          <Link to={addressOf(lot)}>{t("supplier.lots.open")}</Link>
+        </Button>
+      ),
+    },
+  ];
+
+  const add = (
+    <Link to="/supplier/lots/new">
+      <Plus /> {t("supplier.lots.newLot")}
+    </Link>
+  );
+  const tools = (
+    <div className="flex items-center gap-4">
+      <ul className="flex gap-3 text-sm text-muted-foreground max-lg:hidden">
+        {STOCK_PARTS.map((part) => (
+          <li key={part.key} className="flex items-center gap-1.5">
+            <Swatch fill={part.fill} /> {part.label}
+          </li>
+        ))}
+      </ul>
+      <UnitSwitch />
+    </div>
+  );
 
   return (
     <main className="ph-main bf-page">
-      <PageHead
-        icon={Package}
-        title={t("common.supplyLots")}
-        summary={t("supplier.lots.realProduceOfferEachLotComes")}
-        help={t("supplier.lots.createLotActivePlanDescribeQuality")}
-        actions={
-          <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary">
-            <PackagePlus size={15} /> {t("supplier.common.newLot")}
-          </Link>
-        }
-      />
-
-      {lots.loading && !lots.data ? (
-        <Loading label={t("supplier.lots.loadingYourLots")} />
-      ) : lots.error ? (
-        <LoadFailed problem={lots.error} onRetry={() => void lots.reload()} />
+      <PageHeader title={t("supplier.lots.title")} accent={t("supplier.lots.accent")} description={t("supplier.lots.intro")} actions={<Button asChild>{add}</Button>} />
+      {!lots.data ? (
+        lots.error ? <LoadError onRetry={() => void lots.reload()} /> : <ListSkeleton />
+      ) : all.length === 0 ? (
+        <EmptyState
+          title={t("supplier.common.noSupplyLotsYet")}
+          description={t("supplier.lots.emptyHint")}
+          action={
+            <Button asChild variant="outline">
+              {add}
+            </Button>
+          }
+        />
       ) : (
         <>
-          <div className="sm-stats">
-            <Stat label={t("supplier.lots.onOfferToBuyers")} value={String(onOffer.length)} />
-            <Stat label={t("supplier.lots.draftsToFinish")} value={String(count("drafts"))} />
-            <Stat label={t("supplier.lots.heldOrSold")} value={String(list.filter((lot) => lot.reservedQuantity > 0 || lot.inTransactionQuantity > 0).length)} hint={t("supplier.lots.lotsWithCommitments")} />
-            <Stat label={t("supplier.lots.hiddenForNow")} value={String(list.filter((lot) => (lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED") && !lot.offering).length)} />
-          </div>
-
-          <section className="ph-card bo-panel">
-            <Tabs
-              panel
-              label={t("supplier.lots.lotStatus")}
-              value={filter}
-              onChange={(id) => setParams({ tab: id }, { replace: true })}
-              tabs={[
-                { id: "offer", label: t("common.onOffer"), count: count("offer") },
-                { id: "drafts", label: t("supplier.common.drafts"), count: count("drafts"), alert: true },
-                { id: "committed", label: t("supplier.lots.committed"), count: count("committed") },
-                { id: "ended", label: t("common.ended"), count: count("ended") },
-                { id: "all", label: t("common.all"), count: list.length },
-              ]}
-            />
-            {rows.length === 0 ? (
-              <Empty action={list.length === 0 ? <Link to="/supplier/lots/new" className="ph-btn ph-btn--primary"><PackagePlus size={15} /> {t("supplier.lots.createYourFirstLot")}</Link> : undefined}>
-                {list.length === 0 ? t("supplier.common.noSupplyLotsYet") : t("supplier.lots.noLotsHere")}
-              </Empty>
-            ) : (
-              <div className="ph-table-scroll">
-                <table className="at-table">
-                  <thead>
-                    <tr>
-                      <th>{t("common.lot")}</th>
-                      <th>{t("supplier.lots.planAndArea")}</th>
-                      <th>{t("common.onOffer")}</th>
-                      <th className="at-num">{t("common.available")}</th>
-                      <th className="at-num">{t("common.held")}</th>
-                      <th className="at-num">{t("supplier.common.sold")}</th>
-                      <th>{t("common.status")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>{rows.map((lot) => <LotRow key={lot.id} lot={lot} />)}</tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          <FilterBar {...bar} placeholder={t("supplier.lots.search")} noun={t("supplier.lots.noun")} tools={tools} />
+          <DataTable caption={t("supplier.lots.title")} columns={columns} rows={rows} rowKey={(lot) => lot.id} rowHref={addressOf} />
         </>
       )}
     </main>
-  );
-}
-
-function LotRow({ lot }: { lot: LotSummary }) {
-  const draft = lot.status === "DRAFT";
-  const hidden = !lot.offering && (lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED");
-  return (
-    <tr>
-      <td>
-        <Link to={draft ? `/supplier/lots/${lot.id}/edit` : `/supplier/lots/${lot.id}`} className="at-product">
-          <strong>{lot.lotCode}</strong>
-          <span>
-            {cropName(lot.productName, lot.productNameVi)} · {dataLabel(lot.varietyName)}
-            {lot.askingPrice ? ` · ${price(lot.askingPrice)}` : ""}
-          </span>
-        </Link>
-      </td>
-      <td className="at-plain">
-        {lot.planCode}
-        {lot.areaName && (
-          <>
-            <br />
-            <small>{lot.areaName}</small>
-          </>
-        )}
-      </td>
-      <td className="at-plain">{lot.availableFrom ? dayRange(lot.availableFrom, lot.availableUntil) : "—"}</td>
-      <td className="at-num">{draft ? "—" : qty(lot.availableQuantity, lot.quantityUnit)}</td>
-      <td className="at-num">{draft ? "—" : qty(lot.reservedQuantity, lot.quantityUnit)}</td>
-      <td className="at-num">{draft ? "—" : qty(lot.inTransactionQuantity, lot.quantityUnit)}</td>
-      <td>
-        <LotStatusPill status={lot.status} />
-        {hidden && (
-          <small className="bf-hint">
-            <EyeOff size={12} /> {serverText(lot.hiddenReason)}
-          </small>
-        )}
-      </td>
-    </tr>
   );
 }

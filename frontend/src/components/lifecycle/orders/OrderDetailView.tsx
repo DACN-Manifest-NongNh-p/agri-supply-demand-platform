@@ -1,4 +1,4 @@
-// BUY-08 (and later SUP-10): one order. What both sides agreed, whose move it is, the four stages and the journal.
+// BUY-08 and SUP-10: one order. What both sides agreed, whose move it is, the four stages and the journal.
 // The agreed facts are read-only; each stage is worked on in its own place.
 import { useEffect, useState, type ReactNode } from "react";
 import { FileSignature, LifeBuoy, Lock, MessageSquare, Scale, Truck, Wallet, X, type LucideIcon } from "lucide-react";
@@ -24,10 +24,12 @@ import { ACCEPTANCE_LABEL, nextStep, PLAN_LABEL, raiseContractIssue, SHIPMENT_LA
 import { openConversation } from "@/lib/messageStore";
 import { tradeApi, type TradeDetail } from "@/lib/trade/api";
 import { syncTrade } from "@/lib/trade/sync";
+import { deliveryText, qualityText } from "@/lib/trade/text";
 import { useUnits } from "@/lib/units";
 import { useResource } from "@/lib/verification/api";
-import { codeLabel, dataLabel, serverText, t } from "@/i18n";
+import { codeLabel, dataLabel, t } from "@/i18n";
 import { orderStage, type OrderStage } from "./orderStage";
+import { NameInText } from "@/components/parties/PartyLink";
 
 const STEP_OF: Record<OrderStage, number> = { WAITING_CONTRACT: 0, SHIPPING: 1, WAITING_ACCEPTANCE: 2, SETTLING: 3, DISPUTED: 3, DONE: 4, EXPIRED: 0, CANCELLED: 0 };
 
@@ -50,7 +52,7 @@ export function OrderDetailView({ side, code }: { side: Side; code: string }) {
     if (data) syncTrade(data, side);
   }, [data, side]);
 
-  const back = { label: side === "BUYER" ? t("buyer.transactions.title") : t("common.transactions"), to: `/${area}/transactions` };
+  const back = { label: side === "BUYER" ? t("buyer.transactions.title") : t("supplier.transactions.title"), to: `/${area}/transactions` };
   if (trade.error && !data) return <main className="ph-main pt-6"><LoadError onRetry={() => void trade.reload()} /></main>;
   if (trade.loading) return <main className="ph-main pt-6"><ListSkeleton /></main>;
   if (!data) {
@@ -71,7 +73,7 @@ export function OrderDetailView({ side, code }: { side: Side; code: string }) {
   return <Order key={code} data={data} side={side} record={record} back={back} />;
 }
 
-type Task = { title: string; note?: string; to?: string; part?: LifecyclePart };
+type Task = { title: string; note?: string; to?: string; part?: LifecyclePart; action?: string };
 
 /** The one thing to do next, and who does it. */
 function nextTask(data: TradeDetail, side: Side, stage: OrderStage, record: Fulfilment | undefined, paths: { terms: string; contract: string }): Task {
@@ -87,7 +89,12 @@ function nextTask(data: TradeDetail, side: Side, stage: OrderStage, record: Fulf
     }
     return side === "BUYER"
       ? { title: yours(t("buyer.transactions.reviewTerms")), note: t("buyer.transactions.noteTermsSent", { version: data.termSheetVersion || 1 }), to: paths.terms }
-      : { title: yours(t("buyer.transactions.writeTerms")), to: paths.terms };
+      : {
+          title: yours(trade.termSheetStatus === "REVISION_REQUESTED" ? t("supplier.transactions.reviseTerms") : t("supplier.transactions.writeTerms")),
+          note: trade.termSheetStatus === "REVISION_REQUESTED" ? t("supplier.transactions.noteRevision") : t("supplier.transactions.noteWrite"),
+          to: paths.terms,
+          action: t("supplier.transactions.writeNow"),
+        };
   }
   if (trade.step === "CONTRACT") {
     if (trade.turn === "ME" || trade.turn === "BOTH") return { title: yours(t("buyer.transactions.confirmContract")), note: t("buyer.transactions.noteContractWaiting", { code: data.contractCode ?? "" }), to: paths.contract };
@@ -163,6 +170,9 @@ function Order({ data, side, record, back }: { data: TradeDetail; side: Side; re
   const due = [...unpaid].sort((a, b) => a.dueAt - b.dueAt)[0];
   const arrived = active && record?.shipment.status === "ARRIVED";
   const buyerPays = record?.termSheet.additionalTerms.transportation.transportCostBy === side;
+  // The same money is owed by the buyer and due to the supplier.
+  const selling = side === "SUPPLIER";
+  const outstanding = selling ? t("supplier.transactions.stillToCollect", { amount: units.text("money", toPay) }) : t("buyer.transactions.stillToPayAmount", { amount: units.text("money", toPay) });
   const source =
     trade.sourceMechanism === "BUYER_LED_PROCUREMENT" && trade.sourceCode ? (
       <Link className="underline underline-offset-4" to={`/${area}/demands/${trade.sourceCode}`}>{t("buyer.transactions.fromDemand", { code: trade.sourceCode })}</Link>
@@ -185,7 +195,13 @@ function Order({ data, side, record, back }: { data: TradeDetail; side: Side; re
         crumbs={[back]}
         title={t("buyer.transactions.orderCode", { code: trade.code })}
         badge={<StatusBadge group="order" code={stage} />}
-        description={t("buyer.transactions.summary", { quantity: units.text("weight", Number(trade.quantity)), product: produce, supplier: data.supplierName, buyer: data.buyerName })}
+        description={
+          <NameInText
+            text={t("buyer.transactions.summary", { quantity: units.text("weight", Number(trade.quantity)), product: produce, supplier: data.supplierName, buyer: data.buyerName })}
+            name={side === "BUYER" ? data.supplierName : data.buyerName}
+            userId={trade.counterpartId}
+          />
+        }
         actions={
           <>
             <Button variant="outline" onClick={message}>
@@ -223,7 +239,7 @@ function Order({ data, side, record, back }: { data: TradeDetail; side: Side; re
               </div>
               {task.to && (
                 <Button className="max-sm:w-full" asChild>
-                  <Link to={task.to}>{t("buyer.transactions.handleNow")}</Link>
+                  <Link to={task.to}>{task.action ?? t("buyer.transactions.handleNow")}</Link>
                 </Button>
               )}
               {task.part && (
@@ -239,7 +255,7 @@ function Order({ data, side, record, back }: { data: TradeDetail; side: Side; re
                 { label: t("common.contract"), note: t("buyer.transactions.stepContractNote") },
                 { label: t("common.transportation"), note: t("buyer.transactions.stepTransportNote") },
                 { label: t("common.acceptance"), note: t("buyer.transactions.stepAcceptanceNote") },
-                { label: t("common.payment"), note: t("buyer.transactions.stepPaymentNote") },
+                { label: t("common.payment"), note: side === "SUPPLIER" ? t("supplier.transactions.stepPaymentNote") : t("buyer.transactions.stepPaymentNote") },
               ]}
             />
           </CardContent>
@@ -250,11 +266,11 @@ function Order({ data, side, record, back }: { data: TradeDetail; side: Side; re
             <DetailList
               columns={1}
               items={[
-                [t("buyer.transactions.produceAndLot"), <span key="lot">{produce} · {side === "BUYER" ? <Link className="underline underline-offset-4" to={`/buyer/market/${trade.lotCode}`}>{trade.lotCode}</Link> : trade.lotCode}</span>],
+                [t("buyer.transactions.produceAndLot"), <span key="lot">{produce} · <Link className="underline underline-offset-4" to={side === "BUYER" ? `/buyer/market/${trade.lotCode}` : `/supplier/lots/${trade.lotCode}`}>{trade.lotCode}</Link></span>],
                 [t("buyer.transactions.quantityAndPrice"), `${units.text("weight", Number(trade.quantity))} × ${units.text("price", Number(trade.agreedPrice))}`],
                 [t("buyer.transactions.totalAgreed"), units.text("money", Number(trade.totalAmount))],
-                [t("common.delivery"), serverText(data.deliveryTerms)],
-                ...(data.qualityTerms ? [[t("common.quality"), serverText(data.qualityTerms)] as [string, ReactNode]] : []),
+                [t("common.delivery"), deliveryText(data.deliveryTerms)],
+                ...(data.qualityTerms ? [[t("common.quality"), qualityText(data.qualityTerms)] as [string, ReactNode]] : []),
                 ...(data.additionalTerms ? [[t("common.otherTerms"), data.additionalTerms] as [string, ReactNode]] : []),
                 [t("buyer.transactions.origin"), source],
               ]}
@@ -310,8 +326,8 @@ function Order({ data, side, record, back }: { data: TradeDetail; side: Side; re
             title={t("common.payment")}
             icon={Wallet}
             locked={!record?.settlement}
-            status={record?.settlement ? (unpaid.length || !obligations.length ? t("buyer.transactions.stillToPayAmount", { amount: units.text("money", toPay) }) : t("buyer.transactions.allPaid")) : (ended ?? t("buyer.transactions.notReached"))}
-            note={record?.settlement ? due && t("buyer.transactions.dueOn", { date: formatCalendarDate(due.dueAt) }) : ended ? undefined : t("buyer.transactions.stillToPayAmount", { amount: units.text("money", toPay) })}
+            status={record?.settlement ? (unpaid.length || !obligations.length ? outstanding : selling ? t("supplier.transactions.allCollected") : t("buyer.transactions.allPaid")) : (ended ?? t("buyer.transactions.notReached"))}
+            note={record?.settlement ? due && t("buyer.transactions.dueOn", { date: formatCalendarDate(due.dueAt) }) : ended ? undefined : outstanding}
             action={record?.settlement ? openPart("PAYMENT", t("common.view")) : undefined}
           />
         </div>

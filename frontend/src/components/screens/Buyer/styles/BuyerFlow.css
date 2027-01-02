@@ -1491,15 +1491,12 @@ a.bf-row:hover {
 }
 
 /* Links in the buyer area: green text, no underline until hovered. */
-.buyer-area .bf-page a:not([class]),
-.buyer-area .pt-link {
+.buyer-area .bf-page a:not([class]) {
   color: var(--ph-green-dark);
   font-weight: 600;
   text-decoration: none;
 }
-.buyer-area .bf-page a:not([class]):hover,
-.buyer-area .pt-link:hover,
-.buyer-area .pt-link:focus-visible {
+.buyer-area .bf-page a:not([class]):hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

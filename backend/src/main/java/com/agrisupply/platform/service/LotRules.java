@@ -55,7 +55,7 @@ public final class LotRules {
      */
     public record Context(Set<String> weightUnits, Set<String> priceUnits, Set<String> currencies,
                           Set<String> gradeCodes, List<AttributeSpec> attributes, Set<String> standards,
-                          LocalDate planStart, LocalDate planEnd, boolean planActive, boolean areaVerified,
+                          LocalDate planStart, LocalDate planEnd, boolean planActive, boolean areaUsable,
                           boolean identityVerified, LocalDate today) {
     }
 
@@ -119,7 +119,7 @@ public final class LotRules {
         if (q.gradeCode() != null && !context.gradeCodes().contains(q.gradeCode())) {
             errors.add("quality.gradeCode", "Choose a grade of this crop");
         }
-        // No grade is required: a farmer cannot grade their own produce; quality is compared at delivery.
+        // No grade or measured attribute is required: a farmer often cannot measure; quality is compared at delivery.
         Map<String, String> values = q.attributes() == null ? Map.of() : q.attributes();
         Set<String> known = context.attributes().stream().map(AttributeSpec::name).collect(Collectors.toSet());
         values.keySet().stream().filter(name -> !known.contains(name))
@@ -128,9 +128,6 @@ public final class LotRules {
             String key = "quality.attributes." + spec.name();
             String value = values.get(spec.name());
             if (value == null || value.isBlank()) {
-                if (complete && spec.required()) {
-                    errors.add(key, "Required");
-                }
                 continue;
             }
             String problem = attributeProblem(spec, value.strip());
@@ -231,8 +228,8 @@ public final class LotRules {
         FieldErrors errors = new FieldErrors();
         if (!context.identityVerified()) {
             errors.add("lot", "Your supplier identity must be verified to publish");
-        } else if (!context.areaVerified()) {
-            errors.add("lot", "The production area is being verified again; publish once it is verified");
+        } else if (!context.areaUsable()) {
+            errors.add("lot", "The production area was rejected, so the lot cannot be published");
         } else if (!context.planActive()) {
             errors.add("lot", "The production plan is closed or cancelled");
         }

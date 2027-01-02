@@ -17,6 +17,7 @@ public final class TradeDtos {
      * contract is active. counterpartProvince of a supplier is the province the lot was grown in.
      */
     public record TradeSummary(String code, String sourceMechanism, String sourceCode, String side, String counterpartName,
+                               String counterpartId,
                                String counterpartProvince, String lotCode, String productName, String productNameVi,
                                String varietyName, BigDecimal quantity, String quantityUnit, BigDecimal agreedPrice,
                                String priceUnit, BigDecimal totalAmount, String step, String termSheetStatus,

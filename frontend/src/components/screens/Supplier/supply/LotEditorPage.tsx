@@ -1,40 +1,577 @@
-// Write a supply lot (SRD02-F03 → F07), in steps: basics, quality and evidence, supply terms, then the publication
-// check. A draft saves step by step; a published lot opens only the field groups its state allows (SRD-02 §5.7)
-// and saves as one change with a reason, as a new version.
-import { useMemo, useState, type ReactNode } from "react";
+// SUP-05: one page to make or change a supply lot: where it comes from, how much and when, quality and price, and
+// its photos. A draft is saved or published; a published lot is saved as a new version with a reason.
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Camera, CircleCheck, ExternalLink, Lock, Trash2, Upload } from "lucide-react";
-import { Field, PageHead, Pill } from "../../Buyer/ui/parts";
-import { AddressSearch, LoadFailed, Loading, ProvinceInput, ServerProblem } from "@/components/verification/VerificationKit";
-import { lotApi, planApi, useCatalog } from "@/lib/supply/api";
-import { cropName, day, DELIVERY_LABEL, EVIDENCE_LABEL, options, PACKAGING_LABEL, qty, SEASON_LABEL, todayIso, when } from "@/lib/supply/labels";
-import type { EditGroup, EvidenceType, Lot, LotBasics, LotQuality, LotTerms, Plan, PublishCheck } from "@/lib/supply/types";
-import { useAction, useResource, type Problem } from "@/lib/verification/api";
-import { fieldError } from "@/lib/supply/errors";
-import { dataLabel, serverText, t } from "@/i18n";
+import type { DateRange } from "react-day-picker";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { DateRangePicker } from "@/components/farmora/date-picker";
+import { ReasonDialog } from "@/components/farmora/dialogs";
+import { ListSkeleton, LoadError, Notice } from "@/components/farmora/display";
+import { FileUpload } from "@/components/farmora/file-upload";
+import { Combobox, FormField, FormSection, NumberInput } from "@/components/farmora/form";
+import { PageHeader } from "@/components/farmora/page-header";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { AddressFields } from "@/components/verification/profileParts";
+import { dayOf, formatNumber, isoDay } from "@/lib/format";
+import { lotApi, planApi, useCatalog, type LotSource } from "@/lib/supply/api";
+import { DELIVERY_LABEL, options, PACKAGING_LABEL } from "@/lib/supply/labels";
+import type { Catalog, DeliveryMethod, EditGroup, Evidence, Lot, LotBasics, LotQuality, LotTerms, PackagingType, Plan, StandardInput } from "@/lib/supply/types";
+import { supplierApi, toProblem, useResource } from "@/lib/verification/api";
+import { focusFirstError, type FieldMessages } from "@/lib/verification/forms";
+import type { Area } from "@/lib/verification/types";
+import { dataLabel, t } from "@/i18n";
+import { hectaresOf } from "../verification/identity";
+import { inKg, KG_IN, produceName } from "./lotFacts";
+import { LotPhoto } from "./parts";
 
-type Step = "basics" | "quality" | "terms" | "review";
-const STEPS: { id: Step; label: string }[] = [
-  { id: "basics", label: t("supplier.lotEditor.basics") },
-  { id: "quality", label: t("supplier.lotEditor.qualityEvidence") },
-  { id: "terms", label: t("common.supplyTerms") },
-  { id: "review", label: t("supplier.common.checkPublish") },
-];
+const LOT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The season plan made for a quick lot ends a month after its first delivery day. */
+const HARVEST_DAYS = 30;
+/** The pack size the server writes for a packaging type when the supplier gives none (stored text, not a label). */
+const DEFAULT_SPEC: Record<PackagingType, string> = { CARTON: "Th\u00f9ng", CRATE: "S\u1ecdt", BAG: "Bao", BASKET: "R\u1ed5", BULK: "H\u00e0ng x\u00e1", OTHER: "Kh\u00e1c" };
 
-const num = (value: string) => (value === "" ? null : Number(value));
+type Source = "plan" | "quick";
+type Mode = "draft" | "publish" | "revise";
+type Standard = StandardInput & { file?: File | null };
 
-const emptyBasics = (unit = "KG"): LotBasics => ({
-  lotName: "",
-  description: "",
-  additionalInfo: "",
-  additionalSupply: "",
-  totalQuantity: null,
-  quantityUnit: unit,
-  harvestDate: "",
-  expectedHarvestDate: "",
-  availableFrom: "",
-  availableUntil: "",
-});
+export default function LotEditorPage() {
+  const { id } = useParams();
+  const page = useResource<{ lot: Lot | null; plans: Plan[]; areas: Area[] }>(
+    async () => {
+      const [lot, plans, areas] = await Promise.all([id ? lotApi.get(id) : Promise.resolve(null), planApi.list(), supplierApi.areas()]);
+      return { lot, plans, areas };
+    },
+    [id],
+  );
+  const data = page.data && (page.data.lot?.id ?? undefined) === id ? page.data : null;
+  // An ended lot has nothing left to change.
+  if (data?.lot && data.lot.status !== "DRAFT" && data.lot.editable.length === 0) return <Navigate to={`/supplier/lots/${data.lot.lotCode}`} replace />;
+  return (
+    <main className="ph-main bf-page">
+      <PageHeader
+        title={data?.lot ? t("supplier.lotEditor.editTitle", { code: data.lot.lotCode }) : t("supplier.lots.newLot")}
+        description={t("supplier.lotEditor.intro")}
+        crumbs={[{ label: t("supplier.lots.title"), to: "/supplier/lots" }]}
+      />
+      {!data ? page.error ? <LoadError onRetry={() => void page.reload()} /> : <ListSkeleton /> : <LotForm key={id ?? "new"} initial={data.lot} plans={data.plans} areas={data.areas} />}
+    </main>
+  );
+}
+
+function LotForm({ initial, plans, areas }: { initial: Lot | null; plans: Plan[]; areas: Area[] }) {
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const catalog = useCatalog();
+  /** Set by the first save, so a second press changes the same lot and makes no other one. */
+  const [lot, setLot] = useState(initial);
+  const published = !!lot && lot.status !== "DRAFT";
+  const can = (group: EditGroup) => !lot || lot.editable.includes(group);
+
+  const usable = plans.filter((plan) => plan.usable);
+  const openAreas = areas.filter((area) => area.review.status !== "REJECTED");
+  const asked = usable.find((plan) => plan.id === search.get("plan"))?.id;
+  const [source, setSource] = useState<Source>(initial || usable.length > 0 ? "plan" : "quick");
+  const [planId, setPlanId] = useState(initial?.origin.planId ?? asked ?? (usable.length === 1 ? usable[0].id : ""));
+  const [areaId, setAreaId] = useState(openAreas.length === 1 ? openAreas[0].id : "");
+  const [varietyId, setVarietyId] = useState("");
+  /** null until typed: the field then shows the land still free. */
+  const [hectares, setHectares] = useState<string | null>(null);
+  const [free, setFree] = useState<{ key: string; hectares: number }>();
+
+  const [total, setTotal] = useState<number | null>(initial ? inKg(initial.totalQuantity, initial.quantityUnit) : null);
+  const [minimum, setMinimum] = useState<number | null>(initial?.minimumOrderQuantity ? inKg(initial.minimumOrderQuantity, initial.quantityUnit) : null);
+  const [range, setRange] = useState<DateRange | undefined>(initial?.availableFrom ? { from: dayOf(initial.availableFrom), to: initial.availableUntil ? dayOf(initial.availableUntil) : undefined } : undefined);
+  const [packaging, setPackaging] = useState<PackagingType | "">(initial?.packagingType ?? "");
+  const [grade, setGrade] = useState(initial?.grade?.code ?? "");
+  const [price, setPrice] = useState(initial?.terms?.askingPrice ?? null);
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [attributes, setAttributes] = useState<Record<string, string>>(() => (initial ? qualityOf(initial).attributes : {}));
+  const [standards, setStandards] = useState<Standard[]>(() => (initial ? qualityOf(initial).standards : []));
+  /** Only what the supplier changed; the rest stays as the lot has it (from the area on a new one). */
+  const [delivery, setDelivery] = useState<Partial<LotTerms>>({});
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [accuracy, setAccuracy] = useState(!!initial?.accuracyConfirmedAt);
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<FieldMessages>({});
+  const [busy, setBusy] = useState<Mode | null>(null);
+  const [overPlan, setOverPlan] = useState<{ message: string; mode: Mode }>();
+  const [more, setMore] = useState(() => (initial && (Object.keys(qualityOf(initial).attributes).length > 0 || initial.standards.length > 0) ? "more" : ""));
+
+  const plan = usable.find((item) => item.id === planId);
+  const variety = catalog.varieties.find((item) => String(item.id) === varietyId);
+  const crop = lot?.productName ?? (source === "plan" ? plan?.productName : variety?.crop);
+  const grades = catalog.grades.filter((item) => item.crop === crop).sort((a, b) => a.rank - b.rank);
+  const saved = lot?.evidence.filter((item) => item.evidenceType === "PRODUCT_IMAGE") ?? [];
+
+  // The land left over the season a quick lot's plan covers.
+  const today = isoDay(new Date());
+  const first = range?.from ? isoDay(range.from) : today;
+  const until = range?.from ?? new Date();
+  const period = !lot && source === "quick" && areaId ? `${areaId}|${[today, first].sort()[0]}|${isoDay(new Date(until.getFullYear(), until.getMonth(), until.getDate() + HARVEST_DAYS))}` : "";
+  useEffect(() => {
+    if (!period) return;
+    let live = true;
+    const [area, from, to] = period.split("|");
+    planApi.capacity(area, from, to).then(
+      (capacity) => live && setFree({ key: period, hectares: capacity.freeHa }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [period]);
+  const left = free && free.key === period ? free.hectares : undefined;
+  const size = hectares ?? (left ? String(left).replace(".", t("supplier.verification.decimalMark")) : "");
+
+  const clear = (...keys: string[]) => setErrors((found) => Object.fromEntries(Object.entries(found).filter(([key]) => !keys.includes(key))));
+  const pickDelivery = <K extends keyof LotTerms>(key: K, base: LotTerms | null) => (delivery[key] ?? base?.[key] ?? "") as LotTerms[K];
+  const baseTerms = lot ? termsOf(lot) : null;
+  const moveTo = (change: Partial<LotTerms>) => {
+    setDelivery((current) => ({ ...current, ...change }));
+    clear("terms.deliveryProvince", "terms.deliveryWard", "terms.deliveryAddress", "terms.deliveryMethod");
+  };
+
+  /** The sections as the server takes them: each one whole, built on what the lot already holds. */
+  const sections = (base: Lot, rows: Standard[]): { basics: LotBasics; quality: LotQuality; terms: LotTerms } => {
+    const unit = KG_IN[base.quantityUnit] ?? 1;
+    const quality = qualityOf(base);
+    const terms = termsOf(base);
+    const renamed = packaging && quality.packagingType && packaging !== quality.packagingType && quality.packagingSpec === DEFAULT_SPEC[quality.packagingType];
+    const next: LotTerms = { ...terms, ...delivery, askingPrice: price, minimumOrderQuantity: minimum === null ? null : minimum / unit };
+    return {
+      basics: {
+        ...basicsOf(base),
+        totalQuantity: total === null ? null : total / unit,
+        availableFrom: range?.from ? isoDay(range.from) : "",
+        availableUntil: range?.to ? isoDay(range.to) : range?.from ? isoDay(range.from) : "",
+        description,
+      },
+      quality: {
+        ...quality,
+        gradeCode: grade,
+        attributes: Object.fromEntries(Object.entries(attributes).filter(([, value]) => value.trim() !== "")),
+        standards: rows.map(({ standardCode, otherName, certificateEvidenceId }) => ({ standardCode, otherName, certificateEvidenceId })),
+        packagingType: packaging,
+        packagingSpec: renamed ? DEFAULT_SPEC[packaging as PackagingType] : quality.packagingSpec,
+      },
+      terms: price === null ? next : { ...next, currency: next.currency || "VND", priceUnit: next.priceUnit || "PER_KG" },
+    };
+  };
+
+  /** What can be told before anything is sent, so that no half-made draft is left behind. */
+  const missing = (mode: Mode): FieldMessages => {
+    const need = t("verification.fillThisIn");
+    const full = mode !== "draft";
+    const quick = !lot && source === "quick";
+    return {
+      ...(!lot && source === "plan" && !planId && { productionPlanId: need }),
+      ...(quick && !areaId && { "quickPlan.productionAreaId": need }),
+      ...(quick && !varietyId && { "quickPlan.varietyId": need }),
+      ...(quick && hectaresOf(size) === null && { "quickPlan.cultivationAreaHa": t("supplier.verification.hectaresFormat") }),
+      ...(!total && { "basics.totalQuantity": need }),
+      ...((full || quick) && !range?.from && { "basics.availableFrom": need }),
+      ...(full && !description.trim() && { "basics.description": need }),
+      ...(full && !packaging && { "quality.packagingType": need }),
+      ...(mode === "publish" && saved.length + photos.length === 0 && { evidence: t("supplier.lotEditor.needPhoto") }),
+      ...(mode === "publish" && !accuracy && { accuracy: t("supplier.lotEditor.needAccuracy") }),
+      ...(mode === "revise" && !reason.trim() && { reason: need }),
+    };
+  };
+
+  const fail = (found: FieldMessages) => {
+    setErrors(found);
+    if (Object.keys(found).some((key) => /^(quality\.(attributes|standards)|terms\.delivery)/.test(key))) setMore("more");
+    focusFirstError(document.getElementById("lot-form"));
+  };
+
+  const save = async (mode: Mode, overPlanReason?: string) => {
+    const found = missing(mode);
+    if (Object.keys(found).length > 0) return fail(found);
+    setErrors({});
+    setBusy(mode);
+    let current = lot;
+    const keep = (next: Lot) => {
+      current = next;
+      setLot(next);
+    };
+    let added = false;
+    try {
+      if (!current) {
+        const from: LotSource = source === "plan" ? { productionPlanId: planId } : { quickPlan: { productionAreaId: areaId, varietyId: Number(varietyId), cultivationAreaHa: hectaresOf(size)! } };
+        keep(
+          await lotApi.create(from, {
+            lotName: "",
+            description,
+            additionalInfo: "",
+            additionalSupply: "",
+            totalQuantity: total,
+            quantityUnit: "KG",
+            harvestDate: "",
+            expectedHarvestDate: "",
+            availableFrom: range?.from ? isoDay(range.from) : "",
+            availableUntil: range?.to ? isoDay(range.to) : range?.from ? isoDay(range.from) : "",
+          }),
+        );
+      }
+      const id = current!.id;
+      for (const photo of photos) {
+        keep(await lotApi.addEvidence(id, "PRODUCT_IMAGE", photo));
+        setPhotos((rest) => rest.filter((item) => item !== photo));
+        added = true;
+      }
+      const rows = [...standards];
+      for (const [index, row] of rows.entries()) {
+        if (!row.file) continue;
+        const before = new Set(current!.evidence.map((item) => item.id));
+        keep(await lotApi.addEvidence(id, "STANDARD_CERTIFICATE", row.file));
+        rows[index] = { ...row, file: null, certificateEvidenceId: current!.evidence.find((item) => !before.has(item.id))?.id ?? null };
+        setStandards([...rows]);
+        added = true;
+      }
+      const body = sections(current!, rows);
+      if (mode === "revise") {
+        try {
+          keep(await lotApi.revise(id, { basics: body.basics, quality: can("QUALITY") ? body.quality : undefined, terms: body.terms, reason, confirmAccuracy: accuracy, overPlanReason }));
+        } catch (error) {
+          // A file alone is already saved as a new version: there is nothing more to change then.
+          const keys = Object.keys(toProblem(error).fields);
+          if (!added || keys.length !== 1 || keys[0] !== "form") throw error;
+        }
+        toast.success(t("supplier.lotEditor.versionSaved"));
+        navigate(`/supplier/lots/${current!.lotCode}`);
+        return;
+      }
+      keep(await lotApi.saveDraft(id, body));
+      if (accuracy) keep(await lotApi.confirmAccuracy(id));
+      if (mode === "publish") {
+        keep(await lotApi.publish(id, overPlanReason));
+        toast.success(t("supplier.lotEditor.publishedToast"));
+        navigate(`/supplier/lots/${current!.lotCode}`);
+        return;
+      }
+      toast.success(t("supplier.lotEditor.draftSaved"));
+      if (initial) setLot(current);
+      else navigate(`/supplier/lots/${id}/edit`, { replace: true });
+    } catch (error) {
+      const { message, fields } = toProblem(error);
+      if (fields.overPlanReason && !overPlanReason) setOverPlan({ message: fields.overPlanReason, mode });
+      else if (Object.keys(fields).length > 0) fail(fields);
+      else toast.error(message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removeSaved = async (item: Evidence) => {
+    try {
+      setLot(await lotApi.removeEvidence(lot!.id, item.id));
+    } catch (error) {
+      toast.error(toProblem(error).message);
+    }
+  };
+
+  const shown = ["productionPlanId", "quickPlan.productionAreaId", "quickPlan.varietyId", "quickPlan.cultivationAreaHa", "basics.totalQuantity", "basics.availableFrom", "basics.availableUntil", "basics.description", "terms.minimumOrderQuantity", "terms.askingPrice", "terms.deliveryProvince", "terms.deliveryWard", "terms.deliveryAddress", "terms.deliveryMethod", "quality.packagingType", "quality.gradeCode", "evidence", "accuracy", "reason"];
+  const rest = Object.entries(errors).filter(([key]) => !shown.includes(key) && !key.startsWith("quality.attributes.") && !key.startsWith("quality.standards["));
+  const committed = published && lot!.reservedQuantity + lot!.inTransactionQuantity > 0;
+
+  return (
+    <form
+      id="lot-form"
+      noValidate
+      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        void save(published ? "revise" : "publish");
+      }}
+    >
+      {committed && (
+        <div className="lg:col-span-2">
+          <Notice tone="warning" title={t("supplier.lotEditor.partLotHeldSoldQualityPackaging")} />
+        </div>
+      )}
+
+      <div className="lg:col-start-1">
+        <FormSection title={t("supplier.lotEditor.source")}>
+          {lot ? (
+            <p className="sm:col-span-2">
+              <span className="font-medium">{`${lot.origin.planCode} \u00b7 ${produceName(lot)} \u00b7 ${lot.origin.areaName}`}</span>
+              <span className="block text-sm text-muted-foreground">{t("supplier.lotEditor.sourceFixed")}</span>
+            </p>
+          ) : (
+            <>
+              <RadioGroup value={source} onValueChange={(next) => { setSource(next as Source); setErrors({}); }} className="flex flex-wrap gap-6 sm:col-span-2" aria-label={t("supplier.lotEditor.source")}>
+                <Choice id="source-plan" value="plan" label={t("supplier.lotEditor.fromPlan")} />
+                <Choice id="source-quick" value="quick" label={t("supplier.lotEditor.quickPlan")} />
+              </RadioGroup>
+              {source === "plan" ? (
+                <FormField
+                  label={t("common.productionPlan")}
+                  className="sm:col-span-2"
+                  error={errors.productionPlanId}
+                  hint={plan && (plan.area.status === "VERIFIED" ? t("supplier.lotEditor.inheritsChecked", { code: plan.area.areaCode }) : t("supplier.lotEditor.inheritsDeclared", { code: plan.area.areaCode }))}
+                >
+                  {(control) => (
+                    <Combobox
+                      {...control}
+                      options={usable.map((item) => ({
+                        value: item.id,
+                        label: `${item.planCode} \u00b7 ${produceName(item)} \u00b7 ${item.area.areaName}`,
+                        hint: t("supplier.lotEditor.leftExpected", { quantity: formatNumber(Math.max(0, inKg(item.expectedQuantity - item.declaredQuantity, item.quantityUnit))) }),
+                      }))}
+                      value={planId}
+                      onChange={(value) => { setPlanId(value); clear("productionPlanId"); }}
+                    />
+                  )}
+                </FormField>
+              ) : openAreas.length === 0 ? (
+                <div className="sm:col-span-2">
+                  <Notice tone="warning" title={t("supplier.planForm.noArea")} action={<Button asChild variant="outline" size="sm"><Link to="/supplier/areas">{t("common.productionAreas")}</Link></Button>} />
+                </div>
+              ) : (
+                <>
+                  <FormField label={t("common.productionArea")} className="sm:col-span-2" error={errors["quickPlan.productionAreaId"]} hint={left === undefined ? undefined : t("supplier.planForm.freeArea", { area: formatNumber(left) })}>
+                    {(control) => <Combobox {...control} options={openAreas.map((area) => ({ value: area.id, label: `${area.areaName} (${area.areaCode})` }))} value={areaId} onChange={(value) => { setAreaId(value); setHectares(null); clear("quickPlan.productionAreaId", "quickPlan.cultivationAreaHa"); }} />}
+                  </FormField>
+                  <FormField label={t("supplier.planForm.cropAndVariety")} error={errors["quickPlan.varietyId"]}>
+                    {(control) => <Combobox {...control} options={varietyOptions(catalog)} value={varietyId} onChange={(value) => { setVarietyId(value); setGrade(""); setAttributes({}); clear("quickPlan.varietyId"); }} />}
+                  </FormField>
+                  <FormField label={t("supplier.planForm.hectares")} error={errors["quickPlan.cultivationAreaHa"]}>
+                    {(control) => <Measure {...control} unit="ha" value={size} onChange={(value) => { setHectares(value); clear("quickPlan.cultivationAreaHa"); }} />}
+                  </FormField>
+                  <p className="text-sm text-muted-foreground sm:col-span-2">{t("supplier.lotEditor.quickPlanNote")}</p>
+                </>
+              )}
+            </>
+          )}
+        </FormSection>
+      </div>
+
+      <Card className="lg:col-start-2 lg:row-span-3 lg:row-start-auto">
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            {t("supplier.lotEditor.photos")}
+          </CardTitle>
+          <CardDescription>{t("supplier.lotEditor.firstPhotoNote")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {can("EVIDENCE_ADD") && (
+            <FileUpload
+              label={t("supplier.lotEditor.addPhoto")}
+              file={null}
+              hint={t("supplier.lotEditor.photoRules")}
+              error={errors.evidence}
+              onChange={(file) => {
+                if (!file) return;
+                if (!file.type.startsWith("image/")) return void toast.error(t("supplier.lotEditor.onlyPhotos"));
+                setPhotos((current) => [...current, file]);
+                clear("evidence");
+              }}
+            />
+          )}
+          {saved.length + photos.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3">
+              {saved.map((item, index) => (
+                <li key={item.id} className="flex flex-col gap-1 text-sm">
+                  <LotPhoto lotId={lot!.id} evidenceId={item.id} product={lot!.productName} className="aspect-4/3 w-full" />
+                  <PhotoNote index={index} name={item.fileName} onRemove={item.removable && can("EVIDENCE_REMOVE") ? () => void removeSaved(item) : undefined} />
+                </li>
+              ))}
+              {photos.map((file, index) => (
+                <li key={`${file.name}-${file.size}-${index}`} className="flex flex-col gap-1 text-sm">
+                  <Preview file={file} />
+                  <PhotoNote index={saved.length + index} name={file.name} onRemove={() => setPhotos((current) => current.filter((item) => item !== file))} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="lg:col-start-1">
+        <FormSection title={t("supplier.lotEditor.quantityAndTime")}>
+          <FormField label={t("supplier.lotEditor.totalQuantity")} error={errors["basics.totalQuantity"]}>
+            {(control) => <NumberInput {...control} unit={t("common.kg")} value={total} onChange={(value) => { if (can("TOTAL_QUANTITY")) setTotal(value); clear("basics.totalQuantity"); }} />}
+          </FormField>
+          <FormField label={t("common.minimumOrder")} optional error={errors["terms.minimumOrderQuantity"]}>
+            {(control) => <NumberInput {...control} unit={t("common.kg")} value={minimum} onChange={(value) => { if (can("DELIVERY_TERMS")) setMinimum(value); clear("terms.minimumOrderQuantity"); }} />}
+          </FormField>
+          <FormField label={t("supplier.lotEditor.deliveryDays")} error={errors["basics.availableFrom"] ?? errors["basics.availableUntil"]} hint={published && !can("AVAILABLE_UNTIL") ? t("supplier.lotEditor.canOnlyMoveLater") : undefined}>
+            {(control) => <DateRangePicker {...control} value={range} disabled={published && !can("AVAILABLE_UNTIL") && !can("EXTEND_ONLY") ? true : { before: new Date() }} onChange={(value) => { setRange(value); clear("basics.availableFrom", "basics.availableUntil"); }} />}
+          </FormField>
+          <FormField label={t("common.packaging")} error={errors["quality.packagingType"]}>
+            {(control) => (
+              <Select value={packaging} disabled={!can("QUALITY")} onValueChange={(value) => { setPackaging(value as PackagingType); clear("quality.packagingType"); }}>
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue placeholder={t("common.choose")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {options(PACKAGING_LABEL).map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        </FormSection>
+      </div>
+
+      <div className="lg:col-start-1">
+        <FormSection title={t("supplier.lotEditor.qualityAndPrice")}>
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <span className="font-medium">{t("supplier.lots.grade")}</span>
+            <RadioGroup value={grade || "NONE"} disabled={!can("QUALITY")} onValueChange={(value) => { setGrade(value === "NONE" ? "" : value); clear("quality.gradeCode"); }} className="flex flex-wrap gap-6" aria-label={t("supplier.lots.grade")}>
+              {grades.map((item) => (
+                <Choice key={item.code} id={`grade-${item.code}`} value={item.code} label={dataLabel(item.name)} />
+              ))}
+              <Choice id="grade-none" value="NONE" label={t("supplier.lotEditor.ungraded")} />
+            </RadioGroup>
+            {errors["quality.gradeCode"] && <p className="text-sm text-destructive">{errors["quality.gradeCode"]}</p>}
+          </div>
+          <FormField label={t("common.askingPrice")} optional error={errors["terms.askingPrice"]} hint={t("supplier.lotEditor.priceHint")}>
+            {(control) => <NumberInput {...control} unit={t("common.dongPerKg")} value={price} onChange={(value) => { if (can("PRICE")) setPrice(value); clear("terms.askingPrice"); }} />}
+          </FormField>
+          <FormField label={t("supplier.lotEditor.qualityDescription")} error={errors["basics.description"]}>
+            {(control) => <Textarea {...control} rows={3} maxLength={4000} value={description} disabled={!can("DESCRIPTION")} onChange={(event) => { setDescription(event.target.value); clear("basics.description"); }} />}
+          </FormField>
+          <Accordion type="single" collapsible value={more} onValueChange={setMore} className="rounded-lg border bg-muted/40 px-3 sm:col-span-2">
+            <AccordionItem value="more">
+              <AccordionTrigger>{t("supplier.lotEditor.more")}</AccordionTrigger>
+              <AccordionContent className="grid gap-4 sm:grid-cols-2">
+                {catalog.qualityAttributes
+                  .filter((item) => item.crop === crop)
+                  .map((item) => (
+                    <FormField key={item.name} label={`${dataLabel(item.name)}${item.unit ? ` (${item.unit})` : ""}`} optional error={errors[`quality.attributes.${item.name}`]}>
+                      {(control) =>
+                        item.valueType === "BOOLEAN" ? (
+                          <Select value={attributes[item.name] ?? ""} disabled={!can("QUALITY")} onValueChange={(value) => setAttributes((current) => ({ ...current, [item.name]: value }))}>
+                            <SelectTrigger {...control} className="w-full">
+                              <SelectValue placeholder={t("common.choose")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="true">{t("supplier.common.yes")}</SelectItem>
+                              <SelectItem value="false">{t("supplier.common.no")}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input {...control} value={attributes[item.name] ?? ""} disabled={!can("QUALITY")} inputMode={item.valueType === "TEXT" ? undefined : "decimal"} placeholder={item.valueType === "RANGE" ? t("supplier.lotEditor.lowHigh") : undefined} onChange={(event) => setAttributes((current) => ({ ...current, [item.name]: event.target.value }))} />
+                        )
+                      }
+                    </FormField>
+                  ))}
+                <Standards rows={standards} onChange={setStandards} catalog={catalog} crop={crop} lot={lot} disabled={!can("QUALITY")} errors={errors} />
+                <h3 className="font-semibold sm:col-span-2">{t("common.handoverPlace")}</h3>
+                {can("DELIVERY_TERMS") ? (
+                  <AddressFields
+                    optionalDetail
+                    value={{ province: pickDelivery("deliveryProvince", baseTerms), ward: pickDelivery("deliveryWard", baseTerms), detail: pickDelivery("deliveryAddress", baseTerms) }}
+                    errors={{ province: errors["terms.deliveryProvince"], ward: errors["terms.deliveryWard"], detail: errors["terms.deliveryAddress"] }}
+                    onChange={(change) =>
+                      moveTo({
+                        ...(change.province !== undefined && { deliveryProvince: change.province }),
+                        ...(change.ward !== undefined && { deliveryWard: change.ward }),
+                        ...(change.detail !== undefined && { deliveryAddress: change.detail }),
+                        deliveryLocationSource: "MANUAL",
+                        deliveryPlaceRef: "",
+                        deliveryLatitude: null,
+                        deliveryLongitude: null,
+                      })
+                    }
+                    onPick={(place, change) => moveTo({ deliveryProvince: change.province, deliveryWard: change.ward, deliveryAddress: change.detail, deliveryLocationSource: "SUGGESTION", deliveryPlaceRef: place.placeRef, deliveryLatitude: place.latitude, deliveryLongitude: place.longitude })}
+                  />
+                ) : (
+                  <p className="sm:col-span-2">{[baseTerms?.deliveryAddress, baseTerms?.deliveryWard, baseTerms?.deliveryProvince].filter(Boolean).join(", ")}</p>
+                )}
+                {!lot && <p className="text-sm text-muted-foreground sm:col-span-2">{t("supplier.lotEditor.placeFromArea")}</p>}
+                <FormField label={t("common.delivery")} className="sm:col-span-2" error={errors["terms.deliveryMethod"]}>
+                  {(control) => (
+                    <Select value={pickDelivery("deliveryMethod", baseTerms) || "BUYER_PICKUP"} disabled={!can("DELIVERY_TERMS")} onValueChange={(value) => moveTo({ deliveryMethod: value as DeliveryMethod })}>
+                      <SelectTrigger {...control} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {options(DELIVERY_LABEL).map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </FormField>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+          {published && (
+            <FormField label={t("supplier.lotEditor.whyThisChange")} className="sm:col-span-2" error={errors.reason} hint={t("supplier.lotEditor.keptNewVersionBuyersDoNot")}>
+              {(control) => <Textarea {...control} rows={2} maxLength={1000} value={reason} onChange={(event) => { setReason(event.target.value); clear("reason"); }} />}
+            </FormField>
+          )}
+        </FormSection>
+      </div>
+
+      {rest.length > 0 && (
+        <div className="lg:col-span-2">
+          <Notice tone="danger" title={rest.map(([, message]) => message).join(" \u00b7 ")} />
+        </div>
+      )}
+
+      <Card className="lg:col-span-2">
+        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-start gap-2.5">
+              <Checkbox id="accuracy" checked={accuracy} aria-invalid={!!errors.accuracy} onCheckedChange={(checked) => { setAccuracy(checked === true); clear("accuracy"); }} />
+              <Label htmlFor="accuracy">{t("supplier.lotEditor.accuracy")}</Label>
+            </div>
+            {errors.accuracy && <p className="mt-1 text-sm text-destructive">{errors.accuracy}</p>}
+          </div>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            {published ? (
+              <>
+                <Button asChild variant="outline">
+                  <Link to={`/supplier/lots/${lot!.lotCode}`}>{t("common.cancel")}</Link>
+                </Button>
+                <Button type="submit" disabled={busy !== null}>
+                  {busy ? t("common.saving") : t("common.saveChanges")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void save("draft")}>
+                  {busy === "draft" ? t("common.saving") : t("common.saveDraft")}
+                </Button>
+                <Button type="submit" disabled={busy !== null}>
+                  {busy === "publish" ? t("supplier.lotEditor.publishing") : t("common.publishLot")}
+                </Button>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <ReasonDialog
+        open={!!overPlan}
+        onOpenChange={(open) => !open && setOverPlan(undefined)}
+        title={t("supplier.lotEditor.overPlanTitle")}
+        description={overPlan?.message ?? ""}
+        confirmLabel={published ? t("common.saveChanges") : t("common.publishLot")}
+        reader={t("supplier.lotEditor.coordinator")}
+        onConfirm={(text) => void save(overPlan!.mode, text)}
+      />
+    </form>
+  );
+}
 
 const basicsOf = (lot: Lot): LotBasics => ({
   lotName: lot.lotName ?? "",
@@ -61,8 +598,8 @@ const qualityOf = (lot: Lot): LotQuality => ({
 
 const termsOf = (lot: Lot): LotTerms => ({
   askingPrice: lot.terms?.askingPrice ?? null,
-  currency: lot.terms?.currency ?? "VND",
-  priceUnit: lot.terms?.priceUnit ?? "VND_PER_KG",
+  currency: lot.terms?.currency ?? "",
+  priceUnit: lot.terms?.priceUnit ?? "",
   priceNote: lot.terms?.priceNote ?? "",
   deliveryProvince: lot.terms?.deliveryProvince ?? "",
   deliveryWard: lot.terms?.deliveryWard ?? "",
@@ -80,723 +617,115 @@ const termsOf = (lot: Lot): LotTerms => ({
   termsDescription: lot.terms?.termsDescription ?? "",
 });
 
-/** Which error keys belong to which step, to send the supplier where a problem is. */
-const stepOf = (key: string): Step => (key.startsWith("quality") || key === "evidence" || key === "accuracy" ? "quality" : key.startsWith("terms") ? "terms" : "basics");
+const varietyOptions = (catalog: Catalog) =>
+  catalog.varieties.map((item) => ({ value: String(item.id), label: `${dataLabel(item.crop)} \u2013 ${dataLabel(item.name)}` })).sort((a, b) => a.label.localeCompare(b.label, "vi"));
 
-export default function LotEditorPage() {
-  const { id } = useParams();
-  const lot = useResource(() => (id ? lotApi.get(id) : Promise.resolve(null)), [id]);
-  if (id && lot.loading && !lot.data) return <main className="ph-main"><Loading label={t("common.loadingTheLot")} /></main>;
-  if (id && (lot.error || !lot.data)) return <main className="ph-main"><LoadFailed problem={lot.error ?? { message: t("supplier.common.notFound"), fields: {} }} onRetry={() => void lot.reload()} /></main>;
-  if (!lot.data) return <NewLot />;
-  return <LotEditor key={lot.data.id} initial={lot.data} />;
+function Choice({ id, value, label }: { id: string; value: string; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <RadioGroupItem id={id} value={value} />
+      <Label htmlFor={id}>{label}</Label>
+    </div>
+  );
 }
 
-// ── A new lot: choose the plan, write the basics ────────────────────────────────
-
-function NewLot() {
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const plans = useResource(() => planApi.list({ usable: true }), []);
-  const [chosenPlan, setPlanId] = useState(params.get("plan") ?? "");
-  // The supplier's only usable plan is chosen for them.
-  const planId = chosenPlan || (plans.data?.length === 1 ? plans.data[0].id : "");
-  const plan = (plans.data ?? []).find((item) => item.id === planId);
-  // An empty unit means "the plan's unit" until the supplier picks one.
-  const [draftBasics, setBasics] = useState<LotBasics>(emptyBasics(""));
-  const basics = draftBasics.quantityUnit ? draftBasics : { ...draftBasics, quantityUnit: plan?.quantityUnit ?? "KG" };
-  const action = useAction();
-
-  const create = async () => {
-    if (!planId) {
-      action.setProblem({ message: t("supplier.common.chooseAProductionPlan"), fields: { productionPlanId: t("supplier.common.chooseAProductionPlan") } });
-      return;
-    }
-    const created = await action.run("create", () => lotApi.create(planId, basics));
-    if (created) navigate(`/supplier/lots/${created.id}/edit?step=quality`, { replace: true });
-  };
-
+function Measure({ unit, value, onChange, ...control }: { id: string; "aria-invalid": boolean; "aria-describedby": string | undefined; unit: string; value: string; onChange: (value: string) => void }) {
   return (
-    <main className="ph-main bf-page">
-      <Link to="/supplier/lots" className="ph-back">
-        <ArrowLeft size={16} /> {t("common.supplyLots")}
-      </Link>
-      <PageHead eyebrow={t("common.newSupplyLot")} title={plan ? `${cropName(plan.productName, plan.productNameVi)} · ${dataLabel(plan.varietyName)}` : t("supplier.lotEditor.planLot")} summary={t("supplier.lotEditor.startBasicsQualityEvidenceTermsCome")} />
-      <StepBar current="basics" disabled />
-      {plans.loading && !plans.data ? (
-        <Loading label={t("supplier.lotEditor.loadingYourPlans")} />
-      ) : (plans.data ?? []).length === 0 ? (
-        <p className="bf-gate">
-          {t("supplier.lotEditor.lotComesActiveProductionPlanVerified")} <Link to="/supplier/plans/new">{t("supplier.lotEditor.createAPlan")}</Link>
-        </p>
-      ) : (
-        <form
-          className="lc-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void create();
-          }}
-        >
-          <section className="ph-card bf-form-section">
-            <h2>{t("common.productionPlan")}</h2>
-            <div className="bf-grid">
-              <Field label={t("supplier.common.plan")} required wide error={fieldError(action.problem, "productionPlanId")}>
-                <select value={planId} onChange={(event) => setPlanId(event.target.value)}>
-                  <option value="">{t("common.choose")}</option>
-                  {(plans.data ?? []).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.planCode} · {cropName(item.productName, item.productNameVi)} {dataLabel(item.varietyName)} · {item.area.areaName} · {SEASON_LABEL[item.season]} {item.productionYear}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            {plan && <PlanOrigin plan={plan} />}
-          </section>
-          <BasicsSection basics={basics} onChange={setBasics} problem={action.problem} plan={plan} can={() => true} />
-          <ServerProblem problem={action.problem} />
-          <div className="bf-actions">
-            <Link to="/supplier/lots" className="ph-btn">
-              {t("common.cancel")}
-            </Link>
-            <button type="submit" className="ph-btn ph-btn--primary" disabled={action.busy !== null}>
-              {action.busy ? t("common.saving") : t("supplier.lotEditor.saveDraftAndContinue")}
-            </button>
-          </div>
-        </form>
+    <InputGroup>
+      <InputGroupInput {...control} inputMode="decimal" className="tabular" value={value} onChange={(event) => onChange(event.target.value)} />
+      <InputGroupAddon align="inline-end">
+        <InputGroupText>{unit}</InputGroupText>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+function Preview({ file }: { file: File }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const next = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address lives only as long as this effect
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url ? <img src={url} alt="" className="aspect-4/3 w-full rounded-md object-cover" /> : <span className="aspect-4/3 w-full rounded-md bg-muted" />;
+}
+
+function PhotoNote({ index, name, onRemove }: { index: number; name: string; onRemove?: () => void }) {
+  return (
+    <span className="flex flex-wrap items-center justify-between gap-x-2">
+      <span title={name}>
+        {index === 0 ? t("supplier.lotEditor.coverPhoto", { index: 1 }) : t("supplier.lotEditor.photoNumber", { index: index + 1 })}
+      </span>
+      {onRemove && (
+        <Button type="button" variant="link" size="sm" className="h-auto p-0" aria-label={`${t("supplier.lotEditor.removePhoto")}: ${name}`} onClick={onRemove}>
+          {t("supplier.lotEditor.removePhoto")}
+        </Button>
       )}
-    </main>
+    </span>
   );
 }
 
-function PlanOrigin({ plan }: { plan: Plan }) {
+/** The standards the lot claims, each with its certificate. */
+function Standards({ rows, onChange, catalog, crop, lot, disabled, errors }: { rows: Standard[]; onChange: (rows: Standard[]) => void; catalog: Catalog; crop?: string; lot: Lot | null; disabled: boolean; errors: FieldMessages }) {
+  const offered = catalog.standards.filter((standard) => standard.scope !== "PRODUCTION_AREA" || (!!crop && standard.crops.includes(crop)));
+  const set = (index: number, change: Partial<Standard>) => onChange(rows.map((row, at) => (at === index ? { ...row, ...change } : row)));
   return (
-    <p className="sm-callout">
-      {t("common.from")} <strong>{plan.area.areaCode}</strong> {t("supplier.lotEditor.productionExpectedAlreadyLotsAreaCrop", { areaName: plan.area.areaName, productionStart: day(plan.productionStart), productionEnd: day(plan.productionEnd), expectedQuantity: qty(plan.expectedQuantity, plan.quantityUnit), declaredQuantity: qty(plan.declaredQuantity, plan.quantityUnit) })}
-    </p>
-  );
-}
-
-// ── Editing a draft or changing a published lot ────────────────────────────────
-
-function LotEditor({ initial }: { initial: Lot }) {
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const [lot, setLot] = useState(initial);
-  const draft = lot.status === "DRAFT";
-  const step = (params.get("step") as Step) ?? "basics";
-  const go = (next: Step) => setParams({ step: next }, { replace: true });
-  const [basics, setBasics] = useState(() => basicsOf(initial));
-  const [quality, setQuality] = useState(() => qualityOf(initial));
-  const [terms, setTerms] = useState(() => termsOf(initial));
-  const [reason, setReason] = useState("");
-  const [confirmAccuracy, setConfirmAccuracy] = useState(false);
-  const [overPlanReason, setOverPlanReason] = useState("");
-  const action = useAction();
-  const open = useMemo(() => new Set<EditGroup>(lot.editable), [lot.editable]);
-  const can = (group: EditGroup) => open.has(group);
-
-  const accept = (next: Lot) => {
-    setLot(next);
-    setBasics(basicsOf(next));
-    setQuality(qualityOf(next));
-    setTerms(termsOf(next));
-  };
-
-  const saveStep = async (section: "basics" | "quality" | "terms", then?: Step) => {
-    const saved = await action.run("save", () => lotApi.saveDraft(lot.id, { [section]: section === "basics" ? basics : section === "quality" ? quality : terms }));
-    if (saved) {
-      accept(saved);
-      if (then) go(then);
-    }
-  };
-
-  const saveChange = async () => {
-    const saved = await action.run("revise", () =>
-      lotApi.revise(lot.id, { basics, quality: can("QUALITY") ? quality : undefined, terms, reason, confirmAccuracy, overPlanReason: overPlanReason || undefined }),
-    );
-    if (saved) navigate(`/supplier/lots/${saved.id}`);
-  };
-
-  const steps = draft ? STEPS : STEPS.filter((item) => item.id !== "review");
-  const current = steps.some((item) => item.id === step) ? step : "basics";
-
-  return (
-    <main className="ph-main bf-page">
-      <Link to={draft ? "/supplier/lots?tab=drafts" : `/supplier/lots/${lot.id}`} className="ph-back">
-        <ArrowLeft size={16} /> {draft ? t("common.supplyLots") : lot.lotCode}
-      </Link>
-      <PageHead
-        eyebrow={draft ? t("supplier.lotEditor.draftLotCode", { lotCode: lot.lotCode }) : t("supplier.lotEditor.changeVersion", { lotCode: lot.lotCode, currentVersion: lot.currentVersion })}
-        title={`${cropName(lot.productName, lot.productNameVi)} · ${dataLabel(lot.varietyName)}`}
-        summary={`${lot.origin.planCode} · ${lot.origin.areaCode} ${lot.origin.areaName}`}
-        actions={!draft ? <Pill tone="info">{t("supplier.lotEditor.savedAsVersion", { currentVersion: lot.currentVersion + 1 })}</Pill> : undefined}
-      />
-      {!draft && (lot.reservedQuantity > 0 || lot.inTransactionQuantity > 0) && (
-        <p className="sm-callout is-warn">
-          <Lock size={14} /> {t("supplier.lotEditor.partLotHeldSoldQualityPackaging")}
-        </p>
-      )}
-      <StepBar current={current} steps={steps} onStep={go} />
-
-      <form
-        className="lc-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (draft && current !== "review") void saveStep(current, steps[steps.findIndex((item) => item.id === current) + 1]?.id);
-        }}
-      >
-        {current === "basics" && <BasicsSection basics={basics} onChange={setBasics} problem={action.problem} can={can} lot={lot} />}
-        {current === "quality" && <QualitySection lot={lot} quality={quality} onChange={setQuality} problem={action.problem} can={can} onLot={accept} draft={draft} />}
-        {current === "terms" && <TermsSection terms={terms} onChange={setTerms} problem={action.problem} can={can} unit={basics.quantityUnit} />}
-        {current === "review" && draft && <ReviewSection lot={lot} onStep={go} />}
-
-        {!draft && (
-          <section className="ph-card bf-form-section">
-            <h2>{t("supplier.lotEditor.whyThisChange")}</h2>
-            <div className="bf-grid">
-              <Field label={t("common.reason")} required wide error={fieldError(action.problem, "reason", "form")} hint={t("supplier.lotEditor.keptNewVersionBuyersDoNot")}>
-                <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
-              </Field>
-              {can("QUALITY") && (
-                <Field label={t("supplier.common.accuracy")} group wide error={fieldError(action.problem, "accuracy")}>
-                  <label className="bf-checks">
-                    <input type="checkbox" checked={confirmAccuracy} onChange={(event) => setConfirmAccuracy(event.target.checked)} /> {t("supplier.lotEditor.iChangedQualityInformationAccurate")}
-                  </label>
-                </Field>
+    <div className="flex flex-col gap-3 sm:col-span-2">
+      <h3 className="font-semibold">{t("supplier.common.standards")}</h3>
+      {rows.map((row, index) => {
+        const certificate = lot?.evidence.find((item) => item.id === row.certificateEvidenceId);
+        const value = row.standardCode ?? (row.otherName !== null ? "__other" : "");
+        return (
+          <div key={index} className="grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-2">
+            <FormField label={t("common.standard")} error={errors[`quality.standards[${index}]`]}>
+              {(control) => (
+                <Select value={value} disabled={disabled} onValueChange={(next) => set(index, { standardCode: next === "__other" ? null : next, otherName: next === "__other" ? (row.otherName ?? "") : null })}>
+                  <SelectTrigger {...control} className="w-full">
+                    <SelectValue placeholder={t("common.choose")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {offered.map((item) => (
+                      <SelectItem key={item.code} value={item.code}>
+                        {dataLabel(item.name)}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__other">{t("supplier.lotEditor.anotherStandard")}</SelectItem>
+                  </SelectContent>
+                </Select>
               )}
-              {fieldError(action.problem, "overPlanReason") && (
-                <Field label={t("supplier.lotEditor.whyMorePlanExpects")} required wide error={fieldError(action.problem, "overPlanReason")}>
-                  <textarea rows={2} value={overPlanReason} onChange={(event) => setOverPlanReason(event.target.value)} />
-                </Field>
-              )}
-            </div>
-          </section>
-        )}
-
-        <ServerProblem problem={action.problem} />
-        {action.problem && Object.keys(action.problem.fields).some((key) => stepOf(key) !== current && key !== "reason" && key !== "form" && key !== "overPlanReason") && (
-          <p className="bf-hint">
-            {t("supplier.lotEditor.otherStepsProblemsToo")}
-            {Array.from(new Set(Object.keys(action.problem.fields).map(stepOf)))
-              .filter((item) => item !== current)
-              .map((item) => (
-                <button key={item} type="button" className="ph-link" onClick={() => go(item)}>
-                  {STEPS.find((s) => s.id === item)?.label}
-                </button>
-              ))}
-          </p>
-        )}
-
-        <div className="bf-actions">
-          {draft ? (
-            current !== "review" && (
-              <>
-                <button type="button" className="ph-btn" disabled={action.busy !== null} onClick={() => void saveStep(current)}>
-                  {t("common.saveDraft")}
-                </button>
-                <button type="submit" className="ph-btn ph-btn--primary" disabled={action.busy !== null}>
-                  {action.busy ? t("common.saving") : t("supplier.lotEditor.saveAndContinue")}
-                </button>
-              </>
-            )
-          ) : (
-            <>
-              <Link to={`/supplier/lots/${lot.id}`} className="ph-btn">
-                {t("common.cancel")}
-              </Link>
-              <button type="button" className="ph-btn ph-btn--primary" disabled={action.busy !== null} onClick={() => void saveChange()}>
-                {action.busy ? t("common.saving") : t("supplier.lotEditor.saveChange")}
-              </button>
-            </>
-          )}
-        </div>
-      </form>
-    </main>
-  );
-}
-
-function StepBar({ current, steps = STEPS, onStep, disabled }: { current: Step; steps?: typeof STEPS; onStep?: (step: Step) => void; disabled?: boolean }) {
-  return (
-    <ol className="sm-steps" aria-label={t("common.steps")}>
-      {steps.map((item, index) => (
-        <li key={item.id}>
-          <button type="button" aria-current={item.id === current ? "step" : undefined} disabled={disabled && item.id !== current} onClick={() => onStep?.(item.id)}>
-            <b>{index + 1}</b>
-            {item.label}
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// ── Sections ─────────────────────────────────────────────────────────────────
-
-function BasicsSection({ basics, onChange, problem, can, lot, plan }: { basics: LotBasics; onChange: (next: LotBasics) => void; problem: Problem | null; can: (group: EditGroup) => boolean; lot?: Lot; plan?: Plan }) {
-  const catalog = useCatalog();
-  const set = <K extends keyof LotBasics>(key: K, value: LotBasics[K]) => onChange({ ...basics, [key]: value });
-  const err = (key: string) => fieldError(problem, `basics.${key}`, key === "totalQuantity" ? "basics" : "");
-  const units = catalog.units.filter((unit) => unit.category === "QUANTITY_WEIGHT");
-  const period = lot ? `${day(lot.origin.productionStart)} – ${day(lot.origin.productionEnd)}` : plan ? `${day(plan.productionStart)} – ${day(plan.productionEnd)}` : null;
-  const committed = lot ? lot.reservedQuantity + lot.inTransactionQuantity : 0;
-  return (
-    <section className="ph-card bf-form-section">
-      <h2>{t("supplier.lotEditor.whatAndHowMuch")}</h2>
-      <div className="bf-grid">
-        <Field label={t("supplier.common.lotName")} hint={t("supplier.lotEditor.ownNameOptional")} error={err("lotName")}>
-          <input value={basics.lotName} disabled={!can("DESCRIPTION")} onChange={(event) => set("lotName", event.target.value)} />
-        </Field>
-        <Field label={t("common.description")} required wide error={err("description")} hint={t("supplier.lotEditor.varietySizeRipenessBuyerNeedsKnow")}>
-          <textarea rows={2} value={basics.description} disabled={!can("DESCRIPTION")} onChange={(event) => set("description", event.target.value)} />
-        </Field>
-        <Field label={t("supplier.lotEditor.totalQuantity")} required error={err("totalQuantity")} hint={committed > 0 ? t("supplier.lotEditor.leastHeldSold", { committed: qty(committed, basics.quantityUnit) }) : undefined}>
-          <input type="number" min={0} step="0.001" value={basics.totalQuantity ?? ""} disabled={!can("TOTAL_QUANTITY")} onChange={(event) => set("totalQuantity", num(event.target.value))} />
-        </Field>
-        <Field label={t("supplier.common.unit")} required error={err("quantityUnit")}>
-          <select value={basics.quantityUnit} disabled={!can("QUANTITY_UNIT")} onChange={(event) => set("quantityUnit", event.target.value)}>
-            {(units.length ? units : [{ code: basics.quantityUnit, name: basics.quantityUnit }]).map((unit) => (
-              <option key={unit.code} value={unit.code}>
-                {unit.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("supplier.lotEditor.extraSupplyPossible")} wide error={err("additionalSupply")} hint={t("supplier.lotEditor.supplyMoreLaterOptional")}>
-          <input value={basics.additionalSupply} disabled={!can("DESCRIPTION")} onChange={(event) => set("additionalSupply", event.target.value)} />
-        </Field>
-      </div>
-      <h2>{t("common.when")}</h2>
-      <div className="bf-grid">
-        <Field label={t("supplier.common.expectedHarvest")} error={err("expectedHarvestDate")} hint={period ? t("supplier.lotEditor.withinPlansProductionPeriod", { period }) : undefined}>
-          <input type="date" value={basics.expectedHarvestDate} disabled={!can("HARVEST_DATE")} onChange={(event) => set("expectedHarvestDate", event.target.value)} />
-        </Field>
-        <Field label={t("supplier.common.harvestedOn")} error={err("harvestDate")} hint={t("supplier.lotEditor.actualDateOnceHarvested")}>
-          <input type="date" value={basics.harvestDate} max={todayIso()} disabled={!can("HARVEST_DATE") && !can("ACTUAL_HARVEST_DATE")} onChange={(event) => set("harvestDate", event.target.value)} />
-        </Field>
-        <Field label={t("supplier.common.readyFrom")} required error={err("availableFrom")}>
-          <input type="date" value={basics.availableFrom} disabled={!can("AVAILABLE_FROM")} onChange={(event) => set("availableFrom", event.target.value)} />
-        </Field>
-        <Field label={t("supplier.common.supplyDeadline")} required error={err("availableUntil")} hint={can("EXTEND_ONLY") && !can("AVAILABLE_UNTIL") ? t("supplier.lotEditor.canOnlyMoveLater") : t("supplier.lotEditor.afterLotNoLongerOffered")}>
-          <input type="date" value={basics.availableUntil} min={todayIso()} disabled={!can("AVAILABLE_UNTIL") && !can("EXTEND_ONLY")} onChange={(event) => set("availableUntil", event.target.value)} />
-        </Field>
-        <Field label={t("supplier.common.otherInformation")} wide error={err("additionalInfo")}>
-          <input value={basics.additionalInfo} disabled={!can("DESCRIPTION")} onChange={(event) => set("additionalInfo", event.target.value)} />
-        </Field>
-      </div>
-    </section>
-  );
-}
-
-function QualitySection({ lot, quality, onChange, problem, can, onLot, draft }: { lot: Lot; quality: LotQuality; onChange: (next: LotQuality) => void; problem: Problem | null; can: (group: EditGroup) => boolean; onLot: (lot: Lot) => void; draft: boolean }) {
-  const catalog = useCatalog();
-  const files = useAction();
-  const [type, setType] = useState<EvidenceType>("PRODUCT_IMAGE");
-  const editable = can("QUALITY");
-  const set = <K extends keyof LotQuality>(key: K, value: LotQuality[K]) => onChange({ ...quality, [key]: value });
-  const err = (key: string) => fieldError(problem, `quality.${key}`);
-  const standards = catalog.standards.filter((standard) => standard.scope !== "PRODUCTION_AREA" || standard.crops.includes(lot.productName));
-  const certificates = lot.evidence.filter((item) => item.evidenceType === "STANDARD_CERTIFICATE");
-
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    const next = await files.run("upload", () => lotApi.addEvidence(lot.id, type, file));
-    if (next) onLot(next);
-  };
-
-  return (
-    <>
-      <section className="ph-card bf-form-section">
-        <h2>{t("common.quality")}</h2>
-        <p className="bf-hint">{t("supplier.lotEditor.declaredShownBuyersSelfDeclaredFarmora")}</p>
-        <div className="bf-grid">
-          {lot.quality.map((attribute) => (
-            <Field key={attribute.attribute} label={`${attribute.attribute}${attribute.unit ? ` (${attribute.unit})` : ""}`} required={attribute.required} error={err(`attributes.${attribute.attribute}`)}>
-              {attribute.valueType === "BOOLEAN" ? (
-                <select value={quality.attributes[attribute.attribute] ?? ""} disabled={!editable} onChange={(event) => set("attributes", { ...quality.attributes, [attribute.attribute]: event.target.value })}>
-                  <option value="">—</option>
-                  <option value="true">{t("supplier.common.yes")}</option>
-                  <option value="false">{t("supplier.common.no")}</option>
-                </select>
-              ) : (
-                <input
-                  value={quality.attributes[attribute.attribute] ?? ""}
-                  inputMode={attribute.valueType === "TEXT" ? undefined : "decimal"}
-                  placeholder={attribute.valueType === "RANGE" ? t("supplier.lotEditor.lowHigh") : undefined}
-                  disabled={!editable}
-                  onChange={(event) => set("attributes", { ...quality.attributes, [attribute.attribute]: event.target.value })}
-                />
-              )}
-            </Field>
-          ))}
-        </div>
-      </section>
-
-      <section className="ph-card bf-form-section">
-        <h2>{t("supplier.lotEditor.packagingAndStorage")}</h2>
-        <div className="bf-grid">
-          <Field label={t("common.packaging")} required error={err("packagingType")}>
-            <select value={quality.packagingType} disabled={!editable} onChange={(event) => set("packagingType", event.target.value as LotQuality["packagingType"])}>
-              <option value="">{t("common.choose")}</option>
-              {options(PACKAGING_LABEL).map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("supplier.common.packSize")} required error={err("packagingSpec")}>
-            <input value={quality.packagingSpec} placeholder={t("supplier.lotEditor.carton10Kg")} disabled={!editable} onChange={(event) => set("packagingSpec", event.target.value)} />
-          </Field>
-          <Field label={t("common.storage")} required error={err("storageCondition")}>
-            <input value={quality.storageCondition} placeholder={t("supplier.lotEditor.coolRoomShaded")} disabled={!editable} onChange={(event) => set("storageCondition", event.target.value)} />
-          </Field>
-          <Field label={t("supplier.common.storageTemperature")} error={err("storageTemperature")}>
-            <input value={quality.storageTemperature} placeholder="10–12 °C" disabled={!editable} onChange={(event) => set("storageTemperature", event.target.value)} />
-          </Field>
-        </div>
-      </section>
-
-      <section className="ph-card bf-form-section">
-        <h2>{t("common.evidence")}</h2>
-        <p className="bf-hint">{t("supplier.lotEditor.leastOnePhotoProduceEachDeclared")}</p>
-        <div className="sm-files">
-          {lot.evidence.length === 0 && <p className="bf-hint">{t("supplier.lotEditor.noFilesYet")}</p>}
-          {lot.evidence.map((item) => (
-            <div key={item.id} className="sm-file">
-              <Pill tone={item.evidenceType === "PRODUCT_IMAGE" ? "good" : "neutral"}>{EVIDENCE_LABEL[item.evidenceType]}</Pill>
-              <span title={item.fileName}>{item.fileName}</span>
-              <small className="bf-hint">{when(item.uploadedAt)}</small>
-              <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.openFileName", { fileName: item.fileName })} onClick={() => void lotApi.openEvidence(lot.id, item.id)}>
-                <ExternalLink size={14} />
-              </button>
-              {item.removable && can("EVIDENCE_REMOVE") && (
-                <button
-                  type="button"
-                  className="ph-btn ph-btn--icon"
-                  aria-label={t("supplier.lotEditor.removeFileName", { fileName: item.fileName })}
-                  onClick={async () => {
-                    const next = await files.run("remove", () => lotApi.removeEvidence(lot.id, item.id));
-                    if (next) onLot(next);
-                  }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-        {can("EVIDENCE_ADD") && (
-          <div className="sm-actions" style={{ marginTop: 12 }}>
-            <select aria-label={t("supplier.lotEditor.kindOfFile")} value={type} onChange={(event) => setType(event.target.value as EvidenceType)}>
-              {options(EVIDENCE_LABEL).map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-            <label className="ph-btn">
-              <Upload size={14} /> {files.busy === "upload" ? t("supplier.lotEditor.uploading") : t("common.uploadFile")}
-              <input type="file" hidden accept="image/jpeg,image/png,application/pdf" onChange={(event) => void upload(event.target.files?.[0])} />
-            </label>
-            <label className="ph-btn">
-              <Camera size={14} /> {t("supplier.lotEditor.takePhoto")}
-              <input type="file" hidden accept="image/*" capture="environment" onChange={(event) => void upload(event.target.files?.[0])} />
-            </label>
-            {!draft && <small className="bf-hint">{t("supplier.lotEditor.addingFileSavesNewVersionOnce")}</small>}
-          </div>
-        )}
-        <ServerProblem problem={files.problem} />
-        {fieldError(problem, "evidence") && <small className="bf-error">{fieldError(problem, "evidence")}</small>}
-      </section>
-
-      <section className="ph-card bf-form-section">
-        <h2>{t("supplier.common.standards")}</h2>
-        <div className="sm-files">
-          {quality.standards.map((standard, index) => (
-            <div key={index} className="sm-file">
-              <select
-                aria-label={t("common.standard")}
-                value={standard.standardCode ?? (standard.otherName !== null ? "__other" : "")}
-                disabled={!editable}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  const next = [...quality.standards];
-                  next[index] = { ...standard, standardCode: value === "__other" || value === "" ? null : value, otherName: value === "__other" ? standard.otherName ?? "" : null };
-                  set("standards", next);
-                }}
-              >
-                <option value="">{t("common.choose")}</option>
-                {standards.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.name}
-                  </option>
-                ))}
-                <option value="__other">{t("supplier.lotEditor.anotherStandard")}</option>
-              </select>
-              {standard.standardCode === null && standard.otherName !== null && (
-                <input aria-label={t("supplier.lotEditor.standardName")} value={standard.otherName} disabled={!editable} onChange={(event) => { const next = [...quality.standards]; next[index] = { ...standard, otherName: event.target.value }; set("standards", next); }} />
-              )}
-              <select
-                aria-label={t("common.certificate")}
-                value={standard.certificateEvidenceId ?? ""}
-                disabled={!editable}
-                onChange={(event) => {
-                  const next = [...quality.standards];
-                  next[index] = { ...standard, certificateEvidenceId: event.target.value || null };
-                  set("standards", next);
-                }}
-              >
-                <option value="">{t("supplier.lotEditor.certificateFile")}</option>
-                {certificates.map((file) => (
-                  <option key={file.id} value={file.id}>
-                    {file.fileName}
-                  </option>
-                ))}
-              </select>
-              {editable && (
-                <button type="button" className="ph-btn ph-btn--icon" aria-label={t("supplier.lotEditor.removeStandard")} onClick={() => set("standards", quality.standards.filter((_, i) => i !== index))}>
-                  <Trash2 size={14} />
-                </button>
-              )}
-              {err(`standards[${index}]`) && <small className="bf-error">{err(`standards[${index}]`)}</small>}
-            </div>
-          ))}
-        </div>
-        {editable && (
-          <button type="button" className="ph-btn" style={{ marginTop: 10 }} onClick={() => set("standards", [...quality.standards, { standardCode: null, otherName: null, certificateEvidenceId: null }])}>
-            {t("supplier.lotEditor.addAStandard")}
-          </button>
-        )}
-        {certificates.length === 0 && quality.standards.length > 0 && <p className="bf-hint">{t("supplier.lotEditor.uploadCertificateFileKindCertificateAbove")}</p>}
-      </section>
-
-      {draft && <AccuracyBox lot={lot} onLot={onLot} problem={problem} />}
-    </>
-  );
-}
-
-function AccuracyBox({ lot, onLot, problem }: { lot: Lot; onLot: (lot: Lot) => void; problem: Problem | null }) {
-  const action = useAction();
-  return (
-    <section className="ph-card bf-form-section">
-      <h2>{t("supplier.common.accuracy")}</h2>
-      {lot.accuracyConfirmedAt ? (
-        <p className="sm-callout is-good">
-          <CircleCheck size={14} /> {t("supplier.lotEditor.confirmedQualityInformationEvidenceChangingAsks", { accuracyConfirmedAt: when(lot.accuracyConfirmedAt) })}
-        </p>
-      ) : (
-        <>
-          <p className="bf-hint">{t("supplier.lotEditor.saveQualityFirstConfirmBuyersRely")}</p>
-          <button
-            type="button"
-            className="ph-btn"
-            disabled={action.busy !== null}
-            onClick={async () => {
-              const next = await action.run("confirm", () => lotApi.confirmAccuracy(lot.id));
-              if (next) onLot(next);
-            }}
-          >
-            <CircleCheck size={14} /> {t("supplier.lotEditor.iConfirmInformationAccurate")}
-          </button>
-        </>
-      )}
-      {fieldError(problem, "accuracy") && <small className="bf-error">{fieldError(problem, "accuracy")}</small>}
-      <ServerProblem problem={action.problem} />
-    </section>
-  );
-}
-
-function TermsSection({ terms, onChange, problem, can, unit }: { terms: LotTerms; onChange: (next: LotTerms) => void; problem: Problem | null; can: (group: EditGroup) => boolean; unit: string }) {
-  const set = <K extends keyof LotTerms>(key: K, value: LotTerms[K]) => onChange({ ...terms, [key]: value });
-  const err = (key: string) => fieldError(problem, `terms.${key}`);
-  const price = can("PRICE");
-  const delivery = can("DELIVERY_TERMS");
-  return (
-    <>
-      <section className="ph-card bf-form-section">
-        <h2>{t("common.price")}</h2>
-        <p className="bf-hint">{t("supplier.lotEditor.optionalWithoutPriceSetWhenTrade")}</p>
-        <div className="bf-grid">
-          <Field label={t("common.askingPricePerKg")} error={err("askingPrice")}>
-            <input type="number" min={0} value={terms.askingPrice ?? ""} disabled={!price} onChange={(event) => set("askingPrice", num(event.target.value))} />
-          </Field>
-          <Field label={t("common.offerValidUntil")} error={err("offerValidUntil")} hint={t("supplier.lotEditor.beforeSupplyDeadline")}>
-            <input type="date" value={terms.offerValidUntil} disabled={!price} onChange={(event) => set("offerValidUntil", event.target.value)} />
-          </Field>
-          <Field label={t("supplier.lotEditor.howPriceWorkedOut")} wide error={err("priceNote")}>
-            <input value={terms.priceNote} disabled={!price} onChange={(event) => set("priceNote", event.target.value)} />
-          </Field>
-        </div>
-      </section>
-
-      <section className="ph-card bf-form-section">
-        <h2>{t("supplier.common.handover")}</h2>
-        <div className="bf-grid">
-          <div className="bf-field bf-field--wide">
-            <span>{t("common.handoverPlace")}</span>
-            <p className="sm-callout" style={{ margin: "6px 0" }}>
-              {terms.deliveryAddress ? [terms.deliveryAddress, terms.deliveryWard, terms.deliveryProvince].filter(Boolean).join(", ") : t("supplier.lotEditor.notSetYet")}
-            </p>
-            {delivery && (
-              <AddressSearch
-                placeholder={t("supplier.lotEditor.searchAnotherAddress")}
-                onPick={(place) =>
-                  onChange({
-                    ...terms,
-                    deliveryAddress: place.formattedAddress,
-                    deliveryProvince: place.province ?? terms.deliveryProvince,
-                    deliveryWard: place.ward ?? "",
-                    deliveryLatitude: place.latitude,
-                    deliveryLongitude: place.longitude,
-                    deliveryPlaceRef: place.placeRef,
-                    deliveryLocationSource: "SUGGESTION",
-                  })
-                }
-              />
+            </FormField>
+            {value === "__other" && (
+              <FormField label={t("supplier.lotEditor.standardName")}>
+                {(control) => <Input {...control} value={row.otherName ?? ""} maxLength={150} disabled={disabled} onChange={(event) => set(index, { otherName: event.target.value })} />}
+              </FormField>
             )}
-            {(err("deliveryAddress") || err("deliveryProvince")) && <small className="bf-error">{err("deliveryAddress") ?? err("deliveryProvince")}</small>}
+            {!disabled && (
+              <div className="sm:col-span-2">
+                <FileUpload
+                  label={t("common.certificate")}
+                  file={row.file ?? null}
+                  saved={certificate && { name: certificate.fileName, onOpen: () => void lotApi.openEvidence(lot!.id, certificate.id) }}
+                  onChange={(file) => set(index, { file })}
+                />
+              </div>
+            )}
+            {!disabled && (
+              <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => onChange(rows.filter((_, at) => at !== index))}>
+                <Trash2 /> {t("supplier.lotEditor.removeStandard")}
+              </Button>
+            )}
           </div>
-          <Field label={t("common.province")} required error={err("deliveryProvince")}>
-            <ProvinceInput value={terms.deliveryProvince} disabled={!delivery} onChange={(value) => onChange({ ...terms, deliveryProvince: value, deliveryLocationSource: "MANUAL", deliveryLatitude: null, deliveryLongitude: null })} />
-          </Field>
-          <Field label={t("common.wardCommune")} error={err("deliveryWard")}>
-            <input value={terms.deliveryWard} disabled={!delivery} onChange={(event) => onChange({ ...terms, deliveryWard: event.target.value, deliveryLocationSource: "MANUAL" })} />
-          </Field>
-          <Field label={t("common.address")} required wide error={err("deliveryAddress")}>
-            <input value={terms.deliveryAddress} disabled={!delivery} onChange={(event) => onChange({ ...terms, deliveryAddress: event.target.value, deliveryLocationSource: "MANUAL", deliveryLatitude: null, deliveryLongitude: null })} />
-          </Field>
-          <Field label={t("common.delivery")} required group wide error={err("deliveryMethod")}>
-            <div className="bf-checks">
-              {options(DELIVERY_LABEL).map((item) => (
-                <label key={item.value}>
-                  <input type="radio" name="delivery" checked={terms.deliveryMethod === item.value} disabled={!delivery} onChange={() => set("deliveryMethod", item.value)} /> {item.label}
-                </label>
-              ))}
-            </div>
-          </Field>
-          <Field label={t("supplier.lotEditor.transportSupportVehicleNeeds")} wide error={err("transportConditions")}>
-            <input value={terms.transportConditions} disabled={!delivery} onChange={(event) => set("transportConditions", event.target.value)} />
-          </Field>
-          <Field label={t("supplier.lotEditor.storageDuringTransport")} wide error={err("transitStorageConditions")}>
-            <input value={terms.transitStorageConditions} disabled={!delivery} onChange={(event) => set("transitStorageConditions", event.target.value)} />
-          </Field>
-        </div>
-      </section>
-
-      <section className="ph-card bf-form-section">
-        <h2>{t("supplier.lotEditor.orderConditions")}</h2>
-        <div className="bf-grid">
-          <Field label={t("supplier.lotEditor.minimumOrder", { unit: unit.toLowerCase() })} error={err("minimumOrderQuantity")}>
-            <input type="number" min={0} step="0.001" value={terms.minimumOrderQuantity ?? ""} disabled={!delivery} onChange={(event) => set("minimumOrderQuantity", num(event.target.value))} />
-          </Field>
-          <Field label={t("common.partialOrders")} group error={err("partialSupplyAllowed")}>
-            <label className="bf-checks">
-              <input type="checkbox" checked={terms.partialSupplyAllowed} disabled={!delivery} onChange={(event) => set("partialSupplyAllowed", event.target.checked)} /> {t("supplier.common.buyersMayTakePartLot")}
-            </label>
-          </Field>
-          <Field label={t("common.otherConditions")} wide error={err("termsDescription")}>
-            <input value={terms.termsDescription} disabled={!delivery} onChange={(event) => set("termsDescription", event.target.value)} />
-          </Field>
-        </div>
-      </section>
-    </>
-  );
-}
-
-const CHECK_LABEL: Record<string, string> = {
-  lot: t("common.verification"),
-  evidence: t("common.evidence"),
-  accuracy: t("supplier.common.accuracy"),
-  basics: t("supplier.lotEditor.basics"),
-  quality: t("common.quality"),
-  terms: t("common.supplyTerms"),
-};
-
-function ReviewSection({ lot, onStep }: { lot: Lot; onStep: (step: Step) => void }) {
-  const navigate = useNavigate();
-  const check = useResource<PublishCheck>(() => lotApi.publishCheck(lot.id), [lot.id, lot.updatedAt]);
-  const action = useAction();
-  const [reason, setReason] = useState("");
-
-  if (check.loading && !check.data) return <Loading label={t("supplier.lotEditor.checkingTheLot")} />;
-  if (check.error || !check.data) return <LoadFailed problem={check.error ?? { message: t("supplier.lotEditor.checkFailed"), fields: {} }} onRetry={() => void check.reload()} />;
-  const errors = Object.entries(check.data.errors).map(([key, message]) => [key, serverText(message)]);
-  const over = check.data.overPlan;
-
-  const publish = async () => {
-    const published = await action.run("publish", () => lotApi.publish(lot.id, reason));
-    if (published) navigate(`/supplier/lots/${published.id}`, { replace: true });
-  };
-
-  return (
-    <section className="ph-card bf-form-section">
-      <h2>{t("supplier.lotEditor.readyToPublish")}</h2>
-      {errors.length === 0 ? (
-        <p className="sm-callout is-good">
-          <CircleCheck size={14} /> {t("supplier.lotEditor.everythingPlaceOncePublishedBuyersFind")}
-        </p>
-      ) : (
-        <div className="sm-callout is-bad">
-          <strong>{t("supplier.lotEditor.thingSFixFirst", { errors: errors.length })}</strong>
-          <ul>
-            {errors.map(([key, message]) => (
-              <li key={key}>
-                <button type="button" className="ph-link" onClick={() => onStep(stepOf(key))}>
-                  {CHECK_LABEL[key.split(/[.[]/)[0]] ?? key}
-                </button>
-                : {message}
-              </li>
-            ))}
-          </ul>
-        </div>
+        );
+      })}
+      {!disabled && (
+        <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => onChange([...rows, { standardCode: null, otherName: null, certificateEvidenceId: null }])}>
+          <Plus /> {t("supplier.lotEditor.addAStandard")}
+        </Button>
       )}
-      {over && (
-        <>
-          <p className="sm-callout is-warn">
-            {t("supplier.lotEditor.plansLotsWouldTotalMoreExpects", { declaredQuantity: qty(over.declaredQuantity, over.quantityUnit), excessQuantity: qty(over.excessQuantity, over.quantityUnit), expectedQuantity: qty(over.expectedQuantity, over.quantityUnit) })}
-          </p>
-          <Field label={t("supplier.lotEditor.whyMorePlanExpects")} required wide error={fieldError(action.problem, "overPlanReason")}>
-            <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
-          </Field>
-        </>
-      )}
-      <ServerProblem problem={action.problem} />
-      <ReviewSummary lot={lot} />
-      <div className="bf-actions">
-        <button type="button" className="ph-btn" onClick={() => void check.reload()}>
-          {t("supplier.lotEditor.checkAgain")}
-        </button>
-        <button type="button" className="ph-btn ph-btn--primary" disabled={errors.length > 0 || (!!over && !reason.trim()) || action.busy !== null} onClick={() => void publish()}>
-          {action.busy ? t("supplier.lotEditor.publishing") : t("common.publishLot")}
-        </button>
-      </div>
-    </section>
+    </div>
   );
 }
-
-function ReviewSummary({ lot }: { lot: Lot }): ReactNode {
-  return (
-    <dl className="bf-facts">
-      <div>
-        <dt>{t("common.quantity")}</dt>
-        <dd>{qty(lot.totalQuantity, lot.quantityUnit)}</dd>
-      </div>
-      <div>
-        <dt>{t("common.onOffer")}</dt>
-        <dd>
-          {day(lot.availableFrom)} – {day(lot.availableUntil)}
-        </dd>
-      </div>
-      <div>
-        <dt>{t("supplier.lotEditor.files")}</dt>
-        <dd>{lot.evidence.length}</dd>
-      </div>
-    </dl>
-  );
-}
-
-const LOT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Lots of the trading demo have codes, not ids: they open on their demo page. */
 export function LotEditRoute() {

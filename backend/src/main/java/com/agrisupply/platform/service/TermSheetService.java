@@ -3,6 +3,7 @@ package com.agrisupply.platform.service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,12 @@ public class TermSheetService {
         this.rules = rules;
         this.notices = notices;
         this.json = json;
+    }
+
+    /** Starts the sheet of a trade the moment it is formed, so that it waits for the supplier in its list. */
+    @Transactional
+    public void createFor(String transactionCode, String by) {
+        create(trades.trade(transactionCode).orElseThrow().id(), by);
     }
 
     /** Not read only: an older order gets its term sheet the first time somebody opens it. */
@@ -164,9 +171,12 @@ public class TermSheetService {
     }
 
     private void create(Party party) {
-        Source source = repo.source(party.trade().id()).orElseThrow();
-        repo.insert(party.trade().id(), json.write(TermSheetDefaults.snapshot(source)), json.write(defaults(source)),
-                source.confirmedAt(), party.me());
+        create(party.trade().id(), party.me());
+    }
+
+    private void create(UUID tradeId, String by) {
+        Source source = repo.source(tradeId).orElseThrow();
+        repo.insert(tradeId, json.write(TermSheetDefaults.snapshot(source)), json.write(defaults(source)), source.confirmedAt(), by);
     }
 
     private AdditionalTerms defaults(Source source) {

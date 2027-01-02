@@ -169,7 +169,7 @@
 .ph-text-btn {
   @apply text-base font-medium text-muted-foreground;
 }
-.producer-home :is(.bf-page a:not([class]), .pt-link) {
+.producer-home .bf-page a:not([class]) {
   @apply font-semibold text-primary;
 }
 .ph-back {

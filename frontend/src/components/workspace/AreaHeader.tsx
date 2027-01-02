@@ -2,7 +2,7 @@
 // account. On a phone the sections move to a menu at the bottom of the screen.
 // A section with several pages opens a small panel (on hover or click) listing them, with figures and the next step.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Ellipsis, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, Ellipsis, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -77,7 +77,7 @@ function Tab({ item, here, className }: { item: NavItem; here: string; className
       {/* The short label where the full ones would not fit beside each other. */}
       <span className={cn(item.short && "max-[84rem]:hidden")}>{item.label}</span>
       {item.short && <span className="min-[84rem]:hidden">{item.short}</span>}
-      {item.dot && <Dot />}
+      {item.barCount === undefined ? item.dot && <Dot /> : <BarCount count={item.barCount} />}
     </Link>
   );
 }
@@ -87,6 +87,14 @@ const Dot = () => (
     <span className="sr-only">{t("workspace.waitingForYou")}</span>
   </span>
 );
+
+/** The number beside a name on the menu bar; nothing when nothing waits. */
+const BarCount = ({ count }: { count: number }) =>
+  count > 0 && (
+    <span className="tabular rounded-full bg-mango px-2 text-xs font-semibold text-mango-foreground">
+      {count} <span className="sr-only">{t("workspace.waitingForYou")}</span>
+    </span>
+  );
 
 function GroupTab({ group, here, className }: { group: NavGroup; here: string; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -132,6 +140,12 @@ function GroupTab({ group, here, className }: { group: NavGroup; here: string; c
         >
           <group.icon aria-hidden className="size-4.5 shrink-0" />
           {group.short ?? group.label}
+          {group.barCount !== undefined && (
+            <>
+              <BarCount count={group.barCount} />
+              <ChevronDown aria-hidden className="size-4 shrink-0" />
+            </>
+          )}
         </button>
       </PopoverAnchor>
       <PopoverContent

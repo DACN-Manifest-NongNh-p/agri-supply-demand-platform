@@ -20,6 +20,7 @@ import { useUnits } from "@/lib/units";
 import { useResource } from "@/lib/verification/api";
 import { dataLabel, t } from "@/i18n";
 import { auctionGrade, auctionProduce, opensAt, shownStatus } from "./model/auctionText";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Row = { auction: AuctionView; produce: string; bid?: BidView; pending?: AuctionAllocationView; allocation?: AuctionAllocationView };
 type Sort = "ending" | "price" | "bidders";
@@ -50,7 +51,10 @@ function AuctionCard({ row }: { row: Row }) {
         {active ? <Countdown seconds until={Date.parse(auction.endAt)} /> : <ToneBadge tone="info">{opensAt(auction.startAt)}</ToneBadge>}
       </div>
       <div className="text-sm">
-        <p>{[auction.supplierName, auction.province && dataLabel(auction.province)].filter(Boolean).join(" · ")}</p>
+        <p>
+          <PartyLink userId={auction.supplierId} name={auction.supplierName} />
+          {auction.province && ` · ${dataLabel(auction.province)}`}
+        </p>
         <p className="tabular text-muted-foreground">{t("buyer.auctions.quantityFrom", { quantity: units.text("weight", auction.quantity), minimum: units.text("weight", auction.minimumBidQuantity) })}</p>
       </div>
       <div>

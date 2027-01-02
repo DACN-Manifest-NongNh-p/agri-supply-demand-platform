@@ -30,7 +30,10 @@ export function lotName(lot: MarketLotCard) {
   return plain(variety).startsWith(plain(product)) ? variety : `${product} ${variety}`;
 }
 
-export const lotPath = (lot: MarketLotCard) => `/buyer/market/${encodeURIComponent(lot.lotCode)}`;
+/** Who reads the market: a buyer shops in it, a supplier only looks prices up. */
+export type MarketViewer = "buyer" | "supplier";
+export const marketPath = (viewer: MarketViewer) => `/${viewer}/market`;
+export const lotPath = (lot: MarketLotCard, viewer: MarketViewer = "buyer") => `${marketPath(viewer)}/${encodeURIComponent(lot.lotCode)}`;
 
 /** An ISO date without a time is read as a local date, so that it does not move a day west of Greenwich. */
 const local = (iso: string) => new Date(`${iso}T00:00:00`);

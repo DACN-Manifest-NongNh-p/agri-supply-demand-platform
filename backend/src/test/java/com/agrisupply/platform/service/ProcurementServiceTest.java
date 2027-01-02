@@ -26,6 +26,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.agrisupply.platform.dto.ProcurementDtos.AnswerRequest;
 import com.agrisupply.platform.dto.ProcurementDtos.AwardRequest;
 import com.agrisupply.platform.dto.ProcurementDtos.DemandRequest;
 import com.agrisupply.platform.dto.ProcurementDtos.PublishRequest;
@@ -33,6 +34,7 @@ import com.agrisupply.platform.dto.ProcurementDtos.TermsRequest;
 import com.agrisupply.platform.exception.ValidationFailedException;
 import com.agrisupply.platform.repository.BuyerRepository;
 import com.agrisupply.platform.repository.ProcurementRepository;
+import com.agrisupply.platform.repository.ProcurementRepository.AllocationRow;
 import com.agrisupply.platform.repository.ProcurementRepository.DemandRow;
 import com.agrisupply.platform.repository.ProcurementRepository.ProposalRow;
 import com.agrisupply.platform.repository.ProcurementRepository.RoundRow;
@@ -51,7 +53,7 @@ class ProcurementServiceTest {
     private final PlatformRuleService rules = mock(PlatformRuleService.class);
     private final BuyerRepository buyers = mock(BuyerRepository.class);
     private final ProcurementService service = new ProcurementService(signedIn("b1"), repo, lots, quantities, gate, rules,
-            mock(NotificationService.class), buyers);
+            mock(NotificationService.class), buyers, mock(TermSheetService.class));
 
     @Test
     void aDemandNeedsADeliveryLocation() {
@@ -141,6 +143,78 @@ class ProcurementServiceTest {
 
         assertThat(catchThrowable(() -> service.proposeTerms(null, "PR-1", new TermsRequest(BigDecimal.ONE, null, null, null))))
                 .hasMessageContaining("Wait for the answer");
+    }
+
+    // ── The supplier's side (SUP-07) ─────────────────────────────────────────
+
+    private final TermSheetService termSheets = mock(TermSheetService.class);
+    private final ProcurementService supplier = new ProcurementService(signedIn("s1"), repo, lots, quantities, gate, rules,
+            mock(NotificationService.class), buyers, termSheets);
+
+    @Test
+    void aSupplierNeverReadsTheBudget() {
+        DemandRow row = demand("PUBLISHED");
+        when(row.budget()).thenReturn(new BigDecimal("340000000"));
+        when(repo.demand("DM-1")).thenReturn(Optional.of(row));
+        when(repo.demandsForSupplier("s1")).thenReturn(List.of(row));
+
+        assertThat(supplier.supplierDemands(null)).singleElement().satisfies(view -> assertThat(view.budget()).isNull());
+        assertThat(supplier.supplierDemand(null, "DM-1").demand().budget()).isNull();
+    }
+
+    @Test
+    void confirmingAnAwardFormsOneTransactionAndItsTermSheet() {
+        ProposalRow p = awarded("PENDING_SUPPLIER_CONFIRMATION", Instant.now().plusSeconds(3600));
+        when(repo.insertTransaction(any(), eq("s1"))).thenReturn("FM-1");
+
+        supplier.answerAward(null, "PR-1", new AnswerRequest("CONFIRM", null));
+
+        verify(quantities).commit(eq(p.lotId()), eq(new BigDecimal("800")), any(), eq("s1"));
+        verify(repo, times(1)).insertTransaction(any(), eq("s1"));
+        verify(termSheets).createFor("FM-1", "s1");
+    }
+
+    @Test
+    void anAwardAlreadyAnsweredCannotBeConfirmedAgain() {
+        awarded("CONFIRMED", Instant.now().plusSeconds(3600));
+
+        assertThat(catchThrowable(() -> supplier.answerAward(null, "PR-1", new AnswerRequest("CONFIRM", null))))
+                .hasMessageContaining("No award waits");
+        verify(repo, never()).insertTransaction(any(), anyString());
+    }
+
+    @Test
+    void anAwardPastItsDeadlineCannotBeConfirmed() {
+        awarded("PENDING_SUPPLIER_CONFIRMATION", Instant.now().minusSeconds(60));
+
+        assertThat(catchThrowable(() -> supplier.answerAward(null, "PR-1", new AnswerRequest("CONFIRM", null))))
+                .hasMessageContaining("deadline has passed");
+        verify(quantities, never()).commit(any(), any(), any(), any());
+    }
+
+    @Test
+    void decliningAnAwardNeedsAReason() {
+        awarded("PENDING_SUPPLIER_CONFIRMATION", Instant.now().plusSeconds(3600));
+
+        var failure = catchThrowableOfType(ValidationFailedException.class,
+                () -> supplier.answerAward(null, "PR-1", new AnswerRequest("DECLINE", " ")));
+
+        assertThat(failure.getErrors()).containsKey("reason");
+        verify(quantities, never()).release(any(), any(), any(), any());
+    }
+
+    /** A proposal of s1 that won 800 kg, answered or still waiting. */
+    private ProposalRow awarded(String status, Instant due) {
+        ProposalRow p = proposal("PR-1", "SELECTED", UUID.randomUUID());
+        DemandRow demand = demand("AWARDED");
+        when(repo.proposalForUpdate("PR-1")).thenReturn(Optional.of(p));
+        when(repo.proposal("PR-1")).thenReturn(Optional.of(p));
+        when(repo.demand("DM-1")).thenReturn(Optional.of(demand));
+        when(repo.unitId(anyString())).thenReturn(Optional.of(1L));
+        when(repo.allocationOfProposalForUpdate(p.id())).thenReturn(Optional.of(new AllocationRow(UUID.randomUUID(), AWARD, p.id(),
+                "PR-1", DEMAND, "DM-1", "b1", "s1", "HTX", p.lotId(), "LOT-1", new BigDecimal("800"), new BigDecimal("42000"),
+                null, false, status, Instant.now(), due, null, null, null)));
+        return p;
     }
 
     private void evaluation(String status, ProposalRow... proposals) {

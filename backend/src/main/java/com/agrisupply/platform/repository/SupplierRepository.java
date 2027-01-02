@@ -69,6 +69,18 @@ public class SupplierRepository {
                 .addValue("identityNo", request.identityDocNo(), Types.VARCHAR));
     }
 
+    /** The three contact columns only: nothing a coordinator checked changes (USR01-BR-01). */
+    public void updateOperatingContact(String userId, String contactName, String contactPhone, String contactEmail) {
+        jdbc.update("""
+                UPDATE supplier SET contact_name = :name, contact_phone = :phone, contact_email = :email,
+                    updated_at = now(), updated_by = :id
+                WHERE id = :id
+                """, new MapSqlParameterSource("id", userId)
+                .addValue("name", contactName, Types.VARCHAR)
+                .addValue("phone", contactPhone, Types.VARCHAR)
+                .addValue("email", contactEmail, Types.VARCHAR));
+    }
+
     public void saveReview(String userId, Review review) {
         ReviewSql.save(jdbc, "supplier", "status", "id", userId, review);
     }

@@ -13,6 +13,7 @@ import { DELIVERY_LABEL } from "@/lib/supply/labels";
 import { dayOf, formatCalendarDate } from "@/lib/format";
 import { t } from "@/i18n";
 import { blockedReason, gradeName } from "../model/demandText";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 type Props = {
   proposals: ProposalView[];
@@ -51,7 +52,7 @@ export function ProposalTable({ proposals, grades, product, picked, onPick, onOp
               <Checkbox className="mt-0.5" aria-label={t("buyer.demandDetail.choose", { supplier: row.supplierName })} checked={picked.includes(row.code)} disabled={!!blocked} onCheckedChange={() => onPick?.(row.code)} />
             )}
             <div>
-              <CellPair main={row.supplierName} sub={row.lotGrade && gradeName(grades, product, row.lotGrade)} />
+              <CellPair main={<PartyLink userId={row.supplierId} name={row.supplierName} />} sub={row.lotGrade && gradeName(grades, product, row.lotGrade)} />
               {row.status !== "UNDER_REVIEW" && row.status !== "SUBMITTED" && <StatusBadge group="proposal" code={row.status} />}
               {blocked && <span className="block text-sm text-warning">{blocked}</span>}
               {errors[row.code] && <span role="alert" className="block text-sm text-destructive">{errors[row.code]}</span>}

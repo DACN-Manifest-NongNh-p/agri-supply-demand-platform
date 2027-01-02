@@ -1,131 +1,40 @@
-// Pieces shared by the production plan and supply lot pages (SRD-02).
-import { useState, type ReactNode } from "react";
-import { Pill } from "../../Buyer/ui/parts";
-import { LOT_STATUS_LABEL, LOT_STATUS_TONE, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, qty } from "@/lib/supply/labels";
-import type { LotStatus, PlanStatus } from "@/lib/supply/types";
-import type { Problem } from "@/lib/verification/api";
-import { t } from "@/i18n";
+// Shared by the production plan and supply lot pages (SUP-04, SUP-05).
+import { CropArt } from "@/components/farmora/crop-art";
+import { cropOf, cropTint } from "@/lib/crops";
+import { useProtectedImage } from "@/lib/supply/api";
+import { cn } from "@/lib/utils";
+import { evidencePath, STOCK_PARTS, type Stock } from "./lotFacts";
 
-export function LotStatusPill({ status }: { status: LotStatus }) {
-  return <Pill tone={LOT_STATUS_TONE[status]}>{LOT_STATUS_LABEL[status]}</Pill>;
-}
-
-export function PlanStatusPill({ status }: { status: PlanStatus }) {
-  return <Pill tone={PLAN_STATUS_TONE[status]}>{PLAN_STATUS_LABEL[status]}</Pill>;
-}
-
-/** Available, held and sold parts of a lot's total (SRD02-F08). */
-export function QuantityMeter({ total, available, reserved, inTransaction, unit }: { total: number; available: number; reserved: number; inTransaction: number; unit: string }) {
-  const part = (value: number) => `${total > 0 ? (value / total) * 100 : 0}%`;
+/** A thin bar of a part of a whole; a warning colour when the part is larger than the whole. */
+export function Share({ part, whole }: { part: number; whole: number }) {
   return (
-    <div>
-      <div className="sm-meter" role="img" aria-label={t("supplier.labels.availableHeldInTransactions", { available: qty(available, unit), reserved: qty(reserved, unit), inTransaction: qty(inTransaction, unit) })}>
-        <span className="is-sold" style={{ width: part(inTransaction) }} />
-        <span className="is-held" style={{ width: part(reserved) }} />
-        <span className="is-available" style={{ width: part(available) }} />
-      </div>
-      <div className="sm-legend">
-        <span>
-          <i style={{ background: "var(--ph-green)" }} />
-          {t("supplier.labels.available", { available: qty(available, unit) })}
-        </span>
-        <span>
-          <i style={{ background: "#e19a1f" }} />
-          {t("supplier.labels.heldReserved", { reserved: qty(reserved, unit) })}
-        </span>
-        <span>
-          <i style={{ background: "#2f6fd6" }} />
-          {t("supplier.labels.inTransactions", { inTransaction: qty(inTransaction, unit) })}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** Plan progress: how much of the expected quantity is in lots. */
-export function PlanMeter({ expected, declared, unit }: { expected: number; declared: number; unit: string }) {
-  const share = expected > 0 ? Math.min(100, (declared / expected) * 100) : 0;
-  const over = declared > expected;
-  return (
-    <div>
-      <div className="sm-meter">
-        <span className="is-available" style={{ width: `${share}%`, background: over ? "#e19a1f" : undefined }} />
-      </div>
-      <div className="sm-legend">
-        <span>
-          {t("supplier.labels.inLotsOfExpected", { declared: qty(declared, unit), expected: qty(expected, unit), warning: over ? t("supplier.labels.aboveThePlan") : "" })}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** Errors the form does not show next to a field, listed together. */
-export function OtherErrors({ problem, shown }: { problem: Problem | null; shown: string[] }) {
-  if (!problem) return null;
-  const rest = Object.entries(problem.fields).filter(([key]) => !shown.some((prefix) => key === prefix || key.startsWith(`${prefix}.`) || key.startsWith(`${prefix}[`)));
-  if (rest.length === 0 && Object.keys(problem.fields).length > 0) return null;
-  return (
-    <div className="bf-form-error" role="alert">
-      <span>
-        <strong>{problem.message}</strong>
-        {rest.length > 0 && (
-          <ul>
-            {rest.map(([key, message]) => (
-              <li key={key}>{message}</li>
-            ))}
-          </ul>
-        )}
-      </span>
-    </div>
-  );
-}
-
-/** A two-step button: the first click asks, the second does it. */
-export function ConfirmButton({ label, confirmLabel, onConfirm, danger, disabled, children }: { label: string; confirmLabel: string; onConfirm: () => void; danger?: boolean; disabled?: boolean; children?: ReactNode }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button type="button" className={danger ? "ph-btn ph-btn--warn" : "ph-btn"} disabled={disabled} onClick={() => setAsking(true)}>
-        {children}
-        {label}
-      </button>
-    );
-  }
-  return (
-    <span className="bf-confirm">
-      <button
-        type="button"
-        className={danger ? "ph-btn ph-btn--warn" : "ph-btn ph-btn--primary"}
-        onClick={() => {
-          setAsking(false);
-          onConfirm();
-        }}
-      >
-        {confirmLabel}
-      </button>
-      <button type="button" className="ph-btn" onClick={() => setAsking(false)}>
-        {t("supplier.labels.keep")}
-      </button>
+    <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <span className={cn("block h-full rounded-full bg-primary", part > whole && "bg-warning")} style={{ width: `${whole > 0 ? Math.min(100, (part / whole) * 100) : 0}%` }} />
     </span>
   );
 }
 
-export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/** The lot's own photo, or the drawing of its fruit while it has none. */
+export function LotPhoto({ lotId, evidenceId, product, className }: { lotId: string; evidenceId: string | null; /** English name, to pick the drawing. */ product: string; className?: string }) {
+  const url = useProtectedImage(evidenceId ? evidencePath(lotId, evidenceId) : null);
+  if (url) return <img src={url} alt="" className={cn("shrink-0 rounded-md object-cover", className)} />;
+  const crop = cropOf(product);
   return (
-    <div className="ph-empty">
-      <p>{children}</p>
-      {action}
-    </div>
+    <span className={cn("grid shrink-0 place-items-center rounded-md", className)} style={cropTint(crop, 14)}>
+      <CropArt crop={crop} className="size-3/4" />
+    </span>
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+export const Swatch = ({ fill }: { fill: string }) => <span aria-hidden className={cn("inline-block size-3 shrink-0 rounded-sm border border-primary", fill)} />;
+
+/** The three parts of a lot as one bar. Words and figures stand beside it: colour is never the only sign. */
+export function StockBar({ stock, total }: { stock: Stock; total: number }) {
   return (
-    <div className="sm-stat">
-      <small>{label}</small>
-      <strong>{value}</strong>
-      {hint && <small>{hint}</small>}
-    </div>
+    <span aria-hidden className="flex h-3 w-full overflow-hidden rounded-sm border border-primary">
+      {STOCK_PARTS.map((part) => (
+        <span key={part.key} className={cn("h-full", part.fill)} style={{ width: `${total > 0 ? (stock[part.key] / total) * 100 : 0}%` }} />
+      ))}
+    </span>
   );
 }

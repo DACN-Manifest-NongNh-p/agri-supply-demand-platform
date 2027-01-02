@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { dataLabel, t } from "@/i18n";
 import { CropArt } from "./crop-art";
 import { IdentityBadge, OriginBadge } from "./trust-labels";
+import { PartyLink } from "@/components/parties/PartyLink";
 
 /** The photo of the lot if it has one, otherwise the drawing of its fruit. */
 export function LotPicture({ lot, className, children }: { lot: MarketLotCard; className?: string; children?: ReactNode }) {
@@ -24,7 +25,7 @@ export function LotPicture({ lot, className, children }: { lot: MarketLotCard; c
 
 const chip = "rounded-full bg-card/90 px-2.5 py-0.5 text-xs font-semibold text-foreground";
 
-export function LotCard({ lot, actions }: { lot: MarketLotCard; actions: ReactNode }) {
+export function LotCard({ lot, actions, tags }: { lot: MarketLotCard; actions: ReactNode; tags?: ReactNode }) {
   const units = useUnits();
   const asking = lotPrice(units, lot);
   return (
@@ -46,12 +47,17 @@ export function LotCard({ lot, actions }: { lot: MarketLotCard; actions: ReactNo
           </p>
         </div>
         <div className="text-sm">
-          <p>{[lot.supplierName, lot.province && dataLabel(lot.province)].filter(Boolean).join(" · ")}</p>
+          <p>
+            {lot.supplierName && <PartyLink userId={lot.supplierId} name={lot.supplierName} />}
+            {lot.supplierName && lot.province ? " · " : ""}
+            {lot.province && dataLabel(lot.province)}
+          </p>
           <p className="tabular text-muted-foreground">{t("buyer.supplyMarket.deliveryPeriod", { period: lotPeriod(lot) })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <IdentityBadge />
           <OriginBadge checked={lot.originChecked} />
+          {tags}
         </div>
         <div className="mt-auto flex gap-2 border-t pt-3 *:flex-1">{actions}</div>
       </div>

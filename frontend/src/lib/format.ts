@@ -10,6 +10,13 @@ export function formatKg(kg: number) {
 
 export const formatNumber = (value: number) => numberFormat.format(value);
 
+/** "Tran Minh Anh" → "TA"; one word gives one letter. */
+export function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
+}
+
 /** Text without accents, to compare names typed or stored with and without them: "Cát Hòa Lộc" is "cat hoa loc". */
 export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 

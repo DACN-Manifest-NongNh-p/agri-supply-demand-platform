@@ -3,7 +3,6 @@
 // held once a mechanism produces a result (B3 §9.1).
 import { ArrowLeft, Gavel, ListPlus, Megaphone } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { PartyLink } from "@/components/parties/PartyLink";
 import { AUCTION_LABEL, GRADE_LABEL, zoneLabel } from "./model/catalog";
 import { useBuyerData } from "./model/store";
 import { formatDateRange, formatDateTime } from "./model/time";
@@ -50,7 +49,7 @@ export default function LotDetailPage() {
         title={`${dataLabel(lot.crop)} · ${dataLabel(lot.variety)}`}
         summary={
           <>
-            <PartyLink name={lot.supplier} role="supplier" /> · {lot.region}
+            {lot.supplier} · {lot.region}
           </>
         }
         actions={<Pill tone={lot.status === "FULLY_RESERVED" || lot.status === "EXPIRED" ? "muted" : "info"}>{LOT_STATUS[lot.status]}</Pill>}

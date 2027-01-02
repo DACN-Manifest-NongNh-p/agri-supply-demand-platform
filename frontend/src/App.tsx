@@ -18,24 +18,26 @@ import { TransactionsPage, TransactionDetailPage } from './components/screens/Bu
 import { ContractPage, ToContract } from './components/lifecycle/contract/shared/ContractPage'
 import { ContractsPage } from './components/lifecycle/contract/shared/ContractsPage'
 import CompanyPage from './components/screens/Buyer/CompanyPage'
-import BuyerProfilePage from './components/screens/Buyer/ProfilePage'
 import BuyOrdersPage from './components/screens/Buyer/BuyOrdersPage'
 import BuyerAuctionsPage from './components/screens/Buyer/AuctionsPage'
 import BuyerAuctionDetailPage from './components/screens/Buyer/AuctionDetailPage'
 import SupplierLayout from './components/screens/Supplier/SupplierLayout'
 import SupplierHome, { SupplierMessagesPage } from './components/screens/Supplier/HomePage'
-import SupplierProfilePage from './components/screens/Supplier/ProfilePage'
+import ProfilePage from './components/profile/ProfilePage'
+import UserPublicProfilePage from './components/parties/UserPublicProfilePage'
 import SupplierVerificationPage from './components/screens/Supplier/VerificationPage'
 import SupplierAreasPage from './components/screens/Supplier/AreasPage'
 import SupplierPlansPage from './components/screens/Supplier/supply/PlansPage'
 import SupplierPlanFormPage from './components/screens/Supplier/supply/PlanFormPage'
-import SupplierPlanDetailPage from './components/screens/Supplier/supply/PlanDetailPage'
 import SupplierLotsPage from './components/screens/Supplier/supply/LotsPage'
 import SupplierLotEditorPage, { LotEditRoute as SupplierLotEditRoute } from './components/screens/Supplier/supply/LotEditorPage'
 import SupplierLotDetailPage from './components/screens/Supplier/supply/LotDetailPage'
 import SupplierSellOrdersPage from './components/screens/Supplier/SellOrdersPage'
-import { DemandsPage as SupplierDemandsPage, DemandDetailPage as SupplierDemandDetailPage } from './components/screens/Supplier/DemandsPages'
-import { AuctionsPage as SupplierAuctionsPage, AuctionFormPage as SupplierAuctionFormPage, AuctionDetailPage as SupplierAuctionDetailPage } from './components/screens/Supplier/AuctionsPages'
+import { DemandsPage as SupplierDemandsPage } from './components/screens/Supplier/DemandsPages'
+import { DemandDetailPage as SupplierDemandDetailPage } from './components/screens/Supplier/demands/DemandDetailPage'
+import { AuctionsPage as SupplierAuctionsPage } from './components/screens/Supplier/AuctionsPages'
+import { AuctionFormPage as SupplierAuctionFormPage } from './components/screens/Supplier/auctions/AuctionFormPage'
+import { AuctionDetailPage as SupplierAuctionDetailPage } from './components/screens/Supplier/auctions/AuctionDetailPage'
 import { TransactionsPage as SupplierTransactionsPage, TransactionDetailPage as SupplierTransactionDetailPage } from './components/screens/Supplier/TransactionsPages'
 import CoordinatorLayout from './components/screens/Coordinator/CoordinatorLayout'
 import { CasesPage, CoordinatorHome, LogisticsDirectoryPage, SessionsPage, TransactionsMonitorPage, VerificationQueuePage, VerificationReviewPage } from './components/screens/Coordinator/CoordinatorPages'
@@ -84,13 +86,14 @@ function App() {
           <Route path="areas/:id" element={<SupplierAreasPage />} />
           <Route path="plans" element={<SupplierPlansPage />} />
           <Route path="plans/new" element={<SupplierPlanFormPage />} />
-          <Route path="plans/:id" element={<SupplierPlanDetailPage />} />
+          <Route path="plans/:id" element={<SupplierPlansPage />} />
           <Route path="plans/:id/edit" element={<SupplierPlanFormPage />} />
           <Route path="lots" element={<SupplierLotsPage />} />
           <Route path="lots/new" element={<SupplierLotEditorPage />} />
           <Route path="lots/:code" element={<SupplierLotDetailPage />} />
           <Route path="lots/:id/edit" element={<SupplierLotEditRoute />} />
-          <Route path="market" element={<PlannedPage />} />
+          <Route path="market" element={<SupplyMarketPage viewer="supplier" />} />
+          <Route path="market/:code" element={<MarketLotPage viewer="supplier" />} />
           <Route path="sell-orders" element={<SupplierSellOrdersPage />} />
           <Route path="demands" element={<SupplierDemandsPage />} />
           <Route path="demands/:code" element={<SupplierDemandDetailPage />} />
@@ -107,7 +110,8 @@ function App() {
           <Route path="contracts" element={<ContractsPage side="SUPPLIER" />} />
           <Route path="contracts/:code" element={<ContractPage side="SUPPLIER" />} />
           <Route path="messages" element={<SupplierMessagesPage />} />
-          <Route path="profile" element={<SupplierProfilePage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="users/:userId" element={<UserPublicProfilePage />} />
         </Route>
         <Route
           path="/buyer"
@@ -141,7 +145,8 @@ function App() {
           <Route path="contracts/:code" element={<ContractPage side="BUYER" />} />
           <Route path="company" element={<CompanyPage />} />
           <Route path="delivery-points" element={<DeliveryPointsPage />} />
-          <Route path="profile" element={<BuyerProfilePage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="users/:userId" element={<UserPublicProfilePage />} />
           <Route path="messages" element={<BuyerMessagesPage />} />
           {/* Old links from the reserve/deposit prototype. */}
           <Route path="supply/*" element={<Navigate to="/buyer/market" replace />} />
@@ -166,6 +171,8 @@ function App() {
           <Route path="transactions" element={<TransactionsMonitorPage />} />
           <Route path="cases" element={<CasesPage />} />
           <Route path="logistics" element={<LogisticsDirectoryPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="users/:userId" element={<UserPublicProfilePage />} />
           <Route path="*" element={<Navigate to="/coordinator" replace />} />
         </Route>
         <Route
@@ -179,6 +186,8 @@ function App() {
           <Route index element={<AdminHome />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="users" element={<UsersPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="users/:userId" element={<UserPublicProfilePage />} />
           {['quality', 'units', 'staff', 'guides', 'guides/:id', 'terms', 'terms/:id', 'privacy', 'knowledge'].map((path) => (
             <Route key={path} path={path} element={<PlannedPage />} />
           ))}

@@ -519,7 +519,10 @@ export type ServerTradeState = {
  * terms is still the sample one until the contract screens read it from the server (BUY-09).
  */
 export function syncFulfilmentFromTrade(tx: TxInfo, self: Side, server: ServerTradeState) {
-  const record = store.get().records[tx.code] ?? { ...draftRecord(tx, self), history: [] };
+  const stored = store.get().records[tx.code] ?? draftRecord(tx, self);
+  // Before a contract, what "Farmora" wrote here is a draft made in this browser, dated when it was made rather than
+  // when the order was. The server's events already tell that part.
+  const record = stored.contract ? stored : { ...stored, history: stored.history.filter((entry) => entry.by !== "SYSTEM") };
   const status = server.termSheetStatus ?? "PENDING_SUPPLIER_INPUT";
   let versions = record.termSheet.versions;
   if (versions.length === 0 && status !== "PENDING_SUPPLIER_INPUT") {
