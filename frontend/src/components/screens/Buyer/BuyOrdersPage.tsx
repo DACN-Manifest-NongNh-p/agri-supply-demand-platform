@@ -12,13 +12,14 @@ import { MatchCard } from "./sections/MatchCard";
 import { PageHead, Pill } from "./ui/parts";
 import { kg } from "./ui/format";
 import { ORDER_TONE } from "./ui/tones";
+import { dataLabel, LOCALE, t } from "@/i18n";
 
 type Tab = "live" | "matches" | "closed";
 
 export function FillBar({ order }: { order: BuyOrder }) {
   const filled = order.requested - order.remaining;
   return (
-    <span className="bf-fill" aria-label={`${kg(filled)} of ${kg(order.requested)} matched`}>
+    <span className="bf-fill" aria-label={t("buyer.buyOrders.ofMatched", { filled: kg(filled), requested: kg(order.requested) })}>
       <span className="bf-meter">
         <span style={{ width: `${(filled / order.requested) * 100}%` }} />
       </span>
@@ -31,8 +32,8 @@ export function FillBar({ order }: { order: BuyOrder }) {
 
 /** One line for the sessions: what comes next, today's three slots, and the demo shortcut. */
 function dayName(date: string) {
-  if (date === todayIso()) return "Today";
-  if (date === addDays(todayIso(), 1)) return "Tomorrow";
+  if (date === todayIso()) return t("common.today");
+  if (date === addDays(todayIso(), 1)) return t("common.tomorrow");
   return formatDate(date);
 }
 
@@ -48,14 +49,14 @@ function SessionBar() {
       <span className="bo-session-next">
         <CalendarClock size={18} aria-hidden="true" />
         <span>
-          Next matching{" "}
+          {t("buyer.buyOrders.nextMatching")}
           <strong>
             {dayName(slot.date)} {formatTime(slot.scheduled)}
           </strong>
-          <small>{closed ? "Orders closed, matching now" : `Orders close at ${formatTime(slot.cutoff)} · in ${formatLeft(slot.cutoff - now)}`}</small>
+          <small>{closed ? t("buyer.buyOrders.ordersClosedMatchingNow") : t("buyer.buyOrders.ordersCloseAtIn", { cutoff: formatTime(slot.cutoff), timeLeft: formatLeft(slot.cutoff - now) })}</small>
         </span>
       </span>
-      <ol className="bo-slots" aria-label={`${dayName(slot.date)}'s sessions`}>
+      <ol className="bo-slots" aria-label={t("buyer.buyOrders.dateSessions", { date: dayName(slot.date) })}>
         {slotsOn(slot.date).map((item) => {
           const done = ran.has(item.code);
           const next = item.code === slot.code;
@@ -64,14 +65,14 @@ function SessionBar() {
               <i aria-hidden="true">{done && <Check size={10} />}</i>
               <span>
                 {SESSION_TYPE_LABEL[item.type]} {formatTime(item.scheduled)}
-                <small>{done ? "Done" : next ? "Next" : "Later"}</small>
+                <small>{done ? t("buyer.common.done") : next ? t("common.next") : t("buyer.buyOrders.later")}</small>
               </span>
             </li>
           );
         })}
       </ol>
-      <button type="button" className="bo-demo" onClick={demoRunNextSession} title="Demo only: run an extra matching session now, outside the schedule">
-        <Zap size={13} /> Match now (demo)
+      <button type="button" className="bo-demo" onClick={demoRunNextSession} title={t("buyer.buyOrders.demoOnlyRunExtraMatchingSession")}>
+        <Zap size={13} /> {t("buyer.buyOrders.matchNowDemo")}
       </button>
     </div>
   );
@@ -90,16 +91,16 @@ function OrderRow({ order }: { order: BuyOrder }) {
       <td>
         <Link to={to} className="at-product">
           <strong>
-            {order.crop}
-            {order.variety && ` · ${order.variety}`}
+            {dataLabel(order.crop)}
+            {order.variety && ` · ${dataLabel(order.variety)}`}
           </strong>
           <span>
-            {GRADE_LABEL[order.grade]} or better · {order.code}
+            {t("buyer.buyOrders.orBetter", { grade: GRADE_LABEL[order.grade], code: order.code })}
           </span>
         </Link>
       </td>
       <td className="at-num">
-        <strong>{order.maxPrice.toLocaleString("en-GB")}</strong> <small>₫/kg</small>
+        <strong>{order.maxPrice.toLocaleString(LOCALE)}</strong> <small>{t("common.dongPerKg")}</small>
       </td>
       <td className="at-plain">{formatDateRange(order.deliveryStart, order.deliveryEnd)}</td>
       <td>
@@ -115,7 +116,7 @@ function OrderRow({ order }: { order: BuyOrder }) {
       <td>
         {locked ? (
           <span className="at-time is-later">
-            <Lock size={12} aria-hidden="true" /> Locked
+            <Lock size={12} aria-hidden="true" /> {t("buyer.buyOrders.locked")}
           </span>
         ) : (
           <Pill tone={ORDER_TONE[order.status]}>{ORDER_LABEL[order.status]}</Pill>
@@ -123,7 +124,7 @@ function OrderRow({ order }: { order: BuyOrder }) {
       </td>
       <td className="at-action">
         <Link to={toConfirm ? `${to}#matches-title` : to} className={toConfirm ? "ph-btn ph-btn--primary" : "ph-btn"}>
-          {toConfirm ? "Confirm" : live ? "Manage" : "View"}
+          {toConfirm ? t("common.confirm") : live ? t("buyer.buyOrders.manage") : t("common.view")}
         </Link>
       </td>
     </tr>
@@ -139,9 +140,9 @@ export default function BuyOrdersPage() {
   const closed = data.buyOrders.filter((order) => !live.includes(order));
   const matches = [...data.matches].sort((a, b) => Number(b.buyer === "PENDING") - Number(a.buyer === "PENDING") || b.matchedAt - a.matchedAt);
   const tabs: { id: Tab; label: string; count: number; alert?: boolean }[] = [
-    { id: "live", label: "Open", count: live.length },
-    { id: "matches", label: "To confirm", count: pending.matches.length, alert: true },
-    { id: "closed", label: "Done", count: closed.length },
+    { id: "live", label: t("common.open"), count: live.length },
+    { id: "matches", label: t("buyer.common.toConfirm"), count: pending.matches.length, alert: true },
+    { id: "closed", label: t("buyer.common.done"), count: closed.length },
   ];
   const rows = tab === "live" ? live : closed;
 
@@ -149,12 +150,12 @@ export default function BuyOrdersPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={ListOrdered}
-        title="Buy orders"
+        title={t("common.buyOrders")}
         demo={<MatchingDemo />}
-        help="You set the most you will pay. At 08:00, 11:00 and 14:00 Farmora matches buy and sell orders, at one price for each product group, which can be lower than your maximum. Each match waits for you and the supplier to confirm; then it becomes a transaction. Unmatched quantity carries over to the next session while the order is valid."
+        help={t("buyer.buyOrders.setMostPay080011")}
         actions={
           <Link to="/buyer/orders/new" className="ph-btn ph-btn--primary ph-btn--large">
-            <Plus size={18} /> Place a buy order
+            <Plus size={18} /> {t("buyer.common.placeABuyOrder")}
           </Link>
         }
       />
@@ -162,7 +163,7 @@ export default function BuyOrdersPage() {
       <SessionBar />
 
       <section className="ph-card bo-panel">
-        <div className="bo-tabs" role="tablist" aria-label="Show">
+        <div className="bo-tabs" role="tablist" aria-label={t("buyer.common.show")}>
           {tabs.map((item) => (
             <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setParams({ tab: item.id }, { replace: true })}>
               {item.label}
@@ -175,7 +176,7 @@ export default function BuyOrdersPage() {
           matches.length === 0 ? (
             <div className="bo-empty">
               <Inbox size={28} aria-hidden="true" />
-              <p>Nothing to confirm. Results appear here after a session matches one of your orders.</p>
+              <p>{t("buyer.buyOrders.nothingConfirmResultsAppearAfterSession")}</p>
             </div>
           ) : (
             <ul className="bf-list bo-matches">
@@ -187,10 +188,10 @@ export default function BuyOrdersPage() {
         ) : rows.length === 0 ? (
           <div className="bo-empty">
             <Inbox size={28} aria-hidden="true" />
-            <p>{tab === "live" ? "No open buy orders." : "Nothing filled or closed yet."}</p>
+            <p>{tab === "live" ? t("buyer.buyOrders.noOpenBuyOrders") : t("buyer.buyOrders.nothingFilledClosedYet")}</p>
             {tab === "live" && (
               <Link to="/buyer/orders/new" className="ph-btn ph-btn--primary">
-                <Plus size={16} /> Place a buy order
+                <Plus size={16} /> {t("buyer.common.placeABuyOrder")}
               </Link>
             )}
           </div>
@@ -199,12 +200,12 @@ export default function BuyOrdersPage() {
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th className="at-num">Max price</th>
-                  <th>Receive</th>
-                  <th>Matched</th>
-                  <th>Status</th>
-                  <th aria-label="Action" />
+                  <th>{t("common.product")}</th>
+                  <th className="at-num">{t("common.maxPrice")}</th>
+                  <th>{t("buyer.buyOrders.receive")}</th>
+                  <th>{t("buyer.common.matched")}</th>
+                  <th>{t("common.status")}</th>
+                  <th aria-label={t("common.action")} />
                 </tr>
               </thead>
               <tbody>

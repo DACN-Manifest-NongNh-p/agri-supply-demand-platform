@@ -119,7 +119,7 @@ describe("leftForUser", () => {
     });
 
     it("names an icon-only submit button", () => {
-      expect(leftForUser(inForm(`<button type="submit"><svg></svg></button>`))).toBe("Gửi biểu mẫu");
+      expect(leftForUser(inForm(`<button type="submit"><svg></svg></button>`))).toBe("Submit the form");
     });
 
     it("lets the agent move to the next step of a form", () => {
@@ -214,7 +214,7 @@ describe("runAgentTurn", () => {
     expect(results[0]).toMatchObject({ ok: true });
     expect(results[1]).toMatchObject({ ok: false });
     expect(results[1].error).toContain("left for the user");
-    expect(log.at(-1)).toBe("Đã dừng ở nút “Declare batch”: bạn kiểm tra rồi tự bấm.");
+    expect(log.at(-1)).toBe("Stopped at the button “Declare batch”: check it, then press it yourself.");
     expect(reply.answer).toContain("Declare batch");
   });
 

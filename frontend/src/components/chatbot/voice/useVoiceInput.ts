@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api";
 import { transcribeSpeech } from "../assistantApi";
 import { VoiceError } from "./errors";
 import type { Listening } from "./listen";
+import { t } from "@/i18n";
 
 /**
  * idle → starting (loading the detector, asking for the mic) → listening (waiting for speech) → hearing
@@ -12,12 +13,12 @@ export type VoicePhase = "idle" | "starting" | "listening" | "hearing" | "record
 
 export function voiceErrorMessage(error: unknown): string {
   if (error instanceof VoiceError) {
-    if (error.code === "denied") return "Trình duyệt chưa cho phép dùng micro. Hãy cho phép micro cho trang này rồi thử lại.";
-    if (error.code === "no-mic") return "Không tìm thấy micro trên thiết bị.";
-    return "Trình duyệt này không hỗ trợ ghi âm. Hãy gõ câu hỏi.";
+    if (error.code === "denied") return t("assistant.browserDoesNotAllowMicrophoneAllow");
+    if (error.code === "no-mic") return t("assistant.noMicrophoneFoundDevice");
+    return t("assistant.browserCannotRecordSoundTypeQuestion");
   }
   if (error instanceof ApiError) return error.message;
-  if (error instanceof TypeError) return "Không kết nối được máy chủ. Thử lại sau.";
+  if (error instanceof TypeError) return t("assistant.couldNotReachServerTryAgain");
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -44,7 +45,7 @@ export function useVoiceInput(onText: (text: string) => void, onNotice: (text: s
       const { text } = await transcribeSpeech(audio, controller.signal);
       if (run !== generation.current) return;
       if (text.trim()) callbacks.current.onText(text.trim());
-      else callbacks.current.onNotice("Không nghe rõ câu hỏi. Bấm micro và nói lại.");
+      else callbacks.current.onNotice(t("assistant.questionNotClearPressMicrophoneSay"));
     } catch (error) {
       if (!controller.signal.aborted && run === generation.current) callbacks.current.onNotice(voiceErrorMessage(error));
     } finally {
@@ -71,7 +72,7 @@ export function useVoiceInput(onText: (text: string) => void, onNotice: (text: s
           listening.current = null;
           if (run !== generation.current) return;
           setPhase("idle");
-          callbacks.current.onNotice("Không nghe thấy giọng nói. Bấm micro và nói lại.");
+          callbacks.current.onNotice(t("assistant.noSpeechHeardPressMicrophoneSay"));
         },
       });
       // Cancelled while the mic was being opened.

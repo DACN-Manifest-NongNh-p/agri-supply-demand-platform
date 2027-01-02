@@ -141,17 +141,6 @@ public class ProductionAreaRepository {
                 """, new MapSqlParameterSource("id", id));
     }
 
-    public void requestInspection(UUID id) {
-        jdbc.update("UPDATE production_area SET is_inspection_requested = TRUE, inspection_requested_at = now(), "
-                + "inspection_result = NULL, inspection_recorded_at = NULL, updated_at = now() WHERE id = :id",
-                new MapSqlParameterSource("id", id));
-    }
-
-    public void recordInspection(UUID id, String result) {
-        jdbc.update("UPDATE production_area SET inspection_result = :result, inspection_recorded_at = now(), updated_at = now() "
-                + "WHERE id = :id", new MapSqlParameterSource("id", id).addValue("result", result));
-    }
-
     private static AreaRow row(ResultSet rs, int i) throws SQLException {
         return new AreaRow(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("supplier_id"),
                 rs.getString("name"), rs.getString("province"), rs.getString("ward"), rs.getString("detail_address"),

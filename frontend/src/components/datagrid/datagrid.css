@@ -16,8 +16,8 @@
   flex: none;
   place-items: center;
   border-radius: 14px;
-  color: #fff;
-  background: #3d7a4e;
+  color: var(--primary-foreground);
+  background: var(--primary);
 }
 
 .ph-page-head {
@@ -36,9 +36,9 @@
 }
 
 .dg-filter-btn.is-on {
-  border-color: var(--ph-green, #3d7a4e);
-  color: var(--ph-green-dark, #2f6340);
-  background: #eef5ea;
+  border-color: var(--ph-green);
+  color: var(--ph-green-dark);
+  background: var(--muted);
 }
 
 .dg-filter-count {
@@ -48,8 +48,8 @@
   place-items: center;
   padding: 0 6px;
   border-radius: 999px;
-  color: #fff;
-  background: var(--ph-green, #3d7a4e);
+  color: var(--primary-foreground);
+  background: var(--ph-green);
   font-size: 11px;
   font-weight: 700;
 }
@@ -64,8 +64,8 @@
   max-height: calc(100vh - 32px);
   overflow: auto;
   border-radius: 20px;
-  color: var(--ph-ink, #1d2820);
-  background: #fff;
+  color: var(--ph-ink);
+  background: var(--card);
   box-shadow: 0 30px 80px rgba(20, 38, 26, 0.3);
   animation: dg-pop 180ms ease;
 }
@@ -82,7 +82,7 @@
   align-items: center;
   gap: 12px;
   padding: 18px 20px;
-  border-bottom: 1px solid var(--ph-line, #e4e7e1);
+  border-bottom: 1px solid var(--ph-line);
 }
 
 .dg-modal-head > span:nth-child(2) {
@@ -95,7 +95,7 @@
 }
 
 .dg-modal-head small {
-  color: var(--ph-muted, #687269);
+  color: var(--ph-muted);
   font-size: 12.5px;
 }
 
@@ -105,8 +105,8 @@
   height: 38px;
   place-items: center;
   border-radius: 12px;
-  color: var(--ph-green-dark, #2f6340);
-  background: #e7efdf;
+  color: var(--ph-green-dark);
+  background: var(--secondary);
 }
 
 .dg-modal-body {
@@ -138,17 +138,17 @@
   width: 100%;
   min-height: 42px;
   padding: 0 12px;
-  border: 1px solid var(--ph-line, #e4e7e1);
+  border: 1px solid var(--ph-line);
   border-radius: 10px;
-  color: var(--ph-ink, #1d2820);
-  background: #fff;
+  color: var(--ph-ink);
+  background: var(--card);
   font: inherit;
   font-weight: 500;
 }
 
 .dg-field select:focus,
 .dg-field input:focus {
-  border-color: #6a9672;
+  border-color: var(--primary);
   outline: none;
   box-shadow: 0 0 0 3px rgba(91, 137, 100, 0.15);
 }
@@ -162,7 +162,7 @@
   position: absolute;
   top: 50%;
   left: 12px;
-  color: var(--ph-muted, #687269);
+  color: var(--ph-muted);
   transform: translateY(-50%);
 }
 
@@ -192,10 +192,10 @@
 
 .dg-presets button {
   padding: 5px 11px;
-  border: 1px solid var(--ph-line, #e4e7e1);
+  border: 1px solid var(--ph-line);
   border-radius: 999px;
-  color: var(--ph-ink, #1d2820);
-  background: #fbfcf9;
+  color: var(--ph-ink);
+  background: var(--muted);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -203,8 +203,8 @@
 }
 
 .dg-presets button:hover {
-  border-color: #a8c2a8;
-  background: #eef5ea;
+  border-color: color-mix(in oklab, var(--input) 60%, transparent);
+  background: var(--muted);
 }
 
 .dg-modal-foot {
@@ -212,8 +212,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid var(--ph-line, #e4e7e1);
-  background: #fbfcf9;
+  border-top: 1px solid var(--ph-line);
+  background: var(--muted);
 }
 
 .dg-modal-foot .ph-btn {
@@ -236,10 +236,10 @@
   align-items: center;
   gap: 4px;
   padding: 4px 6px 4px 11px;
-  border: 1px solid #cfe0c8;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--ph-green-dark, #2f6340);
-  background: #eef5ea;
+  color: var(--ph-green-dark);
+  background: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -263,9 +263,9 @@
 /* ---- Data table ---- */
 .dg {
   overflow: hidden;
-  border: 1px solid var(--ph-line, #e4e7e1);
+  border: 1px solid var(--ph-line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--card);
 }
 
 .dg-scroll {
@@ -282,9 +282,9 @@
   position: sticky;
   top: 0;
   padding: 11px 14px;
-  border-bottom: 1px solid var(--ph-line, #e4e7e1);
-  color: var(--ph-muted, #687269);
-  background: #f7f8f4;
+  border-bottom: 1px solid var(--ph-line);
+  color: var(--ph-muted);
+  background: var(--muted);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -295,8 +295,8 @@
 
 .dg-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid #eef0eb;
-  color: var(--ph-ink, #1d2820);
+  border-bottom: 1px solid var(--border);
+  color: var(--ph-ink);
   vertical-align: middle;
 }
 
@@ -318,16 +318,16 @@
 }
 
 .dg-table tr.is-clickable:hover td {
-  background: #f6f9f2;
+  background: var(--muted);
 }
 
 .dg-table tr.is-clickable:focus-visible {
-  outline: 2px solid var(--ph-green, #3d7a4e);
+  outline: 2px solid var(--ph-green);
   outline-offset: -2px;
 }
 
 .dg-table tr.is-selected td {
-  background: #eef5ea;
+  background: var(--muted);
 }
 
 .dg-table tr.is-alert td:first-child {
@@ -354,7 +354,7 @@
 
 .dg-sort.is-on,
 .dg-sort:hover {
-  color: var(--ph-ink, #1d2820);
+  color: var(--ph-ink);
 }
 
 .dg-sort.is-on svg {
@@ -372,7 +372,7 @@
 }
 
 .dg-cell small {
-  color: var(--ph-muted, #687269);
+  color: var(--ph-muted);
   font-size: 12px;
 }
 
@@ -382,17 +382,17 @@
 }
 
 .dg-muted {
-  color: var(--ph-muted, #687269);
+  color: var(--ph-muted);
 }
 
 .dg-late {
-  color: #b4541c;
+  color: var(--warning);
   font-weight: 700;
 }
 
 .dg-empty {
   padding: 40px 14px !important;
-  color: var(--ph-muted, #687269);
+  color: var(--ph-muted);
   text-align: center;
 }
 
@@ -423,9 +423,9 @@
   align-items: center;
   gap: 12px 20px;
   padding: 10px 14px;
-  border-top: 1px solid var(--ph-line, #e4e7e1);
-  background: #fbfcf9;
-  color: var(--ph-muted, #687269);
+  border-top: 1px solid var(--ph-line);
+  background: var(--muted);
+  color: var(--ph-muted);
   font-size: 13px;
 }
 
@@ -442,9 +442,9 @@
 .dg-size select {
   min-height: 32px;
   padding: 0 8px;
-  border: 1px solid var(--ph-line, #e4e7e1);
+  border: 1px solid var(--ph-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--card);
   font: inherit;
 }
 
@@ -466,17 +466,17 @@
   height: 32px;
   place-items: center;
   padding: 0 8px;
-  border: 1px solid var(--ph-line, #e4e7e1);
+  border: 1px solid var(--ph-line);
   border-radius: 8px;
-  color: var(--ph-ink, #1d2820);
-  background: #fff;
+  color: var(--ph-ink);
+  background: var(--card);
   font: inherit;
   cursor: pointer;
 }
 
 .dg-pager button:hover:not(:disabled) {
-  border-color: #a8c2a8;
-  background: #eef5ea;
+  border-color: color-mix(in oklab, var(--input) 60%, transparent);
+  background: var(--muted);
 }
 
 .dg-pager button:disabled {
@@ -485,9 +485,9 @@
 }
 
 .dg-pager button.is-current {
-  border-color: var(--ph-green, #3d7a4e);
-  color: #fff;
-  background: var(--ph-green, #3d7a4e);
+  border-color: var(--ph-green);
+  color: var(--primary-foreground);
+  background: var(--ph-green);
 }
 
 .dg-gap {
@@ -497,8 +497,8 @@
 /* ---- Side drawer ---- */
 .dg-drawer {
   width: min(480px, 100%);
-  color: var(--ph-ink, #1d2820);
-  background: var(--ph-bg, #f6f7f3);
+  color: var(--ph-ink);
+  background: var(--ph-bg);
   box-shadow: -20px 0 60px rgba(20, 38, 26, 0.22);
   animation: dg-slide 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -522,8 +522,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 16px 18px;
-  border-bottom: 1px solid var(--ph-line, #e4e7e1);
-  background: #fff;
+  border-bottom: 1px solid var(--ph-line);
+  background: var(--card);
   font-size: 16px;
 }
 

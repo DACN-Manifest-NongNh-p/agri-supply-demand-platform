@@ -54,7 +54,7 @@ public final class LotStatusRules {
      * Why a lot does not show in search or take new reservations (SRD-02 §5.6), or null when it does. A lot that
      * fails only on verification is "hidden for now" (D08) and comes back by itself.
      */
-    public static String hiddenReason(LotStatus status, LocalDate availableUntil, LocalDate today, boolean areaVerified,
+    public static String hiddenReason(LotStatus status, LocalDate availableUntil, LocalDate today, boolean areaUsable,
                                       boolean identityVerified) {
         if (!status.offering()) {
             return status == LotStatus.DRAFT ? "The lot is not published yet" : "Nothing of the lot is on offer";
@@ -62,8 +62,8 @@ public final class LotStatusRules {
         if (expired(availableUntil, today)) {
             return "The supply deadline has passed";
         }
-        if (!areaVerified) {
-            return "Hidden while the production area is being verified again";
+        if (!areaUsable) {
+            return "Hidden because the production area was rejected";
         }
         if (!identityVerified) {
             return "Hidden while your supplier profile is being verified again";

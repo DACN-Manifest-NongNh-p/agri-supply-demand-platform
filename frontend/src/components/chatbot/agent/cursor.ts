@@ -4,6 +4,7 @@
 // and badges stay locked onto their target elements across nested container scrolls and layout shifts.
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { resolveVisualAnchor } from "./snapshot";
+import { t } from "@/i18n";
 
 export type AgentSpeed = "normal" | "fast" | "instant";
 export type CursorShape = "arrow" | "pointer" | "text";
@@ -108,9 +109,9 @@ function ensureCursor() {
   return cursor;
 }
 
-/** Top sticky header height (.ws-header / .nav-header), so landing points avoid sitting behind it. */
+/** Height of the sticky menu bar, so landing points avoid sitting behind it. */
 export function stickyTopInset(): number {
-  const header = document.querySelector<HTMLElement>(".ws-header, .nav-header");
+  const header = document.querySelector<HTMLElement>("header[data-nav-chrome]");
   if (!header) return 8;
   const rect = header.getBoundingClientRect();
   return rect.height > 0 && rect.top <= 4 ? Math.ceil(rect.bottom + 8) : 8;
@@ -371,7 +372,7 @@ let handedOver: { actionEl: HTMLElement; anchorEl: HTMLElement; label: string } 
 export function markForUser(element: HTMLElement, label?: string) {
   clearMarkForUser();
   const anchor = resolveVisualAnchor(element);
-  const text = label || (element.getAttribute("aria-label") || element.innerText || "").replace(/\s+/g, " ").trim() || "Xác nhận";
+  const text = label || (element.getAttribute("aria-label") || element.innerText || "").replace(/\s+/g, " ").trim() || t("common.confirm");
   handedOver = { actionEl: element, anchorEl: anchor, label: text };
   element.setAttribute("data-cw-handover", "");
   if (anchor !== element) anchor.setAttribute("data-cw-handover", "");
@@ -388,7 +389,7 @@ export function getHandoverTarget() {
   return handedOver;
 }
 
-/** Scrolls to and pulses the spotlight on the active handover button when the user clicks "Chỉ lại vị trí". */
+/** Scrolls to and pulses the spotlight on the active handover button when the user asks to be shown it again. */
 export async function focusHandover() {
   const target = getHandoverTarget();
   if (!target) return false;

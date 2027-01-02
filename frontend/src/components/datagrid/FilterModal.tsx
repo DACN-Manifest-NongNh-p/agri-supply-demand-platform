@@ -7,6 +7,7 @@ import { AreaModal } from "@/components/ui/AreaModal";
 import { DateField } from "@/components/ui/DateField";
 import { activeCount, fromKey, toKey, type FilterDef, type FilterValues } from "./filters";
 import "./datagrid.css";
+import { LOCALE, t, translated } from "@/i18n";
 
 type Props = {
   title: string;
@@ -16,15 +17,15 @@ type Props = {
   onApply: (values: FilterValues) => void;
 };
 
-const formatDay = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+const formatDay = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /** Ready-made ranges, relative to today. */
-const PRESETS = [
-  { label: "Today", days: 0 },
-  { label: "Last 7 days", days: 6 },
-  { label: "Last 30 days", days: 29 },
-  { label: "Last 90 days", days: 89 },
-];
+const PRESETS = translated(() => [
+  { label: t("common.today"), days: 0 },
+  { label: t("dataTable.last7Days"), days: 6 },
+  { label: t("dataTable.last30Days"), days: 29 },
+  { label: t("dataTable.last90Days"), days: 89 },
+]);
 
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
@@ -62,12 +63,12 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
           setOpen(true);
         }}
       >
-        <Filter size={15} /> Filters
+        <Filter size={15} /> {t("common.filters")}
         {count > 0 && <span className="dg-filter-count">{count}</span>}
       </button>
 
       <AreaModal open={open} onClose={() => setOpen(false)} overlayClassName="dg-overlay" className="dg-modal">
-        <Dialog className="dg-modal-panel" aria-label={`Filter ${title}`}>
+        <Dialog className="dg-modal-panel" aria-label={t("dataTable.filterTitle", { title })}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -81,10 +82,10 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
                 <Filter size={18} />
               </span>
               <span>
-                <strong>Filter {title.toLowerCase()}</strong>
-                <small>Narrow the list, then apply. The filters stay in the page address.</small>
+                <strong>{t("dataTable.filterTitle", { title: title.toLowerCase() })}</strong>
+                <small>{t("dataTable.narrowListApplyFiltersStayPage")}</small>
               </span>
-              <button type="button" className="ph-btn ph-btn--icon" aria-label="Close" onClick={() => setOpen(false)}>
+              <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.close")} onClick={() => setOpen(false)}>
                 <X size={16} />
               </button>
             </header>
@@ -97,7 +98,7 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
                       <span>{def.label}</span>
                       <span className="dg-search">
                         <Search size={15} aria-hidden="true" />
-                        <input type="search" value={draft[def.key] ?? ""} placeholder={def.placeholder ?? "Type to search"} onChange={(event) => set(def.key, event.target.value)} />
+                        <input type="search" value={draft[def.key] ?? ""} placeholder={def.placeholder ?? t("dataTable.typeToSearch")} onChange={(event) => set(def.key, event.target.value)} />
                       </span>
                     </label>
                   );
@@ -107,7 +108,7 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
                     <label key={def.key} className="dg-field">
                       <span>{def.label}</span>
                       <select value={draft[def.key] ?? ""} onChange={(event) => set(def.key, event.target.value)}>
-                        <option value="">{def.all ?? "All"}</option>
+                        <option value="">{def.all ?? t("common.all")}</option>
                         {def.options.map((option) => (
                           <option key={option.value} value={option.value}>
                             {option.label}
@@ -125,8 +126,8 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
                       <CalendarRange size={14} aria-hidden="true" /> {def.label}
                     </legend>
                     <div className="dg-range-inputs">
-                      <DateField label="From" value={draft[from] ?? ""} max={draft[to]} onChange={(value) => set(from, value)} />
-                      <DateField label="To" value={draft[to] ?? ""} min={draft[from]} onChange={(value) => set(to, value)} />
+                      <DateField label={t("common.from")} value={draft[from] ?? ""} max={draft[to]} onChange={(value) => set(from, value)} />
+                      <DateField label={t("common.to")} value={draft[to] ?? ""} min={draft[from]} onChange={(value) => set(to, value)} />
                     </div>
                     <div className="dg-presets">
                       {PRESETS.map((preset) => (
@@ -144,7 +145,7 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
                         </button>
                       ))}
                       <button type="button" onClick={() => setDraft((current) => ({ ...current, [from]: "", [to]: "" }))}>
-                        Any time
+                        {t("common.anyTime")}
                       </button>
                     </div>
                   </fieldset>
@@ -154,10 +155,10 @@ export function FilterButton({ title, defs, values, defaults = {}, onApply }: Pr
 
             <footer className="dg-modal-foot">
               <button type="button" className="ph-btn" onClick={reset}>
-                <RotateCcw size={15} /> Reset
+                <RotateCcw size={15} /> {t("dataTable.reset")}
               </button>
               <button type="submit" className="ph-btn ph-btn--primary">
-                Apply filters
+                {t("dataTable.applyFilters")}
               </button>
             </footer>
           </form>
@@ -179,7 +180,7 @@ export function FilterChips({ defs, values, defaults = {}, onApply }: Omit<Props
     }
     const value = values[def.key] ?? "";
     if (value === (defaults[def.key] ?? "")) continue;
-    const shown = def.kind === "select" ? (value ? def.options.find((option) => option.value === value)?.label ?? value : def.all ?? "All") : `“${value}”`;
+    const shown = def.kind === "select" ? (value ? def.options.find((option) => option.value === value)?.label ?? value : def.all ?? t("common.all")) : `“${value}”`;
     chips.push({ key: def.key, label: `${def.label}: ${shown}`, clear: { [def.key]: defaults[def.key] ?? "" } });
   }
   if (chips.length === 0) return null;
@@ -188,7 +189,7 @@ export function FilterChips({ defs, values, defaults = {}, onApply }: Omit<Props
       {chips.map((chip) => (
         <span key={chip.key} className="dg-chip">
           {chip.label}
-          <button type="button" aria-label={`Remove ${chip.label}`} onClick={() => onApply({ ...values, ...chip.clear })}>
+          <button type="button" aria-label={t("common.removeLabel", { label: chip.label })} onClick={() => onApply({ ...values, ...chip.clear })}>
             <X size={12} />
           </button>
         </span>
@@ -199,7 +200,7 @@ export function FilterChips({ defs, values, defaults = {}, onApply }: Omit<Props
           className="ph-link-btn"
           onClick={() => onApply(Object.fromEntries(Object.keys(values).map((key) => [key, defaults[key] ?? ""])))}
         >
-          Clear all
+          {t("common.clearAll")}
         </button>
       )}
     </div>

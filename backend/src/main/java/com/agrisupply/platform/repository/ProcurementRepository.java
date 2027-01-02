@@ -42,7 +42,7 @@ public class ProcurementRepository {
                               UUID lotId, String lotCode, String lotGrade, BigDecimal quantity, BigDecimal unitPrice,
                               String qualityDescription, LocalDate deliveryDate, String deliveryLocation,
                               String deliveryMethod, String additionalTerms, String status, Instant submittedAt,
-                              Instant withdrawnAt, String invalidReason) {
+                              Instant withdrawnAt, String invalidReason, boolean originChecked) {
     }
 
     public record RoundRow(UUID id, UUID proposalId, int round, String by, BigDecimal price, BigDecimal quantity,
@@ -74,11 +74,13 @@ public class ProcurementRepository {
             """.formatted(ReviewSql.name("bu"));
 
     private static final String PROPOSAL = """
-            SELECT sp.*, d.code AS demand_code, s.legal_name AS supplier_name, l.code AS lot_code, g.code AS lot_grade
+            SELECT sp.*, d.code AS demand_code, s.legal_name AS supplier_name, l.code AS lot_code, g.code AS lot_grade,
+                   pa.status = 'VERIFIED' AS origin_checked
             FROM supplier_proposal sp
             JOIN demand d ON d.id = sp.demand_id
             JOIN supplier s ON s.id = sp.supplier_id
             JOIN supply_lot l ON l.id = sp.supply_lot_id
+            JOIN production_area pa ON pa.id = l.production_area_id
             LEFT JOIN quality_grade g ON g.id = l.quality_grade_id
             """;
 
@@ -119,9 +121,9 @@ public class ProcurementRepository {
                 """, new MapSqlParameterSource("p", productId).addValue("v", varietyId), Boolean.class));
     }
 
-    /** Provinces of the supplier's verified production areas (for a demand restricted to regions). */
-    public List<String> verifiedProvinces(String supplierId) {
-        return jdbc.queryForList("SELECT DISTINCT province FROM production_area WHERE supplier_id = :s AND status = 'VERIFIED' AND province IS NOT NULL",
+    /** Provinces of the supplier's usable production areas (for a demand restricted to regions). */
+    public List<String> usableProvinces(String supplierId) {
+        return jdbc.queryForList("SELECT DISTINCT province FROM production_area WHERE supplier_id = :s AND status <> 'REJECTED' AND province IS NOT NULL",
                 new MapSqlParameterSource("s", supplierId), String.class);
     }
 
@@ -502,7 +504,7 @@ public class ProcurementRepository {
                 rs.getBigDecimal("offered_quantity"), rs.getBigDecimal("unit_price"), rs.getString("quality_description"),
                 date(rs, "delivery_date"), rs.getString("delivery_location"), rs.getString("delivery_method"),
                 rs.getString("additional_terms"), rs.getString("status"), ReviewSql.instant(rs, "submitted_at"),
-                ReviewSql.instant(rs, "withdrawn_at"), rs.getString("invalid_reason"));
+                ReviewSql.instant(rs, "withdrawn_at"), rs.getString("invalid_reason"), rs.getBoolean("origin_checked"));
     }
 
     private static AllocationRow allocation(ResultSet rs, int i) throws SQLException {

@@ -4,81 +4,82 @@ import { DemoPlayer, Typed, type DemoStep } from "./DemoPlayer";
 import { Eyebrow, Reveal } from "./Reveal";
 import { ACCENT, focus } from "./demoFocus";
 import "../styles/Overview.css";
+import { t, translated } from "@/i18n";
 
-const STEPS: DemoStep[] = [
-  { title: "Supplier lists", ms: 2800, caption: "A cooperative publishes what it harvested: 3,000 kg of mango, grade A", cursor: [22, 46], click: true },
-  { title: "Buyer orders", ms: 2600, caption: "A supermarket buyer orders 1,500 kg and sets the most it will pay", cursor: [78, 46], click: true },
-  { title: "Fair price", ms: 2600, caption: "Farmora matches them at a fair market price", cursor: [50, 40] },
-  { title: "Both confirm", ms: 2400, caption: "Both sides confirm: the deal is done", cursor: [78, 78], click: true },
-  { title: "Delivered", ms: 3000, caption: "The goods are shipped and tracked to the supermarket's door", cursor: [50, 82] },
-];
+const STEPS: DemoStep[] = translated(() => [
+  { title: t("landing.overview.supplierLists"), ms: 2800, caption: t("landing.overview.cooperativePublishesHarvested3000KgMango"), cursor: [22, 46], click: true },
+  { title: t("landing.overview.buyerOrders"), ms: 2600, caption: t("landing.overview.supermarketBuyerOrders1500KgSets"), cursor: [78, 46], click: true },
+  { title: t("landing.overview.fairPrice"), ms: 2600, caption: t("landing.overview.farmoraMatchesFairMarketPrice"), cursor: [50, 40] },
+  { title: t("landing.common.bothConfirm"), ms: 2400, caption: t("landing.overview.bothSidesConfirmDealDone"), cursor: [78, 78], click: true },
+  { title: t("common.delivered"), ms: 3000, caption: t("landing.overview.goodsShippedTrackedSupermarketsDoor"), cursor: [50, 82] },
+]);
 
 const on = (step: number, from: number) => step >= from;
 
 export function OverviewDemo() {
   return (
     <DemoPlayer
-      name="One deal, start to finish"
+      name={t("landing.overview.oneDealStartFinish")}
       icon={Handshake}
       accent={ACCENT.overview}
-      label="Demo: one deal from harvest to delivery"
+      label={t("landing.overview.demoOneDealHarvestDelivery")}
       url="/"
       steps={STEPS}
       render={(s) => (
         <div className="ov-screen">
           <div className={focus(s === 0, "dm-card ov-side")}>
             <p className="dm-kicker">
-              <Sprout size={12} /> Supplier · Thuan Nam Cooperative
+              <Sprout size={12} /> {t("landing.overview.supplierThuanNamCooperative")}
             </p>
             <div className="dm-field">
-              <small>New supply lot</small>
+              <small>{t("common.newSupplyLot")}</small>
               <div className="dm-input">
-                <Typed text="Mango · 3,000 kg · Grade A" active={s === 0} done={s > 0} />
+                <Typed text={t("landing.overview.mango3000KgGrade")} active={s === 0} done={s > 0} />
               </div>
             </div>
             <span className={s === 0 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary"}>
-              <PackagePlus size={14} /> {on(s, 1) ? "Published" : "Publish lot"}
+              <PackagePlus size={14} /> {on(s, 1) ? t("common.published") : t("common.publishLot")}
             </span>
             {on(s, 3) && (
               <span className="dm-pill dm-pill--good dm-pop">
-                <CheckCircle2 size={14} /> Sale confirmed
+                <CheckCircle2 size={14} /> {t("landing.overview.saleConfirmed")}
               </span>
             )}
           </div>
 
           <div className="ov-middle">
-            <span className={on(s, 2) ? "ov-hub is-on" : "ov-hub"}>Farmora</span>
+            <span className={on(s, 2) ? "ov-hub is-on" : "ov-hub"}>{t("common.farmora")}</span>
             {on(s, 2) && (
               <span className="ov-price dm-pop dm-focus">
-                1,500 kg
-                <b>31,800 ₫/kg</b>
+                {t("landing.common.quantity1500Kg")}
+                <b>{t("landing.common.price31800PerKg")}</b>
               </span>
             )}
           </div>
 
           <div className={focus(s === 1 || s === 3, "dm-card ov-side")}>
             <p className="dm-kicker">
-              <Store size={12} /> Buyer · GreenBasket Supermarkets
+              <Store size={12} /> {t("landing.overview.buyerGreenBasketSupermarkets")}
             </p>
             {on(s, 1) && (
               <div className="ov-lot dm-pop">
-                <span>Mango · Grade A</span>
-                <b>3,000 kg available</b>
+                <span>{t("landing.overview.mangoGradeA")}</span>
+                <b>{t("landing.overview.quantity3000KgAvailable")}</b>
               </div>
             )}
             <div className="dm-field">
-              <small>Buy order</small>
+              <small>{t("common.buyOrder")}</small>
               <div className="dm-input">
-                <Typed text="1,500 kg · at most 33,000 ₫/kg" active={s === 1} done={s > 1} />
+                <Typed text={t("landing.overview.quantity1500KgMost33000PerKg")} active={s === 1} done={s > 1} />
               </div>
             </div>
             {on(s, 3) ? (
               <span className="dm-pill dm-pill--good dm-pop">
-                <CheckCircle2 size={14} /> Purchase confirmed
+                <CheckCircle2 size={14} /> {t("landing.overview.purchaseConfirmed")}
               </span>
             ) : (
               <span className={s === 1 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary"}>
-                <ShoppingCart size={14} /> {on(s, 2) ? "Confirm" : "Place order"}
+                <ShoppingCart size={14} /> {on(s, 2) ? t("common.confirm") : t("landing.overview.placeOrder")}
               </span>
             )}
           </div>
@@ -86,17 +87,17 @@ export function OverviewDemo() {
           <div className={focus(s === 4, "ov-road")}>
             {s === 4 ? (
               <div className="dm-route">
-                <span className="dm-route-end">Binh Thuan farm</span>
+                <span className="dm-route-end">{t("landing.overview.binhThuanFarm")}</span>
                 <span className="dm-road">
                   <span className="dm-truck">
                     <Truck size={18} />
                   </span>
                 </span>
-                <span className="dm-route-end">Supermarket, HCMC</span>
+                <span className="dm-route-end">{t("landing.overview.supermarketHcmc")}</span>
               </div>
             ) : (
               <p className="dm-muted ov-wait">
-                <Clock size={13} /> {on(s, 3) ? "Shipment being arranged…" : "Delivery starts once both sides confirm"}
+                <Clock size={13} /> {on(s, 3) ? t("landing.overview.shipmentBeingArranged") : t("landing.overview.deliveryStartsOnceBothSidesConfirm")}
               </p>
             )}
           </div>
@@ -106,30 +107,30 @@ export function OverviewDemo() {
   );
 }
 
-const ROLES = [
+const ROLES = translated(() => [
   {
     icon: Sprout,
-    title: "If you sell",
-    who: "Farms, cooperatives, growers' groups",
-    items: ["Publish the produce you have, with grade and certificates", "Sell at the market price three times a day", "Answer buyers who post what they need", "Auction a harvest to the best buyers"],
+    title: t("landing.overview.ifYouSell"),
+    who: t("landing.overview.farmsCooperativesGrowersGroups"),
+    items: [t("landing.overview.publishProduceGradeCertificates"), t("landing.overview.sellMarketPriceThreeTimesDay"), t("landing.overview.answerBuyersPostNeed"), t("landing.overview.auctionHarvestBestBuyers")],
   },
   {
     icon: Store,
-    title: "If you buy",
-    who: "Supermarkets, wholesalers, processors, exporters",
-    items: ["Order at a price you choose; get matched automatically", "Ask suppliers for offers and pick the best", "Bid on a supplier's harvest", "Follow every deal through contract and delivery"],
+    title: t("landing.overview.ifYouBuy"),
+    who: t("landing.overview.supermarketsWholesalersProcessorsExporters"),
+    items: [t("landing.overview.orderPriceChooseGetMatchedAutomatically"), t("landing.overview.askSuppliersOffersPickBest"), t("landing.overview.bidSuppliersHarvest"), t("landing.overview.followEveryDealThroughContractDelivery")],
   },
-];
+]);
 
 export function Overview() {
   return (
     <section id="what" className="overview-section">
       <div className="overview-grid">
         <Reveal className="overview-copy">
-          <Eyebrow>Farmora in 30 seconds</Eyebrow>
-          <h2 className="editorial overview-title">An online market where farms sell produce to businesses that buy it.</h2>
+          <Eyebrow>{t("landing.overview.farmoraIn30Seconds")}</Eyebrow>
+          <h2 className="editorial overview-title">{t("landing.overview.onlineMarketWhereFarmsSellProduce")}</h2>
           <p className="overview-intro">
-            Suppliers list what they harvested. Buyers order what they need. Farmora matches them at a fair price, both sides confirm, and the deal is followed until the goods arrive.
+            {t("landing.overview.suppliersListHarvestedBuyersOrderNeed")}
           </p>
           <div className="overview-roles">
             {ROLES.map((role) => (
@@ -149,7 +150,7 @@ export function Overview() {
             ))}
           </div>
           <a href="#how-it-works" className="overview-link">
-            See the steps <ArrowRight size={14} />
+            {t("landing.overview.seeTheSteps")} <ArrowRight size={14} />
           </a>
         </Reveal>
         <Reveal delay={120} className="overview-demo">

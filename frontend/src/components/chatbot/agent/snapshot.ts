@@ -1,7 +1,7 @@
 // Snapshot Engine v2 — What the assistant "sees": a structured, token-efficient semantic view of the live DOM.
 // Separates each interactive control's action element from its visible anchor element (so hidden inputs and
 // React Aria DateFields never send the virtual pointer to (0, 0)), understands Farmora's custom UI building
-// blocks (<Field>, <DateField>, <Combobox>, <DataTable onRowClick>, <AreaTopBar>, <SideDrawer>, and Radix
+// blocks (<Field>, <DateField>, <Combobox>, <DataTable onRowClick>, <AreaHeader>, <SideDrawer>, and Radix
 // primitives), keeps stable fingerprints across React re-renders within an action batch, and prioritises
 // <main> content ahead of navigation chrome so long forms never lose their bottom controls.
 import { leftForUser } from "./safety";
@@ -93,7 +93,7 @@ const INTERACTIVE = [
 /** Clickable DataTable rows (`onRowClick`) that act as interactive targets without inner buttons. */
 const CLICKABLE_ROW = "tr.is-clickable, tbody tr[tabindex='0'], [role=row][tabindex='0']";
 /** Read-only table body rows and progress tracks that carry essential context even without buttons. */
-const EXTRA_CONTEXT = "tbody tr, ol.vf-track";
+const EXTRA_CONTEXT = "tbody tr, ol[data-slot=steps]";
 
 /** Live regions: messages the page shows after an action (errors, saved, counts). */
 const REGIONS = "[role=alert],[role=status],[aria-live]:not([aria-live=off])";
@@ -115,7 +115,7 @@ const RECORD = "tr, li, article, [role=row], [role=listitem], [role=article]";
 /** Lists that are menus, tabs or a widget's options, not records. */
 const NOT_RECORDS = "nav, header, [role=navigation], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=toolbar], [role=tree]";
 /** Top-level navigation chrome, placed after <main> when a page has <main> so forms never get truncated. */
-const NAV_CHROME = "header.ws-header, header.nav-header, aside.co-sidebar, aside.ad-sidebar, nav.ws-pill";
+const NAV_CHROME = "[data-nav-chrome], [data-bottom-menu]";
 
 const MAX_ELEMENTS = 220;
 const MAX_CONTEXT = 220;
@@ -385,7 +385,7 @@ function statesOf(element: HTMLElement, meta: { required: boolean; invalid: bool
 }
 
 /** React Aria dialogs: always modal here, but the library leaves out aria-modal on purpose. */
-const ARIA_DIALOG = "[role=dialog][data-rac], [data-slot=dialog-content], [data-slot=sheet-content]";
+const ARIA_DIALOG = "[role=dialog][data-rac], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=sheet-content]";
 
 function isModal(element: HTMLElement) {
   if (element.getAttribute("aria-modal") === "true" || element.matches(ARIA_DIALOG)) return true;
@@ -416,12 +416,10 @@ function dialogName(dialog: HTMLElement) {
 function progressTrackText(track: HTMLElement): string {
   const steps = Array.from(track.children)
     .map((li) => {
-      const label = clip(li.textContent ?? "", 40);
+      // The label without the step number; a finished step's label says so itself.
+      const label = clip((li.querySelector("[data-slot=step-label]") ?? li).textContent ?? "", 40);
       if (!label) return "";
-      if (li.classList.contains("is-current")) return `${label} (current)`;
-      if (li.classList.contains("is-done")) return `${label} (done)`;
-      if (li.classList.contains("is-stopped")) return `${label} (action needed)`;
-      return label;
+      return li.getAttribute("aria-current") === "step" ? `${label} (current)` : label;
     })
     .filter(Boolean);
   return steps.length ? `Progress: ${steps.join(" → ")}` : "";
@@ -504,7 +502,7 @@ export function takeSnapshot(): Snapshot {
       if (context.length >= MAX_CONTEXT || node.closest(INTERACTIVE) || !isElementVisible(node)) continue;
       if (claimedAlerts.has(node)) continue;
 
-      if (node.matches("ol.vf-track")) {
+      if (node.matches("ol[data-slot=steps]")) {
         const track = progressTrackText(node);
         if (track) context.push({ kind: "fact", text: track, after: countInRegion[region], region });
         continue;

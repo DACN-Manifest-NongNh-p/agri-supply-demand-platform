@@ -1,6 +1,8 @@
 // Chat history for the assistant widget. Kept in this tab (sessionStorage) so a reload or a route
 // change does not lose the conversation; a new tab starts fresh.
 
+import { t, translated } from "@/i18n";
+
 /** A policy passage an answer cites as [n]. */
 export type ChatSource = { n: number; title: string; headingPath: string; text: string };
 
@@ -22,11 +24,11 @@ export type ChatMessage = {
 
 const STORAGE_KEY = "agri.chat.messages";
 
-const WELCOME: ChatMessage = {
+const WELCOME: ChatMessage = translated(() => ({
   id: "welcome",
   role: "assistant",
-  text: "Xin chào! Hỏi mình về quy định của Farmora hoặc nhờ mình mở trang, điền biểu mẫu giúp bạn. Gõ \"help\" để xem các lệnh điều khiển trang.",
-};
+  text: t("assistant.helloAskMeAboutFarmorasRules"),
+}));
 
 export function newMessage(role: ChatMessage["role"], text: string, sources?: ChatSource[]): ChatMessage {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, role, text, ...(sources?.length ? { sources } : {}) };
@@ -36,7 +38,8 @@ export function newMessage(role: ChatMessage["role"], text: string, sources?: Ch
 export function loadMessages(): ChatMessage[] {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
-    if (Array.isArray(saved) && saved.length > 0) return saved;
+    // The greeting is the assistant's own text, so it follows the language; the rest of the conversation is history.
+    if (Array.isArray(saved) && saved.length > 0) return saved.map((message: ChatMessage) => (message.id === WELCOME.id ? WELCOME : message));
   } catch {
     // fall through to a fresh conversation
   }
@@ -61,28 +64,28 @@ export function resetMessages(): ChatMessage[] {
 }
 
 /** Route-aware questions and co-browsing prompts offered under the conversation. */
-const SUGGESTIONS: Record<string, string[]> = {
-  supplier: ["Mở trang tạo lô cung ứng mới", "Vùng sản xuất có mã PUC được xác minh thế nào?", "Kết quả khớp lệnh phải xác nhận trong bao lâu?"],
-  buyer: ["Mở chợ nguồn cung tìm lô hàng", "Chọn cơ chế khớp lệnh, mua theo nhu cầu hay đấu giá khi nào?", "Hàng giao thiếu thì ghi nhận nghiệm thu ra sao?"],
-  coordinator: ["Mở hàng chờ xác minh hồ sơ", "Xác minh người mua gồm những bước nào?", "Tranh chấp nghiệm thu được xử lý thế nào?"],
-  admin: ["Mở trang thông số vận hành", "Những quy tắc vận hành nào có thể chỉnh?"],
-};
+const SUGGESTIONS: Record<string, string[]> = translated(() => ({
+  supplier: [t("assistant.openNewSupplyLot"), t("assistant.howProductionAreaPucVerified"), t("assistant.howLongDoIConfirmMatch")],
+  buyer: [t("assistant.openSupplyMarket"), t("assistant.whenShouldIUseOrderMatching"), t("assistant.howAcceptanceRecordedWhenDeliveryShort")],
+  coordinator: [t("assistant.openVerificationQueue"), t("assistant.stepsVerifyBuyer"), t("assistant.howAcceptanceDisputesHandled")],
+  admin: [t("assistant.openOperatingRules"), t("assistant.eachRoleFarmoraDo"), t("assistant.operatingRulesChanged")],
+}));
 
 export function suggestionsFor(pathname: string): string[] {
   if (pathname.startsWith("/supplier/verification") || pathname.startsWith("/supplier/areas")) {
-    return ["Cần những giấy tờ gì để xác minh nhà cung cấp?", "Mã vùng trồng PUC được kiểm tra ra sao?"];
+    return [t("assistant.supplierDocumentsNeeded"), t("assistant.howPucChecked")];
   }
   if (pathname.startsWith("/supplier/plans") || pathname.startsWith("/supplier/lots")) {
-    return ["Điều kiện để công bố một lô cung ứng là gì?", "Số lượng lô hàng được giữ chỗ thế nào?"];
+    return [t("assistant.conditionsPublishLot"), t("assistant.howLotQuantityHeld")];
   }
   if (pathname.startsWith("/buyer/company")) {
-    return ["Người đại diện ủy quyền cần thêm giấy tờ gì?", "Sau khi sửa hồ sơ đã xác minh thì điều gì xảy ra?"];
+    return [t("assistant.representativeDocuments"), t("assistant.editVerifiedProfile")];
   }
   if (pathname.includes("/term-sheet") || pathname.includes("/contract")) {
-    return ["Giá và sản lượng trên Term Sheet có sửa được không?", "Khi nào hợp đồng chính thức có hiệu lực?"];
+    return [t("assistant.termSheetPriceChange"), t("assistant.whenContractEffective")];
   }
   const area = pathname.split("/")[1] ?? "";
-  return SUGGESTIONS[area] ?? ["Farmora là gì?", "Vị trí trang trại có bị lộ không?"];
+  return SUGGESTIONS[area] ?? [t("assistant.whatIsFarmora"), t("assistant.farmsLocationMadePublic")];
 }
 
 /** The conversation as the assistant API expects it: questions and answers only, newest last. */

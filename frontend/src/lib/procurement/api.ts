@@ -1,11 +1,10 @@
 // Buyer-led procurement (SRD03 B3.1) on the backend: demands, proposals, negotiation rounds and awards. The
 // views come back in the backend's shape; the mappers below turn them into the store types the pages use.
-import { ApiError, apiRequest, getPublic } from "@/lib/api";
-import { getSite } from "@/lib/site";
-import type { Catalog } from "@/lib/supply/types";
+import { ApiError, apiRequest } from "@/lib/api";
 import type { AwardAllocation, Criterion, Demand, HistoryEntry, Negotiation, Proposal, QualityGrade } from "@/components/screens/Buyer/model/types";
-import type { DemandDraft, Errors, PublishDraft } from "@/components/screens/Buyer/model/validation";
+import type { Errors } from "@/components/screens/Buyer/model/validation";
 import type { DeliveryMethod, MyProposal, OpenDemand, Round } from "@/components/screens/Supplier/model/types";
+import { codeLabel, LOCALE, t } from "@/i18n";
 
 // ── Server views ────────────────────────────────────────────────────────────
 
@@ -29,7 +28,6 @@ export type DemandView = {
   deliveryFrom: string;
   deliveryTo: string;
   deliveryLocation: string;
-  budget: number | null;
   commercialTerms: string | null;
   certifications: string[];
   additionalRequirements: string | null;
@@ -93,6 +91,8 @@ export type ProposalView = {
   agreedTerms: string | null;
   evidence: { type: string; fileName: string }[];
   award: AllocationView | null;
+  /** The growing area of the lot has its documents checked. */
+  originChecked: boolean;
 };
 
 export type DemandDetail = { demand: DemandView; proposals: ProposalView[]; allocations: AllocationView[] };
@@ -100,55 +100,36 @@ export type ProcurementBundle = { demands: DemandView[]; proposals: ProposalView
 
 // ── Calls ───────────────────────────────────────────────────────────────────
 
-let catalog: Promise<Catalog> | null = null;
-const loadCatalog = () => (catalog ??= getPublic<Catalog>("api/public/catalog").catch((error) => {
-  catalog = null;
-  throw error;
-}));
-
-/** The product and variety ids behind the names the forms use. */
-async function ids(crop: string, variety?: string) {
-  const productId = getSite().products.find((product) => product.name === crop)?.id ?? null;
-  const varietyId = variety ? (await loadCatalog()).varieties.find((item) => item.crop === crop && item.name === variety)?.id ?? null : null;
-  return { productId, varietyId };
-}
-
 const ms = (iso?: string | null) => (iso ? Date.parse(iso) : undefined);
-const iso = (time: number) => new Date(time).toISOString();
 
-async function demandBody(draft: DemandDraft) {
-  return {
-    ...(await ids(draft.crop, draft.variety)),
-    productDescription: draft.productDescription,
-    quantity: draft.quantity,
-    grade: draft.qualityStandard ?? null,
-    qualityNotes: draft.qualityNotes ?? null,
-    deliveryFrom: draft.deliveryFrom,
-    deliveryTo: draft.deliveryTo,
-    deliveryLocation: draft.deliveryLocation,
-    budget: draft.budget ?? null,
-    commercialTerms: draft.commercialTerms ?? null,
-    certifications: draft.requiredCertifications,
-    additionalRequirements: draft.additionalRequirements ?? null,
-  };
-}
+/** What the demand form saves; the title and description are composed from these when it is published. */
+export type DemandInput = {
+  productId: number;
+  varietyId: number | null;
+  productDescription: string;
+  quantity: number;
+  /** A grade code of the product's catalog; null takes any grade. */
+  grade: string | null;
+  qualityNotes: string | null;
+  deliveryFrom: string;
+  deliveryTo: string;
+  deliveryLocation: string;
+};
+
+export type PublishInput = { title: string; description: string; submissionDeadline: string };
 
 export const buyerProcurementApi = {
   bundle: () => apiRequest<ProcurementBundle>("api/buyer/procurement"),
-  create: async (draft: DemandDraft) => apiRequest<DemandDetail>("api/buyer/demands", "POST", await demandBody(draft)),
-  update: async (code: string, draft: DemandDraft) => apiRequest<DemandDetail>(`api/buyer/demands/${code}`, "PUT", await demandBody(draft)),
-  publish: (code: string, draft: PublishDraft) =>
-    apiRequest<DemandDetail>(`api/buyer/demands/${code}/publish`, "POST", {
-      title: draft.title,
-      description: draft.description,
-      scope: draft.scope.kind === "REGIONS" ? "RESTRICTED" : "ALL_VERIFIED",
-      regions: draft.scope.kind === "REGIONS" ? draft.scope.regions : [],
-      submissionDeadline: Number.isFinite(draft.submissionDeadline) ? iso(draft.submissionDeadline) : null,
-      criteria: draft.criteria.map((item) => ({ type: item.type, weight: item.weight })),
-    }),
+  demands: () => apiRequest<DemandView[]>("api/buyer/demands"),
+  demand: (code: string) => apiRequest<DemandDetail>(`api/buyer/demands/${code}`),
+  create: (input: DemandInput) => apiRequest<DemandDetail>("api/buyer/demands", "POST", input),
+  update: (code: string, input: DemandInput) => apiRequest<DemandDetail>(`api/buyer/demands/${code}`, "PUT", input),
+  // Every verified supplier sees a demand, and the buyer chooses without scoring.
+  publish: (code: string, input: PublishInput) =>
+    apiRequest<DemandDetail>(`api/buyer/demands/${code}/publish`, "POST", { ...input, scope: "ALL_VERIFIED", regions: [], criteria: [] }),
   close: (code: string, reason: string) => apiRequest<DemandDetail>(`api/buyer/demands/${code}/close`, "POST", { reason }),
-  reopen: (code: string, deadline: number, reason: string) =>
-    apiRequest<DemandDetail>(`api/buyer/demands/${code}/reopen`, "POST", { submissionDeadline: Number.isFinite(deadline) ? iso(deadline) : null, reason }),
+  reopen: (code: string, deadline: string, reason: string) =>
+    apiRequest<DemandDetail>(`api/buyer/demands/${code}/reopen`, "POST", { submissionDeadline: deadline, reason }),
   cancel: (code: string, reason: string) => apiRequest<DemandDetail>(`api/buyer/demands/${code}/cancel`, "POST", { reason }),
   startEvaluation: (code: string) => apiRequest<DemandDetail>(`api/buyer/demands/${code}/evaluation`, "POST"),
   award: (code: string, proposalCodes: string[]) => apiRequest<DemandDetail>(`api/buyer/demands/${code}/award`, "POST", { proposalCodes }),
@@ -164,6 +145,7 @@ export type ProposalInput = { lotId: string; quantity: number; price: number; de
 
 export const supplierProcurementApi = {
   bundle: () => apiRequest<ProcurementBundle>("api/supplier/procurement"),
+  demand: (code: string) => apiRequest<DemandDetail>(`api/supplier/demands/${encodeURIComponent(code)}`),
   submit: (demandCode: string, input: ProposalInput) => apiRequest<ProposalView>(`api/supplier/demands/${demandCode}/proposals`, "POST", input),
   withdraw: (code: string) => apiRequest<ProposalView>(`api/supplier/proposals/${code}/withdraw`, "POST"),
   answerRound: (code: string, answer: "ACCEPT" | "REJECT") => apiRequest<ProposalView>(`api/supplier/proposals/${code}/round-answer`, "POST", { answer }),
@@ -182,17 +164,17 @@ export function errorsOf(error: unknown): Errors {
     if (fields.lotId) fields.lotCode = fields.lotId;
     return { ...fields, form: fields.form ?? error.message };
   }
-  return { form: error instanceof Error ? error.message : "Something went wrong." };
+  return { form: error instanceof Error ? error.message : t("common.somethingWentWrong") };
 }
 
 // ── Mappers to the store types ──────────────────────────────────────────────
 
 /** A history drawn from the demand's own timestamps (the design keeps no separate log). */
 function demandHistory(view: DemandView): HistoryEntry[] {
-  const entries: HistoryEntry[] = [{ at: ms(view.createdAt)!, by: "BUYER", action: "Draft created" }];
-  if (view.publishedAt) entries.push({ at: ms(view.publishedAt)!, by: "BUYER", action: "Published" });
-  if (view.closedAt) entries.push({ at: ms(view.closedAt)!, by: view.closeReason ? "BUYER" : "SYSTEM", action: view.closeReason ? "Closed early" : "Closed at the submission deadline", note: view.closeReason ?? undefined });
-  if (view.cancelReason) entries.push({ at: Date.now(), by: "BUYER", action: "Cancelled", note: view.cancelReason });
+  const entries: HistoryEntry[] = [{ at: ms(view.createdAt)!, by: "BUYER", action: t("procurement.draftCreated") }];
+  if (view.publishedAt) entries.push({ at: ms(view.publishedAt)!, by: "BUYER", action: t("common.published") });
+  if (view.closedAt) entries.push({ at: ms(view.closedAt)!, by: view.closeReason ? "BUYER" : "SYSTEM", action: view.closeReason ? t("procurement.closedEarly") : t("procurement.closedSubmissionDeadline"), note: view.closeReason ?? undefined });
+  if (view.cancelReason) entries.push({ at: Date.now(), by: "BUYER", action: t("common.cancelled"), note: view.cancelReason });
   return entries;
 }
 
@@ -209,7 +191,6 @@ export function toDemand(view: DemandView): Demand {
     deliveryFrom: view.deliveryFrom,
     deliveryTo: view.deliveryTo,
     deliveryLocation: view.deliveryLocation,
-    budget: view.budget === null ? undefined : Number(view.budget),
     commercialTerms: view.commercialTerms ?? undefined,
     requiredCertifications: view.certifications,
     additionalRequirements: view.additionalRequirements ?? undefined,
@@ -312,15 +293,15 @@ export function toMyProposal(view: ProposalView): MyProposal {
     status: round.status,
     at: ms(round.at)!,
   }));
-  const history: HistoryEntry[] = [{ at: ms(view.submittedAt)!, by: "SUPPLIER", action: "Submitted" }];
+  const history: HistoryEntry[] = [{ at: ms(view.submittedAt)!, by: "SUPPLIER", action: t("common.submitted") }];
   view.rounds.forEach((round) => {
-    history.push({ at: ms(round.at)!, by: round.by, action: round.by === "BUYER" ? "The buyer proposed other terms" : "You proposed other terms" });
-    if (round.respondedAt && round.status !== "PENDING") history.push({ at: ms(round.respondedAt)!, by: round.by === "BUYER" ? "SUPPLIER" : "BUYER", action: `Round ${round.round} ${round.status.toLowerCase()}` });
+    history.push({ at: ms(round.at)!, by: round.by, action: round.by === "BUYER" ? t("procurement.buyerProposedOtherTerms") : t("procurement.youProposedOtherTerms") });
+    if (round.respondedAt && round.status !== "PENDING") history.push({ at: ms(round.respondedAt)!, by: round.by === "BUYER" ? "SUPPLIER" : "BUYER", action: t("procurement.roundStatus", { round: round.round, status: codeLabel(round.status) }) });
   });
-  if (view.withdrawnAt) history.push({ at: ms(view.withdrawnAt)!, by: "SUPPLIER", action: "Withdrawn" });
+  if (view.withdrawnAt) history.push({ at: ms(view.withdrawnAt)!, by: "SUPPLIER", action: t("common.withdrawn") });
   if (view.award) {
-    history.push({ at: ms(view.award.createdAt)!, by: "BUYER", action: "Confirmed the award", note: `${Number(view.award.quantity).toLocaleString("en-GB")} kg` });
-    if (view.award.respondedAt) history.push({ at: ms(view.award.respondedAt)!, by: view.award.declineReason === "Not confirmed before the deadline" ? "SYSTEM" : "SUPPLIER", action: view.award.status === "CONFIRMED" ? "Confirmed the award" : "Declined the award", note: view.award.declineReason ?? undefined });
+    history.push({ at: ms(view.award.createdAt)!, by: "BUYER", action: t("procurement.confirmedTheAward"), note: t("procurement.quantityKg", { quantity: Number(view.award.quantity).toLocaleString(LOCALE) }) });
+    if (view.award.respondedAt) history.push({ at: ms(view.award.respondedAt)!, by: view.award.declineReason === "Not confirmed before the deadline" ? "SYSTEM" : "SUPPLIER", action: view.award.status === "CONFIRMED" ? t("procurement.confirmedTheAward") : t("procurement.declinedTheAward"), note: view.award.declineReason ?? undefined });
   }
   return {
     code: view.code,

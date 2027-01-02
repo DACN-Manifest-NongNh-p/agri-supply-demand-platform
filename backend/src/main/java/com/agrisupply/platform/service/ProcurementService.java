@@ -47,6 +47,7 @@ import com.agrisupply.platform.dto.ProcurementDtos.ReopenRequest;
 import com.agrisupply.platform.dto.ProcurementDtos.RoundView;
 import com.agrisupply.platform.dto.ProcurementDtos.TermsRequest;
 import com.agrisupply.platform.exception.FieldErrors;
+import com.agrisupply.platform.repository.BuyerRepository;
 import com.agrisupply.platform.repository.ProcurementRepository;
 import com.agrisupply.platform.repository.ProcurementRepository.AllocationRow;
 import com.agrisupply.platform.repository.ProcurementRepository.CriterionRow;
@@ -77,9 +78,12 @@ public class ProcurementService {
     private final VerificationGateService gate;
     private final PlatformRuleService rules;
     private final NotificationService notices;
+    private final TermSheetService termSheets;
+    private final BuyerRepository buyers;
 
     public ProcurementService(UserService users, ProcurementRepository repo, SupplyLotRepository lots, LotQuantityService quantities,
-                              VerificationGateService gate, PlatformRuleService rules, NotificationService notices) {
+                              VerificationGateService gate, PlatformRuleService rules, NotificationService notices,
+                              BuyerRepository buyers, TermSheetService termSheets) {
         this.users = users;
         this.repo = repo;
         this.lots = lots;
@@ -87,6 +91,8 @@ public class ProcurementService {
         this.gate = gate;
         this.rules = rules;
         this.notices = notices;
+        this.termSheets = termSheets;
+        this.buyers = buyers;
     }
 
     // ══ Buyer ════════════════════════════════════════════════════════════════
@@ -121,6 +127,7 @@ public class ProcurementService {
     @Transactional
     public DemandDetail create(Jwt jwt, DemandRequest request) {
         String me = users.sync(jwt).id();
+        buyers.insertIfMissing(me); // a buyer drafts before ever opening the company profile
         String code = repo.insertDemand(me, demandFields(request));
         return detail(own(me, code), null);
     }
@@ -406,11 +413,11 @@ public class ProcurementService {
     @Transactional
     public List<DemandView> supplierDemands(Jwt jwt) {
         String me = users.sync(jwt).id();
-        List<String> provinces = repo.verifiedProvinces(me);
+        List<String> provinces = repo.usableProvinces(me);
         Set<UUID> mine = repo.proposalsOfSupplier(me).stream().map(ProposalRow::demandId).collect(Collectors.toSet());
         return repo.demandsForSupplier(me).stream()
                 .filter(d -> mine.contains(d.id()) || inScope(d, provinces))
-                .map(this::view).toList();
+                .map(d -> view(d).withoutBudget()).toList();
     }
 
     @Transactional
@@ -418,7 +425,7 @@ public class ProcurementService {
         String me = users.sync(jwt).id();
         DemandRow demand = repo.demand(code).orElseThrow(() -> VerificationWorkflow.notFound("Demand " + code + " not found"));
         boolean proposed = repo.proposalsOfDemand(demand.id()).stream().anyMatch(p -> p.supplierId().equals(me));
-        boolean visible = proposed || (DemandStatus.PUBLISHED.name().equals(demand.status()) && inScope(demand, repo.verifiedProvinces(me)));
+        boolean visible = proposed || (DemandStatus.PUBLISHED.name().equals(demand.status()) && inScope(demand, repo.usableProvinces(me)));
         if (!visible) {
             throw VerificationWorkflow.notFound("Demand " + code + " not found");
         }
@@ -441,7 +448,7 @@ public class ProcurementService {
                 || (demand.submissionDueAt() != null && Instant.now().isAfter(demand.submissionDueAt()))) {
             throw VerificationWorkflow.conflict("This demand no longer takes proposals");
         }
-        if (!inScope(demand, repo.verifiedProvinces(me))) {
+        if (!inScope(demand, repo.usableProvinces(me))) {
             throw VerificationWorkflow.conflict("The buyer limited this demand to other regions");
         }
         FieldErrors errors = new FieldErrors();
@@ -560,6 +567,7 @@ public class ProcurementService {
                     allocation.quantity(), unit("KG"), allocation.price(), unit("PER_KG"), unit("VND"), quality.isBlank() ? null : quality,
                     "Deliver to " + p.deliveryLocation() + " on " + p.deliveryDate() + " (" + p.deliveryMethod() + ")",
                     allocation.terms(), allocation.createdAt()), me);
+            termSheets.createFor(tx, me);
             notices.notify(demand.buyerId(), "Transaction " + tx + " formed", p.supplierName() + " confirmed the award on " + p.demandCode() + ".",
                     "/buyer/transactions/" + tx);
             notices.notify(me, "Transaction " + tx + " formed", "Next: complete the term sheet.", "/supplier/transactions/" + tx);
@@ -815,7 +823,7 @@ public class ProcurementService {
                 .toList();
         List<AllocationView> allocations = repo.allocationsOfDemand(d.id()).stream()
                 .filter(a -> supplierId == null || a.supplierId().equals(supplierId)).map(ProcurementService::allocationView).toList();
-        return new DemandDetail(view(d), proposalViews(proposals), allocations);
+        return new DemandDetail(supplierId == null ? view(d) : view(d).withoutBudget(), proposalViews(proposals), allocations);
     }
 
     private ProposalView proposalView(String code) {
@@ -839,7 +847,7 @@ public class ProcurementService {
             return new ProposalView(p.code(), p.demandCode(), p.supplierId(), p.supplierName(), p.lotId(), p.lotCode(), p.lotGrade(), declaration,
                     p.quantity(), p.unitPrice(), p.qualityDescription(), p.deliveryDate(), p.deliveryLocation(), p.deliveryMethod(),
                     p.additionalTerms(), p.status(), p.submittedAt(), p.withdrawnAt(), p.invalidReason(), roundViews, agreed.price(),
-                    agreed.quantity(), agreed.terms(), evidence.getOrDefault(p.id(), List.of()), awards.get(p.id()));
+                    agreed.quantity(), agreed.terms(), evidence.getOrDefault(p.id(), List.of()), awards.get(p.id()), p.originChecked());
         }).toList();
     }
 

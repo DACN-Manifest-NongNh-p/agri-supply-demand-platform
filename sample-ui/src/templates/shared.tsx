@@ -3,9 +3,9 @@ import { Link } from "react-router-dom"
 import { Ban, Check, Eye, EyeOff, MoreHorizontal, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 import photo from "@/assets/hero-harvest.jpg"
-import logo from "@/assets/logo.png"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { ordersOf } from "@/sample/data"
+import { Logo } from "@/components/farmora/logo"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -179,7 +179,8 @@ export function LoginPage() {
       <div className="band relative flex min-h-72 flex-col justify-between overflow-hidden p-5 md:p-10">
         <img src={photo} alt="" className="absolute inset-0 size-full object-cover object-[65%_50%]" />
         <span aria-hidden className="absolute inset-0 bg-linear-to-t from-background via-background/45 to-background/20" />
-        <span className="relative flex items-center gap-2 text-lg font-semibold"><img src={logo} alt="" className="size-9" /> Farmora</span>
+        <span aria-hidden className="absolute inset-x-0 top-0 h-56 bg-linear-to-b from-background/90 to-transparent" />
+        <Logo className="logo-large" />
         <div className="relative max-w-lg">
           <p className="title text-4xl md:text-5xl"><TwoTone text="Độ tươi có hạn chót" accent="có hạn chót" /></p>
           <ul className="mt-4 flex flex-col gap-1.5">

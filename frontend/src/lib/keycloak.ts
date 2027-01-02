@@ -1,10 +1,21 @@
+import { language } from "@/i18n";
 import Keycloak from "keycloak-js";
 
+const KEYCLOAK_URL = import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:8081";
+const REALM = import.meta.env.VITE_KEYCLOAK_REALM ?? "agri-platform";
+
 const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:8081",
-  realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "agri-platform",
+  url: KEYCLOAK_URL,
+  realm: REALM,
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "farmora-web",
 });
+
+// The session ended (30 minutes without use, or closed by an administrator): log in again and come back to this page.
+// A failed connection also lands here, but then the tokens are kept and the next call tries again.
+keycloak.onAuthRefreshError = () => {
+  if (keycloak.authenticated) return;
+  void loginWithKeycloak(`${window.location.pathname}${window.location.search}${window.location.hash}`).catch(console.error);
+};
 
 let initializationPromise: Promise<boolean> | undefined;
 
@@ -30,9 +41,14 @@ async function redirectToKeycloak(action: "login" | "register", returnTo?: strin
   await initializeKeycloak().catch(() => false);
   const callback = new URL(AUTH_CALLBACK_PATH, window.location.origin);
   if (returnTo) callback.searchParams.set("returnTo", returnTo);
-  const options = { redirectUri: callback.href };
+  const options = { redirectUri: callback.href, locale: language };
 
   return action === "register" ? keycloak.register(options) : keycloak.login(options);
+}
+
+/** Rejects when Keycloak cannot be reached; a redirect would then only show the browser's own error page. */
+export async function checkKeycloakReachable() {
+  await fetch(`${KEYCLOAK_URL}/realms/${REALM}`, { mode: "no-cors", cache: "no-store" });
 }
 
 export function loginWithKeycloak(returnTo?: string) {

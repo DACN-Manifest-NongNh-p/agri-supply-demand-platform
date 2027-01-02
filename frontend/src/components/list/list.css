@@ -57,7 +57,7 @@
 .ls-btn--primary {
   border-color: var(--ph-green);
   background: var(--ph-green);
-  color: #fff;
+  color: var(--primary-foreground);
 }
 .ls-btn--primary:hover {
   border-color: var(--ph-green-dark);
@@ -178,7 +178,7 @@
 }
 .ls-search:focus-within {
   border-color: var(--ph-green);
-  box-shadow: 0 0 0 3px #cfe3d2;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
 }
 .ls-search input {
   flex: 1;
@@ -227,7 +227,7 @@
 .ls-field input:focus {
   border-color: var(--ph-green);
   outline: 0;
-  box-shadow: 0 0 0 3px #cfe3d2;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
 }
 .ls-filter-btn {
   display: inline-flex;
@@ -249,7 +249,7 @@
   background: var(--ph-subtle);
 }
 .ls-filter-btn.is-on {
-  border-color: #cfe3d2;
+  border-color: var(--border);
   background: var(--ph-green-soft);
   color: var(--ph-green-dark);
 }
@@ -261,7 +261,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--ph-green);
-  color: #fff;
+  color: var(--primary-foreground);
   font-size: 12px;
   font-weight: 700;
 }
@@ -280,7 +280,7 @@
   gap: 4px;
   height: 30px;
   padding: 0 4px 0 12px;
-  border: 1px solid #cfe3d2;
+  border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--ph-green-soft);
   color: var(--ph-green-dark);
@@ -302,7 +302,7 @@
   cursor: pointer;
 }
 .ls-chip button:hover {
-  background: #cfe3d2;
+  background: var(--border);
 }
 .ls-clear {
   border: 0;
@@ -429,8 +429,8 @@
   content: "";
 }
 .ls-status.is-success { background: var(--ph-green-soft); color: var(--ph-green-dark); }
-.ls-status.is-info { background: #e8f1fa; color: #1f4f7a; }
-.ls-status.is-warning { background: #fdf1dc; color: #7a4b00; }
+.ls-status.is-info { background: var(--info-soft); color: var(--info); }
+.ls-status.is-warning { background: var(--warning-soft); color: var(--warning); }
 .ls-status.is-danger { background: var(--ph-red-soft); color: var(--ph-red); }
 .ls-status.is-neutral { background: var(--ph-subtle); color: var(--ph-muted); }
 
@@ -508,7 +508,7 @@
 }
 .ls-page.is-current {
   background: var(--ph-green);
-  color: #fff;
+  color: var(--primary-foreground);
 }
 .ls-gap {
   padding: 0 4px;

@@ -1,310 +1,245 @@
-// Create or change a production plan (SRD02-F01, F02). Areas are the supplier's verified ones; the crop is one the
-// area declares (D04) and the variety comes from the catalog; the free area over the period is asked from the
-// server (D05). Once the plan has lots, its area, variety and unit stay as they are (D02).
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
-import { Field, PageHead } from "../../Buyer/ui/parts";
-import { LoadFailed, Loading, ServerProblem } from "@/components/verification/VerificationKit";
+// SUP-04: a season plan in six fields. The rest (season dates, method, year) is filled in by the server. Once the plan
+// has lots, its area and variety stay as they are.
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { DatePicker } from "@/components/farmora/date-picker";
+import { EmptyState, ListSkeleton, LoadError, Notice } from "@/components/farmora/display";
+import { Combobox, FormField, NumberInput } from "@/components/farmora/form";
+import { PageHeader } from "@/components/farmora/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { dayOf, formatNumber, isoDay } from "@/lib/format";
 import { planApi, useCatalog } from "@/lib/supply/api";
-import { cropName, ha, METHOD_LABEL, options, PRODUCTION_TYPE_LABEL, SEASON_LABEL } from "@/lib/supply/labels";
-import type { Capacity, Plan, PlanInput } from "@/lib/supply/types";
-import { supplierApi, useAction, useResource } from "@/lib/verification/api";
-import { fieldError } from "@/lib/supply/errors";
+import { options, SEASON_LABEL } from "@/lib/supply/labels";
+import type { Plan, PlanInput, Season } from "@/lib/supply/types";
+import { supplierApi, toProblem, useResource } from "@/lib/verification/api";
+import { focusFirstError, type FieldMessages } from "@/lib/verification/forms";
+import type { Area } from "@/lib/verification/types";
+import { dataLabel, t } from "@/i18n";
+import { hectaresOf } from "../verification/identity";
+import { KG_IN } from "./lotFacts";
 
-const blank = (year: number): PlanInput => ({
-  productionAreaId: "",
-  varietyId: null,
-  productionYear: year,
-  season: "",
-  productionStart: "",
-  productionEnd: "",
-  sowingDate: "",
-  growthDays: null,
-  harvestStart: "",
-  harvestEnd: "",
-  cultivationAreaHa: null,
-  cultivationMethod: "",
-  productionType: "",
-  expectedQuantity: null,
-  quantityUnit: "KG",
-  technicalInfo: "",
-  notes: "",
-  yieldFactors: "",
-});
-
-const fromPlan = (plan: Plan): PlanInput => ({
-  productionAreaId: plan.area.id,
-  varietyId: plan.varietyId,
-  productionYear: plan.productionYear,
-  season: plan.season,
-  productionStart: plan.productionStart,
-  productionEnd: plan.productionEnd,
-  sowingDate: plan.sowingDate,
-  growthDays: plan.growthDays,
-  harvestStart: plan.harvestStart,
-  harvestEnd: plan.harvestEnd,
-  cultivationAreaHa: plan.cultivationAreaHa,
-  cultivationMethod: plan.cultivationMethod,
-  productionType: plan.productionType,
-  expectedQuantity: plan.expectedQuantity,
-  quantityUnit: plan.quantityUnit,
-  technicalInfo: plan.technicalInfo ?? "",
-  notes: plan.notes ?? "",
-  yieldFactors: plan.yieldFactors ?? "",
-});
-
-const num = (value: string) => (value === "" ? null : Number(value));
+const HARVEST_DAYS = 30;
+const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
 export default function PlanFormPage() {
   const { id } = useParams();
-  const existing = useResource(() => (id ? planApi.get(id) : Promise.resolve(null)), [id]);
-  if (id && existing.loading && !existing.data) return <main className="ph-main"><Loading label="Loading the plan…" /></main>;
-  if (id && existing.error) return <main className="ph-main"><LoadFailed problem={existing.error} onRetry={() => void existing.reload()} /></main>;
-  return <PlanForm key={existing.data?.id ?? "new"} plan={existing.data ?? null} />;
+  const page = useResource<{ plan: Plan | null; areas: Area[] }>(
+    async () => {
+      const [plan, areas] = await Promise.all([id ? planApi.get(id) : Promise.resolve(null), supplierApi.areas()]);
+      return { plan, areas };
+    },
+    [id],
+  );
+  const data = page.data;
+  return (
+    <main className="ph-main bf-page">
+      <div className="mx-auto w-full max-w-3xl">
+        <PageHeader
+          title={id ? t("supplier.planForm.editTitle") : t("supplier.planForm.newTitle")}
+          description={t("supplier.planForm.intro")}
+          crumbs={[{ label: t("supplier.plans.title"), to: "/supplier/plans" }]}
+        />
+        {!data || (id && data.plan?.id !== id) ? page.error ? <LoadError onRetry={() => void page.reload()} /> : <ListSkeleton /> : <PlanForm key={id ?? "new"} plan={data.plan} areas={data.areas} />}
+      </div>
+    </main>
+  );
 }
 
-function PlanForm({ plan }: { plan: Plan | null }) {
+function PlanForm({ plan, areas }: { plan: Plan | null; areas: Area[] }) {
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const catalog = useCatalog();
-  const areas = useResource(() => supplierApi.areas(), []);
-  const [input, setInput] = useState<PlanInput>(() => (plan ? fromPlan(plan) : blank(new Date().getFullYear())));
-  const [crop, setCrop] = useState(plan?.productName ?? "");
-  const [loadedCapacity, setCapacity] = useState<{ key: string; value: Capacity } | null>(null);
-  const action = useAction();
+  const usable = areas.filter((area) => area.review.status !== "REJECTED" || area.id === plan?.area.id);
+  const asked = usable.find((area) => area.id === search.get("area"))?.id;
+
+  const [areaId, setAreaId] = useState(plan?.area.id ?? asked ?? (usable.length === 1 ? usable[0].id : ""));
+  const [varietyId, setVarietyId] = useState(plan ? String(plan.varietyId) : "");
+  const [season, setSeason] = useState<Season | "">(plan?.season ?? "");
+  const [harvest, setHarvest] = useState<Date | undefined>(plan ? dayOf(plan.harvestStart) : undefined);
+  const [hectares, setHectares] = useState(plan ? String(plan.cultivationAreaHa).replace(".", t("supplier.verification.decimalMark")) : "");
+  const [expected, setExpected] = useState<number | null>(plan ? Math.round(plan.expectedQuantity * (KG_IN[plan.quantityUnit] ?? 1)) : null);
+  const [errors, setErrors] = useState<FieldMessages>({});
+  const [busy, setBusy] = useState(false);
+  const [free, setFree] = useState<{ key: string; hectares: number }>();
   const locked = new Set(plan?.lockedFields ?? []);
-  const set = <K extends keyof PlanInput>(key: K, value: PlanInput[K]) => setInput((current) => ({ ...current, [key]: value }));
-  const err = (key: string) => fieldError(action.problem, key);
 
-  const verified = useMemo(() => (areas.data ?? []).filter((area) => area.review.status === "VERIFIED" || area.id === plan?.area.id), [areas.data, plan]);
-  // A new plan on the supplier's only verified area starts on it.
-  const areaId = input.productionAreaId || (!plan && verified.length === 1 ? verified[0].id : "");
-  const area = verified.find((item) => item.id === areaId);
-  const crops = useMemo(() => {
-    const byName = new Map<string, string | null>();
-    area?.crops.forEach((item) => byName.set(item.productName, item.productNameVi));
-    return Array.from(byName.entries());
-  }, [area]);
-  const varieties = catalog.varieties.filter((item) => item.crop === crop);
-  const weightUnits = catalog.units.filter((unit) => unit.category === "QUANTITY_WEIGHT");
-
-  // Area free over the period (D05), asked again when the area or the period changes.
-  const periodReady = !!areaId && !!input.productionStart && !!input.productionEnd && input.productionEnd >= input.productionStart;
-  const capacityKey = `${areaId}|${input.productionStart}|${input.productionEnd}`;
+  // The land left over the period the plan covers: from planting (today at the latest) until a month after harvest.
+  const today = isoDay(new Date());
+  const start = harvest && [plan?.productionStart ?? today, isoDay(harvest)].sort()[0];
+  const end = harvest && [plan?.productionEnd ?? "", isoDay(addDays(harvest, HARVEST_DAYS))].sort()[1];
+  const period = areaId && start && end ? `${areaId}|${start}|${end}` : "";
   useEffect(() => {
-    if (!periodReady) return;
+    if (!period) return;
     let live = true;
-    planApi
-      .capacity(areaId, input.productionStart, input.productionEnd, plan?.id)
-      .then((value) => live && setCapacity({ key: capacityKey, value }))
-      .catch(() => undefined);
+    const [area, from, to] = period.split("|");
+    planApi.capacity(area, from, to, plan?.id).then(
+      (capacity) => live && setFree({ key: period, hectares: capacity.freeHa }),
+      () => undefined,
+    );
     return () => {
       live = false;
     };
-  }, [periodReady, areaId, input.productionStart, input.productionEnd, plan?.id, capacityKey]);
-  const capacity = periodReady && loadedCapacity?.key === capacityKey ? loadedCapacity.value : null;
+  }, [period, plan?.id]);
 
-  const save = async () => {
-    const body = { ...input, productionAreaId: areaId };
-    const saved = await action.run("save", () => (plan ? planApi.update(plan.id, body) : planApi.create(body)));
-    if (saved) navigate(`/supplier/plans/${saved.id}`);
+  if (usable.length === 0) {
+    return (
+      <EmptyState
+        title={t("supplier.planForm.noArea")}
+        description={t("supplier.planForm.noAreaHint")}
+        action={
+          <Button asChild>
+            <Link to="/supplier/areas">{t("common.productionAreas")}</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  const clear = (...keys: string[]) => setErrors((found) => Object.fromEntries(Object.entries(found).filter(([key]) => !keys.includes(key))));
+  const areaOptions = usable.map((area) => ({
+    value: area.id,
+    label: `${area.areaName} (${area.areaCode} · ${formatNumber(Number(area.totalAreaHa))} ha)`,
+    hint: area.review.status === "VERIFIED" ? `✓ ${t("landing.trustLabels.origin")}` : t("supplier.verification.originDeclared"),
+  }));
+  const varieties = [...catalog.varieties]
+    .map((item) => ({ value: String(item.id), label: `${dataLabel(item.crop)} – ${dataLabel(item.name)}` }))
+    .sort((a, b) => a.label.localeCompare(b.label, "vi"));
+
+  const save = async (andLot: boolean) => {
+    const size = hectaresOf(hectares);
+    const found: FieldMessages = {
+      ...(!areaId && { productionAreaId: t("verification.fillThisIn") }),
+      ...(!varietyId && { varietyId: t("verification.fillThisIn") }),
+      ...(!season && { season: t("verification.fillThisIn") }),
+      ...(!harvest && { harvestStart: t("verification.fillThisIn") }),
+      ...(size === null && { cultivationAreaHa: t("supplier.verification.hectaresFormat") }),
+      ...(!expected && { expectedQuantity: t("verification.fillThisIn") }),
+    };
+    const fail = (messages: FieldMessages) => {
+      setErrors(messages);
+      focusFirstError(document.getElementById("plan-form"));
+    };
+    if (Object.keys(found).length > 0) return fail(found);
+    setErrors({});
+    // A plan with lots keeps its unit; every other one is saved in kg.
+    const unit = plan && plan.lotCount > 0 ? plan.quantityUnit : "KG";
+    const input: PlanInput = {
+      productionAreaId: areaId,
+      varietyId: Number(varietyId),
+      season: season as Season,
+      harvestStart: isoDay(harvest!),
+      cultivationAreaHa: size,
+      expectedQuantity: expected! / (KG_IN[unit] ?? 1),
+      quantityUnit: unit,
+      productionYear: null,
+      productionStart: "",
+      productionEnd: "",
+      sowingDate: "",
+      growthDays: null,
+      harvestEnd: "",
+      cultivationMethod: "",
+      productionType: "",
+      technicalInfo: "",
+      notes: "",
+      yieldFactors: "",
+    };
+    setBusy(true);
+    try {
+      const saved = await (plan ? planApi.update(plan.id, input) : planApi.create(input));
+      toast.success(t("supplier.planForm.saved"));
+      navigate(andLot ? `/supplier/lots/new?plan=${saved.id}` : "/supplier/plans");
+    } catch (error) {
+      const { message, fields } = toProblem(error);
+      // The season's dates are not on the form; their errors belong to the harvest date.
+      const harvestError = fields.productionEnd ?? fields.harvestEnd ?? fields.productionStart;
+      if (Object.keys(fields).length > 0) fail({ ...fields, ...(harvestError && { harvestStart: harvestError }) });
+      else toast.error(message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const back = plan ? `/supplier/plans/${plan.id}` : "/supplier/plans";
-  return (
-    <main className="ph-main bf-page">
-      <Link to={back} className="ph-back">
-        <ArrowLeft size={16} /> {plan ? plan.planCode : "Production plans"}
-      </Link>
-      <PageHead
-        eyebrow={plan ? `Change plan ${plan.planCode}` : "New production plan"}
-        title={crop ? `${cropName(crop, crops.find(([name]) => name === crop)?.[1])}${area ? ` on ${area.areaName}` : ""}` : "What will you grow?"}
-        summary="Every field is checked when you save; errors show next to the field."
-      />
+  const size = hectaresOf(hectares);
+  const left = free && free.key === period ? free.hectares : undefined;
+  const shown = ["productionAreaId", "varietyId", "season", "harvestStart", "harvestEnd", "productionStart", "productionEnd", "cultivationAreaHa", "expectedQuantity"];
+  const rest = Object.entries(errors).filter(([key]) => !shown.includes(key));
 
-      {areas.loading && !areas.data ? (
-        <Loading label="Loading your production areas…" />
-      ) : verified.length === 0 ? (
-        <p className="bf-gate">
-          Plans are made on a verified production area. <Link to="/supplier/areas">Production areas</Link>
-        </p>
-      ) : (
+  return (
+    <Card>
+      <CardContent>
         <form
-          className="lc-form"
-          onSubmit={(event) => {
+          id="plan-form"
+          noValidate
+          className="grid gap-4 sm:grid-cols-2"
+          onSubmit={(event: FormEvent) => {
             event.preventDefault();
-            void save();
+            void save(!plan);
           }}
         >
-          {plan && plan.lotCount > 0 && <p className="sm-callout">This plan has {plan.lotCount} lot(s): its production area, variety and unit stay as they are, and the production period must keep every lot's harvest date.</p>}
-
-          <section className="ph-card bf-form-section">
-            <h2>1. Area and crop</h2>
-            <div className="bf-grid">
-              <Field label="Production area" required error={err("productionAreaId")} wide>
-                <select
-                  value={areaId}
-                  disabled={locked.has("productionAreaId")}
-                  onChange={(event) => {
-                    setCrop("");
-                    setInput((current) => ({ ...current, productionAreaId: event.target.value, varietyId: null }));
-                  }}
-                >
-                  <option value="">Choose a verified area…</option>
-                  {verified.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.areaCode} · {item.areaName} · {ha(item.totalAreaHa)} · {item.province}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Crop" required hint="Crops declared for this area">
-                <select
-                  value={crop}
-                  disabled={!area || locked.has("varietyId")}
-                  onChange={(event) => {
-                    setCrop(event.target.value);
-                    set("varietyId", null);
-                  }}
-                >
-                  <option value="">Choose…</option>
-                  {crops.map(([name, vi]) => (
-                    <option key={name} value={name}>
-                      {cropName(name, vi)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Variety" required error={err("varietyId")}>
-                <select value={input.varietyId ?? ""} disabled={!crop || locked.has("varietyId")} onChange={(event) => set("varietyId", num(event.target.value))}>
-                  <option value="">Choose…</option>
-                  {varieties.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                      {item.originRegion ? ` · ${item.originRegion}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {area && (
-                <div className="bf-field bf-field--wide">
-                  <small className="bf-hint">
-                    {area.detailAddress}, {area.ward}, {area.province} · total {ha(area.totalAreaHa)}
-                  </small>
-                </div>
-              )}
+          {plan && plan.lotCount > 0 && (
+            <div className="sm:col-span-2">
+              <Notice title={t("supplier.planForm.planLotSProductionAreaVariety", { lotCount: plan.lotCount })} />
             </div>
-          </section>
-
-          <section className="ph-card bf-form-section">
-            <h2>2. Season and dates</h2>
-            <div className="bf-grid">
-              <Field label="Production year" required error={err("productionYear")}>
-                <input type="number" value={input.productionYear ?? ""} onChange={(event) => set("productionYear", num(event.target.value))} />
-              </Field>
-              <Field label="Season" required error={err("season")}>
-                <select value={input.season} onChange={(event) => set("season", event.target.value as PlanInput["season"])}>
-                  <option value="">Choose…</option>
+          )}
+          <FormField label={t("common.productionArea")} className="sm:col-span-2" error={errors.productionAreaId} hint={left === undefined ? undefined : t("supplier.planForm.freeArea", { area: formatNumber(left) })}>
+            {(control) => <Combobox {...control} disabled={locked.has("productionAreaId")} options={areaOptions} value={areaId} onChange={(value) => { setAreaId(value); clear("productionAreaId", "cultivationAreaHa"); }} />}
+          </FormField>
+          <FormField label={t("supplier.planForm.cropAndVariety")} className="sm:col-span-2" error={errors.varietyId}>
+            {(control) => <Combobox {...control} disabled={locked.has("varietyId")} options={varieties} value={varietyId} onChange={(value) => { setVarietyId(value); clear("varietyId"); }} />}
+          </FormField>
+          <FormField label={t("common.season")} error={errors.season}>
+            {(control) => (
+              <Select value={season} onValueChange={(value) => { setSeason(value as Season); clear("season"); }}>
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue placeholder={t("common.choose")} />
+                </SelectTrigger>
+                <SelectContent>
                   {options(SEASON_LABEL).map((item) => (
-                    <option key={item.value} value={item.value}>
+                    <SelectItem key={item.value} value={item.value}>
                       {item.label}
-                    </option>
+                    </SelectItem>
                   ))}
-                </select>
-              </Field>
-              <Field label="Production starts" required error={err("productionStart")}>
-                <input type="date" value={input.productionStart} onChange={(event) => set("productionStart", event.target.value)} />
-              </Field>
-              <Field label="Production ends" required error={err("productionEnd")}>
-                <input type="date" value={input.productionEnd} onChange={(event) => set("productionEnd", event.target.value)} />
-              </Field>
-              <Field label="Sowing / planting date" required error={err("sowingDate")}>
-                <input type="date" value={input.sowingDate} onChange={(event) => set("sowingDate", event.target.value)} />
-              </Field>
-              <Field label="Growth period (days)" error={err("growthDays")}>
-                <input type="number" min={1} value={input.growthDays ?? ""} onChange={(event) => set("growthDays", num(event.target.value))} />
-              </Field>
-              <Field label="Harvest from" required error={err("harvestStart")}>
-                <input type="date" value={input.harvestStart} onChange={(event) => set("harvestStart", event.target.value)} />
-              </Field>
-              <Field label="Harvest to" required error={err("harvestEnd")}>
-                <input type="date" value={input.harvestEnd} onChange={(event) => set("harvestEnd", event.target.value)} />
-              </Field>
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+          <FormField label={t("supplier.planForm.harvestDate")} error={errors.harvestStart}>
+            {(control) => <DatePicker {...control} value={harvest} disabled={{ before: addDays(new Date(), -HARVEST_DAYS) }} onChange={(value) => { setHarvest(value); clear("harvestStart"); }} />}
+          </FormField>
+          <FormField label={t("supplier.planForm.hectares")} error={errors.cultivationAreaHa} hint={size !== null && left !== undefined && size > left ? t("supplier.planForm.overFreeArea") : t("supplier.planForm.hectaresHint")}>
+            {(control) => (
+              <InputGroup>
+                <InputGroupInput {...control} inputMode="decimal" className="tabular" value={hectares} onChange={(event) => { setHectares(event.target.value); clear("cultivationAreaHa"); }} />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupText>ha</InputGroupText>
+                </InputGroupAddon>
+              </InputGroup>
+            )}
+          </FormField>
+          <FormField label={t("supplier.common.expectedYield")} error={errors.expectedQuantity} hint={expected && expected >= 1000 ? t("supplier.planForm.inTonnes", { tonnes: formatNumber(expected / 1000) }) : undefined}>
+            {(control) => <NumberInput {...control} unit={t("common.kg")} value={expected} onChange={(value) => { setExpected(value); clear("expectedQuantity"); }} />}
+          </FormField>
+          {rest.length > 0 && (
+            <div className="sm:col-span-2">
+              <Notice tone="danger" title={rest.map(([, message]) => message).join(" · ")} />
             </div>
-          </section>
-
-          <section className="ph-card bf-form-section">
-            <h2>3. Scale and yield</h2>
-            <div className="bf-grid">
-              <Field
-                label="Area to cultivate (ha)"
-                required
-                error={err("cultivationAreaHa")}
-                hint={capacity ? `${ha(capacity.freeHa)} free of ${ha(capacity.totalAreaHa)} over this period` : "Choose the production period to see what is free"}
-              >
-                <input type="number" step="0.0001" min={0} value={input.cultivationAreaHa ?? ""} onChange={(event) => set("cultivationAreaHa", num(event.target.value))} />
-              </Field>
-              <Field label="Farming method" required error={err("cultivationMethod")}>
-                <select value={input.cultivationMethod} onChange={(event) => set("cultivationMethod", event.target.value as PlanInput["cultivationMethod"])}>
-                  <option value="">Choose…</option>
-                  {options(METHOD_LABEL).map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Grown in" required error={err("productionType")}>
-                <select value={input.productionType} onChange={(event) => set("productionType", event.target.value as PlanInput["productionType"])}>
-                  <option value="">Choose…</option>
-                  {options(PRODUCTION_TYPE_LABEL).map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Expected yield" required error={err("expectedQuantity")}>
-                <input type="number" step="0.001" min={0} value={input.expectedQuantity ?? ""} onChange={(event) => set("expectedQuantity", num(event.target.value))} />
-              </Field>
-              <Field label="Unit" required error={err("quantityUnit")}>
-                <select value={input.quantityUnit} disabled={locked.has("quantityUnit")} onChange={(event) => set("quantityUnit", event.target.value)}>
-                  {(weightUnits.length ? weightUnits : [{ code: "KG", name: "Kilogram" }]).map((unit) => (
-                    <option key={unit.code} value={unit.code}>
-                      {unit.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          </section>
-
-          <section className="ph-card bf-form-section">
-            <h2>4. Notes</h2>
-            <div className="bf-grid">
-              <Field label="Technical information" wide error={err("technicalInfo")}>
-                <textarea rows={2} value={input.technicalInfo} onChange={(event) => set("technicalInfo", event.target.value)} />
-              </Field>
-              <Field label="Production conditions" wide error={err("notes")}>
-                <textarea rows={2} value={input.notes} onChange={(event) => set("notes", event.target.value)} />
-              </Field>
-              <Field label="What could change the yield (weather, pests…)" wide error={err("yieldFactors")}>
-                <textarea rows={2} value={input.yieldFactors} onChange={(event) => set("yieldFactors", event.target.value)} />
-              </Field>
-            </div>
-          </section>
-
-          <ServerProblem problem={action.problem} />
-          <div className="bf-actions">
-            <Link to={back} className="ph-btn">
-              Cancel
-            </Link>
-            <button type="submit" className="ph-btn ph-btn--primary" disabled={action.busy !== null}>
-              {action.busy ? "Saving…" : plan ? "Save changes" : "Create plan"}
-            </button>
+          )}
+          <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:col-span-2 sm:flex-row sm:justify-end">
+            {!plan && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>
+                {t("supplier.planForm.save")}
+              </Button>
+            )}
+            <Button type="submit" disabled={busy}>
+              {plan ? t("common.saveChanges") : t("supplier.planForm.saveAndCreateLot")}
+            </Button>
           </div>
         </form>
-      )}
-    </main>
+      </CardContent>
+    </Card>
   );
 }

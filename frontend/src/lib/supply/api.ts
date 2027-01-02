@@ -1,4 +1,5 @@
 // Calls to the supply management endpoints (SRD-02). Every call goes out signed in, except the catalog.
+import { serverText } from "@/i18n";
 import { useEffect, useState } from "react";
 import { apiFetch, apiRequest, getPublic, openProtectedFile } from "@/lib/api";
 import type {
@@ -52,11 +53,13 @@ export const planApi = {
 };
 
 export type LotSections = { basics?: LotBasics; quality?: LotQuality; terms?: LotTerms };
+export type LotSource = { productionPlanId: string } | { quickPlan: { productionAreaId: string; varietyId: number; cultivationAreaHa: number } };
 
 export const lotApi = {
   list: (filter: { status?: string; planId?: string } = {}) => apiRequest<LotSummary[]>(`api/supplier/lots${query(filter)}`),
   get: (id: string) => apiRequest<Lot>(`api/supplier/lots/${id}`),
-  create: (productionPlanId: string, basics: LotBasics) => apiRequest<Lot>("api/supplier/lots", "POST", { productionPlanId, basics: clean(basics) }),
+  /** From a plan, or from an area and a variety: the server then makes the season plan too. */
+  create: (source: LotSource, basics: LotBasics) => apiRequest<Lot>("api/supplier/lots", "POST", { ...source, basics: clean(basics) }),
   saveDraft: (id: string, sections: LotSections) => apiRequest<Lot>(`api/supplier/lots/${id}`, "PUT", clean(sections)),
   addEvidence: (id: string, evidenceType: string, file: File, description?: string) => {
     const form = new FormData();
@@ -87,7 +90,10 @@ export const marketApi = {
 };
 
 export const notificationApi = {
-  list: () => apiRequest<ServerNotification[]>("api/notifications"),
+  list: async () => {
+    const items = await apiRequest<ServerNotification[]>("api/notifications");
+    return items.map((item) => ({ ...item, title: serverText(item.title), body: serverText(item.body) }));
+  },
   read: (id: number) => apiRequest<void>(`api/notifications/${id}/read`, "POST"),
 };
 

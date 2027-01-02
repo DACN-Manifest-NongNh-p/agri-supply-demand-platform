@@ -58,6 +58,7 @@ flowchart LR
     AI --- ES[(Elasticsearch :9200)]
     KC --- KDB[(keycloak-db<br/>PostgreSQL)]
     API --- ADB[(app database<br/>app-db :5433 or Neon)]
+    API --- S3[(MinIO :9000<br/>evidence files)]
 ```
 
 | Layer | Stack | Folder |
@@ -66,6 +67,7 @@ flowchart LR
 | API | Spring Boot 3.5 (Java 21), OAuth2 resource server, Spring Data JPA, Flyway | `backend/` |
 | Identity | Keycloak 26 with the Farmora login theme and a role-assigner extension | `docker/keycloak/` |
 | App database | PostgreSQL 16: local `app-db` container, or a shared Neon project | `backend/src/main/resources/db/` |
+| Object storage | MinIO (Silo, a maintained fork) for evidence files | `compose.yml`, `DocumentStorage` |
 | Assistant | FastAPI, Elasticsearch, Gemini, local Whisper for voice input | `ai/`, policies in `docs/policy/` |
 
 Some rules hold across all layers:
@@ -88,7 +90,7 @@ Copy-Item .env.example .env                       # add GEMINI_API_KEY for the a
 Copy-Item frontend/.env.example frontend/.env.local
 Copy-Item backend/.env.example backend/.env       # leave the APP_DB_* lines commented to use the local app-db
 
-# 2. Keycloak, PostgreSQL, Elasticsearch and the AI service
+# 2. Keycloak, PostgreSQL, MinIO, Elasticsearch and the AI service
 docker compose up -d --build
 
 # 3. API (from backend/)
@@ -107,6 +109,7 @@ npm run dev
 | http://localhost:8082/api/health | API health |
 | http://localhost:8081 | Keycloak (its root opens the *master* console; that is normal) |
 | http://localhost:8000/health | AI service health |
+| http://localhost:9001 | MinIO console (`farmora` / `farmora-local-secret` unless changed in `.env`) |
 
 `docker compose --profile app up -d --build` also builds and starts the API (`api`) and the production frontend (`web`, nginx) in containers.
 
@@ -150,7 +153,7 @@ Three design rules:
 
 - `platform_setting` and `site_content` store **only overrides**. The defaults live in code (`PlatformRule.java`, `siteContent.ts`), so "restore default" deletes the row.
 - `app_user` is the anchor for every business table: anything owned by a person references `app_user.keycloak_id`.
-- Decision records and the verification history are append-only: database triggers refuse UPDATE and DELETE on them. Evidence files are kept on disk (`APP_STORAGE_DIR`), not in the database.
+- Decision records and the verification history are append-only: database triggers refuse UPDATE and DELETE on them. Evidence files are kept in MinIO, not in the database.
 
 Details: [docs/admin](docs/admin/README.md#database) and [backend/README.md](backend/README.md#database).
 
@@ -158,15 +161,20 @@ Details: [docs/admin](docs/admin/README.md#database) and [backend/README.md](bac
 
 Flyway applies `backend/src/main/resources/db/migration/` when the API starts, then the local demo data in `db/seed/` (leave it out in production with `FLYWAY_LOCATIONS=classpath:db/migration`). Hibernate only checks the schema (`ddl-auto: validate`).
 
-| Version | File | Adds |
-| --- | --- | --- |
-| V1 | `V1__core.sql` | `app_user`, site configuration, `product` and the M02 catalogs (+ seed) |
-| V2 | `V2__entity_verification.sql` | Supplier identity and production areas, buyer profile, decision records and history |
-| V3 | `V3__declared_documents.sql` | Documents declared as typed fields |
-| V4 | `V4__area_essentials.sql` | Areas verified on their essentials; the crop calendar moves to planning |
-| V5 | `V5__supply_management.sql` | Production plans, supply lots, notifications |
+| File | Holds |
+| --- | --- |
+| `db/migration/V1__farmora_schema.sql` | The whole schema: each table with its keys, checks, triggers and indexes in one block |
+| `db/seed/R__seed_farmora.sql` | Local sample data for every table, with fixed ids and dates relative to the day it is loaded |
 
-Change the schema only with a **new** `V6__….sql`. Never edit an applied file: Flyway checksums them, and the API refuses to start. Never alter tables by hand on Neon either; the entity check fails at start-up. To try a migration safely, create a Neon branch and point `backend/.env` at it.
+Change the schema only with a **new** `V2__….sql`. Never edit an applied file: Flyway checksums them, and the API refuses to start. A database migrated with older files has to be emptied first:
+
+```powershell
+docker compose exec app-db psql -U farmora -d farmora -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+```
+
+Never alter tables by hand on Neon; the entity check fails at start-up. To try a migration safely, create a Neon branch and point `backend/.env` at it.
+
+Load the sample accounts into Keycloak with [docker/keycloak/seed](docker/keycloak/seed/README.md). The sample photos and documents in `docker/minio/seed/` are copied into MinIO by `minio-init`.
 
 ## Repository map
 
@@ -182,7 +190,7 @@ Change the schema only with a **new** `V6__….sql`. Never edit an applied file:
 | `ai/` | AI service: ingest, retrieval, Gemini agent, speech to text, evaluation |
 | `docker/keycloak/` | Realm import, user profile, login theme, role-assigner extension, test accounts |
 | `docker/elasticsearch/` | Elasticsearch image with the `analysis-icu` plugin |
-| `compose.yml` | `keycloak-db`, `keycloak`, `app-db`, `elasticsearch`, `ai`; `api` and `web` with profile `app`; `kibana` with profile `dev` |
+| `compose.yml` | `keycloak-db`, `keycloak`, `app-db`, `minio`, `minio-init`, `elasticsearch`, `ai`; `api` and `web` with profile `app`; `kibana` with profile `dev` |
 | `docs/` | Handover documentation (below) and `docs/policy/`, the policies the assistant answers from |
 
 ## Documentation

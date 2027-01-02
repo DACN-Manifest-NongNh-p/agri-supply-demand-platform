@@ -275,6 +275,8 @@ export type LotSummary = {
   hiddenReason: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** The first photo of the produce. */
+  imageEvidenceId: string | null;
 };
 
 export type OverPlan = { expectedQuantity: number; declaredQuantity: number; toleranceQuantity: number; excessQuantity: number; quantityUnit: string };
@@ -309,6 +311,9 @@ export type MarketFilter = {
   priceMin?: number;
   priceMax?: number;
   deliveryMethod?: DeliveryMethod;
+  originChecked?: boolean;
+  /** Produce, variety, seller or lot code; accents optional. */
+  q?: string;
   sort?: "newest" | "price" | "ready" | "quantity";
   page?: number;
   size?: number;
@@ -336,9 +341,16 @@ export type MarketLotCard = {
   deliveryMethod: DeliveryMethod | null;
   pucVerified: boolean;
   standards: string[];
+  supplierId: string;
   supplierName: string | null;
   imageEvidenceId: string | null;
   publishedAt: string;
+  originChecked: boolean;
+  /** Set only on the viewer's own lots. */
+  ownLotId: string | null;
+  minimumOrderQuantity: number | null;
+  /** The growing area code, only when verified. */
+  puc: string | null;
 };
 
 export type MarketPage = { items: MarketLotCard[]; page: number; size: number; total: number };
@@ -368,6 +380,8 @@ export type MarketLotDetail = {
   terms: Terms | null;
   version: number;
   disclaimer: string;
+  /** The scheduled or running auction of the lot. */
+  auctionCode: string | null;
 };
 
 export type ServerNotification = { id: number; title: string; body: string | null; link: string | null; createdAt: string; readAt: string | null };

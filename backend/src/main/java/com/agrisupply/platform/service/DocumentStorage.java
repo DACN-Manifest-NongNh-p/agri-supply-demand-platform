@@ -2,18 +2,16 @@ package com.agrisupply.platform.service;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.security.GeneralSecurityException;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,8 +21,17 @@ import org.springframework.web.server.ResponseStatusException;
 import com.agrisupply.platform.domain.PlatformRule;
 import com.agrisupply.platform.exception.ValidationFailedException;
 
+import io.minio.GetObjectArgs;
+import io.minio.MinioClient;
+import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
+import io.minio.StatObjectResponse;
+import io.minio.errors.ErrorResponseException;
+import io.minio.errors.MinioException;
+
 /**
- * Keeps evidence files on the local disk, outside the database (DR-G05); the database keeps their storage key.
+ * Keeps evidence files in the private MinIO bucket, outside the database (DR-G05); the database keeps their storage key.
  * Accepts PDF, JPEG and PNG, recognised by their content rather than by their name, up to the size an admin sets.
  */
 @Service
@@ -40,11 +47,13 @@ public class DocumentStorage {
     private static final Map<String, String> EXTENSIONS = Map.of(
             "application/pdf", "pdf", "image/jpeg", "jpg", "image/png", "png");
 
-    private final Path root;
+    private final MinioClient minio;
+    private final String bucket;
     private final PlatformRuleService rules;
 
-    public DocumentStorage(@Value("${app.storage.dir:./data/uploads}") String dir, PlatformRuleService rules) {
-        this.root = Path.of(dir).toAbsolutePath().normalize();
+    public DocumentStorage(MinioClient minio, @Value("${app.minio.bucket}") String bucket, PlatformRuleService rules) {
+        this.minio = minio;
+        this.bucket = bucket;
         this.rules = rules;
     }
 
@@ -67,24 +76,89 @@ public class DocumentStorage {
         }
         YearMonth month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         String key = "%d/%02d/%s.%s".formatted(month.getYear(), month.getMonthValue(), UUID.randomUUID(), EXTENSIONS.get(contentType));
-        Path target = root.resolve(key);
-        try {
-            Files.createDirectories(target.getParent());
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Could not store the uploaded file", failure);
+        try (InputStream in = file.getInputStream()) {
+            minio.putObject(PutObjectArgs.builder().bucket(bucket).object(key)
+                    .stream(in, file.getSize(), -1).contentType(contentType).build());
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
         }
         return new StoredFile(key, fileName(file.getOriginalFilename(), EXTENSIONS.get(contentType)), contentType, file.getSize());
     }
 
-    public Resource load(String key) {
-        Path path = root.resolve(key).normalize();
-        if (!path.startsWith(root) || !Files.isRegularFile(path)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The file is no longer available");
+    /** A profile photo as stored: its type, and when it last changed (so a browser asks again). */
+    public record AvatarInfo(String contentType, long version) {
+    }
+
+    /** Replaces the user's profile photo (USR-01): one object per user, JPEG or PNG only. */
+    public void storeAvatar(String userId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw invalid("Choose a file to upload");
         }
-        return new FileSystemResource(path);
+        long maxBytes = rules.value(PlatformRule.MAX_EVIDENCE_FILE_SIZE_MB).longValue() * 1024 * 1024;
+        if (file.getSize() > maxBytes) {
+            throw invalid("The file is larger than " + maxBytes / (1024 * 1024) + " MB");
+        }
+        String contentType;
+        try (InputStream in = file.getInputStream()) {
+            contentType = detect(in.readNBytes(8));
+        } catch (IOException failure) {
+            throw invalid("The file could not be read");
+        }
+        if (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType)) {
+            throw invalid("The profile photo must be a JPG or PNG file");
+        }
+        try (InputStream in = file.getInputStream()) {
+            minio.putObject(PutObjectArgs.builder().bucket(bucket).object(avatarKey(userId))
+                    .stream(in, file.getSize(), -1).contentType(contentType).build());
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
+    }
+
+    /** Empty when the user has no photo. */
+    public Optional<AvatarInfo> avatar(String userId) {
+        try {
+            StatObjectResponse stat = minio.statObject(StatObjectArgs.builder().bucket(bucket).object(avatarKey(userId)).build());
+            return Optional.of(new AvatarInfo(stat.contentType(), stat.lastModified().toInstant().toEpochMilli()));
+        } catch (ErrorResponseException failure) {
+            if ("NoSuchKey".equals(failure.errorResponse().code())) {
+                return Optional.empty();
+            }
+            throw unavailable(failure);
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
+    }
+
+    public Resource loadAvatar(String userId) {
+        return load(avatarKey(userId));
+    }
+
+    /** Removing a photo that is not there is not an error. */
+    public void removeAvatar(String userId) {
+        try {
+            minio.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(avatarKey(userId)).build());
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
+    }
+
+    private static String avatarKey(String userId) {
+        return "avatars/" + userId;
+    }
+
+    /** Streams the file from MinIO; Spring closes the stream once the response is sent. */
+    public Resource load(String key) {
+        try {
+            return new InputStreamResource(minio.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build()));
+        } catch (ErrorResponseException failure) {
+            if ("NoSuchKey".equals(failure.errorResponse().code())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The file is no longer available");
+            }
+            throw unavailable(failure);
+        } catch (MinioException | IOException | GeneralSecurityException failure) {
+            throw unavailable(failure);
+        }
     }
 
     /** Content type from the first bytes; null for anything that is not PDF, JPEG or PNG. */
@@ -120,6 +194,11 @@ public class DocumentStorage {
             name = "document." + extension;
         }
         return name.length() <= 255 ? name : name.substring(name.length() - 255);
+    }
+
+    private static ResponseStatusException unavailable(Exception failure) {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "File storage is not available right now; try again later", failure);
     }
 
     private static ValidationFailedException invalid(String message) {

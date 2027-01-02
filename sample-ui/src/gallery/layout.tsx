@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Code, Menu, Moon, Sun } from "lucide-react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
-import logo from "@/assets/logo.png"
 import { useTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
+import { Logo, useMenuBar } from "@/components/farmora/logo"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { PAGES } from "./pages"
@@ -14,6 +14,7 @@ export function GalleryLayout() {
   const { pathname } = useLocation()
   const { theme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  const { bar, compact } = useMenuBar(pathname)
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -33,7 +34,7 @@ export function GalleryLayout() {
   )
   return (
     <div className="min-h-svh">
-      <header className="sticky top-0 z-40 border-b bg-card">
+      <header ref={bar} className="band glass sticky top-0 z-40">
         <div className="flex h-14 items-center gap-3 px-4">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
@@ -44,8 +45,8 @@ export function GalleryLayout() {
               <div className="overflow-y-auto p-3">{menu}</div>
             </SheetContent>
           </Sheet>
-          <Link to="/" className="flex items-center gap-2 text-lg font-semibold"><img src={logo} alt="" className="size-8" /> Farmora UI mẫu</Link>
-          <Button variant="outline" size="icon" className="ml-auto" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Dùng nền sáng" : "Dùng nền tối"}>
+          <Link to="/" aria-label="Farmora UI mẫu, về trang giới thiệu" className="flex items-center gap-3 font-medium"><Logo compact={compact} /> UI mẫu</Link>
+          <Button variant="ghost" size="icon" className="ml-auto" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Dùng nền sáng" : "Dùng nền tối"}>
             {theme === "dark" ? <Sun /> : <Moon />}
           </Button>
         </div>

@@ -1,5 +1,6 @@
 // Pure validation rules for SRD-04 (B4-VAL04 → B4-VAL19).
 import type { AdditionalTerms, Contract, TermSheet, TermSheetReviewResult } from "./types";
+import { t } from "@/i18n";
 
 export type FieldErrors = Record<string, string>;
 
@@ -9,66 +10,74 @@ export function validateAdditionalTerms(terms: AdditionalTerms): FieldErrors {
 
   // 1. Packaging
   if (!terms.packaging.specification.trim()) {
-    errors["packaging.specification"] = "Describe the packaging specification.";
+    errors["packaging.specification"] = t("contract.describeThePackagingSpecification");
   }
   if (!terms.packaging.material.trim()) {
-    errors["packaging.material"] = "Specify the packaging material (e.g. plastic crates, cartons).";
+    errors["packaging.material"] = t("contract.specifyPackagingMaterialEGPlastic");
   }
 
   // 2. Storage
   if (!terms.storage.temperature.trim()) {
-    errors["storage.temperature"] = "Specify the storage temperature range.";
+    errors["storage.temperature"] = t("contract.specifyStorageTemperatureRange");
   }
   if (!terms.storage.preHandoverRequirement.trim()) {
-    errors["storage.preHandoverRequirement"] = "Describe storage conditions prior to handover.";
+    errors["storage.preHandoverRequirement"] = t("contract.describeStorageConditionsPriorHandover");
   }
 
   // 3. Transportation
   if (!terms.transportation.deliveryLocation.trim()) {
-    errors["transportation.deliveryLocation"] = "Enter the delivery location.";
+    errors["transportation.deliveryLocation"] = t("common.enterTheDeliveryLocation");
   }
   if (!terms.transportation.deliveryFrom || !terms.transportation.deliveryTo || terms.transportation.deliveryTo < terms.transportation.deliveryFrom) {
-    errors["transportation.deliveryWindow"] = "Delivery end date must be on or after the start date.";
+    errors["transportation.deliveryWindow"] = t("contract.deliveryEndDateMustAfterStart");
+  }
+
+  if (!terms.transportation.deliveryMethod) {
+    errors["transportation.deliveryMethod"] = t("termSheet.write.chooseMethod");
+  }
+  if (!terms.transportation.transportCostBy) {
+    errors["transportation.transportCostBy"] = t("termSheet.write.choosePayer");
   }
 
   // 4. Inspection
   if (!terms.inspection.method.trim()) {
-    errors["inspection.method"] = "Specify the inspection method.";
+    errors["inspection.method"] = t("contract.specifyTheInspectionMethod");
   }
   if (!terms.inspection.timingAndLocation.trim()) {
-    errors["inspection.timingAndLocation"] = "Specify when and where inspection takes place.";
+    errors["inspection.timingAndLocation"] = t("contract.specifyWhenWhereInspectionTakesPlace");
   }
 
   // 5. Acceptance
   const validCriteria = terms.acceptance.criteria.filter((item) => item.trim().length > 0);
   if (validCriteria.length === 0) {
-    errors["acceptance.criteria"] = "List at least one acceptance criterion.";
+    errors["acceptance.criteria"] = t("contract.listLeastOneAcceptanceCriterion");
   }
-  if (Number.isNaN(terms.acceptance.tolerancePercent) || terms.acceptance.tolerancePercent < 0 || terms.acceptance.tolerancePercent > 20) {
-    errors["acceptance.tolerancePercent"] = "Quantity tolerance must be between 0% and 20%.";
+  const { tolerancePercent } = terms.acceptance;
+  if (tolerancePercent == null || Number.isNaN(tolerancePercent) || tolerancePercent < 0 || tolerancePercent > 20) {
+    errors["acceptance.tolerancePercent"] = t("contract.quantityToleranceMustBetween020");
   }
   if (!terms.acceptance.acceptanceWindow.trim()) {
-    errors["acceptance.acceptanceWindow"] = "Specify the acceptance timeframe.";
+    errors["acceptance.acceptanceWindow"] = t("contract.specifyTheAcceptanceTimeframe");
   }
 
   // 6. Rejection
   if (!terms.rejection.conditions.trim()) {
-    errors["rejection.conditions"] = "State when partial or full rejection applies.";
+    errors["rejection.conditions"] = t("contract.stateWhenPartialFullRejectionApplies");
   }
   if (!terms.rejection.handlingProcedure.trim()) {
-    errors["rejection.handlingProcedure"] = "Describe how rejected produce is handled.";
+    errors["rejection.handlingProcedure"] = t("contract.describeHowRejectedProduceHandled");
   }
 
   // 7. Settlement
   if (!terms.settlement.paymentMethod.trim()) {
-    errors["settlement.paymentMethod"] = "Specify the payment method.";
+    errors["settlement.paymentMethod"] = t("contract.specifyThePaymentMethod");
   }
   const instalments = terms.settlement.instalments;
   const totalPercent = instalments.reduce((sum, item) => sum + (Number(item.percent) || 0), 0);
   if (instalments.length === 0 || totalPercent !== 100) {
-    errors["settlement.instalments"] = `Instalments total ${totalPercent}%; they must total exactly 100%.`;
-  } else if (instalments.some((item) => !item.label.trim() || !(item.percent > 0) || item.dueDays < 0 || Number.isNaN(item.dueDays))) {
-    errors["settlement.instalments"] = "Each instalment needs a name, share > 0%, and due days ≥ 0.";
+    errors["settlement.instalments"] = t("contract.instalmentsTotalMustTotalExactly100", { totalPercent });
+  } else if (instalments.some((item) => !item.label.trim() || !(item.percent > 0) || item.dueDays == null || item.dueDays < 0)) {
+    errors["settlement.instalments"] = t("contract.eachInstalmentNeedsNameShare0");
   }
 
   return errors;
@@ -77,11 +86,11 @@ export function validateAdditionalTerms(terms: AdditionalTerms): FieldErrors {
 /** Validate Term Sheet submission by Supplier (B4-VAL05, B4-VAL07, B4-VAL08). */
 export function validateTermSheetSubmit(ts: TermSheet, terms: AdditionalTerms, changeReason?: string): FieldErrors {
   if (ts.status !== "PENDING_SUPPLIER_INPUT" && ts.status !== "REVISION_REQUESTED") {
-    return { form: "The term sheet is not waiting for supplier input." };
+    return { form: t("contract.termSheetNotWaitingSupplierInput") };
   }
   const errors = validateAdditionalTerms(terms);
   if (ts.status === "REVISION_REQUESTED" && !changeReason?.trim()) {
-    errors.changeReason = "Summarize what changed in response to the buyer's request.";
+    errors.changeReason = t("contract.summarizeChangedResponseBuyersRequest");
   }
   return errors;
 }
@@ -89,14 +98,14 @@ export function validateTermSheetSubmit(ts: TermSheet, terms: AdditionalTerms, c
 /** Validate Buyer review on the latest TermSheetVersion (B4-VAL10, B4-VAL11). */
 export function validateTermSheetReview(ts: TermSheet, versionId: string, result: TermSheetReviewResult, comment?: string): string | null {
   if (ts.status !== "PENDING_BUYER_REVIEW") {
-    return "The term sheet is not waiting for buyer review.";
+    return t("contract.termSheetNotWaitingBuyerReview");
   }
   const latest = ts.versions[ts.versions.length - 1];
   if (!latest || latest.versionId !== versionId || latest.status !== "SUBMITTED") {
-    return "You are viewing an older version. Reload to review the latest version.";
+    return t("contract.viewingOlderVersionReloadReviewLatest");
   }
   if (result === "REVISION_REQUESTED" && !comment?.trim()) {
-    return "State what needs to be revised before sending the request.";
+    return t("contract.stateNeedsRevisedBeforeSendingRequest");
   }
   return null;
 }
@@ -104,13 +113,13 @@ export function validateTermSheetReview(ts: TermSheet, versionId: string, result
 /** Validate Contract Amendment proposal (B4-VAL19, SRD04-D08). */
 export function validateAmendmentProposal(contract: Contract, description: string): string | null {
   if (contract.status !== "ACTIVE") {
-    return "Amendments can only be proposed on an active contract.";
+    return t("contract.amendmentsOnlyProposedActiveContract");
   }
   if (contract.amendments.some((item) => item.status === "PENDING_APPROVAL")) {
-    return "Another amendment is already pending approval.";
+    return t("contract.anotherAmendmentAlreadyPendingApproval");
   }
   if (!description.trim()) {
-    return "Describe the proposed amendment and reason.";
+    return t("contract.describeProposedAmendmentReason");
   }
   return null;
 }

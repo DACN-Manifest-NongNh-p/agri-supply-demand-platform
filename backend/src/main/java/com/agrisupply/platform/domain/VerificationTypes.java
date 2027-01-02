@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * Value sets of entity verification (M03, M04), as in the CHECK constraints of V2__entity_verification.sql.
+ * Value sets of entity verification (M03, M04), as in the CHECK constraints of V1__farmora_schema.sql.
  * The API carries them as their names.
  */
 public final class VerificationTypes {

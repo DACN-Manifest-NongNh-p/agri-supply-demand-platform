@@ -1,6 +1,6 @@
 // Action Executor v2 — Carries out page actions with human-like visual choreography and React 19 fidelity.
 // Supports native controls as well as Farmora's React Aria <DateField>, dual-mode <Combobox>, Radix Select,
-// <DataTable onRowClick>, <AreaTopBar> mega-menu navigation, nested scroll containers (<SideDrawer>, modals),
+// <DataTable onRowClick>, <AreaHeader> section-panel navigation, nested scroll containers (<SideDrawer>, modals),
 // idempotent checkbox/switch toggling, keyboard shortcuts, and API/debounce-aware page settling.
 // Crucially, `runAction` does NOT overwrite snapshot refs mid-batch (except on explicit `read_page`).
 import { getActiveApiRequests } from "@/lib/api";
@@ -25,6 +25,7 @@ import {
   stickyTopInset,
   type AgentSpeed,
 } from "./cursor";
+import { t } from "@/i18n";
 
 export type AllowedKey = "Enter" | "Escape" | "Tab" | "ArrowDown" | "ArrowUp";
 
@@ -103,7 +104,7 @@ function linkTo(path: string): HTMLAnchorElement | null {
   );
 }
 
-/** Top-bar mega-menu group button (`AreaTopBar.tsx`) whose panel contains `path`. */
+/** Section button of the menu bar (`AreaHeader.tsx`) whose panel contains `path`. */
 function megaMenuGroupTo(path: string): HTMLButtonElement | null {
   const wanted = new URL(path, location.origin).pathname;
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button[data-nav-targets]")).filter((btn) => {
@@ -137,10 +138,14 @@ export function findScrollContainer(element?: HTMLElement | null): HTMLElement {
 }
 
 function stickyBottomInset(): number {
-  const footer = document.querySelector<HTMLElement>(".lg-savebar, .ad-savebar");
-  if (!footer) return 16;
-  const rect = footer.getBoundingClientRect();
-  return rect.height > 0 && rect.bottom >= (window.innerHeight || 768) - 8 ? Math.ceil(rect.height + 16) : 16;
+  // A save bar, and on a phone the menu at the bottom of the screen.
+  const viewH = window.innerHeight || 768;
+  let inset = 16;
+  for (const bar of document.querySelectorAll<HTMLElement>(".lg-savebar, [data-bottom-menu]")) {
+    const rect = bar.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom >= viewH - 8) inset = Math.max(inset, Math.ceil(rect.height + 16));
+  }
+  return inset;
 }
 
 /** Waits until a scroll container stops moving (via `scrollend` or two stable animation frames). */
@@ -567,24 +572,24 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
           throw new Error(`"${action.path}" is not a page of this site.`);
         }
         let link = linkTo(action.path);
-        // If the destination lives inside a collapsed AreaTopBar mega-menu, open that group pill first!
+        // The destination may be inside a closed section panel of the menu bar: open that section first.
         if (!link && speed !== "instant") {
           const groupBtn = megaMenuGroupTo(action.path);
           if (groupBtn) {
-            await approach(groupBtn, groupBtn, `Mở menu “${groupBtn.innerText.trim()}”`, action.caption);
+            await approach(groupBtn, groupBtn, t("assistant.openMenuName", { name: groupBtn.innerText.trim() }), action.caption);
             clickLike(groupBtn);
             await sleep(90, signal);
             link = linkTo(action.path);
           }
         }
         if (link) {
-          await approach(link, link, `Mở “${nameOf(link) || action.path}”`, action.caption);
+          await approach(link, link, t("assistant.openName", { name: nameOf(link) || action.path }), action.caption);
           if (waitMs > 0) await sleep(80, signal);
           clickLike(link);
           if (waitMs > 0) await sleep(100, signal);
         } else if (waitMs > 0) {
           showCursor();
-          await announce(action.caption || `Chuyển tới trang ${action.path}`, waitMs, signal);
+          await announce(action.caption || t("assistant.goToThePage", { path: action.path }), waitMs, signal);
         }
         const wanted = new URL(action.path, location.origin);
         if (location.pathname + location.search !== wanted.pathname + wanted.search) {
@@ -598,7 +603,7 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
         if ((actionEl as HTMLButtonElement).disabled || actionEl.getAttribute("aria-disabled") === "true") {
           throw new Error(`${describe(action.ref, actionEl)} is disabled.`);
         }
-        await approach(actionEl, anchorEl, `Nhấp vào “${nameOf(actionEl)}”`, action.caption);
+        await approach(actionEl, anchorEl, t("assistant.clickName", { name: nameOf(actionEl) }), action.caption);
         if (waitMs > 0) await sleep(80, signal);
         clickLike(actionEl);
         summary = `Clicked ${describe(action.ref, actionEl)}`;
@@ -606,7 +611,7 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
       }
       case "type": {
         const { actionEl, anchorEl } = target(action.ref);
-        await approach(actionEl, anchorEl, `Gõ “${action.text}” vào “${nameOf(actionEl)}”`, action.caption);
+        await approach(actionEl, anchorEl, t("assistant.typeInto", { text: action.text, name: nameOf(actionEl) }), action.caption);
         const entered = await typeInto(actionEl, action.text, signal, { speed, pressEnter: action.pressEnter });
         asyncComboboxTyped = actionEl.getAttribute("role") === "combobox" && actionEl.getAttribute("aria-autocomplete") === "list";
         summary = `Typed "${action.text}" into ${describe(action.ref, actionEl)}`;
@@ -615,7 +620,7 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
       }
       case "select": {
         const { actionEl, anchorEl } = target(action.ref);
-        await approach(actionEl, anchorEl, `Chọn “${action.option}” trong “${nameOf(actionEl)}”`, action.caption);
+        await approach(actionEl, anchorEl, t("assistant.chooseIn", { option: action.option, name: nameOf(actionEl) }), action.caption);
         const chosen = await selectOption(actionEl, action.option, signal, speed);
         summary = `Picked "${chosen}" in [${action.ref}]`;
         break;
@@ -629,7 +634,7 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
         await approach(
           actionEl,
           anchorEl,
-          `${action.checked ? "Bật" : "Tắt"} “${nameOf(actionEl)}”`,
+          t(action.checked ? "assistant.turnOnName" : "assistant.turnOffName", { name: nameOf(actionEl) }),
           action.caption,
         );
         if (current !== action.checked) {
@@ -643,7 +648,7 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
       case "press_key": {
         if (action.ref !== undefined) {
           const { actionEl, anchorEl } = target(action.ref);
-          await approach(actionEl, anchorEl, `Nhấn phím ${action.key}`, action.caption);
+          await approach(actionEl, anchorEl, t("assistant.pressKeyName", { key: action.key }), action.caption);
           actionEl.focus({ preventScroll: true });
           dispatchKey(actionEl, action.key);
           summary = `Pressed ${action.key} on ${describe(action.ref, actionEl)}`;
@@ -675,7 +680,7 @@ export async function runAction(action: AgentAction, context: ActionContext): Pr
       }
       case "handover": {
         const { actionEl } = target(action.ref);
-        await pointAt(actionEl, action.caption || `Bạn kiểm tra rồi tự bấm “${nameOf(actionEl)}”`, context);
+        await pointAt(actionEl, action.caption || t("assistant.checkPressYourself", { label: nameOf(actionEl) }), context);
         summary = `Handed over at ${describe(action.ref, actionEl)}`;
         break;
       }

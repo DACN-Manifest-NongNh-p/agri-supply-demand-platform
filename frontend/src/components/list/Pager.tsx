@@ -1,6 +1,7 @@
 // Pages of a list with the number of results.
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./list.css";
+import { t } from "@/i18n";
 
 /** The page numbers to show: first, last, and the neighbours of the current one, with gaps. */
 function pages(current: number, count: number): (number | "gap")[] {
@@ -22,11 +23,11 @@ export function Pager({ page, size, total, onPage }: { page: number; size: numbe
   return (
     <div className="ls-pager">
       <span>
-        {from}–{to} of {total}
+        {t("dataTable.fromToOfTotal", { from, to, total })}
       </span>
       {count > 1 && (
-        <nav aria-label="Pages">
-          <button type="button" className="ls-icon-btn" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <nav aria-label={t("dataTable.pages")}>
+          <button type="button" className="ls-icon-btn" aria-label={t("dataTable.previousPage")} disabled={page <= 1} onClick={() => onPage(page - 1)}>
             <ChevronLeft size={16} />
           </button>
           {pages(page, count).map((item, index) =>
@@ -40,7 +41,7 @@ export function Pager({ page, size, total, onPage }: { page: number; size: numbe
               </button>
             ),
           )}
-          <button type="button" className="ls-icon-btn" aria-label="Next page" disabled={page >= count} onClick={() => onPage(page + 1)}>
+          <button type="button" className="ls-icon-btn" aria-label={t("dataTable.nextPage")} disabled={page >= count} onClick={() => onPage(page + 1)}>
             <ChevronRight size={16} />
           </button>
         </nav>

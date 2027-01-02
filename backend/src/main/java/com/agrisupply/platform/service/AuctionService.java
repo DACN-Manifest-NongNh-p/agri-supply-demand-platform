@@ -63,9 +63,11 @@ public class AuctionService {
     private final VerificationGateService gate;
     private final PlatformRuleService rules;
     private final NotificationService notices;
+    private final TermSheetService termSheets;
 
     public AuctionService(UserService users, AuctionRepository repo, SupplyLotRepository lots, LotQuantityService quantities,
-                          VerificationGateService gate, PlatformRuleService rules, NotificationService notices) {
+                          VerificationGateService gate, PlatformRuleService rules, NotificationService notices,
+                          TermSheetService termSheets) {
         this.users = users;
         this.repo = repo;
         this.lots = lots;
@@ -73,6 +75,7 @@ public class AuctionService {
         this.gate = gate;
         this.rules = rules;
         this.notices = notices;
+        this.termSheets = termSheets;
     }
 
     // ══ Supplier ═════════════════════════════════════════════════════════════
@@ -321,6 +324,7 @@ public class AuctionService {
                     auction.grade() == null ? null : "Grade " + auction.grade(),
                     auction.deliveryLocation() + (blank(auction.deliveryTerms()) ? "" : "; " + auction.deliveryTerms()),
                     auction.additionalConditions(), allocation.createdAt()), me);
+            termSheets.createFor(tx, me);
             notices.notify(auction.supplierId(), "Transaction " + tx + " formed",
                     allocation.buyerName() + " confirmed " + plain(allocation.quantity()) + " kg on " + auction.code() + ".",
                     "/supplier/transactions/" + tx);
@@ -540,21 +544,21 @@ public class AuctionService {
     // ── Views ──────────────────────────────────────────────────────────────
 
     private static AuctionView view(AuctionRow a) {
-        return new AuctionView(a.code(), a.name(), a.description(), a.lotId(), a.lotCode(), a.supplierName(), a.productName(),
+        return new AuctionView(a.code(), a.name(), a.description(), a.lotId(), a.lotCode(), a.supplierName(), a.supplierId(), a.productName(),
                 a.varietyName(), a.grade(), a.province(), a.quantity(), a.minimumBidQuantity(), a.startingPrice(), a.startAt(),
                 a.endAt(), a.endedAt(), a.endReason(), a.deliveryLocation(), a.deliveryTerms(), a.additionalConditions(), a.status(),
-                a.cancelReason(), a.publishedAt(), a.createdAt(), a.bidders(), a.confirmed());
+                a.cancelReason(), a.publishedAt(), a.createdAt(), a.bidders(), a.confirmed(), a.highestPrice(), a.originChecked());
     }
 
     private static AuctionAllocationView view(AllocationRow a) {
-        return new AuctionAllocationView(a.id(), a.auctionCode(), a.bidId(), bidCode(a.bidId()), a.buyerName(), a.quantity(), a.price(),
+        return new AuctionAllocationView(a.id(), a.auctionCode(), a.bidId(), bidCode(a.bidId()), a.buyerName(), a.buyerId(), a.quantity(), a.price(),
                 a.status(), a.due(), a.confirmedAt(), a.createdAt(), a.updatedAt(), a.transactionCode());
     }
 
     private List<BidView> bidViews(List<BidRow> bids) {
         Map<UUID, List<BidChangeRow>> changes = repo.bidChanges(bids.stream().map(BidRow::id).toList()).stream()
                 .collect(Collectors.groupingBy(BidChangeRow::bidId));
-        return bids.stream().map(b -> new BidView(b.id(), bidCode(b.id()), b.auctionCode(), b.buyerName(), b.price(), b.quantity(),
+        return bids.stream().map(b -> new BidView(b.id(), bidCode(b.id()), b.auctionCode(), b.buyerName(), b.buyerId(), b.price(), b.quantity(),
                 b.deliveryPreference(), b.conditions(), b.status(), b.submittedAt(), b.updatedAt(),
                 changes.getOrDefault(b.id(), List.of()).stream()
                         .map(c -> new BidChange(c.no(), c.oldPrice(), c.oldQuantity(), c.changedAt())).toList())).toList();

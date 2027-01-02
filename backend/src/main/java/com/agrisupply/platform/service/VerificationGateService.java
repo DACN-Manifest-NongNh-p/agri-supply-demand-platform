@@ -50,17 +50,17 @@ public class VerificationGateService {
             String identity = suppliers.find(me.id()).map(s -> s.review().status()).orElse(Status.NOT_SUBMITTED.name());
             List<AreaRow> own = areas.bySupplier(me.id());
             int verifiedAreas = (int) own.stream().filter(a -> Status.VERIFIED.name().equals(a.review().status())).count();
+            // Lots and sales only need an area that was not rejected; a verified one is not required (SUP-03).
+            boolean usableArea = own.stream().anyMatch(a -> !Status.REJECTED.name().equals(a.review().status()));
             boolean identityVerified = Status.VERIFIED.name().equals(identity);
             if (!identityVerified) {
                 blockers.add(new Blocker("IDENTITY_NOT_VERIFIED", identityMessage(identity), "supplier-profile"));
-            } else if (own.isEmpty()) {
+            } else if (!usableArea) {
                 blockers.add(new Blocker("NO_PRODUCTION_AREA", "Declare a production area", "production-areas"));
-            } else if (verifiedAreas == 0) {
-                blockers.add(new Blocker("NO_VERIFIED_AREA", "Wait until one of your production areas is verified", "production-areas"));
             }
             return new VerificationSummary("SUPPLIER",
                     new SupplierProgress(identity, own.size(), verifiedAreas), null,
-                    identityVerified && verifiedAreas > 0, false, blockers);
+                    identityVerified && usableArea, false, blockers);
         }
         if (me.roles().contains("BUYER")) {
             BuyerRow buyer = buyers.find(me.id()).orElse(null);
@@ -76,18 +76,18 @@ public class VerificationGateService {
         return new VerificationSummary(role, null, null, false, false, blockers);
     }
 
-    /** For the supply flows: the supplier is verified and the area is theirs and VERIFIED (SRD01-FR-41, FR-42). */
+    /** For the supply flows: the supplier is verified and the area is theirs and not rejected. */
     @Transactional(readOnly = true)
-    public void requireVerifiedArea(String supplierId, UUID areaId) {
+    public void requireUsableArea(String supplierId, UUID areaId) {
         boolean identity = suppliers.find(supplierId).map(s -> Status.VERIFIED.name().equals(s.review().status())).orElse(false);
         if (!identity) {
             throw VerificationWorkflow.conflict("Your supplier identity must be verified first");
         }
         boolean area = areas.find(areaId)
                 .filter(a -> a.supplierId().equals(supplierId))
-                .map(a -> Status.VERIFIED.name().equals(a.review().status())).orElse(false);
+                .map(a -> !Status.REJECTED.name().equals(a.review().status())).orElse(false);
         if (!area) {
-            throw VerificationWorkflow.conflict("Choose a verified production area of yours as the origin");
+            throw VerificationWorkflow.conflict("Choose a production area of yours that was not rejected");
         }
     }
 

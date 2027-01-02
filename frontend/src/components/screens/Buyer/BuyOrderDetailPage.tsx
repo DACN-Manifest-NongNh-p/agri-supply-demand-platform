@@ -12,6 +12,7 @@ import { MatchCard } from "./sections/MatchCard";
 import { Facts, FormError, GateNote, History, PageHead, Pill, ReasonDialog } from "./ui/parts";
 import { kg, perKg, useVerified } from "./ui/format";
 import { ORDER_TONE } from "./ui/tones";
+import { dataLabel, t } from "@/i18n";
 
 export default function BuyOrderDetailPage() {
   const { code } = useParams();
@@ -26,9 +27,9 @@ export default function BuyOrderDetailPage() {
     return (
       <main className="ph-main">
         <Link to="/buyer/orders" className="ph-back">
-          <ArrowLeft size={16} /> Buy orders
+          <ArrowLeft size={16} /> {t("common.buyOrders")}
         </Link>
-        <p className="ph-empty">Buy order {code} was not found.</p>
+        <p className="ph-empty">{t("common.buyOrder")} {code} {t("common.wasNotFound")}</p>
       </main>
     );
   }
@@ -44,43 +45,43 @@ export default function BuyOrderDetailPage() {
   return (
     <main className="ph-main bf-page">
       <Link to="/buyer/orders" className="ph-back">
-        <ArrowLeft size={16} /> Buy orders
+        <ArrowLeft size={16} /> {t("common.buyOrders")}
       </Link>
       <PageHead
-        eyebrow={`Buy order ${order.code}`}
+        eyebrow={t("buyer.buyOrderDetail.buyOrder", { code: order.code })}
         title={
           <>
-            {kg(order.requested)} {order.crop.toLowerCase()}
-            {order.variety && ` · ${order.variety}`}
+            {kg(order.requested)} {dataLabel(order.crop).toLowerCase()}
+            {order.variety && ` · ${dataLabel(order.variety)}`}
           </>
         }
-        summary={`${GRADE_LABEL[order.grade]} or better · at most ${perKg(order.maxPrice)} · ${order.timeInForce === "DAY" ? `day order (${formatDate(vnDate(order.createdAt))})` : `good till ${formatDate(order.validUntil!)}`}`}
+        summary={t("buyer.buyOrderDetail.orBetterAtMost", { grade: GRADE_LABEL[order.grade], maxPrice: perKg(order.maxPrice), validity: order.timeInForce === "DAY" ? t("buyer.buyOrderDetail.dayOrder", { createdAt: formatDate(vnDate(order.createdAt)) }) : t("buyer.buyOrderDetail.goodTill", { validUntil: formatDate(order.validUntil!) }) })}
         actions={<Pill tone={ORDER_TONE[order.status]}>{ORDER_LABEL[order.status]}</Pill>}
       />
 
       <div className="bf-columns">
         <div className="bf-col-main">
           <section className="ph-card bf-section">
-            <h2>Progress</h2>
+            <h2>{t("common.progress")}</h2>
             <FillBar order={order} />
             <Facts
               items={[
-                ["Still waiting to match", kg(order.remaining)],
-                ["Matched, waiting for confirmation", pendingKg ? kg(pendingKg) : undefined],
-                ["Confirmed into transactions", confirmedKg ? kg(confirmedKg) : undefined],
-                ["Time priority since", formatDateTime(order.priorityTime)],
+                [t("buyer.buyOrderDetail.stillWaitingToMatch"), kg(order.remaining)],
+                [t("buyer.buyOrderDetail.matchedWaitingForConfirmation"), pendingKg ? kg(pendingKg) : undefined],
+                [t("buyer.buyOrderDetail.confirmedIntoTransactions"), confirmedKg ? kg(confirmedKg) : undefined],
+                [t("buyer.buyOrderDetail.timePrioritySince"), formatDateTime(order.priorityTime)],
               ]}
             />
             {live && (
               <p className={locked ? "bf-callout bf-callout--warn" : "bf-callout"}>
                 {locked ? (
                   <>
-                    <Lock size={14} aria-hidden="true" /> In the {SESSION_TYPE_LABEL[slot.type].toLowerCase()} session's snapshot: it cannot be changed or cancelled until matching at {formatTime(slot.scheduled)} is done.
+                    <Lock size={14} aria-hidden="true" /> {t("buyer.buyOrderDetail.sessionsSnapshotCannotChangedCancelledUntil", { sessionType: SESSION_TYPE_LABEL[slot.type].toLowerCase(), scheduled: formatTime(slot.scheduled) })}
                   </>
                 ) : (
                   <>
-                    Joins the {SESSION_TYPE_LABEL[slot.type].toLowerCase()} session at {formatTime(slot.scheduled)}
-                    {slot.date !== vnDate(now) && ` on ${formatDate(slot.date)}`}. {lots.length} published lot{lots.length === 1 ? "" : "s"} fit its conditions.
+                    {t("buyer.buyOrderDetail.joinsTheSessionAt", { sessionType: SESSION_TYPE_LABEL[slot.type].toLowerCase(), scheduled: formatTime(slot.scheduled) })}
+                    {slot.date !== vnDate(now) && t("buyer.buyOrderDetail.onDate", { date: formatDate(slot.date) })}{t("buyer.buyOrderDetail.publishedLotsFitConditions", { lots: lots.length, pluralSuffix: lots.length === 1 ? "" : "s" })}
                   </>
                 )}
               </p>
@@ -89,10 +90,10 @@ export default function BuyOrderDetailPage() {
 
           <section className="bf-section" aria-labelledby="matches-title">
             <h2 id="matches-title" className="bf-h2">
-              Match results
+              {t("common.matchResults")}
             </h2>
             {matches.length === 0 ? (
-              <p className="ph-card ph-empty">No match yet. Each session that fills part of this order adds a result here, with its own supplier and the session's clearing price.</p>
+              <p className="ph-card ph-empty">{t("buyer.buyOrderDetail.noMatchYetEachSessionFills")}</p>
             ) : (
               <ul className="bf-list">
                 {matches.map((match) => (
@@ -102,24 +103,24 @@ export default function BuyOrderDetailPage() {
             )}
           </section>
 
-          <History entries={order.history} title="Order history" />
+          <History entries={order.history} title={t("buyer.buyOrderDetail.orderHistory")} />
         </div>
 
         <aside className="bf-col-side">
           <section className="ph-card bf-sticky">
-            <h2>Terms</h2>
+            <h2>{t("common.terms")}</h2>
             <Facts
               items={[
-                ["Product", `${order.crop}${order.variety ? ` · ${order.variety}` : " · any variety"}`],
-                ["Grade", `${GRADE_LABEL[order.grade]} or better`],
-                ["Certifications", order.certifications.join(", ") || "None required"],
-                ["Quality", order.qualityRequirements],
-                ["Maximum price", perKg(order.maxPrice)],
-                ["Deliver to", order.deliveryLocation],
-                ["Zone", zoneLabel(order.zone)],
-                ["Window", formatDateRange(order.deliveryStart, order.deliveryEnd)],
-                ["Delivery conditions", order.deliveryConditions],
-                ["Other conditions", order.additionalConditions],
+                [t("common.product"), `${dataLabel(order.crop)}${order.variety ? ` · ${dataLabel(order.variety)}` : t("buyer.common.anyVarietySuffix")}`],
+                [t("common.grade"), t("buyer.common.orBetter", { grade: GRADE_LABEL[order.grade] })],
+                [t("common.certifications"), order.certifications.join(", ") || t("buyer.buyOrderDetail.noneRequired")],
+                [t("common.quality"), order.qualityRequirements],
+                [t("common.maximumPrice"), perKg(order.maxPrice)],
+                [t("buyer.common.deliverTo"), order.deliveryLocation],
+                [t("common.zone"), zoneLabel(order.zone)],
+                [t("common.window"), formatDateRange(order.deliveryStart, order.deliveryEnd)],
+                [t("buyer.common.deliveryConditions"), order.deliveryConditions],
+                [t("common.otherConditions"), order.additionalConditions],
               ]}
             />
             {live && (
@@ -129,15 +130,15 @@ export default function BuyOrderDetailPage() {
                 <div className="bf-stack">
                   {verified && !locked ? (
                     <Link to={`/buyer/orders/${order.code}/edit`} className="ph-btn">
-                      <Pencil size={15} /> Change order
+                      <Pencil size={15} /> {t("buyer.buyOrderDetail.changeOrder")}
                     </Link>
                   ) : (
                     <button type="button" className="ph-btn" disabled>
-                      <Pencil size={15} /> Change order
+                      <Pencil size={15} /> {t("buyer.buyOrderDetail.changeOrder")}
                     </button>
                   )}
                   <button type="button" className="ph-btn ph-btn--warn" disabled={!verified || locked} onClick={() => setCancelling(true)}>
-                    Cancel remaining {kg(order.remaining)}
+                    {t("buyer.buyOrderDetail.cancelRemaining", { remaining: kg(order.remaining) })}
                   </button>
                 </div>
               </>
@@ -148,9 +149,9 @@ export default function BuyOrderDetailPage() {
 
       <ReasonDialog
         open={cancelling}
-        title={`Cancel ${order.code}?`}
-        text={`The ${kg(order.remaining)} not yet matched leaves the book. Results already matched are not affected.`}
-        confirmLabel="Cancel order"
+        title={t("buyer.common.cancelCode", { code: order.code })}
+        text={t("buyer.buyOrderDetail.notYetMatchedLeavesBookResults", { remaining: kg(order.remaining) })}
+        confirmLabel={t("buyer.buyOrderDetail.cancelOrder")}
         danger
         noReason
         onClose={() => setCancelling(false)}

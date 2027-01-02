@@ -5,6 +5,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import "./combobox.css";
 
 import type { Option } from "./options";
+import { t } from "@/i18n";
 
 export type { Option } from "./options";
 
@@ -32,7 +33,7 @@ type Props = {
   ariaLabel?: string;
 };
 
-export function Combobox({ value, options, onChange, disabled, placeholder = "Choose…", searchable, allowCustom, clearable, ariaLabel }: Props) {
+export function Combobox({ value, options, onChange, disabled, placeholder = t("common.choose"), searchable, allowCustom, clearable, ariaLabel }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -116,7 +117,7 @@ export function Combobox({ value, options, onChange, disabled, placeholder = "Ch
             aria-label={ariaLabel}
             disabled={disabled}
             value={open ? query : shownLabel}
-            placeholder={open ? shownLabel || "Search…" : placeholder}
+            placeholder={open ? shownLabel || t("controls.search") : placeholder}
             onFocus={show}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -146,7 +147,7 @@ export function Combobox({ value, options, onChange, disabled, placeholder = "Ch
       {open && (
         <ul className="fm-combo-list" role="listbox" id={listId} ref={list} onMouseDown={(event) => event.preventDefault()}>
           {items.length === 0 ? (
-            <li className="fm-combo-empty">{allowCustom && query.trim() ? `Use “${query.trim()}”` : "No match"}</li>
+            <li className="fm-combo-empty">{allowCustom && query.trim() ? t("controls.useQuery", { query: query.trim() }) : t("controls.noMatch")}</li>
           ) : (
             items.map((item, index) => (
               <li

@@ -84,7 +84,12 @@ public final class SupplyDtos {
                            BigDecimal minimumOrderQuantity, LocalDate offerValidUntil, String termsDescription) {
     }
 
-    public record LotCreateRequest(UUID productionPlanId, LotBasics basics) {
+    /** A draft from one of the supplier's plans, or from a plan made on the spot: exactly one of the two. */
+    public record LotCreateRequest(UUID productionPlanId, QuickPlan quickPlan, LotBasics basics) {
+    }
+
+    /** What a supplier without a plan says; the plan's season, dates and yield come from the lot (SUP-05). */
+    public record QuickPlan(UUID productionAreaId, Long varietyId, BigDecimal cultivationAreaHa) {
     }
 
     /** Saves a draft part by part (SRD02-FR-22): a null section is left as it is. */
@@ -163,7 +168,7 @@ public final class SupplyDtos {
                              BigDecimal totalQuantity, BigDecimal availableQuantity, BigDecimal reservedQuantity,
                              BigDecimal inTransactionQuantity, String quantityUnit, LocalDate availableFrom,
                              LocalDate availableUntil, BigDecimal askingPrice, boolean offering, String hiddenReason,
-                             Instant publishedAt, Instant updatedAt) {
+                             Instant publishedAt, Instant updatedAt, UUID imageEvidenceId) {
     }
 
     /** The plan's expected quantity against its lots (SRD02-D12), in the plan's unit. */
@@ -190,7 +195,7 @@ public final class SupplyDtos {
     public record MarketFilter(Long productId, Long varietyId, String province, String zone, BigDecimal minQuantityKg,
                                Integer maxGradeRank, String standard, Boolean pucVerified, LocalDate availableFrom,
                                LocalDate availableTo, BigDecimal priceMin, BigDecimal priceMax, String deliveryMethod,
-                               String sort, int page, int size) {
+                               String sort, int page, int size, Boolean originChecked, String search) {
     }
 
     public record MarketLotCard(String lotCode, long productId, String productName, String productNameVi,
@@ -198,8 +203,9 @@ public final class SupplyDtos {
                                 String province, String zoneCode, String zoneName, BigDecimal availableQuantity,
                                 String quantityUnit, LocalDate availableFrom, LocalDate availableUntil,
                                 BigDecimal askingPrice, String currency, String priceUnit, String deliveryMethod,
-                                boolean pucVerified, List<String> standards, String supplierName,
-                                UUID imageEvidenceId, Instant publishedAt) {
+                                boolean pucVerified, List<String> standards, String supplierName, String supplierId,
+                                UUID imageEvidenceId, Instant publishedAt, boolean originChecked, UUID ownLotId,
+                                BigDecimal minimumOrderQuantity, String puc) {
     }
 
     public record MarketPage(List<MarketLotCard> items, int page, int size, long total) {
@@ -207,7 +213,8 @@ public final class SupplyDtos {
 
     /**
      * What a buyer sees of a lot: the current version, available quantity only (SRD02-FR-56). Quality and
-     * standards are self-declared; disclaimer is shown with them (FR-55).
+     * standards are self-declared; disclaimer is shown with them (FR-55). auctionCode: the scheduled or running
+     * auction of the lot, or null.
      */
     public record MarketLotDetail(MarketLotCard card, String lotName, String description, String additionalInfo,
                                   LocalDate harvestDate, LocalDate expectedHarvestDate, BigDecimal minimumOrderQuantity,
@@ -215,7 +222,7 @@ public final class SupplyDtos {
                                   String cultivationMethod, String puc, List<QualityValueView> quality,
                                   List<StandardView> standards, String packagingType, String packagingSpec,
                                   String storageCondition, String storageTemperature, List<EvidenceView> evidence,
-                                  TermsView terms, int version, String disclaimer) {
+                                  TermsView terms, int version, String disclaimer, String auctionCode) {
     }
 
     // ── Notifications (SRD02-FR-50) ───────────────────────────────────────

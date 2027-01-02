@@ -3,24 +3,7 @@
 import { Link } from "react-router-dom";
 import { Lock, ShieldAlert } from "lucide-react";
 import { sellingBlockers, useSupplierData } from "./model/store";
-
-/** Shown on every page while identity or areas block selling (FR-B0-30, FR-B0-32). */
-export function SellingBanner() {
-  const data = useSupplierData();
-  const blockers = sellingBlockers(data);
-  if (blockers.length === 0) return null;
-  return (
-    <div className="bf-banner bf-banner--warn" role="status">
-      <ShieldAlert size={18} aria-hidden="true" />
-      <p>
-        <strong>{blockers[0]}</strong> Selling opens once your identity and one production area are verified.
-      </p>
-      <Link to="/supplier/verification" className="ph-btn">
-        {data.profile.status === "NEEDS_ADDITIONAL_INFORMATION" ? "Fix now" : "Open"}
-      </Link>
-    </div>
-  );
-}
+import { t } from "@/i18n";
 
 /** Above an action the gate blocks. */
 export function SellingGate() {
@@ -30,7 +13,7 @@ export function SellingGate() {
     <p className="bf-gate">
       <Lock size={14} aria-hidden="true" />
       <span>
-        {blockers[0]} <Link to="/supplier/verification">Verification</Link>
+        {blockers[0]} <Link to="/supplier/verification">{t("common.verification")}</Link>
       </span>
     </p>
   );
@@ -49,7 +32,7 @@ export function FormProblem({ errors }: { errors: Record<string, string> }) {
         {errors.gate && (
           <>
             {" "}
-            <Link to="/supplier/verification">Verification</Link>
+            <Link to="/supplier/verification">{t("common.verification")}</Link>
           </>
         )}
       </span>

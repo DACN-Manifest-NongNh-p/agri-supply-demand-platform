@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox } from "lucide-react";
 import "./datagrid.css";
+import { t } from "@/i18n";
 
 export type Column<T> = {
   key: string;
@@ -33,7 +34,7 @@ type Props<T> = {
   noun?: [string, string];
 };
 
-export function DataTable<T>({ rows, columns, rowKey, onRowClick, selectedKey, pageSizes = [10, 20, 50], initialSort, empty = "Nothing matches these filters.", loading, rowClass, noun = ["row", "rows"] }: Props<T>) {
+export function DataTable<T>({ rows, columns, rowKey, onRowClick, selectedKey, pageSizes = [10, 20, 50], initialSort, empty = t("dataTable.nothingMatchesTheseFilters"), loading, rowClass, noun = [t("dataTable.row"), t("dataTable.rows")] }: Props<T>) {
   const [sort, setSort] = useState(initialSort ?? null);
   const [size, setSize] = useState(pageSizes[0]);
   const [page, setPage] = useState(0);
@@ -143,10 +144,10 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, selectedKey, p
 
       <footer className="dg-foot">
         <span className="dg-count">
-          {first}–{last} of {sorted.length} {sorted.length === 1 ? noun[0] : noun[1]}
+          {t("dataTable.firstLastSortedNoun", { first, last, sorted: sorted.length, noun: sorted.length === 1 ? noun[0] : noun[1] })}
         </span>
         <label className="dg-size">
-          Rows per page
+          {t("dataTable.rowsPerPage")}
           <select
             value={size}
             onChange={(event) => {
@@ -161,11 +162,11 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, selectedKey, p
             ))}
           </select>
         </label>
-        <nav className="dg-pager" aria-label="Pages">
-          <button type="button" aria-label="First page" disabled={current === 0} onClick={() => setPage(0)}>
+        <nav className="dg-pager" aria-label={t("dataTable.pages")}>
+          <button type="button" aria-label={t("dataTable.firstPage")} disabled={current === 0} onClick={() => setPage(0)}>
             <ChevronsLeft size={15} />
           </button>
-          <button type="button" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)}>
+          <button type="button" aria-label={t("dataTable.previousPage")} disabled={current === 0} onClick={() => setPage(current - 1)}>
             <ChevronLeft size={15} />
           </button>
           {numbers.map((n, index) => (
@@ -176,10 +177,10 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, selectedKey, p
               </button>
             </span>
           ))}
-          <button type="button" aria-label="Next page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
+          <button type="button" aria-label={t("dataTable.nextPage")} disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
             <ChevronRight size={15} />
           </button>
-          <button type="button" aria-label="Last page" disabled={current >= pages - 1} onClick={() => setPage(pages - 1)}>
+          <button type="button" aria-label={t("dataTable.lastPage")} disabled={current >= pages - 1} onClick={() => setPage(pages - 1)}>
             <ChevronsRight size={15} />
           </button>
         </nav>

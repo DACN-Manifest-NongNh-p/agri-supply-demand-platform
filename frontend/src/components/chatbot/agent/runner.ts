@@ -8,6 +8,7 @@ import { pointAt, runAction, type ActionContext, type AgentAction, type AllowedK
 import { getAgentSpeed, markForUser } from "./cursor";
 import { leftForUser, CONSEQUENTIAL } from "./safety";
 import { elementForRef, formatSnapshot, modalOnTop, takeSnapshot } from "./snapshot";
+import { t } from "@/i18n";
 
 export { CONSEQUENTIAL, leftForUser };
 
@@ -78,10 +79,10 @@ async function runOne(
     if (step.type === "handover") {
       const element = elementForRef(step.ref);
       if (!element) throw new Error(`Element [${step.ref}] is no longer on the page. Read the page again.`);
-      const label = leftForUser(element) || (element.getAttribute("aria-label") || element.innerText || "").replace(/\s+/g, " ").trim() || "Xác nhận";
-      await pointAt(element, step.caption || `Bạn kiểm tra rồi tự bấm “${label}”`, context);
+      const label = leftForUser(element) || (element.getAttribute("aria-label") || element.innerText || "").replace(/\s+/g, " ").trim() || t("common.confirm");
+      await pointAt(element, step.caption || t("assistant.checkPressYourself", { label }), context);
       markForUser(element, label);
-      callbacks.onAction(`Đã dừng ở nút “${label}”: bạn kiểm tra rồi tự bấm.`);
+      callbacks.onAction(t("assistant.stoppedButtonCheckPressYourself", { label }));
       callbacks.onHandover?.(label);
       return {
         handedOver: true,
@@ -97,9 +98,9 @@ async function runOne(
       const element = elementForRef(step.ref);
       const label = element && leftForUser(element);
       if (element && label) {
-        await pointAt(element, `Bạn kiểm tra rồi tự bấm “${label}”`, context);
+        await pointAt(element, t("assistant.checkPressYourself", { label }), context);
         markForUser(element, label);
-        callbacks.onAction(`Đã dừng ở nút “${label}”: bạn kiểm tra rồi tự bấm.`);
+        callbacks.onAction(t("assistant.stoppedButtonCheckPressYourself", { label }));
         callbacks.onHandover?.(label);
         return {
           handedOver: true,
@@ -117,7 +118,7 @@ async function runOne(
   } catch (error) {
     if (context.signal.aborted) throw error;
     const message = error instanceof Error ? error.message : String(error);
-    callbacks.onAction(`Không làm được: ${message}`);
+    callbacks.onAction(t("assistant.couldNotDoIt", { message }));
     return { handedOver: false, result: { ok: false, error: message } };
   }
 }

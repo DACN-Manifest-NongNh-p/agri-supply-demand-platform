@@ -1,16 +1,17 @@
 // Short labels for every value set of entity verification.
-import type { BusinessType, CultivationMethod, DocumentStatus, Frequency, OwnershipType, RepType, Season, Status, SubjectType, SupplierType } from "./types";
+import type { BusinessType, CultivationMethod, DocumentStatus, Frequency, OwnershipType, RepType, Season, Status, SupplierType } from "./types";
+import { codeLabel, LOCALE, t, translated } from "@/i18n";
 
 export type Tone = "neutral" | "info" | "good" | "warn" | "bad" | "muted";
 
-export const STATUS_LABEL: Record<Status, string> = {
-  NOT_SUBMITTED: "Not submitted",
-  PENDING_VERIFICATION: "Waiting for review",
-  UNDER_REVIEW: "Under review",
-  NEEDS_ADDITIONAL_INFORMATION: "Action needed",
-  VERIFIED: "Verified",
-  REJECTED: "Rejected",
-};
+export const STATUS_LABEL: Record<Status, string> = translated(() => ({
+  NOT_SUBMITTED: t("common.notSubmitted"),
+  PENDING_VERIFICATION: t("common.waitingForReview"),
+  UNDER_REVIEW: t("common.underReview"),
+  NEEDS_ADDITIONAL_INFORMATION: t("common.actionNeeded"),
+  VERIFIED: t("common.verified"),
+  REJECTED: t("common.rejected"),
+}));
 
 export const STATUS_TONE: Record<Status, Tone> = {
   NOT_SUBMITTED: "neutral",
@@ -26,101 +27,99 @@ export const ownerCanEdit = (status: Status) => status === "NOT_SUBMITTED" || st
 export const canSubmit = (status: Status) => status === "NOT_SUBMITTED" || status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED";
 export const isOpen = (status: Status) => status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
 
-export const SUBJECT_LABEL: Record<SubjectType, string> = { SUPPLIER_IDENTITY: "Supplier", PRODUCTION_AREA: "Production area", BUYER: "Buyer" };
+export const SUPPLIER_TYPE_LABEL: Record<SupplierType, string> = translated(() => ({
+  INDIVIDUAL_FARMER: t("verification.individualFarmer"),
+  HOUSEHOLD_BUSINESS: t("common.householdBusiness"),
+  COOPERATIVE: t("common.cooperative"),
+  ENTERPRISE: t("verification.enterprise"),
+}));
 
-export const SUPPLIER_TYPE_LABEL: Record<SupplierType, string> = {
-  INDIVIDUAL_FARMER: "Individual farmer",
-  HOUSEHOLD_BUSINESS: "Household business",
-  COOPERATIVE: "Cooperative",
-  ENTERPRISE: "Enterprise",
-};
-
-export const DOCUMENT_LABEL: Record<string, string> = {
-  IDENTITY_CARD: "Citizen ID card",
-  HOUSEHOLD_BUSINESS_CERT: "Household business certificate",
-  COOPERATIVE_CERT: "Cooperative registration",
-  BUSINESS_REGISTRATION_CERT: "Business registration",
-  TAX_DOCUMENT: "Tax document",
-  LAND_USE_PROOF: "Land use right proof",
-  FIELD_PHOTO: "Field photo",
-  CULTIVATION_PROOF: "Cultivation proof",
-  PRODUCTION_STANDARD_CERT: "VietGAP / GlobalGAP / organic certificate",
-  PUC_CERTIFICATE: "PUC certificate",
-  FIELD_INSPECTION_REPORT: "Field inspection report",
-  BUSINESS_REGISTRATION: "Business registration",
-  REPRESENTATIVE_DOCUMENT: "Representative's citizen ID",
-  AUTHORIZATION_DOCUMENT: "Letter of authorisation",
-  OTHER: "Other",
-};
+export const DOCUMENT_LABEL: Record<string, string> = translated(() => ({
+  IDENTITY_CARD: t("verification.citizenIdCard"),
+  HOUSEHOLD_BUSINESS_CERT: t("verification.householdBusinessCertificate"),
+  COOPERATIVE_CERT: t("verification.cooperativeRegistration"),
+  BUSINESS_REGISTRATION_CERT: t("verification.businessRegistration"),
+  TAX_DOCUMENT: t("common.taxDocument"),
+  LAND_USE_PROOF: t("verification.landUseRightProof"),
+  FIELD_PHOTO: t("verification.fieldPhoto"),
+  CULTIVATION_PROOF: t("verification.cultivationProof"),
+  PRODUCTION_STANDARD_CERT: t("verification.vietGAPGlobalGAPOrganicCertificate"),
+  PUC_CERTIFICATE: t("verification.pucCertificate"),
+  FIELD_INSPECTION_REPORT: t("verification.fieldInspectionReport"),
+  BUSINESS_REGISTRATION: t("verification.businessRegistration"),
+  REPRESENTATIVE_DOCUMENT: t("common.representativesCitizenId"),
+  AUTHORIZATION_DOCUMENT: t("common.letterOfAuthorisation"),
+  OTHER: t("common.other"),
+}));
 
 export const SUPPLIER_DOCUMENTS = ["IDENTITY_CARD", "HOUSEHOLD_BUSINESS_CERT", "COOPERATIVE_CERT", "BUSINESS_REGISTRATION_CERT", "OTHER"];
 export const AREA_DOCUMENTS = ["LAND_USE_PROOF", "CULTIVATION_PROOF", "PRODUCTION_STANDARD_CERT", "PUC_CERTIFICATE", "FIELD_INSPECTION_REPORT", "OTHER"];
 export const BUYER_DOCUMENTS = ["BUSINESS_REGISTRATION", "TAX_DOCUMENT", "REPRESENTATIVE_DOCUMENT", "AUTHORIZATION_DOCUMENT", "OTHER"];
 
-export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = { PENDING: "Received", ACCEPTED: "Accepted", NEEDS_REPLACEMENT: "Replace", REJECTED: "Rejected" };
+export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = translated(() => ({ PENDING: t("common.received"), ACCEPTED: t("common.accepted"), NEEDS_REPLACEMENT: t("common.replace"), REJECTED: t("common.rejected") }));
 export const DOC_STATUS_TONE: Record<DocumentStatus, Tone> = { PENDING: "info", ACCEPTED: "good", NEEDS_REPLACEMENT: "warn", REJECTED: "bad" };
 
-export const OWNERSHIP_LABEL: Record<OwnershipType, string> = {
-  OWNED: "Owned",
-  LEASED: "Leased",
-  CONTRACT_FARMING: "Contract farming",
-  COOPERATIVE_MANAGED: "Cooperative managed",
-  OTHER: "Other",
-};
+export const OWNERSHIP_LABEL: Record<OwnershipType, string> = translated(() => ({
+  OWNED: t("verification.owned"),
+  LEASED: t("verification.leased"),
+  CONTRACT_FARMING: t("verification.contractFarming"),
+  COOPERATIVE_MANAGED: t("verification.cooperativeManaged"),
+  OTHER: t("common.other"),
+}));
 
-export const METHOD_LABEL: Record<CultivationMethod, string> = { CONVENTIONAL: "Conventional", VIETGAP: "VietGAP", GLOBALGAP: "GlobalG.A.P.", ORGANIC: "Organic" };
+export const METHOD_LABEL: Record<CultivationMethod, string> = translated(() => ({ CONVENTIONAL: t("common.conventional"), VIETGAP: t("common.vietGAP"), GLOBALGAP: t("common.globalGAP"), ORGANIC: t("common.organic") }));
 
-export const SEASON_LABEL: Record<Season, string> = {
-  DONG_XUAN: "Winter–Spring",
-  HE_THU: "Summer–Autumn",
-  THU_DONG: "Autumn–Winter",
-  MUA_KHO: "Dry season",
-  MUA_MUA: "Rainy season",
-  QUANH_NAM: "Year-round",
-};
+export const SEASON_LABEL: Record<Season, string> = translated(() => ({
+  DONG_XUAN: t("common.winterSpring"),
+  HE_THU: t("common.summerAutumn"),
+  THU_DONG: t("common.autumnWinter"),
+  MUA_KHO: t("common.drySeason"),
+  MUA_MUA: t("common.rainySeason"),
+  QUANH_NAM: t("common.yearRound"),
+}));
 
-export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
-  PROCESSING_COMPANY: "Processing company",
-  DISTRIBUTOR: "Distributor",
-  WHOLESALER: "Wholesaler",
-  RETAILER: "Retailer",
-  FOOD_SERVICE: "Food service",
-  EXPORTER: "Exporter",
-  COOPERATIVE: "Cooperative",
-  HOUSEHOLD_BUSINESS: "Household business",
-  OTHER: "Other",
-};
+export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = translated(() => ({
+  PROCESSING_COMPANY: t("common.processingCompany"),
+  DISTRIBUTOR: t("common.distributor"),
+  WHOLESALER: t("common.wholesaler"),
+  RETAILER: t("common.retailer"),
+  FOOD_SERVICE: t("verification.foodService"),
+  EXPORTER: t("common.exporter"),
+  COOPERATIVE: t("common.cooperative"),
+  HOUSEHOLD_BUSINESS: t("common.householdBusiness"),
+  OTHER: t("common.other"),
+}));
 
-export const REP_TYPE_LABEL: Record<RepType, string> = { LEGAL_REPRESENTATIVE: "Legal representative", AUTHORIZED_REPRESENTATIVE: "Authorised representative" };
+export const REP_TYPE_LABEL: Record<RepType, string> = translated(() => ({ LEGAL_REPRESENTATIVE: t("common.legalRepresentative"), AUTHORIZED_REPRESENTATIVE: t("common.authorisedRepresentative") }));
 
-export const FREQUENCY_LABEL: Record<Frequency, string> = { DAILY: "Daily", WEEKLY: "Weekly", MONTHLY: "Monthly", SEASONAL: "Seasonal", AD_HOC: "As needed" };
+export const FREQUENCY_LABEL: Record<Frequency, string> = translated(() => ({ DAILY: t("verification.daily"), WEEKLY: t("verification.weekly"), MONTHLY: t("verification.monthly"), SEASONAL: t("verification.seasonal"), AD_HOC: t("verification.asNeeded") }));
 
-export const EVENT_LABEL: Record<string, string> = {
-  CREATED: "Profile created",
-  UPDATED: "Saved",
-  EDITED: "Saved",
-  DOCUMENT_ADDED: "Document uploaded",
-  REVERIFICATION_ON_EDIT: "Changed after verification",
-  BUSINESS_DETAILS_CHANGED: "Business details changed",
-  SUBMITTED: "Submitted",
-  RESUBMITTED: "Submitted again",
-  REVERIFICATION: "Sent for re-verification",
-  REVERIFICATION_REQUESTED: "Re-verification requested",
-  CLAIMED: "Review started",
-  RELEASED: "Returned to the queue",
-  DOCUMENT_UPLOADED: "Document uploaded",
-  DOCUMENT_REMOVED: "Document removed",
-  DOCUMENT_REVIEWED: "Document checked",
-  STAGE_DECIDED: "Check recorded",
-  DECIDED: "Decision",
-  VERIFIED: "Verified",
-  NEEDS_ADDITIONAL_INFORMATION: "More information requested",
-  REJECTED: "Rejected",
-  INSPECTION_REQUESTED: "Field inspection assigned",
-  INSPECTION_RECORDED: "Field inspection recorded",
-};
+export const EVENT_LABEL: Record<string, string> = translated(() => ({
+  CREATED: t("verification.profileCreated"),
+  UPDATED: t("common.saved"),
+  EDITED: t("common.saved"),
+  DOCUMENT_ADDED: t("verification.documentUploaded"),
+  REVERIFICATION_ON_EDIT: t("verification.changedAfterVerification"),
+  BUSINESS_DETAILS_CHANGED: t("verification.businessDetailsChanged"),
+  SUBMITTED: t("common.submitted"),
+  RESUBMITTED: t("verification.submittedAgain"),
+  REVERIFICATION: t("verification.sentForReVerification"),
+  REVERIFICATION_REQUESTED: t("verification.reVerificationRequested"),
+  CLAIMED: t("verification.reviewStarted"),
+  RELEASED: t("verification.returnedToTheQueue"),
+  DOCUMENT_UPLOADED: t("verification.documentUploaded"),
+  DOCUMENT_REMOVED: t("verification.documentRemoved"),
+  DOCUMENT_REVIEWED: t("verification.documentChecked"),
+  STAGE_DECIDED: t("verification.checkRecorded"),
+  DECIDED: t("common.decision"),
+  VERIFIED: t("common.verified"),
+  NEEDS_ADDITIONAL_INFORMATION: t("verification.moreInformationRequested"),
+  REJECTED: t("common.rejected"),
+  INSPECTION_REQUESTED: t("verification.fieldInspectionAssigned"),
+  INSPECTION_RECORDED: t("verification.fieldInspectionRecorded"),
+}));
 
-export const eventLabel = (type: string) => EVENT_LABEL[type] ?? type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, " ");
+export const eventLabel = (type: string) => EVENT_LABEL[type] ?? codeLabel(type);
 
 /** The 34 provinces and cities (from 1 July 2025). Free text is still accepted. */
 export const PROVINCES = [
@@ -131,10 +130,10 @@ export const PROVINCES = [
 ];
 
 export const formatWhen = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  iso ? new Date(iso).toLocaleString(LOCALE, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 
-export const formatDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
+export const formatDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { day: "2-digit", month: "short", year: "numeric" }) : "");
 
-export const formatSize = (bytes: number) => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+export const formatSize = (bytes: number) => (bytes >= 1_048_576 ? t("verification.bytesMb", { bytes: (bytes / 1_048_576).toFixed(1) }) : t("verification.sizeKb", { size: Math.max(1, Math.round(bytes / 1024)) }));
 
-export const formatWait = (hours: number) => (hours < 1 ? "< 1 h" : hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} d`);
+export const formatWait = (hours: number) => (hours < 1 ? `< ${t("common.hoursH", { hours: 1 })}` : hours < 48 ? t("common.hoursH", { hours }) : t("common.hoursDays", { hours: Math.floor(hours / 24) }));

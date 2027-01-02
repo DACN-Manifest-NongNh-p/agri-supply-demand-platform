@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -55,8 +56,9 @@ class LotAssembler {
                 lots.terms(lot.id()).orElse(null));
     }
 
-    static boolean areaVerified(LotRow lot) {
-        return Status.VERIFIED.name().equals(lot.areaStatus());
+    /** Rejected areas take their lots off sale; any other area keeps them, self-declared until verified. */
+    static boolean areaUsable(LotRow lot) {
+        return !Status.REJECTED.name().equals(lot.areaStatus());
     }
 
     static boolean identityVerified(LotRow lot) {
@@ -74,7 +76,7 @@ class LotAssembler {
     }
 
     static String hiddenReason(LotRow lot, LotStatus status, LocalDate today) {
-        return LotStatusRules.hiddenReason(status, lot.availableUntil(), today, areaVerified(lot), identityVerified(lot));
+        return LotStatusRules.hiddenReason(status, lot.availableUntil(), today, areaUsable(lot), identityVerified(lot));
     }
 
     // ── Rule inputs ───────────────────────────────────────────────────────
@@ -86,7 +88,7 @@ class LotAssembler {
                 .collect(Collectors.toSet());
         return new LotRules.Context(catalog.unitCodes("QUANTITY_WEIGHT"), catalog.unitCodes("PRICE_UNIT"),
                 catalog.unitCodes("CURRENCY"), grades, attributes, catalog.standardCodes(), lot.productionStart(),
-                lot.productionEnd(), PlanStatus.ACTIVE.name().equals(lot.planStatus()), areaVerified(lot),
+                lot.productionEnd(), PlanStatus.ACTIVE.name().equals(lot.planStatus()), areaUsable(lot),
                 identityVerified(lot), today);
     }
 
@@ -151,10 +153,13 @@ class LotAssembler {
         LotStatus status = status(lot, today);
         String hidden = hiddenReason(lot, status, today);
         TermsRow terms = lots.terms(lot.id()).orElse(null);
+        // Files come oldest first: the first photo is the lot's picture.
+        UUID photo = lots.evidence(lot.id()).stream().filter(e -> EvidenceType.PRODUCT_IMAGE.name().equals(e.type()))
+                .map(EvidenceRow::id).findFirst().orElse(null);
         return new LotSummary(lot.id(), lot.lotCode(), lot.lotName(), status.name(), lot.planCode(), lot.areaName(),
                 lot.productName(), lot.productNameVi(), lot.varietyName(), lot.gradeName(), lot.total(), lot.available(),
                 lot.reserved(), lot.inTransaction(), lot.unitCode(), lot.availableFrom(), lot.availableUntil(),
-                terms == null ? null : terms.askingPrice(), hidden == null, hidden, lot.publishedAt(), lot.updatedAt());
+                terms == null ? null : terms.askingPrice(), hidden == null, hidden, lot.publishedAt(), lot.updatedAt(), photo);
     }
 
     static LotOriginView origin(LotRow lot) {

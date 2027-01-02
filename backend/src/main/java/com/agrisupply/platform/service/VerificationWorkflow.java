@@ -17,6 +17,9 @@ import com.agrisupply.platform.repository.ReviewSql.Review;
  */
 final class VerificationWorkflow {
 
+    /** Kept with the submission in the history: the owner agreed to the processing of personal data. */
+    static final String CONSENT = "Agreed to the processing of personal data for verification";
+
     private VerificationWorkflow() {
     }
 
@@ -35,16 +38,6 @@ final class VerificationWorkflow {
         return status(review) != Status.NEEDS_ADDITIONAL_INFORMATION || review.round() == 0;
     }
 
-    static Review claimed(Review review, String coordinatorId, Instant now) {
-        return new Review(Status.UNDER_REVIEW.name(), review.round(), review.submittedAt(), coordinatorId, null, now,
-                null, review.note());
-    }
-
-    static Review released(Review review) {
-        return new Review(Status.PENDING_VERIFICATION.name(), review.round(), review.submittedAt(), null, null, null,
-                null, review.note());
-    }
-
     /** The final or interim decision; the assignee is cleared, the decision record keeps who decided. */
     static Review decided(Review review, Status status, String note, Instant now) {
         return new Review(status.name(), review.round(), review.submittedAt(), null, null, null,
@@ -52,11 +45,11 @@ final class VerificationWorkflow {
     }
 
     /** When a REJECTED request may be submitted again; null when it may now (or is not rejected). */
-    static Instant resubmitAvailableAt(Review review, Instant lastRejection, BigDecimal waitHours) {
-        if (status(review) != Status.REJECTED || lastRejection == null || waitHours.signum() <= 0) {
+    static Instant waitAfterRejection(String status, Instant rejectedAt, BigDecimal waitHours) {
+        if (!Status.REJECTED.name().equals(status) || rejectedAt == null || waitHours == null || waitHours.signum() <= 0) {
             return null;
         }
-        Instant at = lastRejection.plus(Duration.ofMinutes(waitHours.multiply(BigDecimal.valueOf(60)).longValue()));
+        Instant at = rejectedAt.plus(Duration.ofMinutes(waitHours.multiply(BigDecimal.valueOf(60)).longValue()));
         return at.isAfter(Instant.now()) ? at : null;
     }
 

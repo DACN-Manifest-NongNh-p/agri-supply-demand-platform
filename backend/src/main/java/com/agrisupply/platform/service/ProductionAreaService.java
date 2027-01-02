@@ -6,13 +6,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.agrisupply.platform.domain.PlatformRule;
 import com.agrisupply.platform.domain.VerificationTypes;
 import com.agrisupply.platform.domain.VerificationTypes.AreaDocumentType;
 import com.agrisupply.platform.domain.VerificationTypes.Status;
@@ -21,20 +21,22 @@ import com.agrisupply.platform.dto.UserDtos.UserView;
 import com.agrisupply.platform.dto.VerificationDtos.AreaRequest;
 import com.agrisupply.platform.dto.VerificationDtos.AreaView;
 import com.agrisupply.platform.dto.VerificationDtos.CropRequest;
-import com.agrisupply.platform.dto.VerificationDtos.CropView;
+import com.agrisupply.platform.dto.VerificationDtos.ProfileData;
 import com.agrisupply.platform.exception.FieldErrors;
 import com.agrisupply.platform.repository.ProductionAreaRepository;
 import com.agrisupply.platform.repository.ProductionAreaRepository.AreaRow;
 import com.agrisupply.platform.repository.ReviewSql.Review;
 import com.agrisupply.platform.repository.SupplierRepository;
+import com.agrisupply.platform.repository.SupplierRepository.SupplierRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.DocumentRow;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.Scope;
 import com.agrisupply.platform.repository.VerificationHistoryRepository;
+import com.agrisupply.platform.repository.VerificationProfileRepository.ProfileRow;
 
 /**
- * A supplier's production areas (SRD01-F03, F06). Each area is its own request with its own status. Each area is
- * sent on its own, once the identity has been submitted; the coordinator verifies an area only after the identity.
+ * A supplier's production areas (SRD01-F03, F06). The first one is sent with the identity (SupplierOnboardingService);
+ * a verified supplier sends later areas, and changes to a verified area, on their own.
  */
 @Service
 public class ProductionAreaService {
@@ -45,23 +47,21 @@ public class ProductionAreaService {
     private final VerificationDocumentRepository documents;
     private final VerificationHistoryRepository history;
     private final DocumentStorage storage;
-    private final PlatformRuleService rules;
     private final VerificationViews views;
-    private final SupplyNotices supplyNotices;
+    private final VerificationProfileService profiles;
 
     public ProductionAreaService(UserService users, SupplierRepository suppliers, ProductionAreaRepository areas,
                                  VerificationDocumentRepository documents, VerificationHistoryRepository history,
-                                 DocumentStorage storage, PlatformRuleService rules, VerificationViews views,
-                                 SupplyNotices supplyNotices) {
+                                 DocumentStorage storage, VerificationViews views,
+                                 VerificationProfileService profiles) {
         this.users = users;
         this.suppliers = suppliers;
         this.areas = areas;
         this.documents = documents;
         this.history = history;
         this.storage = storage;
-        this.rules = rules;
         this.views = views;
-        this.supplyNotices = supplyNotices;
+        this.profiles = profiles;
     }
 
     @Transactional
@@ -80,7 +80,7 @@ public class ProductionAreaService {
     public AreaView create(Jwt jwt, AreaRequest input) {
         UserView me = users.sync(jwt);
         requireIdentityStarted(me.id());
-        AreaRequest request = checked(input);
+        AreaRequest request = checked(withDefaults(input, "Vườn " + (areas.bySupplier(me.id()).size() + 1), null));
         UUID id = areas.insert(me.id());
         areas.updateDetails(id, request);
         areas.replaceCrops(id, request.crops());
@@ -88,35 +88,32 @@ public class ProductionAreaService {
         return views.area(id);
     }
 
-    /** Saves the area. On a VERIFIED area a change to a critical field sends it back to the queue (SRD01-FR-37). */
+    /**
+     * Saves the area. On a VERIFIED area a change to a critical field goes to the queue as a profile, and the area stays
+     * as it was approved until a coordinator approves the change.
+     */
     @Transactional
     public AreaView update(Jwt jwt, UUID id, AreaRequest input) {
         UserView me = users.sync(jwt);
         AreaRow before = own(me.id(), id, true);
-        Status status = VerificationWorkflow.status(before.review());
-        if (!status.ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("The area is waiting for or under verification and cannot be changed now");
-        }
-        AreaRequest request = checked(input);
-        List<CropView> cropsBefore = areas.crops(id);
-        areas.updateDetails(id, request);
-        areas.replaceCrops(id, request.crops());
+        requireEditable(me.id(), before);
+        AreaRequest request = checked(withDefaults(input, before.areaName(), before.ownershipType()));
+        AreaRequest old = VerificationRules.of(before, areas.crops(id));
+        // A form without crops leaves the declared ones as they are.
+        AreaRequest after = input.crops() != null ? request : withCrops(request, old.crops());
 
-        if (status == Status.VERIFIED) {
-            AreaRow after = areas.find(id).orElseThrow();
-            List<String> changed = VerificationRules.areaCriticalChanges(before, cropsBefore, after, areas.crops(id));
-            if (changed.isEmpty()) {
-                history.event(SubjectType.PRODUCTION_AREA, id.toString(), before.review().round(), "EDITED", me.id(),
-                        "SUPPLIER", "Name or crop schedule changed");
-            } else {
-                requireIdentitySubmitted(me.id());
-                requireComplete(after);
-                Review next = VerificationWorkflow.submitted(before.review(), Instant.now(), null);
-                startRound(id, next);
-                history.event(SubjectType.PRODUCTION_AREA, id.toString(), next.round(), "REVERIFICATION_ON_EDIT", me.id(),
-                        "SUPPLIER", "Changed: " + String.join(", ", changed));
-                supplyNotices.areaReverification(me.id(), id, before.areaCode());
+        if (VerificationWorkflow.status(before.review()) == Status.VERIFIED) {
+            if (!VerificationRules.areaCriticalChanges(old, after).isEmpty()) {
+                requireComplete(after, id);
+                send(me.id(), before, "Cập nhật ", input.crops() != null ? request : withCrops(request, null));
+                return views.area(id);
             }
+            history.event(SubjectType.PRODUCTION_AREA, id.toString(), before.review().round(), "EDITED", me.id(),
+                    "SUPPLIER", "Name or crop schedule changed");
+        }
+        areas.updateDetails(id, request);
+        if (input.crops() != null) {
+            areas.replaceCrops(id, request.crops());
         }
         return views.area(id);
     }
@@ -124,21 +121,40 @@ public class ProductionAreaService {
     @Transactional
     public AreaView submit(Jwt jwt, UUID id) {
         UserView me = users.sync(jwt);
-        requireIdentitySubmitted(me.id());
         AreaRow area = own(me.id(), id, true);
-        Review review = area.review();
-        Status status = VerificationWorkflow.status(review);
-        if (status != Status.NOT_SUBMITTED && status != Status.NEEDS_ADDITIONAL_INFORMATION && status != Status.REJECTED) {
+        Status status = VerificationWorkflow.status(area.review());
+        if (!status.ownerCanEdit() || status == Status.VERIFIED) {
             throw VerificationWorkflow.conflict("The area is already submitted or verified");
         }
-        if (status == Status.REJECTED) {
-            Instant at = VerificationWorkflow.resubmitAvailableAt(review, history.lastRejection(null, id),
-                    rules.value(PlatformRule.VERIFICATION_RESUBMIT_WAIT_HOURS));
-            if (at != null) {
-                throw VerificationWorkflow.conflict("The area can be submitted again from " + at);
-            }
-        }
-        requireComplete(area);
+        AreaRequest data = VerificationRules.of(area, null);
+        requireComplete(data, id);
+        send(me.id(), area, "Bổ sung ", data);
+        submitForOrigin(me.id(), area, null);
+        return views.area(id);
+    }
+
+    /**
+     * An area on its own goes to the queue as a profile of a verified supplier, named after the area. It continues the
+     * latest profile when that one was about this area and came back.
+     */
+    private void send(String supplierId, AreaRow area, String verb, AreaRequest data) {
+        SupplierRow supplier = suppliers.findForUpdate(supplierId)
+                .filter(s -> VerificationWorkflow.status(s.review()) == Status.VERIFIED)
+                .orElseThrow(() -> VerificationWorkflow.conflict("Your identity must be verified before an area is sent on its own"));
+        profiles.requireSubmittable(supplierId);
+        ProfileRow back = profiles.sentBack(supplierId);
+        boolean again = back != null && area.id().equals(back.areaId());
+        List<DocumentRow> papers = Stream.concat(documents.active(Scope.SUPPLIER, supplierId).stream(),
+                documents.active(Scope.AREA, area.id()).stream()).toList();
+        profiles.submit(supplierId, "SUPPLIER", again ? back.name() : verb + data.areaName(), !again, area.id(),
+                new ProfileData(again ? back.data().supplier() : VerificationRules.of(supplier), data, null,
+                        VerificationRules.sentDocuments(papers)));
+    }
+
+    /** Puts an area that passed its checks in the queue, where a coordinator checks the origin. */
+    public void submitForOrigin(String supplierId, AreaRow area, String detail) {
+        Review review = area.review();
+        UUID id = area.id();
         Review next = VerificationWorkflow.submitted(review, Instant.now(), null);
         if (VerificationWorkflow.startsNewRound(review)) {
             startRound(id, next);
@@ -146,8 +162,8 @@ public class ProductionAreaService {
             areas.saveReview(id, next);
         }
         history.event(SubjectType.PRODUCTION_AREA, id.toString(), next.round(),
-                status == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED", me.id(), "SUPPLIER", null);
-        return views.area(id);
+                VerificationWorkflow.status(review) == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED",
+                supplierId, "SUPPLIER", detail);
     }
 
     @Transactional
@@ -157,10 +173,10 @@ public class ProductionAreaService {
             throw new FieldErrors().add("documentType", "Unknown document type: " + documentType).asException();
         }
         AreaRow area = own(me.id(), id, true);
-        if (!VerificationWorkflow.status(area.review()).ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("Documents cannot change while the area waits for or is under verification");
-        }
+        requireEditable(me.id(), area);
         DocumentStorage.StoredFile stored = storage.store(file);
+        VerificationRules.replacedBy(documentType, documents.active(Scope.AREA, id))
+                .forEach(d -> documents.markRemoved(Scope.AREA, d.id()));
         documents.insert(Scope.AREA, id, documentType, stored.fileName(), stored.key(), stored.contentType(),
                 stored.sizeBytes(), null);
         history.event(SubjectType.PRODUCTION_AREA, id.toString(), area.review().round(), "DOCUMENT_ADDED", me.id(),
@@ -174,9 +190,7 @@ public class ProductionAreaService {
         UserView me = users.sync(jwt);
         java.util.Map<String, String> details = DocumentFields.validate(Scope.AREA, documentType, fields);
         AreaRow area = own(me.id(), id, true);
-        if (!VerificationWorkflow.status(area.review()).ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("Documents cannot change while the area waits for or is under verification");
-        }
+        requireEditable(me.id(), area);
         if (!"OTHER".equals(documentType)) {
             documents.active(Scope.AREA, id).stream().filter(d -> documentType.equals(d.documentType()))
                     .forEach(d -> documents.markRemoved(Scope.AREA, d.id()));
@@ -212,6 +226,15 @@ public class ProductionAreaService {
         return new DocumentStorage.Download(storage.load(document.fileUrl()), document.fileName(), document.contentType());
     }
 
+    /** What the form does not ask: a name, the way the land is held, and a location typed by hand unless one was picked. */
+    private static AreaRequest withDefaults(AreaRequest r, String name, String ownership) {
+        boolean picked = "SUGGESTION".equals(r.locationSource()) && r.latitude() != null && r.longitude() != null;
+        String source = picked || r.locationSource() != null && !"SUGGESTION".equals(r.locationSource()) ? r.locationSource() : "MANUAL";
+        return new AreaRequest(VerificationRules.firstOf(r.areaName(), name), r.province(), r.ward(),
+                VerificationRules.firstOf(r.detailAddress(), r.ward()), source, r.placeRef(), r.latitude(), r.longitude(),
+                r.totalAreaHa(), VerificationRules.firstOf(r.ownershipType(), ownership, "OTHER"), r.puc(), r.crops());
+    }
+
     /** Cleans the input, checks formats and that each variety is in the catalog. */
     private AreaRequest checked(AreaRequest input) {
         AreaRequest request = VerificationRules.clean(input);
@@ -230,9 +253,22 @@ public class ProductionAreaService {
         return request;
     }
 
-    private void requireComplete(AreaRow area) {
+    private static AreaRequest withCrops(AreaRequest r, List<CropRequest> crops) {
+        return new AreaRequest(r.areaName(), r.province(), r.ward(), r.detailAddress(), r.locationSource(), r.placeRef(),
+                r.latitude(), r.longitude(), r.totalAreaHa(), r.ownershipType(), r.puc(), crops);
+    }
+
+    /** Neither the area nor its papers change while a coordinator has a profile with it. */
+    private void requireEditable(String supplierId, AreaRow area) {
+        ProfileRow waiting = profiles.waiting(supplierId);
+        if (!VerificationWorkflow.status(area.review()).ownerCanEdit() || waiting != null && area.id().equals(waiting.areaId())) {
+            throw VerificationWorkflow.conflict("The area is waiting for or under verification and cannot be changed now");
+        }
+    }
+
+    private void requireComplete(AreaRequest area, UUID id) {
         FieldErrors errors = new FieldErrors();
-        VerificationRules.areaComplete(area, areas.crops(area.id()), documents.active(Scope.AREA, area.id()), errors);
+        VerificationRules.areaComplete(area, documents.active(Scope.AREA, id), errors);
         errors.throwIfAny("The production area is not complete");
     }
 
@@ -250,23 +286,6 @@ public class ProductionAreaService {
             throw VerificationWorkflow.conflict("Fill in your identity before declaring a production area");
         }
     }
-
-    /** An area goes to the queue once its supplier's identity has been submitted. */
-    private void requireIdentitySubmitted(String userId) {
-        Status status = suppliers.find(userId).map(s -> VerificationWorkflow.status(s.review())).orElse(Status.NOT_SUBMITTED);
-        if (status != Status.PENDING_VERIFICATION && status != Status.UNDER_REVIEW && status != Status.VERIFIED) {
-            throw VerificationWorkflow.conflict("Submit your identity before sending a production area");
-        }
-    }
-
-    /** True when the area can be sent to the queue now: a draft, sent back, or rejected after the wait. */
-    public boolean submittable(AreaRow area) {
-        Status status = VerificationWorkflow.status(area.review());
-        return status == Status.NOT_SUBMITTED || status == Status.NEEDS_ADDITIONAL_INFORMATION
-                || status == Status.REJECTED && VerificationWorkflow.resubmitAvailableAt(area.review(),
-                        history.lastRejection(null, area.id()), rules.value(PlatformRule.VERIFICATION_RESUBMIT_WAIT_HOURS)) == null;
-    }
-
 
     private AreaRow own(String userId, UUID id, boolean lock) {
         return (lock ? areas.findForUpdate(id) : areas.find(id))

@@ -91,14 +91,19 @@ public class ProductionPlanService {
 
     @Transactional
     public PlanView create(Jwt jwt, PlanRequest input) {
-        String me = users.sync(jwt).id();
-        PlanRequest plan = SupplyInputs.plan(input);
+        return view(createFor(users.sync(jwt).id(), input), true);
+    }
+
+    /** A new plan of the supplier, also made together with a lot (SUP-05 quick plan). */
+    @Transactional
+    public PlanRow createFor(String me, PlanRequest input) {
+        PlanRequest plan = PlanDefaults.fill(SupplyInputs.plan(input), null, SupplyTypes.today());
         if (plan.productionAreaId() != null) {
             plans.lockArea(plan.productionAreaId());
         }
         Checked checked = check(me, plan, null);
         UUID id = plans.insert(me, checked.variety().productId(), checked.unit().id(), plan);
-        return view(plans.find(id).orElseThrow(), true);
+        return plans.find(id).orElseThrow();
     }
 
     @Transactional
@@ -108,7 +113,7 @@ public class ProductionPlanService {
         if (!PlanStatus.ACTIVE.name().equals(before.status())) {
             throw VerificationWorkflow.conflict("Only an active plan can be changed");
         }
-        PlanRequest plan = SupplyInputs.plan(input);
+        PlanRequest plan = PlanDefaults.fill(SupplyInputs.plan(input), before, SupplyTypes.today());
         plans.lockArea(before.areaId());
         if (plan.productionAreaId() != null && !plan.productionAreaId().equals(before.areaId())) {
             plans.lockArea(plan.productionAreaId());
@@ -197,7 +202,7 @@ public class ProductionPlanService {
                     before.productionEnd(), stats.lots() > 0);
         }
         PlanRules.Context context = new PlanRules.Context(area != null,
-                area != null && Status.VERIFIED.name().equals(area.review().status()), identityVerified, areaProducts,
+                area != null && !Status.REJECTED.name().equals(area.review().status()), identityVerified, areaProducts,
                 variety == null ? null : variety.productId(), unit != null, free, stored,
                 stats == null ? null : stats.harvestFrom(), stats == null ? null : stats.harvestTo(), SupplyTypes.today());
         PlanRules.check(plan, context).throwIfAny("Check the production plan");
@@ -236,8 +241,8 @@ public class ProductionPlanService {
         if (!Status.VERIFIED.name().equals(plan.identityStatus())) {
             return "Your supplier identity is not verified";
         }
-        if (!Status.VERIFIED.name().equals(plan.areaStatus())) {
-            return "The production area is being verified again";
+        if (Status.REJECTED.name().equals(plan.areaStatus())) {
+            return "The production area was rejected";
         }
         return null;
     }

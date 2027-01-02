@@ -10,13 +10,13 @@
   margin: 14px 0 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--ph-surface-2, #f4f6f3);
+  background: var(--ph-surface-2);
   font-size: 0.92rem;
 }
 
 .lc-next--you {
-  background: #fff6e0;
-  color: #6b4a00;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .lc-head {
@@ -37,7 +37,7 @@
 .lc-head h2 small {
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--ph-muted, #6b7280);
+  color: var(--ph-muted);
   border: 1px solid currentColor;
   border-radius: 6px;
   padding: 1px 6px;
@@ -52,7 +52,7 @@
   margin-top: 10px;
   padding: 12px;
   border-radius: 10px;
-  background: var(--ph-surface-2, #f7f8f6);
+  background: var(--ph-surface-2);
 }
 
 .lc-rows {
@@ -82,7 +82,7 @@
 }
 
 .lc-fail {
-  color: #b42318;
+  color: var(--destructive);
 }
 
 .lc-items {
@@ -95,7 +95,7 @@
 
 .lc-items li {
   padding: 10px 12px;
-  border: 1px solid var(--ph-line, #e5e7eb);
+  border: 1px solid var(--ph-line);
   border-radius: 10px;
 }
 
@@ -114,7 +114,7 @@
   list-style: none;
   margin: 10px 0;
   padding: 0 0 0 14px;
-  border-left: 2px solid var(--ph-line, #e5e7eb);
+  border-left: 2px solid var(--ph-line);
   display: grid;
   gap: 8px;
 }
@@ -122,12 +122,12 @@
 .lc-timeline time {
   display: block;
   font-size: 0.78rem;
-  color: var(--ph-muted, #6b7280);
+  color: var(--ph-muted);
 }
 
 .lc-ev--delay strong,
 .lc-ev--delay span {
-  color: #b54708;
+  color: var(--warning);
 }
 
 .lc-money td {
@@ -136,16 +136,16 @@
 
 .lc-struck td {
   text-decoration: line-through;
-  color: var(--ph-muted, #6b7280);
+  color: var(--ph-muted);
 }
 
 .lc-total td {
-  border-top: 2px solid var(--ph-line, #e5e7eb);
+  border-top: 2px solid var(--ph-line);
 }
 
 .lc-block {
   display: block;
-  color: var(--ph-muted, #6b7280);
+  color: var(--ph-muted);
 }
 
 .lc-versions {

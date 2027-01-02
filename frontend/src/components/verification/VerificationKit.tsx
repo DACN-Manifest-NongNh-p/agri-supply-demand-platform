@@ -1,40 +1,21 @@
 // Building blocks shared by the supplier, buyer and coordinator verification screens. They use the
 // buyer area's look (pills, fields, cards) so every role sees the same thing.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Eye, FileText, Loader2, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Field, Pill } from "@/components/screens/Buyer/ui/parts";
 import { Combobox } from "@/components/ui/Combobox";
 import { toOptions } from "@/components/ui/options";
 import { displayValue, fieldsOf, missingFields, type DocField } from "@/lib/verification/documentFields";
 import { geoApi, type Problem } from "@/lib/verification/api";
-import { DOC_STATUS_LABEL, DOC_STATUS_TONE, DOCUMENT_LABEL, eventLabel, formatDay, formatSize, formatWhen, PROVINCES, STATUS_LABEL, STATUS_TONE } from "@/lib/verification/labels";
+import { DOC_STATUS_LABEL, DOC_STATUS_TONE, DOCUMENT_LABEL, eventLabel, formatSize, formatWhen, PROVINCES, STATUS_LABEL, STATUS_TONE } from "@/lib/verification/labels";
 import type { AddressSuggestion, DecisionRecord, Doc, EventRecord, PlaceDetail, Review, Status } from "@/lib/verification/types";
 import { useNow } from "@/components/orders/useNow";
 import type { Papers } from "./papers";
 import "./verification.css";
+import { serverText, t, translated } from "@/i18n";
 
 export function StatusPill({ status }: { status: Status }) {
   return <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>;
-}
-
-/** Submit → review → decision, with the stop when the coordinator sent it back. */
-export function ReviewTrack({ status, steps, current }: { status: Status; steps?: string[]; current?: number }) {
-  const labels = steps ?? ["Details", "Submitted", "In review", "Verified"];
-  const at = current ?? (status === "NOT_SUBMITTED" ? 0 : status === "PENDING_VERIFICATION" ? 1 : status === "UNDER_REVIEW" ? labels.length - 2 : status === "VERIFIED" ? labels.length : 0);
-  const stopped = status === "NEEDS_ADDITIONAL_INFORMATION" ? "Action needed" : status === "REJECTED" ? "Rejected" : undefined;
-  return (
-    <ol className="vf-track" aria-label="Progress">
-      {labels.map((label, index) => {
-        const state = stopped && index === 0 ? "is-stopped" : index < at ? "is-done" : index === at ? "is-current" : "";
-        return (
-          <li key={label} className={state}>
-            <span aria-hidden="true">{index < at ? <Check size={12} /> : index + 1}</span>
-            {stopped && index === 0 ? stopped : label}
-          </li>
-        );
-      })}
-    </ol>
-  );
 }
 
 /** What the coordinator asked for, on top of the form it concerns. */
@@ -48,10 +29,10 @@ export function CoordinatorAsk({ review, decisions }: { review: Review; decision
     <div className={review.status === "REJECTED" ? "vf-ask vf-ask--bad" : "vf-ask"} role="status">
       <AlertTriangle size={18} aria-hidden="true" />
       <div>
-        <strong>{review.status === "REJECTED" ? "Rejected" : "The coordinator needs more"}</strong>
+        <strong>{review.status === "REJECTED" ? t("common.rejected") : t("verification.theCoordinatorNeedsMore")}</strong>
         {review.note && <p>{review.note}</p>}
-        {docs.length > 0 && <p className="vf-ask-docs">Upload: {docs.map((type) => DOCUMENT_LABEL[type] ?? type).join(", ")}</p>}
-        {waitUntil && <p className="vf-ask-docs">You can submit again from {formatWhen(waitUntil)}.</p>}
+        {docs.length > 0 && <p className="vf-ask-docs">{t("verification.uploadDocs", { docs: docs.map((type) => DOCUMENT_LABEL[type] ?? type).join(", ") })}</p>}
+        {waitUntil && <p className="vf-ask-docs">{t("verification.canSubmitAgainFrom", { waitUntil: formatWhen(waitUntil) })}</p>}
       </div>
     </div>
   );
@@ -66,13 +47,13 @@ export function ServerProblem({ problem }: { problem: Problem | null }) {
       <AlertTriangle size={16} aria-hidden="true" />
       <span>
         {problem.message}
-        {count > 0 && ` · ${count} field${count > 1 ? "s" : ""} to fix`}
+        {count > 0 && t("verification.fieldsToFix", { count: count, pluralSuffix: count > 1 ? "s" : "" })}
       </span>
     </p>
   );
 }
 
-export function Loading({ label = "Loading…" }: { label?: string }) {
+export function Loading({ label = t("common.loading") }: { label?: string }) {
   return (
     <p className="vf-loading" role="status">
       <Loader2 size={16} className="vf-spin" aria-hidden="true" /> {label}
@@ -86,7 +67,7 @@ export function LoadFailed({ problem, onRetry }: { problem: Problem; onRetry: ()
       <AlertTriangle size={18} aria-hidden="true" />
       <p>{problem.message}</p>
       <button type="button" className="ph-btn" onClick={onRetry}>
-        Try again
+        {t("verification.tryAgain")}
       </button>
     </section>
   );
@@ -106,7 +87,7 @@ function FileRow({ doc, onOpen }: { doc: Doc; onOpen?: () => void }) {
         </small>
       </span>
       {onOpen && (
-        <button type="button" className="ph-btn ph-btn--icon" aria-label={`Open ${doc.fileName}`} onClick={onOpen}>
+        <button type="button" className="ph-btn ph-btn--icon" aria-label={t("common.openFileName", { fileName: doc.fileName })} onClick={onOpen}>
           <Eye size={15} />
         </button>
       )}
@@ -145,7 +126,7 @@ function DeclaredValues({ doc }: { doc: Doc }) {
       {fields.map((field) => (
         <div key={field.key} className={field.kind === "long" ? "vf-decl-item is-wide" : "vf-decl-item"}>
           <dt>{field.label}</dt>
-          <dd>{field.kind === "date" ? formatDay(values[field.key]) : displayValue(field, values[field.key])}</dd>
+          <dd>{displayValue(field, values[field.key])}</dd>
         </div>
       ))}
     </dl>
@@ -172,11 +153,11 @@ function DocForm({ type, initial, errors, busy, onSave, onCancel }: { type: stri
       <div className="vf-doc-form-actions">
         {onCancel && (
           <button type="button" className="ph-btn" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </button>
         )}
         <button type="submit" className="ph-btn ph-btn--primary" disabled={busy || missing.length > 0}>
-          <Check size={14} aria-hidden="true" /> Save details
+          <Check size={14} aria-hidden="true" /> {t("verification.saveDetails")}
         </button>
       </div>
     </form>
@@ -236,15 +217,15 @@ function DocCard({
           {usable ? <Check size={13} /> : "!"}
         </span>
         <strong>{title}</strong>
-        {doc ? <Pill tone={DOC_STATUS_TONE[doc.status]}>{DOC_STATUS_LABEL[doc.status]}</Pill> : required && <Pill tone="warn">Required</Pill>}
+        {doc ? <Pill tone={DOC_STATUS_TONE[doc.status]}>{DOC_STATUS_LABEL[doc.status]}</Pill> : required && <Pill tone="warn">{t("common.required")}</Pill>}
         <span className="vf-need-tools">
           {usable && canEdit && !editing && (
-            <button type="button" className="ph-btn ph-btn--icon" aria-label={`Edit ${title}`} onClick={() => setEditing(true)}>
+            <button type="button" className="ph-btn ph-btn--icon" aria-label={t("verification.editTitle", { title })} onClick={() => setEditing(true)}>
               <Pencil size={14} />
             </button>
           )}
           {doc && !required && editable && onRemove && doc.status !== "ACCEPTED" && (
-            <button type="button" className="ph-btn ph-btn--icon" aria-label={`Remove ${title}`} onClick={() => onRemove(doc)}>
+            <button type="button" className="ph-btn ph-btn--icon" aria-label={t("verification.removeTitle", { title })} onClick={() => onRemove(doc)}>
               <Trash2 size={14} />
             </button>
           )}
@@ -257,7 +238,7 @@ function DocCard({
       ) : doc ? (
         doc.details ? <DeclaredValues doc={doc} /> : <FileRow doc={doc} onOpen={onOpen && (() => onOpen(doc))} />
       ) : (
-        <small className="vf-hint">Not provided yet</small>
+        <small className="vf-hint">{t("verification.notProvidedYet")}</small>
       )}
       {actions}
     </li>
@@ -305,7 +286,7 @@ export function DocumentChecklist({
       </ul>
       {(others.length > 0 || (editable && onDeclare && optional.length > 0)) && (
         <div className="vf-extra">
-          <h3>Other documents</h3>
+          <h3>{t("verification.otherDocuments")}</h3>
           {others.length > 0 && (
             <ul className="vf-need-list">
               {others.map((doc) => (
@@ -318,7 +299,7 @@ export function DocumentChecklist({
               <DocCard key={adding} type={adding} prefill={prefill[adding]} {...card} onDone={() => setAdding(null)} />
             </ul>
           ) : (
-            <div className="vf-extra-add" role="group" aria-label="Add a document">
+            <div className="vf-extra-add" role="group" aria-label={t("verification.addADocument")}>
               {optional.map((type) => (
                 <button key={type} type="button" className="vf-chip" disabled={busy} onClick={() => setAdding(type)}>
                   <Plus size={13} aria-hidden="true" /> {DOCUMENT_LABEL[type] ?? type}
@@ -334,23 +315,23 @@ export function DocumentChecklist({
 
 // ── History ─────────────────────────────────────────────────────────────────
 
-const ROLE = { SUPPLIER: "You", BUYER: "You", COORDINATOR: "Coordinator", SYSTEM: "Farmora" } as Record<string, string>;
-const PARTY = { SUPPLIER: "Supplier", BUYER: "Buyer", COORDINATOR: "Coordinator", SYSTEM: "Farmora" } as Record<string, string>;
-const RESULT: Record<string, string> = {
-  VERIFIED: "Verified",
-  NEEDS_ADDITIONAL_INFORMATION: "More information requested",
-  REJECTED: "Rejected",
-  PASSED: "passed",
-};
-const STAGE: Record<string, string> = { BUSINESS: "Business check", REPRESENTATIVE: "Representative check" };
+const ROLE = translated(() => ({ SUPPLIER: t("common.you"), BUYER: t("common.you"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") } as Record<string, string>));
+const PARTY = translated(() => ({ SUPPLIER: t("common.supplier"), BUYER: t("common.buyer"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") } as Record<string, string>));
+const RESULT: Record<string, string> = translated(() => ({
+  VERIFIED: t("common.verified"),
+  NEEDS_ADDITIONAL_INFORMATION: t("verification.moreInformationRequested"),
+  REJECTED: t("common.rejected"),
+  PASSED: t("verification.passed"),
+}));
+const STAGE: Record<string, string> = translated(() => ({ BUSINESS: t("common.businessCheck"), REPRESENTATIVE: t("common.representativeCheck") }));
 
 /** Decisions and events in one list, newest first. */
 export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { decisions: DecisionRecord[]; history: EventRecord[]; viewer?: "owner" | "coordinator"; limit?: number }) {
   const [all, setAll] = useState(false);
-  const items = useMemo(() => {
+  const items = (() => {
     const fromDecisions = decisions.map((item) => ({
       at: item.decidedAt,
-      who: item.coordinatorName ?? "Coordinator",
+      who: item.coordinatorName ?? t("common.coordinator"),
       what: STAGE[item.stage] ? `${STAGE[item.stage]} ${RESULT[item.result]?.toLowerCase() ?? item.result}` : RESULT[item.result] ?? item.result,
       note: item.note,
       tone: item.result === "VERIFIED" || item.result === "PASSED" ? "good" : item.result === "REJECTED" ? "bad" : "warn",
@@ -365,26 +346,26 @@ export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { 
         tone: "",
       }));
     return [...fromDecisions, ...fromEvents].sort((a, b) => b.at.localeCompare(a.at));
-  }, [decisions, history, viewer]);
+  })();
   if (items.length === 0) return null;
   const shown = all ? items : items.slice(0, limit);
   return (
-    <section className="vf-timeline" aria-label="History">
-      <h3>History</h3>
+    <section className="vf-timeline" aria-label={t("common.history")}>
+      <h3>{t("common.history")}</h3>
       <ol>
         {shown.map((item, index) => (
           <li key={`${item.at}-${index}`} className={item.tone ? `is-${item.tone}` : undefined}>
             <time>{formatWhen(item.at)}</time>
             <span>
               <strong>{item.what}</strong> · {item.who}
-              {item.note && <small>{item.note}</small>}
+              {item.note && <small>{serverText(item.note)}</small>}
             </span>
           </li>
         ))}
       </ol>
       {items.length > limit && (
         <button type="button" className="ph-link-btn" onClick={() => setAll(!all)}>
-          {all ? "Show less" : `Show all (${items.length})`}
+          {all ? t("verification.showLess") : t("verification.showAll", { items: items.length })}
         </button>
       )}
     </section>
@@ -397,7 +378,7 @@ export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { 
  * Type an address, pick one of the map service's suggestions; the place fills province, ward and
  * coordinates. When the service is off, the caller's own fields are the way in.
  */
-export function AddressSearch({ onPick, disabled, placeholder = "Search an address" }: { onPick: (place: PlaceDetail, suggestion: AddressSuggestion) => void; disabled?: boolean; placeholder?: string }) {
+export function AddressSearch({ id, onPick, disabled, placeholder = t("verification.searchAnAddress") }: { id?: string; onPick: (place: PlaceDetail, suggestion: AddressSuggestion) => void; disabled?: boolean; placeholder?: string }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<AddressSuggestion[]>([]);
   // Fewer than 3 characters: no suggestions, without clearing them in an effect.
@@ -406,9 +387,11 @@ export function AddressSearch({ onPick, disabled, placeholder = "Search an addre
   const [state, setState] = useState<"idle" | "loading" | "off" | "error">("idle");
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const picked = useRef("");
 
   useEffect(() => {
-    if (query.trim().length < 3) return;
+    // The address just picked is not searched again: that would reopen the list.
+    if (query.trim().length < 3 || query === picked.current) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setState("loading");
@@ -440,6 +423,7 @@ export function AddressSearch({ onPick, disabled, placeholder = "Search an addre
 
   const pick = async (item: AddressSuggestion) => {
     setOpen(false);
+    picked.current = item.description;
     setQuery(item.description);
     setState("loading");
     try {
@@ -455,10 +439,11 @@ export function AddressSearch({ onPick, disabled, placeholder = "Search an addre
       <div className="vf-search-input">
         <Search size={15} aria-hidden="true" />
         <input
+          id={id}
           type="search"
           value={query}
           disabled={disabled || state === "off"}
-          placeholder={state === "off" ? "Search unavailable, fill in below" : placeholder}
+          placeholder={state === "off" ? t("verification.searchUnavailableFillBelow") : placeholder}
           role="combobox"
           aria-expanded={open && items.length > 0}
           aria-autocomplete="list"
@@ -480,7 +465,7 @@ export function AddressSearch({ onPick, disabled, placeholder = "Search an addre
         />
         {state === "loading" && <Loader2 size={15} className="vf-spin" aria-hidden="true" />}
       </div>
-      {state === "error" && <small className="bf-error">Search failed. Fill in the address below.</small>}
+      {state === "error" && <small className="bf-error">{t("verification.searchFailedFillAddressBelow")}</small>}
       {open && items.length > 0 && (
         <ul className="vf-search-list" role="listbox">
           {items.map((item, index) => (
@@ -502,9 +487,9 @@ export function AddressSearch({ onPick, disabled, placeholder = "Search an addre
 
 /** Province input with the 34 provinces as suggestions. */
 export function ProvinceInput({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled?: boolean; id?: string }) {
-  return <Combobox value={value} options={PROVINCE_OPTIONS} onChange={onChange} disabled={disabled} placeholder="Choose a province" allowCustom ariaLabel="Province" />;
+  return <Combobox value={value} options={PROVINCE_OPTIONS} onChange={onChange} disabled={disabled} placeholder={t("verification.chooseAProvince")} allowCustom ariaLabel={t("common.province")} />;
 }
-const PROVINCE_OPTIONS = toOptions(PROVINCES);
+const PROVINCE_OPTIONS = translated(() => toOptions(PROVINCES));
 
 export function FormSection({ id, title, done, children, aside }: { id?: string; title: string; done?: boolean; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -584,11 +569,11 @@ export function HeadActions({ status, editable, busy, dirty, onSave, onSubmit, c
       {editable && (
         <>
           <button type="button" className="ph-btn" disabled={!!busy || !dirty} onClick={onSave}>
-            {busy === "save" ? "Saving…" : (saveLabel ?? (canSend ? "Save draft" : "Save changes"))}
+            {busy === "save" ? t("common.saving") : (saveLabel ?? (canSend ? t("common.saveDraft") : t("common.saveChanges")))}
           </button>
           {canSend && onSubmit && (
             <button type="button" className="ph-btn ph-btn--primary" disabled={!!busy} onClick={onSubmit}>
-              {busy === "submit" ? "Submitting…" : status === "NOT_SUBMITTED" ? "Submit for verification" : "Submit again"}
+              {busy === "submit" ? t("verification.submitting") : status === "NOT_SUBMITTED" ? t("common.submitForVerification") : t("verification.submitAgain")}
             </button>
           )}
         </>

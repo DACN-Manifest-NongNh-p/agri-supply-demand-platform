@@ -1,20 +1,54 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { Boxes, FileText, LayoutGrid, Megaphone, SlidersHorizontal, Users } from "lucide-react";
-import { AreaSidebar } from "../Coordinator/sections/AreaSidebar";
-import { useStoredTheme } from "../Coordinator/data/theme";
+import { Award, BookOpen, Bot, FolderOpen, LayoutGrid, LibraryBig, LockKeyhole, Ruler, ScrollText, Sprout, UserCog, Users } from "lucide-react";
 import { useSite } from "@/lib/site";
 import type { Notice } from "@/components/notifications/NotificationBell";
-// Same sidebar shell as the coordinator area, with flat surfaces.
+import { AreaShell } from "@/components/workspace/AreaShell";
+import type { NavItem } from "@/components/workspace/nav";
+import { useDarkSupport, useTheme } from "@/lib/theme";
 import "@/styles/workspace.css";
 import "../Buyer/styles/Buyer.css";
 import "../Coordinator/styles/Coordinator.css";
 import "@/styles/flat-surfaces.css";
 import "./styles/Admin.css";
+import { t, translated } from "@/i18n";
 
-/** Shell for /admin: where an administrator changes what the site says and how it behaves, without a release. */
+const NAV: NavItem[] = translated(() => [
+  { label: t("common.overview"), to: "/admin", end: true, icon: LayoutGrid },
+  {
+    label: t("admin.navigation.catalog"),
+    icon: LibraryBig,
+    pages: [
+      { label: t("admin.navigation.products"), to: "/admin/products", icon: Sprout },
+      { label: t("admin.navigation.quality"), to: "/admin/quality", icon: Award },
+      { label: t("admin.navigation.units"), to: "/admin/units", icon: Ruler },
+    ],
+  },
+  {
+    label: t("admin.navigation.accounts"),
+    icon: Users,
+    pages: [
+      { label: t("admin.navigation.customers"), to: "/admin/users", icon: Users },
+      { label: t("admin.navigation.staff"), to: "/admin/staff", icon: UserCog },
+    ],
+  },
+  {
+    label: t("admin.navigation.documents"),
+    short: t("admin.navigation.documentsShort"),
+    icon: FolderOpen,
+    pages: [
+      { label: t("admin.navigation.guides"), to: "/admin/guides", icon: BookOpen },
+      { label: t("admin.navigation.termsRules"), to: "/admin/terms", icon: ScrollText },
+      { label: t("admin.navigation.privacy"), to: "/admin/privacy", icon: LockKeyhole },
+      { label: t("admin.navigation.knowledge"), to: "/admin/knowledge", icon: Bot },
+    ],
+  },
+]);
+
+/** Shell for /admin: where an administrator manages the catalogs, the accounts and the public documents. */
 export default function AdminLayout() {
-  const { theme, toggleTheme } = useStoredTheme("admin-theme");
+  useDarkSupport();
+  const { theme } = useTheme();
   const site = useSite();
   const location = useLocation();
 
@@ -23,40 +57,24 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   // The one thing that needs the admin's attention: the site running on built-in defaults.
-  const notifications: Notice[] =
+  const notices: Notice[] =
     site.source === "api"
       ? []
       : [
           {
             id: "api-offline",
             tone: "urgent",
-            title: "The Farmora API is not reachable",
-            detail: "The site is showing its built-in defaults and nothing can be saved. Start the backend and reload.",
-            link: { label: "Overview", to: "/admin" },
+            title: t("admin.navigation.farmoraApiNotReachable"),
+            detail: t("admin.navigation.siteShowingBuiltDefaultsNothingSaved"),
+            link: { label: t("common.overview"), to: "/admin" },
           },
         ];
 
   return (
-    <div className="producer-home coordinator-area admin-area" id="top" data-theme={theme}>
-      <AreaSidebar
-        home="/admin"
-        roleLabel="Administrator"
-        fallbackName="Farmora admin"
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        notifications={notifications}
-        pages={[
-          { label: "Overview", to: "/admin", end: true, icon: LayoutGrid },
-          { label: "Site content", to: "/admin/content", icon: FileText },
-          { label: "Announcements", to: "/admin/announcements", icon: Megaphone, count: site.announcements.length },
-          { label: "Operating rules", to: "/admin/rules", icon: SlidersHorizontal },
-          { label: "Products", to: "/admin/products", icon: Boxes },
-          { label: "Users", to: "/admin/users", icon: Users },
-        ]}
-      />
-      <div className="co-content">
+    <div className="producer-home coordinator-area admin-area flex min-h-svh flex-col" id="top" data-theme={theme}>
+      <AreaShell area="admin" roleLabel={t("common.administrator")} nav={NAV} notices={notices}>
         <Outlet />
-      </div>
+      </AreaShell>
     </div>
   );
 }

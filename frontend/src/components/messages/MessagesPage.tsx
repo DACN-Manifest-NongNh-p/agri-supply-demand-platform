@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, MessageCircle, MessageSquare, Send } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { conversationsOf, markRead, openConversation, otherSide, sendMessage, unreadIn, useConversations } from "@/lib/messageStore";
-import { partyId, useParties } from "@/lib/parties";
-import { PartyLink } from "@/components/parties/PartyLink";
+import { partyId, PARTIES } from "@/lib/parties";
 import "@/components/parties/parties.css";
+import { codeLabel, localeFormat, t } from "@/i18n";
 
-const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-const dayAndTime = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const clock = localeFormat((locale) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }));
+const dayAndTime = localeFormat((locale) => new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }));
 
 const when = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clock.format(at) : dayAndTime.format(at));
 
@@ -18,7 +18,6 @@ const when = (at: number) => (new Date(at).toDateString() === new Date().toDateS
  */
 export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self: string }) {
   const all = useConversations();
-  const parties = useParties();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
@@ -34,7 +33,7 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
   const selectedId = params.get("c");
   const selected = mine.find((item) => item.id === selectedId);
   const otherRole = area === "supplier" ? "buyer" : "supplier";
-  const others = parties.filter((party) => party.role === otherRole);
+  const others = PARTIES.filter((party) => party.role === otherRole);
 
   useEffect(() => {
     if (selected) markRead(selected.id, self);
@@ -64,16 +63,16 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
             <span className="ph-title-icon" aria-hidden="true">
               <MessageSquare size={22} />
             </span>
-            Talk to {area === "supplier" ? "buyers" : "suppliers"}
+            {t("messages.talkTo", { audience: area === "supplier" ? t("common.buyersInline") : t("common.suppliersInline") })}
           </h1>
           <p className="ph-hello-summary">
-            Agree on packing, timing and quality before you confirm. Price and quantity changes belong in the offer itself, so both sides have a record.
+            {t("messages.agreePackingTimingQualityBeforeConfirm")}
           </p>
         </div>
         <label className="ph-field" style={{ minWidth: 240 }}>
-          <span>New conversation</span>
+          <span>{t("messages.newConversation")}</span>
           <select value={starting} onChange={(event) => start(event.target.value)}>
-            <option value="">Choose a {otherRole}…</option>
+            <option value="">{t("messages.chooseA", { otherRole: codeLabel(otherRole) })}</option>
             {others.map((party) => (
               <option key={party.id} value={party.name}>
                 {party.name}
@@ -86,10 +85,10 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
       <div className={selected ? "ms-page has-open" : "ms-page"}>
         <div className="ms-list-wrap">
           <div className="ms-list-search">
-            <input type="search" placeholder="Search messages" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search messages" />
+            <input type="search" placeholder={t("messages.searchMessages")} value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("messages.searchMessages")} />
           </div>
-          <ul className="ms-list" aria-label="Conversations">
-            {shown.length === 0 && <li className="ms-empty">No conversations yet.</li>}
+          <ul className="ms-list" aria-label={t("messages.conversations")}>
+            {shown.length === 0 && <li className="ms-empty">{t("messages.noConversationsYet")}</li>}
             {shown.map((item) => {
               const unread = unreadIn(item, self);
               const last = item.messages.at(-1);
@@ -101,7 +100,7 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
                       {unread > 0 ? <span className="ms-unread">{unread}</span> : last && <small>{when(last.at)}</small>}
                     </span>
                     {item.context && <small>{item.context.label}</small>}
-                    <small>{last ? last.text : "No messages yet"}</small>
+                    <small>{last ? last.text : t("messages.noMessagesYet")}</small>
                   </button>
                 </li>
               );
@@ -109,22 +108,22 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
           </ul>
         </div>
 
-        <section className="ms-view" aria-label="Conversation">
+        <section className="ms-view" aria-label={t("messages.conversation")}>
           {selected ? (
             <>
               <header className="ms-view-head">
                 <div>
                   <button type="button" className="ph-link-btn" onClick={() => select(null)}>
-                    <ArrowLeft size={14} /> All
+                    <ArrowLeft size={14} /> {t("common.all")}
                   </button>
                   <h2>
-                    <PartyLink name={otherSide(selected, self)} role={otherRole} />
+                    {otherSide(selected, self)}
                   </h2>
                 </div>
                 {selected.context && <span className="ms-context">{selected.context.label}</span>}
               </header>
               <ol className="ms-messages">
-                {selected.messages.length === 0 && <li className="ms-empty">Say hello. They get a notice in the app (and by email or SMS if they chose to).</li>}
+                {selected.messages.length === 0 && <li className="ms-empty">{t("messages.sayHelloGetNoticeAppEmail")}</li>}
                 {selected.messages.map((message) => (
                   <li key={message.id} className={message.from === partyId(self) ? "ms-bubble ms-bubble--mine" : "ms-bubble"}>
                     {message.text}
@@ -145,8 +144,8 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
                   rows={2}
                   maxLength={1000}
                   value={draft}
-                  placeholder="Write a message…"
-                  aria-label="Message"
+                  placeholder={t("messages.messagePlaceholder")}
+                  aria-label={t("common.message")}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey) {
@@ -156,7 +155,7 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
                     }
                   }}
                 />
-                <button type="submit" className="ph-btn ph-btn--primary" disabled={!draft.trim()} aria-label="Send">
+                <button type="submit" className="ph-btn ph-btn--primary" disabled={!draft.trim()} aria-label={t("common.send")}>
                   <Send size={16} />
                 </button>
               </form>
@@ -166,13 +165,13 @@ export function MessagesPage({ area, self }: { area: "supplier" | "buyer"; self:
               <p>
                 <MessageCircle size={28} />
                 <br />
-                Pick a conversation, or start one from a {otherRole}’s card.
+                {t("messages.pickConversationStartOneCard", { otherRole: codeLabel(otherRole) })}
               </p>
             </div>
           )}
         </section>
       </div>
-      <p className="ms-policy">Farmora keeps these messages so a coordinator can help if a deal goes wrong. Drivers are reached through the coordinator, not here.</p>
+      <p className="ms-policy">{t("messages.farmoraKeepsMessagesCoordinatorHelpDeal")}</p>
     </main>
   );
 }

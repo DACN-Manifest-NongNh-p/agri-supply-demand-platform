@@ -1,4 +1,5 @@
 import { getAccessToken } from "@/lib/keycloak";
+import { serverText, t } from "@/i18n";
 
 export const apiBaseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8082";
 
@@ -20,7 +21,7 @@ async function trackedFetch(input: URL | RequestInfo, init?: RequestInit) {
 
 export async function apiFetch(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
-  if (!token) throw new Error("Sign in before calling the API.");
+  if (!token) throw new Error(t("app.signBeforeCallingApi"));
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -53,8 +54,9 @@ async function readJson<T>(response: Response): Promise<T> {
     // No JSON body; the status says enough.
   }
   const fallback =
-    response.status === 401 ? "Sign in again to continue." : response.status === 403 ? "Your account is not allowed to do this." : `The server answered ${response.status}.`;
-  throw new ApiError(detail || fallback, response.status, fields);
+    response.status === 401 ? t("app.signAgainContinue") : response.status === 403 ? t("app.accountNotAllowedDo") : t("app.theServerAnswered", { status: response.status });
+  const fieldTexts = Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, serverText(text)]));
+  throw new ApiError(serverText(detail) || fallback, response.status, fieldTexts);
 }
 
 /** GET a public endpoint (no sign-in). */
@@ -107,13 +109,18 @@ export async function apiRequest<T>(path: string, method: "GET" | "POST" | "PUT"
   return readJson<T>(response);
 }
 
+/** Signed-in download to show on the page. Whoever asks for it gives the address back with URL.revokeObjectURL. */
+export async function fetchProtectedFile(path: string) {
+  const response = await apiFetch(path);
+  if (!response.ok) await readJson(response);
+  return URL.createObjectURL(await response.blob());
+}
+
 /** Signed-in download, opened in a new tab (documents are served with the user's token, not a public link). */
 export async function openProtectedFile(path: string) {
   const tab = window.open("", "_blank");
   try {
-    const response = await apiFetch(path);
-    if (!response.ok) await readJson(response);
-    const url = URL.createObjectURL(await response.blob());
+    const url = await fetchProtectedFile(path);
     if (tab) tab.location.href = url;
     else window.location.href = url;
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);

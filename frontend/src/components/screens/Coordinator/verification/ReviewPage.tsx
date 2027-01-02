@@ -1,626 +1,185 @@
-// One request under review: everything the party sent on the left, the decision on the right.
-// Only the coordinator who took the request can check documents and decide.
-import { useState, type ReactNode } from "react";
+// COO-03: one profile with its papers on the left, what its owner declared on the right, and one button to decide.
+import type { ReactNode } from "react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { useNow } from "@/components/orders/useNow";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, ExternalLink, RotateCcw, X } from "lucide-react";
-import { Facts, Field, PageHead, Pill } from "../../Buyer/ui/parts";
-import { DocumentChecklist, FormSection, LoadFailed, Loading, ServerProblem, StatusPill, Timeline } from "@/components/verification/VerificationKit";
-import { coordinatorApi, useAction, useResource } from "@/lib/verification/api";
-import {
-  AREA_DOCUMENTS,
-  BUSINESS_TYPE_LABEL,
-  BUYER_DOCUMENTS,
-  DOCUMENT_LABEL,
-  formatDay,
-  formatWait,
-  formatWhen,
-  FREQUENCY_LABEL,
-  isOpen,
-  METHOD_LABEL,
-  OWNERSHIP_LABEL,
-  REP_TYPE_LABEL,
-  SEASON_LABEL,
-  SUBJECT_LABEL,
-  SUPPLIER_DOCUMENTS,
-  SUPPLIER_TYPE_LABEL,
-} from "@/lib/verification/labels";
-import type { BusinessType, Doc, DocumentStatus, Frequency, RepType, SubjectDetail, SubjectPath, SupplierType } from "@/lib/verification/types";
-import { getKeycloakSubject } from "@/lib/keycloak";
-import { refreshOpenQueue } from "./openQueue";
-import { groupOf } from "./queueGroups";
+import { toast } from "sonner";
+import { ListSkeleton, LoadError, SectionCard } from "@/components/farmora/display";
+import { PageHeader } from "@/components/farmora/page-header";
+import { StatusBadge } from "@/components/farmora/status-badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ReviewTimeline } from "@/components/verification/ReviewTimeline";
+import { nextWaiting, waits } from "@/lib/coordinator/queue";
+import { formatCalendarDate, formatNumber } from "@/lib/format";
+import { statusOf } from "@/lib/status";
+import { coordinatorApi, toProblem, useResource } from "@/lib/verification/api";
+import { addressLine, localAddress } from "@/lib/verification/forms";
+import { BUSINESS_TYPE_LABEL, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
+import type { AreaData, BusinessType, Doc, ProfileDetail, SupplierType } from "@/lib/verification/types";
+import { dataLabel, t } from "@/i18n";
+import { DecisionDialog } from "./DecisionDialog";
+import { EvidenceViewer } from "./EvidenceViewer";
+import { refreshQueue, useQueue } from "./openQueue";
+import { PartyLink } from "@/components/parties/PartyLink";
 
-type Reviewed = NonNullable<SubjectDetail["supplier"] | SubjectDetail["area"] | SubjectDetail["buyer"]>;
+type Fact = [label: string, value: ReactNode];
 
-/** The request under review. An area's detail also carries its supplier's identity, for context only. */
-const subjectOf = (detail: SubjectDetail): Reviewed =>
-  (detail.subjectType === "PRODUCTION_AREA" ? detail.area : detail.subjectType === "BUYER" ? detail.buyer : detail.supplier) as Reviewed;
-const titleOf = (detail: SubjectDetail) =>
-  detail.subjectType === "PRODUCTION_AREA"
-    ? detail.area
-      ? `${detail.area.areaName} · ${detail.area.areaCode}`
-      : "Production area"
-    : detail.subjectType === "BUYER"
-      ? detail.buyer?.businessName || "Buyer"
-      : detail.supplier?.legalName || "Supplier";
-
-export function VerificationReviewPage() {
-  const { kind = "suppliers", id = "" } = useParams<{ kind: SubjectPath; id: string }>();
-  const now = useNow(60_000);
-  const resource = useResource(() => coordinatorApi.detail(kind, id), [kind, id]);
-  const action = useAction();
-  const apply = async (name: string, call: () => Promise<SubjectDetail>) => {
-    const next = await action.run(name, call);
-    if (next) {
-      resource.replace(next);
-      void refreshOpenQueue();
-    }
-    return next;
-  };
-
-  const group = kind === "areas" ? "areas" : "profiles";
-  if (resource.error && !resource.data) {
-    return (
-      <main className="ph-main bf-page">
-        <BackLink group={group} />
-        <LoadFailed problem={resource.error} onRetry={resource.reload} />
-      </main>
-    );
-  }
-  if (!resource.data) {
-    return (
-      <main className="ph-main bf-page">
-        <BackLink group={group} />
-        <Loading />
-      </main>
-    );
-  }
-
-  const detail = resource.data;
-  const subject = subjectOf(detail);
-  const review = subject.review;
-  const me = getKeycloakSubject();
-  const mine = review.status === "UNDER_REVIEW" && review.assignedCoordinatorId === me;
-  const takenByOther = review.status === "UNDER_REVIEW" && !mine;
-  const waiting = review.submittedAt ? Math.floor((now - Date.parse(review.submittedAt)) / 3_600_000) : 0;
-  const problems = Object.entries(detail.autoCheckProblems ?? {});
-
-  return (
-    <main className="ph-main bf-page vf-page">
-      <BackLink group={groupOf(detail.subjectType)} />
-      <PageHead
-        eyebrow={SUBJECT_LABEL[detail.subjectType]}
-        title={titleOf(detail)}
-        summary={
-          <span className="vf-review-head">
-            <span className="vf-meta">
-              {review.reviewRound > 0 && <span>Round {review.reviewRound}</span>}
-              {review.submittedAt && <span>Submitted {formatWhen(review.submittedAt)}</span>}
-              {isOpen(review.status) && <span>Waiting {formatWait(waiting)}</span>}
-              {review.assignedCoordinatorName && <span>Reviewer: {mine ? "you" : review.assignedCoordinatorName}</span>}
-            </span>
-          </span>
-        }
-        actions={
-          <>
-            <StatusPill status={review.status} />
-            {review.status === "PENDING_VERIFICATION" && (
-              <button type="button" className="ph-btn ph-btn--primary" disabled={!!action.busy} onClick={() => void apply("claim", () => coordinatorApi.claim(kind, id))}>
-                Start review
-              </button>
-            )}
-            {mine && (
-              <button type="button" className="ph-btn" disabled={!!action.busy} onClick={() => void apply("release", () => coordinatorApi.release(kind, id))}>
-                Return to queue
-              </button>
-            )}
-          </>
-        }
-      />
-      {!mine && <ServerProblem problem={action.problem} />}
-
-      <div className="bf-columns">
-        <div className="bf-col-main vf-page">
-          {problems.length > 0 && (
-            <section className="ph-card vf-section">
-              <h2 className="bf-h2">
-                <AlertTriangle size={16} aria-hidden="true" /> Automatic checks
-              </h2>
-              <ul className="vf-auto">
-                {problems.map(([field, message]) => (
-                  <li key={field}>
-                    <strong>{DOCUMENT_LABEL[field.replace("documents.", "")] ?? field}</strong>: {message}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {detail.owner && detail.subjectType !== "PRODUCTION_AREA" && (
-            <FormSection title="Account">
-              <Facts
-                items={[
-                  ["Name", detail.owner.name ?? detail.owner.username],
-                  ["Email", detail.owner.email],
-                  ["Phone", detail.owner.phone],
-                ]}
-              />
-            </FormSection>
-          )}
-
-          {detail.subjectType === "PRODUCTION_AREA" && detail.supplier && <AreaSupplier detail={detail} />}
-          {detail.subjectType === "SUPPLIER_IDENTITY" && detail.supplier && <SupplierFacts detail={detail} />}
-          {detail.area && <AreaFacts detail={detail} />}
-          {detail.buyer && <BuyerFacts detail={detail} />}
-
-          <FormSection title="Documents">
-            <DocumentChecklist
-              required={subject.requiredDocumentTypes}
-              types={detail.subjectType === "PRODUCTION_AREA" ? AREA_DOCUMENTS : detail.subjectType === "BUYER" ? BUYER_DOCUMENTS : SUPPLIER_DOCUMENTS}
-              documents={subject.documents}
-              editable={false}
-              onOpen={(doc) => void action.run("open", () => coordinatorApi.openDocument(kind, id, doc.id))}
-              rowActions={mine ? (doc) => <DocReview doc={doc} busy={!!action.busy} onReview={(status, note) => apply("doc", () => coordinatorApi.reviewDocument(kind, id, doc.id, status, note))} /> : undefined}
-            />
-          </FormSection>
-        </div>
-
-        <aside className="bf-col-side">
-          <section className="ph-card bf-sticky vf-side">
-            {mine ? (
-              detail.buyer ? (
-                <BuyerStagePanel detail={detail} action={action} apply={apply} id={id} />
-              ) : (
-                <DecisionPanel detail={detail} action={action} apply={apply} kind={kind} id={id} />
-              )
-            ) : review.status === "PENDING_VERIFICATION" ? (
-              <>
-                <h2>Decision</h2>
-                <p className="ph-muted">Start the review to check documents and decide.</p>
-              </>
-            ) : takenByOther ? (
-              <>
-                <h2>Decision</h2>
-                <p className="ph-muted">{review.assignedCoordinatorName ?? "Another coordinator"} is reviewing this.</p>
-              </>
-            ) : review.status === "VERIFIED" ? (
-              <ReverifyPanel action={action} onSend={(reason) => apply("reverify", () => coordinatorApi.reverify(kind, id, reason))} />
-            ) : (
-              <>
-                <h2>Decision</h2>
-                <p className="ph-muted">{review.status === "NEEDS_ADDITIONAL_INFORMATION" ? "Waiting for the party." : review.status === "REJECTED" ? "Rejected." : "Not submitted yet."}</p>
-                {review.note && <p className="bf-callout bf-callout--warn">{review.note}</p>}
-              </>
-            )}
-            {detail.area && mine && <InspectionPanel detail={detail} action={action} apply={apply} id={id} />}
-            <Timeline decisions={subject.decisions} history={subject.history} viewer="coordinator" />
-          </section>
-        </aside>
-      </div>
-    </main>
-  );
+/** What the owner declared, in the order of the papers. What this kind of owner is not asked for is left out. */
+function declared({ profile, supplier, buyer }: ProfileDetail): Fact[] {
+  const own: [string, string | null | undefined][] = supplier
+    ? [
+        [t("verification.kind"), SUPPLIER_TYPE_LABEL[supplier.supplierType as SupplierType]],
+        [t("common.taxCode"), supplier.taxCode],
+        [t("common.representative"), supplier.representative],
+        [t("verification.citizenIdNumber"), supplier.identityDocNo],
+        [t("common.phone"), supplier.contactPhone],
+        [t("common.address"), localAddress(supplier.address)],
+      ]
+    : [
+        [t("verification.kind"), BUSINESS_TYPE_LABEL[buyer?.businessType as BusinessType]],
+        [t("common.taxCode"), buyer?.taxCode || buyer?.businessRegNo],
+        [t("common.representative"), buyer?.repName],
+        [t("common.phone"), buyer?.businessPhone],
+        [t("common.address"), buyer && addressLine(buyer.streetAddress, buyer.ward, buyer.province)],
+      ];
+  return [
+    [t("verification.profileName"), profile.name],
+    [t("coordinator.queue.userName"), <PartyLink userId={profile.ownerId} name={profile.ownerName} className="font-semibold" />],
+    ...own.filter(([, value]) => value),
+    [t("coordinator.queue.submittedOn"), formatCalendarDate(profile.submittedAt)],
+    [t("coordinator.queue.version"), profile.version],
+  ];
 }
 
-function BackLink({ group }: { group: "profiles" | "areas" }) {
+/** The land papers by file name, each opening in a new tab; one declared without a file only says it is there. */
+function landPapers(profileId: string, papers: Doc[]): ReactNode {
+  if (papers.length === 0) return t("coordinator.review.notAttached");
+  const files = papers.filter((paper) => paper.fileName);
+  if (files.length === 0) return t("coordinator.review.attached");
   return (
-    <Link to={`/coordinator/verification/${group}`} className="ph-back">
-      <ArrowLeft size={16} /> {group === "areas" ? "Production areas" : "Profiles"}
-    </Link>
-  );
-}
-
-/** Who declared the area: the identity is verified on its own page, and must be verified before the area. */
-function AreaSupplier({ detail }: { detail: SubjectDetail }) {
-  const s = detail.supplier!;
-  const verified = s.review.status === "VERIFIED";
-  return (
-    <FormSection
-      title="Supplier"
-      aside={
-        <Link to={`/coordinator/verification/suppliers/${encodeURIComponent(s.userId)}`} className="ph-link-btn">
-          Identity review <ArrowRight size={13} aria-hidden="true" />
-        </Link>
-      }
-    >
-      <Facts
-        items={[
-          ["Name", s.legalName ?? detail.owner?.name],
-          ["Type", s.supplierType ? SUPPLIER_TYPE_LABEL[s.supplierType as SupplierType] : undefined],
-          ["Identity", <StatusPill key="status" status={s.review.status} />],
-          ["Contact", [detail.owner?.phone ?? s.contactPhone, detail.owner?.email ?? s.contactEmail].filter(Boolean).join(" · ")],
-        ]}
-      />
-      {!verified && <p className="bf-callout bf-callout--warn">The identity is not verified yet. The area can be verified once it is.</p>}
-    </FormSection>
-  );
-}
-
-// ── What the party sent ─────────────────────────────────────────────────────
-
-function SupplierFacts({ detail }: { detail: SubjectDetail }) {
-  const s = detail.supplier!;
-  return (
-    <FormSection title="Identity">
-      <Facts
-        items={[
-          ["Type", s.supplierType ? SUPPLIER_TYPE_LABEL[s.supplierType as SupplierType] : undefined],
-          ["Legal name", s.legalName],
-          ["Citizen ID", s.identityDocNo],
-          ["Tax code", s.taxCode],
-          ["Registration number", s.businessRegNo],
-          ["Representative", s.representative],
-          ["Address", s.address],
-          ["Contact", [s.contactName, s.contactPhone, s.contactEmail].filter(Boolean).join(" · ")],
-        ]}
-      />
-    </FormSection>
-  );
-}
-
-function AreaFacts({ detail }: { detail: SubjectDetail }) {
-  const a = detail.area!;
-  const pinned = a.latitude !== null && a.longitude !== null;
-  return (
-    <>
-      <FormSection title="Location and land">
-        <Facts
-          items={[
-            ["Address", [a.detailAddress, a.ward, a.province].filter(Boolean).join(", ")],
-            [
-              "Location",
-              <>
-                {a.locationSource === "SUGGESTION" ? <Pill tone="good">Map suggestion</Pill> : <Pill tone="warn">Typed by hand</Pill>}{" "}
-                {pinned && (
-                  <a href={`https://www.openstreetmap.org/?mlat=${a.latitude}&mlon=${a.longitude}#map=16/${a.latitude}/${a.longitude}`} target="_blank" rel="noreferrer">
-                    {Number(a.latitude).toFixed(5)}, {Number(a.longitude).toFixed(5)} <ExternalLink size={12} />
-                  </a>
-                )}
-                {a.locationConfirmed && " · confirmed"}
-              </>,
-            ],
-            ["Total area", `${Number(a.totalAreaHa)} ha`],
-            ["Land use right", OWNERSHIP_LABEL[a.ownershipType]],
-            ["PUC", a.puc ? `${a.puc}${a.pucVerified ? " · checked" : ""}` : undefined],
-          ]}
-        />
-      </FormSection>
-      <FormSection title={`Crops (${a.crops.length})`}>
-        <table className="vf-table">
-          <thead>
-            <tr>
-              <th>Crop</th>
-              <th>Area</th>
-              <th>Method</th>
-              <th>Season</th>
-              <th>Planting → harvest</th>
-            </tr>
-          </thead>
-          <tbody>
-            {a.crops.map((crop) => (
-              <tr key={crop.cropNo}>
-                <td>
-                  {crop.productName} · {crop.varietyName}
-                </td>
-                <td>{Number(crop.cultivationAreaHa)} ha</td>
-                <td>{crop.cultivationMethod ? METHOD_LABEL[crop.cultivationMethod] : "—"}</td>
-                <td>{crop.season ? SEASON_LABEL[crop.season] : "—"}</td>
-                <td>{crop.plantingDate || crop.harvestDate ? `${formatDay(crop.plantingDate) || "—"} → ${formatDay(crop.harvestDate) || "—"}` : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </FormSection>
-    </>
-  );
-}
-
-function BuyerFacts({ detail }: { detail: SubjectDetail }) {
-  const b = detail.buyer!;
-  const stage = b.review.status === "UNDER_REVIEW" ? b.currentStage : null;
-  const mark = (on: boolean) => (on ? <Pill tone="info">Checking now</Pill> : undefined);
-  return (
-    <>
-      <FormSection title="Business" aside={mark(stage === "BUSINESS")}>
-        <Facts
-          items={[
-            ["Name", b.businessName],
-            ["Type", b.businessType ? BUSINESS_TYPE_LABEL[b.businessType as BusinessType] : undefined],
-            ["Registration number", b.businessRegNo],
-            ["Tax code", b.taxCode],
-            ["Industry", b.industry],
-            ["Contact", [b.businessEmail, b.businessPhone].filter(Boolean).join(" · ")],
-            ["Website", b.website],
-            ["Address", [b.streetAddress, b.ward, b.province, b.country].filter(Boolean).join(", ")],
-          ]}
-        />
-      </FormSection>
-      <FormSection title="Representative" aside={mark(stage === "REPRESENTATIVE")}>
-        <Facts
-          items={[
-            ["Type", b.repType ? REP_TYPE_LABEL[b.repType as RepType] : undefined],
-            ["Name", [b.repName, b.repPosition].filter(Boolean).join(", ")],
-            ["Contact", [b.repEmail, b.repPhone].filter(Boolean).join(" · ")],
-            ["Authorisation until", formatDay(b.authorizationExpiryDate)],
-          ]}
-        />
-      </FormSection>
-      {(b.expectedPurchaseVolume || b.procurementFrequency || b.preferredProvinces.length > 0) && (
-        <FormSection title="Procurement">
-          <Facts
-            items={[
-              ["Volume", b.expectedPurchaseVolume],
-              ["Frequency", b.procurementFrequency ? FREQUENCY_LABEL[b.procurementFrequency as Frequency] : undefined],
-              ["Regions", b.preferredProvinces.join(", ")],
-            ]}
-          />
-        </FormSection>
-      )}
-    </>
-  );
-}
-
-// ── Checks and decisions ────────────────────────────────────────────────────
-
-type Action = ReturnType<typeof useAction>;
-type Apply = (name: string, call: () => Promise<SubjectDetail>) => Promise<SubjectDetail | undefined>;
-
-function DocReview({ doc, busy, onReview }: { doc: Doc; busy: boolean; onReview: (status: DocumentStatus, note?: string) => Promise<unknown> }) {
-  const [asking, setAsking] = useState<DocumentStatus | null>(null);
-  const [note, setNote] = useState("");
-  if (asking) {
-    return (
-      <span className="vf-doc-review vf-doc-review--note">
-        <input value={note} autoFocus placeholder={asking === "REJECTED" ? "Why it is rejected" : "What to replace"} onChange={(event) => setNote(event.target.value)} />
-        <button
+    <span className="flex flex-col items-start gap-1">
+      {files.map((paper) => (
+        <Button
+          key={paper.id}
           type="button"
-          className="ph-btn ph-btn--primary"
-          disabled={busy || !note.trim()}
-          onClick={() =>
-            void onReview(asking, note.trim()).then(() => {
-              setAsking(null);
-              setNote("");
-            })
-          }
+          variant="link"
+          className="h-auto max-w-full justify-start p-0 text-left whitespace-normal"
+          onClick={() => void coordinatorApi.openFile(profileId, paper.id).catch((error) => toast.error(toProblem(error).message))}
         >
-          Save
-        </button>
-        <button type="button" className="ph-btn" onClick={() => setAsking(null)}>
-          Cancel
-        </button>
-      </span>
-    );
-  }
-  return (
-    <span className="vf-doc-review">
-      <button type="button" className="ph-btn ph-btn--icon" aria-label="Accept" title="Accept" aria-pressed={doc.status === "ACCEPTED"} disabled={busy || doc.status === "ACCEPTED"} onClick={() => void onReview("ACCEPTED")}>
-        <Check size={15} />
-      </button>
-      <button type="button" className="ph-btn ph-btn--icon" aria-label="Ask to replace" title="Ask to replace" disabled={busy} onClick={() => setAsking("NEEDS_REPLACEMENT")}>
-        <RotateCcw size={15} />
-      </button>
-      <button type="button" className="ph-btn ph-btn--icon" aria-label="Reject" title="Reject" disabled={busy} onClick={() => setAsking("REJECTED")}>
-        <X size={15} />
-      </button>
+          <span className="min-w-0 break-all">{paper.fileName}</span> <ExternalLink />
+        </Button>
+      ))}
     </span>
   );
 }
 
-type Choice = "VERIFIED" | "NEEDS_ADDITIONAL_INFORMATION" | "REJECTED";
+const garden = (area: AreaData, landPaper: ReactNode): Fact[] => [
+  [t("coordinator.review.areaName"), area.areaName || "—"],
+  [t("verification.province"), area.province ? dataLabel(area.province) : "—"],
+  [t("verification.ward"), area.ward || "—"],
+  [t("verification.detailAddress"), area.detailAddress && area.detailAddress !== area.ward ? area.detailAddress : "—"],
+  [t("supplier.verification.hectares"), area.totalAreaHa === null ? "—" : `${formatNumber(area.totalAreaHa)} ha`],
+  [t("supplier.verification.puc"), area.puc || t("coordinator.review.noPuc")],
+  [t("coordinator.review.landPaper"), landPaper],
+];
 
-function ChoiceButtons({ value, onChange, labels }: { value: Choice | null; onChange: (value: Choice) => void; labels: Record<Choice, string> }) {
-  const tone: Record<Choice, string> = { VERIFIED: "is-good", NEEDS_ADDITIONAL_INFORMATION: "is-warn", REJECTED: "is-bad" };
+function Facts({ items }: { items: Fact[] }) {
   return (
-    <div className="vf-decisions" role="group" aria-label="Decision">
-      {(Object.keys(labels) as Choice[]).map((choice) => (
-        <button key={choice} type="button" className={tone[choice]} aria-pressed={value === choice} onClick={() => onChange(choice)}>
-          {labels[choice]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function RequestedDocs({ types, value, onChange, error }: { types: string[]; value: string[]; onChange: (next: string[]) => void; error?: string }) {
-  return (
-    <Field group label="Documents to provide" error={error}>
-      <div className="bf-checks">
-        {types.map((type) => (
-          <label key={type}>
-            <input type="checkbox" checked={value.includes(type)} onChange={() => onChange(value.includes(type) ? value.filter((item) => item !== type) : [...value, type])} />
-            {DOCUMENT_LABEL[type] ?? type}
-          </label>
-        ))}
-      </div>
-    </Field>
-  );
-}
-
-/** Supplier identity or production area: one decision for the round. */
-function DecisionPanel({ detail, action, apply, kind, id }: { detail: SubjectDetail; action: Action; apply: Apply; kind: SubjectPath; id: string }) {
-  const area = detail.area;
-  const [choice, setChoice] = useState<Choice | null>(null);
-  const [note, setNote] = useState("");
-  const [docs, setDocs] = useState<string[]>([]);
-  const [puc, setPuc] = useState(false);
-  const [location, setLocation] = useState(false);
-  const errors = action.problem?.fields ?? {};
-  const pending = subjectOf(detail).documents.filter((doc) => doc.status === "PENDING").length;
-  const identityPending = !!area && detail.supplier?.review.status !== "VERIFIED";
-  const blocked = choice === "VERIFIED" && !!area && (identityPending || (!!area.puc && !puc) || (area.locationSource === "MANUAL" && !location) || (area.inspection.requested && !area.inspection.result));
-
-  return (
-    <>
-      <h2>Decision</h2>
-      <ChoiceButtons value={choice} onChange={setChoice} labels={{ VERIFIED: "Verify", NEEDS_ADDITIONAL_INFORMATION: "Ask for more", REJECTED: "Reject" }} />
-      {choice === "VERIFIED" && area && (area.puc || area.locationSource === "MANUAL") && (
-        <div className="bf-checks">
-          {area.puc && (
-            <label>
-              <input type="checkbox" checked={puc} onChange={(event) => setPuc(event.target.checked)} /> PUC {area.puc} found in the registry
-            </label>
-          )}
-          {area.locationSource === "MANUAL" && (
-            <label>
-              <input type="checkbox" checked={location} onChange={(event) => setLocation(event.target.checked)} /> Location confirmed
-            </label>
-          )}
-          {(errors.pucConfirmed || errors.locationConfirmed) && <small className="bf-error">{errors.pucConfirmed || errors.locationConfirmed}</small>}
+    <dl className="divide-y">
+      {items.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="tabular font-semibold wrap-break-word">{value}</dd>
         </div>
-      )}
-      {choice === "NEEDS_ADDITIONAL_INFORMATION" && <RequestedDocs types={area ? AREA_DOCUMENTS : SUPPLIER_DOCUMENTS} value={docs} onChange={setDocs} error={errors.requestedDocumentTypes} />}
-      {choice && (
-        <Field label={choice === "VERIFIED" ? "Note (optional)" : "Note to the party"} error={errors.note}>
-          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
-        </Field>
-      )}
-      {choice === "VERIFIED" && pending > 0 && <p className="ph-muted">{pending} document{pending > 1 ? "s" : ""} not checked yet</p>}
-      {area?.inspection.requested && !area.inspection.result && choice && choice !== "NEEDS_ADDITIONAL_INFORMATION" && <p className="bf-error">Record the field inspection first.</p>}
-      {choice === "VERIFIED" && identityPending && <p className="bf-error">Verify the supplier's identity first.</p>}
-      <ServerProblem problem={action.problem} />
-      <button
-        type="button"
-        className={choice === "REJECTED" ? "ph-btn ph-btn--warn" : "ph-btn ph-btn--primary"}
-        disabled={!choice || !!action.busy || blocked || (choice !== "VERIFIED" && !note.trim()) || (choice === "NEEDS_ADDITIONAL_INFORMATION" && docs.length === 0)}
-        onClick={() =>
-          choice &&
-          void apply("decide", () =>
-            coordinatorApi.decide(kind, id, {
-              decision: choice,
-              note: note.trim() || undefined,
-              requestedDocumentTypes: choice === "NEEDS_ADDITIONAL_INFORMATION" ? docs : undefined,
-              pucConfirmed: area ? puc : undefined,
-              locationConfirmed: area ? location : undefined,
-            }),
-          )
-        }
-      >
-        {action.busy === "decide" ? "Saving…" : choice === "VERIFIED" ? "Verify" : choice === "REJECTED" ? "Reject" : choice ? "Send request" : "Choose a decision"}
-      </button>
-    </>
+      ))}
+    </dl>
   );
 }
 
-/** Buyer: the business check first, then the representative check. */
-function BuyerStagePanel({ detail, action, apply, id }: { detail: SubjectDetail; action: Action; apply: Apply; id: string }) {
-  const buyer = detail.buyer!;
-  const stage = buyer.currentStage ?? "BUSINESS";
-  const [choice, setChoice] = useState<Choice | null>(null);
-  const [note, setNote] = useState("");
-  const [docs, setDocs] = useState<string[]>([]);
-  const [expiry, setExpiry] = useState(buyer.authorizationExpiryDate ?? "");
-  // A new stage starts with an empty decision (adjusted while rendering, not in an effect).
-  const [decisionStage, setDecisionStage] = useState(stage);
-  if (decisionStage !== stage) {
-    setDecisionStage(stage);
-    setChoice(null);
-    setNote("");
-    setDocs([]);
+export function VerificationReviewPage() {
+  const { id = "" } = useParams();
+  const page = useResource(() => coordinatorApi.profile(id), [id]);
+  const queue = useQueue();
+  const detail = page.data?.profile.id === id ? page.data : null;
+
+  if (!detail) {
+    return <main className="ph-main bf-page pt-6">{page.error && !page.loading ? <LoadError onRetry={() => void page.reload()} /> : <ListSkeleton />}</main>;
   }
-  const errors = action.problem?.fields ?? {};
-  const authorised = stage === "REPRESENTATIVE" && buyer.repType === "AUTHORIZED_REPRESENTATIVE";
-  const result = choice === "VERIFIED" ? "PASSED" : choice;
+
+  const { profile, area, documents, history } = detail;
+  const next = nextWaiting(queue.items ?? [], profile);
+  const tabs: { key: string; label: string; facts: Fact[] }[] = [
+    { key: "profile", label: t("coordinator.review.profileTab"), facts: declared(detail) },
+    ...(area ? [{ key: "area", label: t("coordinator.review.areaTab"), facts: garden(area, landPapers(id, documents.filter((doc) => doc.documentType === "LAND_USE_PROOF"))) }] : []),
+  ];
 
   return (
-    <>
-      <h2>{stage === "BUSINESS" ? "1 · Business check" : "2 · Representative check"}</h2>
-      <ChoiceButtons value={choice} onChange={setChoice} labels={{ VERIFIED: "Pass", NEEDS_ADDITIONAL_INFORMATION: "Ask for more", REJECTED: "Reject" }} />
-      {choice === "NEEDS_ADDITIONAL_INFORMATION" && <RequestedDocs types={BUYER_DOCUMENTS} value={docs} onChange={setDocs} error={errors.requestedDocumentTypes} />}
-      {authorised && choice === "VERIFIED" && (
-        <Field label="Authorisation valid until" error={errors.authorizationExpiryDate}>
-          <input type="date" value={expiry} onChange={(event) => setExpiry(event.target.value)} />
-        </Field>
-      )}
-      {choice && (
-        <Field label={choice === "VERIFIED" ? "Note (optional)" : "Note to the buyer"} error={errors.note}>
-          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
-        </Field>
-      )}
-      <ServerProblem problem={action.problem} />
-      <button
-        type="button"
-        className={choice === "REJECTED" ? "ph-btn ph-btn--warn" : "ph-btn ph-btn--primary"}
-        disabled={!result || !!action.busy || (choice !== "VERIFIED" && !note.trim()) || (choice === "NEEDS_ADDITIONAL_INFORMATION" && docs.length === 0)}
-        onClick={() =>
-          result &&
-          void apply("stage", () =>
-            coordinatorApi.decideStage(id, {
-              stage,
-              result,
-              note: note.trim() || undefined,
-              requestedDocumentTypes: choice === "NEEDS_ADDITIONAL_INFORMATION" ? docs : undefined,
-              authorizationExpiryDate: authorised && choice === "VERIFIED" && expiry ? expiry : undefined,
-            }),
-          )
+    <main className="ph-main bf-page">
+      <PageHeader
+        crumbs={[{ label: t("coordinator.queue.title"), to: profile.role === "BUYER" ? "/coordinator/verification?role=BUYER" : "/coordinator/verification" }]}
+        title={profile.name}
+        badge={<StatusBadge group="profile" code={profile.status} />}
+        actions={
+          <>
+            {next && (
+              <Button asChild variant="outline">
+                <Link to={`/coordinator/verification/${next.id}`}>
+                  {t("coordinator.review.nextProfile")} <ChevronRight />
+                </Link>
+              </Button>
+            )}
+            {waits(profile) && (
+              <DecisionDialog
+                detail={detail}
+                onDecided={(decided) => {
+                  page.replace(decided);
+                  void refreshQueue();
+                }}
+                onTaken={() => {
+                  void page.reload();
+                  void refreshQueue();
+                }}
+              />
+            )}
+          </>
         }
-      >
-        {action.busy === "stage" ? "Saving…" : choice === "VERIFIED" ? (stage === "BUSINESS" ? "Pass business check" : "Pass and verify") : choice === "REJECTED" ? "Reject" : choice ? "Send request" : "Choose a result"}
-      </button>
-    </>
-  );
-}
-
-function InspectionPanel({ detail, action, apply, id }: { detail: SubjectDetail; action: Action; apply: Apply; id: string }) {
-  const inspection = detail.area!.inspection;
-  const [result, setResult] = useState("");
-  let body: ReactNode;
-  if (!inspection.requested) {
-    body = (
-      <button type="button" className="ph-btn" disabled={!!action.busy} onClick={() => void apply("inspect", () => coordinatorApi.requestInspection(id))}>
-        Assign field inspection
-      </button>
-    );
-  } else if (!inspection.result) {
-    body = (
-      <>
-        <Field label="Inspection result">
-          <textarea rows={2} value={result} onChange={(event) => setResult(event.target.value)} />
-        </Field>
-        <button type="button" className="ph-btn ph-btn--primary" disabled={!!action.busy || !result.trim()} onClick={() => void apply("inspect", () => coordinatorApi.recordInspection(id, result.trim()))}>
-          Record result
-        </button>
-      </>
-    );
-  } else {
-    body = (
-      <p className="bf-callout">
-        {inspection.result}
-        <small className="ph-muted"> · {formatWhen(inspection.recordedAt)}</small>
-      </p>
-    );
-  }
-  return (
-    <div className="vf-section">
-      <h3 className="bf-h2">Field inspection</h3>
-      {body}
-    </div>
-  );
-}
-
-function ReverifyPanel({ action, onSend }: { action: Action; onSend: (reason: string) => Promise<unknown> }) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  return (
-    <>
-      <h2>Verified</h2>
-      {open ? (
-        <>
-          <Field label="Reason (shown to the party)" error={action.problem?.fields.reason}>
-            <textarea rows={3} value={reason} autoFocus onChange={(event) => setReason(event.target.value)} />
-          </Field>
-          <div className="bf-stack">
-            <button type="button" className="ph-btn ph-btn--warn" disabled={!!action.busy || !reason.trim()} onClick={() => void onSend(reason.trim())}>
-              Send for re-verification
-            </button>
-            <button type="button" className="ph-btn" onClick={() => setOpen(false)}>
-              Cancel
-            </button>
-          </div>
-        </>
-      ) : (
-        <button type="button" className="ph-btn" onClick={() => setOpen(true)}>
-          Request re-verification
-        </button>
-      )}
-    </>
+      />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,17fr)_minmax(0,13fr)]">
+        <EvidenceViewer key={id} documents={documents} load={(docId) => coordinatorApi.file(id, docId)} />
+        {/* The last card takes what is left, so both columns end on one line. */}
+        <div className="flex min-w-0 flex-col gap-4 *:last:grow">
+          <section className="rounded-xl border bg-card px-4 py-3 md:px-6">
+            <Tabs key={id} defaultValue="profile">
+              <TabsList variant="line" className="-ml-3.5">
+                {tabs.map(({ key, label }) => (
+                  <TabsTrigger key={key} value={key}>
+                    {label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {/* The tabs share one cell, so the card keeps its height when the other one is chosen. */}
+              <div className="-mx-4 grid grid-cols-1 border-t px-4 pt-1 md:-mx-6 md:px-6">
+                {tabs.map(({ key, facts }) => (
+                  <TabsContent key={key} value={key} forceMount className="col-start-1 row-start-1 min-w-0 data-[state=inactive]:invisible">
+                    <Facts items={facts} />
+                  </TabsContent>
+                ))}
+              </div>
+            </Tabs>
+          </section>
+          {history.length > 0 && (
+            <SectionCard title={t("coordinator.review.history")}>
+              <ReviewTimeline
+                strong
+                items={history.map(({ status, reviewerName, decidedAt, ...item }) => ({
+                  ...item,
+                  line: t("coordinator.review.decidedBy", { result: statusOf("profile", status).label, reviewer: reviewerName ?? t("common.coordinator"), date: formatCalendarDate(decidedAt) }),
+                }))}
+              />
+            </SectionCard>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }

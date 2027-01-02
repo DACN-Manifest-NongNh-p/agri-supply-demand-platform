@@ -50,14 +50,14 @@
   min-width: 0;
   align-items: center;
   gap: 6px;
-  color: var(--sl-muted, #687269);
+  color: var(--sl-muted);
   font-size: 12px;
   font-weight: 400;
 }
 
 .sl-verified {
   flex: none;
-  color: #22a559;
+  color: var(--primary);
 }
 
 .sl-rating {
@@ -70,12 +70,12 @@
 }
 
 .sl-rating svg {
-  color: #e0a21b;
-  fill: #e0a21b;
+  color: var(--warning);
+  fill: var(--warning);
 }
 
 .sl-rating small {
-  color: var(--sl-muted, #687269);
+  color: var(--sl-muted);
   font-size: 11px;
   font-weight: 400;
 }

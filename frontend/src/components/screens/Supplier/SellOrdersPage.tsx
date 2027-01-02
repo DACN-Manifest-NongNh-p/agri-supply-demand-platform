@@ -13,6 +13,7 @@ import { MATCH_TONE, ORDER_TONE } from "../Buyer/ui/tones";
 import { RULES } from "@/lib/site";
 import { cancelSellOrder, confirmMatch, demoMatchNow, lotAvailable, lotTradable, placeSellOrder, rejectMatch, sellLocked, upcomingSlot, useSupplierData, type SellDraft } from "./model/store";
 import { FormProblem, SellingGate } from "./ui";
+import { codeLabel, dataLabel, t } from "@/i18n";
 
 export default function SellOrdersPage() {
   const data = useSupplierData();
@@ -29,13 +30,13 @@ export default function SellOrdersPage() {
     <main className="ph-main bf-page">
       <PageHead
         icon={ListOrdered}
-        title="Sell orders"
-        summary={`${data.sellOrders.filter((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status)).length} in the book · ${waiting.length} results to confirm`}
-        help={`Place a sell order from a published lot with the lowest price you accept. At each session (morning, midday, afternoon) orders placed before the cut-off are matched with buy orders at one price per product, grade and zone. Confirm each result within ${RULES.confirmationHours} h; when the buyer confirms too it becomes a transaction.`}
+        title={t("supplier.common.sellOrders")}
+        summary={t("supplier.sellOrders.bookResultsConfirm", { sellOrders: data.sellOrders.filter((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status)).length, waiting: waiting.length })}
+        help={t("supplier.sellOrders.placeSellOrderPublishedLotLowest", { confirmationHours: RULES.confirmationHours })}
         actions={
           !placing ? (
             <button type="button" className="ph-btn ph-btn--primary" onClick={() => setPlacing(true)}>
-              <Plus size={15} /> New sell order
+              <Plus size={15} /> {t("supplier.sellOrders.newSellOrder")}
             </button>
           ) : undefined
         }
@@ -45,13 +46,13 @@ export default function SellOrdersPage() {
           <CalendarClock size={18} aria-hidden="true" />
           <p>
             <strong>
-              {SESSION_TYPE_LABEL[slot.type]} session {formatTime(slot.scheduled)}
-              {slot.date !== todayIso() && " tomorrow"}
+              {t("common.sessionTypeSessionScheduled", { sessionType: SESSION_TYPE_LABEL[slot.type], scheduled: formatTime(slot.scheduled) })}
+              {slot.date !== todayIso() && t("common.tomorrowSuffix")}
             </strong>
-            <span>{now >= slot.cutoff ? <>Book closed, matching at {formatTime(slot.scheduled)}</> : <>Book closes in <TimeLeft until={slot.cutoff} /></>}</span>
+            <span>{now >= slot.cutoff ? <>{t("common.bookClosedMatchingAt", { scheduled: formatTime(slot.scheduled) })}</> : <>{t("common.bookClosesIn")} <TimeLeft until={slot.cutoff} /></>}</span>
           </p>
-          <button type="button" className="ph-btn" onClick={() => demoMatchNow()} title="Demo: run a matching session now">
-            <Zap size={14} /> Run a session now (demo)
+          <button type="button" className="ph-btn" onClick={() => demoMatchNow()} title={t("supplier.sellOrders.demoRunMatchingSessionNow")}>
+            <Zap size={14} /> {t("supplier.sellOrders.runSessionNowDemo")}
           </button>
         </div>
       </section>
@@ -60,29 +61,29 @@ export default function SellOrdersPage() {
       <section className="ph-card bo-panel">
         <Tabs
           panel
-          label="View"
+          label={t("common.view")}
           value={tab}
           onChange={(id) => setParams(id === "orders" ? {} : { tab: id }, { replace: true })}
           tabs={[
-            { id: "orders", label: "Sell orders", count: data.sellOrders.length },
-            { id: "results", label: "Match results", count: waiting.length, alert: true },
+            { id: "orders", label: t("supplier.common.sellOrders"), count: data.sellOrders.length },
+            { id: "results", label: t("common.matchResults"), count: waiting.length, alert: true },
           ]}
         />
         <FormProblem errors={problem} />
         {tab === "orders" ? (
           data.sellOrders.length === 0 ? (
-            <p className="ph-empty">No sell orders yet.</p>
+            <p className="ph-empty">{t("supplier.sellOrders.noSellOrdersYet")}</p>
           ) : (
             <div className="ph-table-scroll">
               <table className="at-table">
                 <thead>
                   <tr>
-                    <th>Order</th>
-                    <th className="at-num">Remaining</th>
-                    <th className="at-num">Min price</th>
-                    <th>Window</th>
-                    <th>Status</th>
-                    <th aria-label="Action" />
+                    <th>{t("supplier.sellOrders.order")}</th>
+                    <th className="at-num">{t("supplier.sellOrders.remaining")}</th>
+                    <th className="at-num">{t("supplier.sellOrders.minPrice")}</th>
+                    <th>{t("common.window")}</th>
+                    <th>{t("common.status")}</th>
+                    <th aria-label={t("common.action")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -91,15 +92,15 @@ export default function SellOrdersPage() {
                       <td className="at-product">
                         <strong>{order.code}</strong>
                         <span>
-                          {order.crop} · {order.variety} · Grade {order.grade} · <Link to={`/supplier/lots/${order.lotCode}`}>{order.lotCode}</Link>
+                          {t("supplier.sellOrders.cropVarietyGrade", { crop: dataLabel(order.crop), variety: dataLabel(order.variety), grade: order.grade })} <Link to={`/supplier/lots/${order.lotCode}`}>{order.lotCode}</Link>
                         </span>
                       </td>
                       <td className="at-num">
-                        {kg(order.remaining)} <small>of {kg(order.offered)}</small>
+                        {kg(order.remaining)} <small>{t("supplier.sellOrders.ofOffered", { offered: kg(order.offered) })}</small>
                       </td>
                       <td className="at-num">{perKg(order.minPrice)}</td>
                       <td className="at-plain">
-                        {formatDate(order.availableFrom, false)} – {formatDate(order.availableUntil, false)} · {order.timeInForce === "GTC" ? `until ${order.validUntil}` : "this session"}
+                        {formatDate(order.availableFrom, false)} – {formatDate(order.availableUntil, false)} · {order.timeInForce === "GTC" ? t("supplier.sellOrders.untilValidUntil", { validUntil: order.validUntil }) : t("supplier.sellOrders.thisSession")}
                       </td>
                       <td>
                         <Pill tone={ORDER_TONE[order.status]}>{ORDER_LABEL[order.status]}</Pill>
@@ -110,13 +111,13 @@ export default function SellOrdersPage() {
                             type="button"
                             className="ph-btn"
                             disabled={!!sellLocked(now)}
-                            title={sellLocked(now) ? "The book is closed until the session runs" : undefined}
+                            title={sellLocked(now) ? t("supplier.sellOrders.bookClosedUntilSessionRuns") : undefined}
                             onClick={() => {
                               const result = cancelSellOrder(order.code);
                               setProblem(result.ok ? {} : result.errors);
                             }}
                           >
-                            Cancel
+                            {t("common.cancel")}
                           </button>
                         )}
                       </td>
@@ -127,18 +128,18 @@ export default function SellOrdersPage() {
             </div>
           )
         ) : data.matches.length === 0 ? (
-          <p className="ph-empty">No match results yet. They appear after a session matches one of your orders.</p>
+          <p className="ph-empty">{t("supplier.sellOrders.noMatchResultsYetAppearAfter")}</p>
         ) : (
           <div className="ph-table-scroll">
             <table className="at-table">
               <thead>
                 <tr>
-                  <th>Result</th>
-                  <th>Buyer</th>
-                  <th className="at-num">Value</th>
-                  <th>Confirmations</th>
-                  <th>Status</th>
-                  <th aria-label="Action" />
+                  <th>{t("common.result")}</th>
+                  <th>{t("common.buyer")}</th>
+                  <th className="at-num">{t("common.value")}</th>
+                  <th>{t("common.confirmations")}</th>
+                  <th>{t("common.status")}</th>
+                  <th aria-label={t("common.action")} />
                 </tr>
               </thead>
               <tbody>
@@ -151,17 +152,17 @@ export default function SellOrdersPage() {
                           {match.code} · {kg(match.quantity)}
                         </strong>
                         <span>
-                          {match.crop} {match.variety} · {perKg(match.clearingPrice)} · {match.sessionCode} · {match.deliveryLocation}, {match.deliveryWindow}
+                          {dataLabel(match.crop)} {dataLabel(match.variety)} · {perKg(match.clearingPrice)} · {match.sessionCode} · {match.deliveryLocation}, {match.deliveryWindow}
                         </span>
                       </td>
                       <td className="at-plain">{match.buyer}</td>
                       <td className="at-num">{vnd(match.total)}</td>
                       <td className="at-plain">
-                        Buyer: {match.buyerSide.toLowerCase()} · You: {match.supplier.toLowerCase()}
+                        {t("supplier.sellOrders.buyerYou", { buyerSide: codeLabel(match.buyerSide), supplier: codeLabel(match.supplier) })}
                         {mine && (
                           <small>
                             {" "}
-                            · <TimeLeft until={match.deadline} prefix="" /> left
+                            · <TimeLeft until={match.deadline} prefix="" /> {t("supplier.sellOrders.left")}
                           </small>
                         )}
                       </td>
@@ -180,10 +181,10 @@ export default function SellOrdersPage() {
                                 setProblem(result.ok ? {} : result.errors);
                               }}
                             >
-                              Confirm
+                              {t("common.confirm")}
                             </button>
                             <button type="button" className="ph-btn" onClick={() => setRejecting(match.code)}>
-                              Reject
+                              {t("common.reject")}
                             </button>
                           </span>
                         )}
@@ -198,9 +199,9 @@ export default function SellOrdersPage() {
       </section>
       <ReasonDialog
         open={!!rejecting}
-        title={`Reject ${rejecting}`}
-        text="The kilograms go back to your sell order (or the lot). The buyer sees the reason."
-        confirmLabel="Reject result"
+        title={t("supplier.sellOrders.rejectRejecting", { rejecting })}
+        text={t("supplier.sellOrders.kilogramsGoBackSellOrderLot")}
+        confirmLabel={t("common.rejectResult")}
         danger
         onClose={() => setRejecting(null)}
         onConfirm={(reason) => {
@@ -229,49 +230,49 @@ function SellForm({ lotCode, onDone }: { lotCode: string; onDone: () => void }) 
         else setErrors(result.errors);
       }}
     >
-      <h2>New sell order</h2>
+      <h2>{t("supplier.sellOrders.newSellOrder")}</h2>
       <SellingGate />
       <div className="bf-grid">
-        <Field label="Supply lot" error={errors.lotCode}>
+        <Field label={t("common.supplyLot")} error={errors.lotCode}>
           <select value={draft.lotCode} onChange={(e) => set("lotCode", e.target.value)}>
-            <option value="">Choose…</option>
-            {lots.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.crop} {item.variety} · {kg(lotAvailable(item))} free</option>)}
+            <option value="">{t("common.choose")}</option>
+            {lots.map((item) => <option key={item.code} value={item.code}>{t("supplier.common.codeCropVarietyItemFree", { code: item.code, crop: dataLabel(item.crop), variety: dataLabel(item.variety), item: kg(lotAvailable(item)) })}</option>)}
           </select>
         </Field>
-        <Field label="Quantity (kg)" error={errors.quantity} hint={lot ? `${kg(lotAvailable(lot))} free on the lot` : undefined}>
+        <Field label={t("common.quantityKg")} error={errors.quantity} hint={lot ? t("supplier.sellOrders.freeOnTheLot", { lot: kg(lotAvailable(lot)) }) : undefined}>
           <input type="number" min={0} value={draft.quantity || ""} onChange={(e) => set("quantity", Number(e.target.value))} />
         </Field>
-        <Field label="Lowest price you accept (₫/kg)" error={errors.minPrice}>
+        <Field label={t("supplier.sellOrders.lowestPriceAcceptPerKg")} error={errors.minPrice}>
           <input type="number" min={0} value={draft.minPrice || ""} onChange={(e) => set("minPrice", Number(e.target.value))} />
         </Field>
-        <Field label="Supply from" error={errors.availableFrom}>
+        <Field label={t("supplier.sellOrders.supplyFrom")} error={errors.availableFrom}>
           <input type="date" value={draft.availableFrom} onChange={(e) => set("availableFrom", e.target.value)} />
         </Field>
-        <Field label="Supply until">
+        <Field label={t("supplier.sellOrders.supplyUntil")}>
           <input type="date" value={draft.availableUntil} onChange={(e) => set("availableUntil", e.target.value)} />
         </Field>
-        <Field label="Stays in the book">
+        <Field label={t("supplier.sellOrders.staysInTheBook")}>
           <select value={draft.timeInForce} onChange={(e) => set("timeInForce", e.target.value as SellDraft["timeInForce"])}>
-            <option value="DAY">Next session only</option>
-            <option value="GTC">Until a date</option>
+            <option value="DAY">{t("supplier.sellOrders.nextSessionOnly")}</option>
+            <option value="GTC">{t("common.untilADate")}</option>
           </select>
         </Field>
         {draft.timeInForce === "GTC" && (
-          <Field label="Until" error={errors.validUntil}>
+          <Field label={t("common.until")} error={errors.validUntil}>
             <input type="date" value={draft.validUntil ?? ""} onChange={(e) => set("validUntil", e.target.value)} />
           </Field>
         )}
-        <Field label="Delivery terms (optional)" wide>
+        <Field label={t("supplier.sellOrders.deliveryTermsOptional")} wide>
           <input value={draft.deliveryTerms ?? ""} onChange={(e) => set("deliveryTerms", e.target.value)} />
         </Field>
       </div>
       <FormProblem errors={errors} />
       <div className="bf-actions">
         <button type="button" className="ph-btn" onClick={onDone}>
-          Cancel
+          {t("common.cancel")}
         </button>
         <button type="submit" className="ph-btn ph-btn--primary">
-          Place sell order
+          {t("supplier.sellOrders.placeSellOrder")}
         </button>
       </div>
     </form>

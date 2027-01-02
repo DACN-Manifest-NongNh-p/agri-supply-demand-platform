@@ -73,8 +73,8 @@ sequenceDiagram
 Step by step:
 
 1. **Sign Up** in the SPA calls `keycloak.register()`, which redirects the browser to Keycloak's registration page with a PKCE challenge.
-2. Keycloak renders the Farmora-themed form. Besides the standard fields, it shows a required phone number (Vietnamese format, for buyers and suppliers alike) and the required `account_type` radio group (Buyer / Supplier). Both come from the registration profile in the realm import (`docker/keycloak/user-profile.json` holds the same profile).
-3. On submit, Keycloak validates the input (the phone pattern, and `account_type` must be one of the two options), creates the user, and stores `phone` and `account_type` as user attributes. The `farmora-web` client puts both into the token as the `phone` and `account_type` claims.
+2. Keycloak renders the Farmora-themed form. It asks on one page for the role (`account_type`: sell or buy), the full name, the email (also the username), a Vietnamese phone number, a password of at least 8 characters and the consent to the terms. The role and the phone number come from the registration profile in the realm import (`docker/keycloak/user-profile.json` holds the same profile).
+3. On submit, Keycloak validates the input (the phone pattern, and `account_type` must be one of the two options), creates the user, and stores `phone`, `account_type` and the time of the consent (`terms_and_conditions`) as user attributes. The `farmora-web` client puts both into the token as the `phone` and `account_type` claims.
 4. Keycloak fires a `REGISTER` event. The `farmora-role-assigner` listener reads `account_type` and, if it is `BUYER` or `SUPPLIER`, grants the realm role with the same name. Any other value is logged and ignored, so `ADMIN` and `COORDINATOR` can never be self-assigned. An account that already holds a Farmora role gets nothing more: one account holds one role.
 5. Keycloak redirects back to `http://localhost:5173/` with an authorization code. `keycloak-js` exchanges it for tokens using the PKCE verifier.
 6. Because the role was granted before the tokens were issued, the very first access token already contains the role. The user is signed in immediately and can call role-protected APIs.
@@ -121,20 +121,24 @@ Step by step:
 
 Role changes made in Keycloak take effect when the user gets a new access token (next login or token refresh); existing tokens keep their old roles until they expire.
 
-The frontend initializes Keycloak once in `frontend/src/main.tsx` using `check-sso` and PKCE `S256`. Login and registration buttons call `keycloak.login()` and `keycloak.register()`; Keycloak returns the browser to `http://localhost:5173/`. The SPA does not collect or send passwords to Spring Boot.
+The frontend initializes Keycloak once in `frontend/src/main.tsx` using `check-sso` and PKCE `S256`. The login and registration buttons open `/login` and `/signup`, which call `keycloak.login()` and `keycloak.register()` at once; Keycloak returns the browser to `http://localhost:5173/`. The SPA does not collect or send passwords to Spring Boot.
 
 `frontend/src/lib/api.ts` provides `apiFetch()`. It obtains a token through `getAccessToken()`, refreshes it when it has less than 30 seconds remaining, and adds the Bearer header. Authenticated API calls should use this helper rather than raw `fetch`.
 
+Limits set in the realm: five wrong passwords lock the account for 15 minutes (the page shows the same message as for a wrong password), and a session ends after 30 minutes without use. When the token can no longer be refreshed, the SPA opens the login page and comes back to the same page afterwards.
+
+The pages and mails Keycloak shows are in `docker/keycloak/themes/farmora/` (`login/`, `email/`), in Vietnamese and English. Keycloak has no Vietnamese texts of its own, so every text a user can meet must be in `messages_vi.properties`.
+
 ## Registration and account type
 
-Keycloak registration collects username, password, email, first name, last name, a required phone number, and the required `account_type` choice:
+Keycloak registration collects the full name (stored whole in `firstName`; `lastName` stays empty), the email, a phone number, a password, the consent to the terms, and the required `account_type` choice:
 
 - `BUYER`
 - `SUPPLIER`
 
 There is no logistics account: transport partners are entries in the coordinator's directory, not users (BR-B5-06).
 
-The choices are a Keycloak User Profile attribute, configured in `docker/keycloak/user-profile.json`. They are user-category metadata, not Keycloak permissions. The realm import contains the profile, so a new realm has it; a realm imported earlier needs `user-profile.json` applied once, see [local setup](../setup/README.md).
+The choices are a Keycloak User Profile attribute, configured in `docker/keycloak/user-profile.json`. They are user-category metadata, not Keycloak permissions. The realm import contains the profile, so a new realm has it; a realm imported earlier needs `update-realm.sh` run once, see [local setup](../setup/README.md).
 
 The `account-type-claim` mapper copies `account_type` into the tokens as information only. It is never used for authorization because users can edit their own profile attributes.
 
@@ -270,7 +274,7 @@ When signed in, the landing page nav shows a **Dashboard** link to the user's ro
 
 ## Theme and password reset
 
-The custom theme is `docker/keycloak/themes/farmora/login`. It extends Keycloak's `keycloak.v2` theme and uses its own copies of the frontend's `logo.png` and `auth-pic.jpg` in `docker/keycloak/themes/farmora/login/resources/img/` (originals in `frontend/src/assets/`; update both when the logo changes). A fixed Farmora visual panel stays on the left while Keycloak's native login, registration, and password-reset forms stay on the right. Links navigate directly with no cross-page animation delay. Forgot Password uses Keycloak's native reset-credentials flow.
+The custom theme is `docker/keycloak/themes/farmora/login`. It extends Keycloak's `keycloak.v2` theme and uses its own copies of the frontend's `auth-pic.jpg` and of its logo (`logo-full.svg`, a still picture of `frontend/src/components/workspace/Logo.tsx`) in `docker/keycloak/themes/farmora/login/resources/img/` (originals in `frontend/src/assets/`; update both when the logo changes). A fixed Farmora visual panel stays on the left while Keycloak's native login, registration, and password-reset forms stay on the right. Links navigate directly with no cross-page animation delay. Forgot Password uses Keycloak's native reset-credentials flow.
 
 The reset screen can only send reset emails after SMTP is configured in the realm. Local development currently does not configure an SMTP server.
 

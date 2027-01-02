@@ -1,340 +1,199 @@
-// B3.1 buyer-led procurement, supplier side: browse published demands, submit a proposal from a lot,
-// answer the buyer's negotiation rounds and confirm (or decline) an award within the window.
-import { useState } from "react";
-import { useNow } from "@/components/orders/useNow";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Megaphone } from "lucide-react";
-import { Facts, Field, History, PageHead, Pill, ReasonDialog, TimeLeft } from "../Buyer/ui/parts";
-import { kg, perKg } from "../Buyer/ui/format";
-import { CRITERIA_LABEL } from "../Buyer/model/catalog";
-import { formatDate, formatDateTime } from "../Buyer/model/time";
-import {
-  answerAward,
-  answerRound,
-  counterRound,
-  DELIVERY_METHODS,
-  submitProposal,
-  useSupplierData,
-  withdrawProposal,
-  type ProposalDraft,
-} from "./model/store";
-import type { MyProposal, OpenDemand } from "./model/types";
-import { FormProblem, SellingGate } from "./ui";
-import { proposalState } from "./labels";
+// SUP-07: the buyer demands the supplier may answer, and its own proposals, waiting ones first (SRD03 B3.1).
+import { Link, useSearchParams } from "react-router-dom";
+import { ProductCell } from "@/components/farmora/crop-art";
+import { CellPair, DataTable, type Column } from "@/components/farmora/data-table";
+import { EmptyState, ListSkeleton, LoadError, Notice } from "@/components/farmora/display";
+import { FilterBar } from "@/components/farmora/filter-bar";
+import { PageHeader } from "@/components/farmora/page-header";
+import { Countdown } from "@/components/farmora/progress-steps";
+import { StatusBadge, ToneBadge } from "@/components/farmora/status-badge";
+import { UnitSwitch } from "@/components/farmora/unit-switch";
+import { optionsOf, useFilters, type Filter } from "@/components/farmora/use-filters";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatNumber } from "@/lib/format";
+import { supplierProcurementApi, type DemandView, type ProposalView } from "@/lib/procurement/api";
 import { lotApi } from "@/lib/supply/api";
+import type { LotSummary } from "@/lib/supply/types";
 import { useResource } from "@/lib/verification/api";
+import { t, translated } from "@/i18n";
+import { demandWeight, deliveryPeriod, produceName } from "../Buyer/model/demandText";
+import { fitOf, proposalState, provinceOf, takesProposals, waitsForMe } from "./demands/demandFacts";
+
+const HOUR = 3_600_000;
+const pathOf = (code: string) => `/supplier/demands/${code}`;
+const nameOf = (demand: DemandView) => demand.title ?? produceName(demand.productName, demand.productNameVi, demand.varietyName);
+
+const FIT = translated(() => ({
+  full: { tone: "success", label: t("supplier.demands.fitFull") },
+  part: { tone: "warning", label: t("supplier.demands.fitPart") },
+  none: { tone: "neutral", label: t("supplier.demands.fitNone") },
+} as const));
 
 export function DemandsPage() {
-  const data = useSupplierData();
-  const mine = (code: string) => data.proposals.find((item) => item.demandCode === code && item.status !== "WITHDRAWN");
-  const mineLots = useResource(() => lotApi.list(), []);
-  const crops = new Set((mineLots.data ?? []).filter((lot) => lot.offering).map((lot) => lot.productName));
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "mine" ? "mine" : "open";
+  const page = useResource(async () => {
+    const [bundle, lots] = await Promise.all([supplierProcurementApi.bundle(), lotApi.list()]);
+    return { ...bundle, lots };
+  });
+  const data = page.data;
+  const open = data?.demands.filter((demand) => takesProposals(demand)) ?? [];
+  const mine = data?.proposals ?? [];
+
+  const change = (next: string) => {
+    const changed = new URLSearchParams(params);
+    if (next === "mine") changed.set("tab", next);
+    else changed.delete("tab");
+    setParams(changed, { replace: true });
+  };
+
   return (
-    <main className="ph-main bf-page">
-      <PageHead
-        icon={Megaphone}
-        title="Demands from buyers"
-        summary={`${data.demands.filter((demand) => demand.status === "PUBLISHED").length} open · ${data.proposals.filter((item) => item.status === "SUBMITTED").length} proposals submitted`}
-        help="Buyers publish what they need, with quantity, delivery window and how they weigh price, quality, capacity and delivery time. Submit a proposal from a published lot before the deadline. The buyer may negotiate and then award; you confirm the award to create a transaction."
-      />
-      <section className="ph-card bo-panel">
-        {data.demands.length === 0 ? (
-          <p className="ph-empty">No demands right now.</p>
-        ) : (
-          <div className="ph-table-scroll">
-            <table className="at-table">
-              <thead>
-                <tr>
-                  <th>Demand</th>
-                  <th>Buyer</th>
-                  <th className="at-num">Quantity</th>
-                  <th>Delivery</th>
-                  <th>Deadline</th>
-                  <th>Your proposal</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.demands.map((demand) => {
-                  const proposal = mine(demand.code);
-                  const state = proposal && proposalState(proposal);
-                  return (
-                    <tr key={demand.code}>
-                      <td>
-                        <Link to={`/supplier/demands/${demand.code}`} className="at-product">
-                          <strong>{demand.title}</strong>
-                          <span>
-                            {demand.code} · {demand.crop}
-                            {demand.variety ? ` · ${demand.variety}` : ""}
-                            {demand.grade ? ` · Grade ${demand.grade}` : ""}
-                            {crops.has(demand.crop) ? " · you have a matching lot" : ""}
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="at-plain">{demand.buyer}</td>
-                      <td className="at-num">{kg(demand.quantity)}</td>
-                      <td className="at-plain">
-                        {formatDate(demand.deliveryFrom, false)} – {formatDate(demand.deliveryTo, false)}
-                      </td>
-                      <td className="at-plain">{demand.status === "PUBLISHED" ? <TimeLeft until={demand.deadline} passed="Closed" /> : demand.status.toLowerCase().replace("_", " ")}</td>
-                      <td>{state ? <Pill tone={state.tone}>{state.label}</Pill> : demand.status === "PUBLISHED" ? <Link to={`/supplier/demands/${demand.code}`}>Propose</Link> : "—"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+    <main className="ph-main pb-8">
+      <PageHeader title={t("supplier.demands.title")} accent={t("supplier.demands.titleAccent")} description={t("supplier.demands.intro")} />
+      <Tabs value={tab} onValueChange={change} className="mb-4">
+        <TabsList>
+          {([["open", t("supplier.demands.openTab"), open.length], ["mine", t("supplier.demands.mineTab"), mine.length]] as const).map(([value, label, count]) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+              {data && <Badge variant="secondary" className="tabular">{count}</Badge>}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      {page.error && !data ? (
+        <LoadError onRetry={() => void page.reload()} />
+      ) : !data ? (
+        <ListSkeleton />
+      ) : tab === "open" ? (
+        <OpenDemands demands={open} proposals={mine} lots={data.lots} product={Number(params.get("product")) || null} />
+      ) : (
+        <MyProposals proposals={mine} demands={data.demands} />
+      )}
     </main>
   );
 }
 
-export function DemandDetailPage() {
-  const { code } = useParams();
-  const data = useSupplierData();
-  const demand = data.demands.find((item) => item.code === code);
-  const now = useNow(30_000);
-  const proposal = data.proposals.find((item) => item.demandCode === code && item.status !== "WITHDRAWN");
-  if (!demand) {
-    return (
-      <main className="ph-main">
-        <Link to="/supplier/demands" className="ph-back">
-          <ArrowLeft size={16} /> Demands
-        </Link>
-        <p className="ph-empty">Demand {code} was not found.</p>
-      </main>
-    );
-  }
-  const open = demand.status === "PUBLISHED" && now < demand.deadline;
-  return (
-    <main className="ph-main bf-page">
-      <Link to="/supplier/demands" className="ph-back">
-        <ArrowLeft size={16} /> Demands
-      </Link>
-      <PageHead eyebrow={`Demand ${demand.code} · ${demand.buyer}`} title={demand.title} summary={`${kg(demand.quantity)} ${demand.crop.toLowerCase()} to ${demand.deliveryLocation}`} actions={open ? <Pill tone="info">Open · <TimeLeft until={demand.deadline} /></Pill> : <Pill tone="muted">{demand.status.toLowerCase().replace("_", " ")}</Pill>} />
-      <div className="bf-columns">
-        <div className="bf-col-main">
-          {proposal ? <ProposalCard demand={demand} proposal={proposal} open={open} /> : open ? <ProposalForm demand={demand} /> : <p className="ph-empty">This demand no longer takes proposals.</p>}
-        </div>
-        <aside className="bf-col-side">
-          <section className="ph-card bf-sticky">
-            <h2>What the buyer needs</h2>
-            <Facts
-              items={[
-                ["Product", `${demand.crop}${demand.variety ? ` · ${demand.variety}` : ""}${demand.grade ? ` · Grade ${demand.grade} or better` : ""}`],
-                ["Quantity", kg(demand.quantity)],
-                ["Delivery", `${demand.deliveryLocation}, ${formatDate(demand.deliveryFrom, false)} – ${formatDate(demand.deliveryTo, false)}`],
-                ["Certifications", demand.certifications.join(", ")],
-                ["Evaluation", demand.criteria.map((item) => `${CRITERIA_LABEL[item.type]} ${item.weight} %`).join(" · ")],
-                ["Deadline", formatDateTime(demand.deadline)],
-                ["Notes", demand.notes],
-              ]}
-            />
-          </section>
-        </aside>
-      </div>
-    </main>
-  );
-}
+function OpenDemands({ demands, proposals, lots, product }: { demands: DemandView[]; proposals: ProposalView[]; lots: LotSummary[]; /** From "sell this lot": the produce already chosen. */ product: number | null }) {
+  const mine = (code: string) => proposals.some((item) => item.demandCode === code && item.status !== "WITHDRAWN");
+  const produce = (demand: DemandView) => produceName(demand.productName, demand.productNameVi, null);
+  const wanted = demands.find((demand) => demand.productId === product);
+  const within = (hours: number) => (demand: DemandView) => !!demand.submissionDeadline && Date.parse(demand.submissionDeadline) - Date.now() <= hours * HOUR;
 
-function ProposalForm({ demand, proposal }: { demand: OpenDemand; proposal?: MyProposal }) {
-  // The supplier's own lots of this product that are on offer, from the backend.
-  const mine = useResource(() => lotApi.list(), []);
-  const lots = (mine.data ?? []).filter((lot) => lot.offering && lot.productName === demand.crop && (!demand.variety || lot.varietyName === demand.variety));
-  const [draft, setDraft] = useState<ProposalDraft>(proposal ? { lotId: proposal.lotId ?? "", quantity: proposal.quantity, price: proposal.price, deliveryDate: proposal.deliveryDate, deliveryMethod: proposal.deliveryMethod, terms: proposal.terms } : { lotId: "", quantity: 0, price: 0, deliveryDate: demand.deliveryFrom, deliveryMethod: "SUPPLIER_DELIVERY", terms: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const set = <K extends keyof ProposalDraft>(key: K, value: ProposalDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const lot = lots.find((item) => item.id === draft.lotId);
-  return (
-    <form
-      className="ph-card bf-section lc-form"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setBusy(true);
-        const result = await submitProposal(demand.code, draft);
-        setBusy(false);
-        setErrors(result.ok ? {} : result.errors);
-        setSent(result.ok);
-      }}
-    >
-      <h2>{proposal ? "Edit your proposal" : "Your proposal"}</h2>
-      <SellingGate />
-      {mine.data && lots.length === 0 && <p className="bf-callout bf-callout--warn">You have no published {demand.crop.toLowerCase()}{demand.variety ? ` (${demand.variety})` : ""} lot with free kilograms.</p>}
-      <div className="bf-grid">
-        <Field label="From lot" error={errors.lotCode}>
-          <select value={draft.lotId} onChange={(e) => set("lotId", e.target.value)}>
-            <option value="">Choose…</option>
-            {lots.map((item) => <option key={item.id} value={item.id}>{item.lotCode} · {item.varietyName}{item.gradeName ? ` · ${item.gradeName}` : ""} · {kg(Number(item.availableQuantity))} free</option>)}
-          </select>
-        </Field>
-        <Field label="Quantity (kg)" error={errors.quantity} hint={lot ? `${kg(Number(lot.availableQuantity))} free · buyer asks ${kg(demand.quantity)}` : undefined}>
-          <input type="number" min={0} value={draft.quantity || ""} onChange={(e) => set("quantity", Number(e.target.value))} />
-        </Field>
-        <Field label="Price (₫/kg)" error={errors.price}>
-          <input type="number" min={0} value={draft.price || ""} onChange={(e) => set("price", Number(e.target.value))} />
-        </Field>
-        <Field label="Delivery date" error={errors.deliveryDate}>
-          <input type="date" min={demand.deliveryFrom} max={demand.deliveryTo} value={draft.deliveryDate} onChange={(e) => set("deliveryDate", e.target.value)} />
-        </Field>
-        <Field label="Delivery method">
-          <select value={draft.deliveryMethod} onChange={(e) => set("deliveryMethod", e.target.value as ProposalDraft["deliveryMethod"])}>
-            {DELIVERY_METHODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </Field>
-        <Field label="Other terms (optional)" wide>
-          <input value={draft.terms ?? ""} onChange={(e) => set("terms", e.target.value)} />
-        </Field>
-      </div>
-      <FormProblem errors={errors} />
-      <div className="bf-actions">
-        {sent && <span className="ph-muted">Saved. You can edit it until the deadline.</span>}
-        <button type="submit" className="ph-btn ph-btn--primary" disabled={busy}>
-          {busy ? "Sending…" : proposal ? "Save changes" : "Submit proposal"}
-        </button>
-      </div>
-    </form>
-  );
-}
+  const filters: Filter<DemandView>[] = [
+    { key: "produce", label: t("common.produce"), options: optionsOf(demands, produce) },
+    { key: "province", label: t("supplier.demands.deliveryProvince"), options: optionsOf(demands, (demand) => provinceOf(demand.deliveryLocation)) },
+    {
+      key: "deadline",
+      label: t("supplier.demands.deadline"),
+      options: [24, 72, 168].map((hours) => ({ value: String(hours), label: t("supplier.demands.withinDays", { days: hours / 24 }), test: within(hours) })),
+    },
+    {
+      key: "quantity",
+      label: t("common.quantity"),
+      options: [
+        { value: "small", label: t("supplier.demands.underOneTonne"), test: (demand) => Number(demand.quantity) < 1000 },
+        { value: "medium", label: t("supplier.demands.oneToFiveTonnes"), test: (demand) => Number(demand.quantity) >= 1000 && Number(demand.quantity) <= 5000 },
+        { value: "large", label: t("supplier.demands.overFiveTonnes"), test: (demand) => Number(demand.quantity) > 5000 },
+      ],
+    },
+  ];
+  const { rows, bar } = useFilters(demands, (demand) => `${nameOf(demand)} ${produce(demand)} ${demand.buyerName} ${demand.code}`, filters, wanted ? { produce: produce(wanted) } : {});
 
-function ProposalCard({ demand, proposal, open }: { demand: OpenDemand; proposal: MyProposal; open: boolean }) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [editing, setEditing] = useState(false);
-  const [declining, setDeclining] = useState(false);
-  const [counter, setCounter] = useState<{ price: number; quantity: number; note: string } | null>(null);
-  const state = proposalState(proposal);
-  const round = proposal.rounds.at(-1);
-  const result = (call: Promise<{ ok: boolean; errors?: Record<string, string> }>) => void call.then((r) => setErrors(r.ok ? {} : r.errors ?? {}));
-  if (editing) return <ProposalForm demand={demand} proposal={proposal} />;
+  const columns: Column<DemandView>[] = [
+    { key: "demand", header: t("supplier.demands.demand"), mobile: "title", sort: nameOf, cell: (row) => <ProductCell name={nameOf(row)} sub={`${row.code} · ${row.buyerName}`} /> },
+    { key: "need", header: t("supplier.demands.need"), align: "right", sort: (row) => Number(row.quantity), cell: (row) => <span className="tabular">{demandWeight(Number(row.quantity))}</span> },
+    { key: "delivery", header: t("common.delivery"), sort: (row) => row.deliveryFrom, cell: (row) => <CellPair main={provinceOf(row.deliveryLocation)} sub={deliveryPeriod(row.deliveryFrom, row.deliveryTo)} /> },
+    {
+      key: "deadline",
+      header: t("supplier.demands.deadline"),
+      sort: (row) => row.submissionDeadline ?? "",
+      cell: (row) => (row.submissionDeadline ? <Countdown until={Date.parse(row.submissionDeadline)} /> : <span className="text-muted-foreground">—</span>),
+    },
+    {
+      key: "fit",
+      header: t("supplier.demands.fit"),
+      mobile: "corner",
+      cell: (row) => {
+        const fit = FIT[fitOf(row, lots)];
+        return <ToneBadge tone={fit.tone}>{fit.label}</ToneBadge>;
+      },
+    },
+    {
+      key: "action",
+      header: t("supplier.demands.action"),
+      mobile: "action",
+      align: "right",
+      cell: (row) => (
+        <Button size="sm" variant="outline" className="relative z-10" asChild>
+          <Link to={pathOf(row.code)}>{mine(row.code) ? t("supplier.demands.viewMine") : t("supplier.demands.quote")}</Link>
+        </Button>
+      ),
+    },
+  ];
+
+  if (demands.length === 0) return <EmptyState title={t("supplier.demands.noneOpen")} description={t("supplier.demands.noneOpenHint")} />;
   return (
     <>
-      <section className="ph-card bf-section">
-        <header className="lc-head">
-          <h2>Your proposal {proposal.code}</h2>
-          <Pill tone={state.tone}>{state.label}</Pill>
-        </header>
-        <Facts
-          items={[
-            ["Lot", <Link key="l" to={`/supplier/lots/${proposal.lotId ?? proposal.lotCode}`}>{proposal.lotCode}</Link>],
-            ["Quantity", kg(proposal.quantity)],
-            ["Price", perKg(proposal.price)],
-            ["Delivery", `${formatDate(proposal.deliveryDate)} · ${DELIVERY_METHODS.find((item) => item.value === proposal.deliveryMethod)?.label}`],
-            ["Other terms", proposal.terms],
-            ["Submitted", formatDateTime(proposal.submittedAt)],
-          ]}
+      {product !== null && !wanted && (
+        <div className="mb-3">
+          <Notice title={t("supplier.demands.noneForProduce")} />
+        </div>
+      )}
+      <FilterBar {...bar} noun={t("supplier.demands.noun")} placeholder={t("supplier.demands.search")} tools={<UnitSwitch />} />
+      {rows.length === 0 ? (
+        <EmptyState
+          title={t("supplier.demands.noMatch")}
+          description={t("supplier.demands.noMatchHint")}
+          action={
+            <Button variant="outline" onClick={bar.onClear}>
+              {t("common.clearFilters")}
+            </Button>
+          }
         />
-        {proposal.status === "SUBMITTED" && open && !proposal.award && (
-          <div className="bf-actions">
-            <button type="button" className="ph-btn" onClick={() => result(withdrawProposal(proposal.code))}>
-              Withdraw
-            </button>
-            <button type="button" className="ph-btn" onClick={() => setEditing(true)}>
-              Edit
-            </button>
-          </div>
-        )}
-        <FormProblem errors={errors} />
-      </section>
-
-      {proposal.award && (
-        <section className="ph-card bf-section">
-          <h2>Award</h2>
-          <Facts
-            items={[
-              ["Awarded", `${kg(proposal.award.quantity)} at ${perKg(proposal.award.price)}`],
-              ["Status", proposal.award.status === "PENDING_SUPPLIER_CONFIRMATION" ? <TimeLeft key="t" until={proposal.award.deadline} prefix="Confirm within " passed="Expired" /> : proposal.award.status.toLowerCase()],
-              ["Reason", proposal.award.reason],
-            ]}
-          />
-          {proposal.award.status === "PENDING_SUPPLIER_CONFIRMATION" && (
-            <div className="bf-actions">
-              <button type="button" className="ph-btn" onClick={() => setDeclining(true)}>
-                Decline
-              </button>
-              <button type="button" className="ph-btn ph-btn--primary" onClick={() => result(answerAward(proposal.code, "CONFIRM"))}>
-                Confirm award
-              </button>
-            </div>
-          )}
-          {proposal.award.status === "CONFIRMED" && (
-            <p className="ph-muted">
-              Confirmed: a transaction was created. <Link to="/supplier/transactions">Transactions</Link>
-            </p>
-          )}
-        </section>
+      ) : (
+        <DataTable caption={t("supplier.demands.openTab")} columns={columns} rows={rows} rowKey={(row) => row.code} rowHref={(row) => pathOf(row.code)} />
       )}
-
-      {proposal.rounds.length > 0 && (
-        <section className="ph-card bf-section">
-          <h2>Negotiation</h2>
-          <ol className="lc-items">
-            {proposal.rounds.map((item) => (
-              <li key={item.round}>
-                <strong>Round {item.round}</strong> · {item.by === "BUYER" ? "Buyer" : "You"} proposed {item.price ? perKg(item.price) : ""} {item.quantity ? kg(item.quantity) : ""} <Pill tone={item.status === "PENDING" ? "warn" : item.status === "ACCEPTED" ? "good" : "muted"}>{item.status.toLowerCase()}</Pill>
-                {item.note && <p>{item.note}</p>}
-              </li>
-            ))}
-          </ol>
-          {round?.by === "BUYER" && round.status === "PENDING" && !counter && (
-            <div className="bf-actions">
-              <button type="button" className="ph-btn" onClick={() => result(answerRound(proposal.code, "REJECT"))}>
-                Keep my terms
-              </button>
-              <button type="button" className="ph-btn" onClick={() => setCounter({ price: round.price ?? proposal.price, quantity: round.quantity ?? proposal.quantity, note: "" })}>
-                Propose other terms
-              </button>
-              <button type="button" className="ph-btn ph-btn--primary" onClick={() => result(answerRound(proposal.code, "ACCEPT"))}>
-                Accept buyer's terms
-              </button>
-            </div>
-          )}
-          {counter && (
-            <form
-              className="lc-form lc-inset"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const r = await counterRound(proposal.code, { price: counter.price, quantity: counter.quantity, note: counter.note || undefined });
-                setErrors(r.ok ? {} : r.errors);
-                if (r.ok) setCounter(null);
-              }}
-            >
-              <div className="bf-grid">
-                <Field label="Price (₫/kg)" error={errors.price}>
-                  <input type="number" value={counter.price} onChange={(e) => setCounter({ ...counter, price: Number(e.target.value) })} />
-                </Field>
-                <Field label="Quantity (kg)">
-                  <input type="number" value={counter.quantity} onChange={(e) => setCounter({ ...counter, quantity: Number(e.target.value) })} />
-                </Field>
-                <Field label="Note" wide>
-                  <input value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} />
-                </Field>
-              </div>
-              <div className="bf-actions">
-                <button type="button" className="ph-btn" onClick={() => setCounter(null)}>
-                  Back
-                </button>
-                <button type="submit" className="ph-btn ph-btn--primary">
-                  Send
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
-      <History entries={proposal.history} self="SUPPLIER" />
-      <ReasonDialog
-        open={declining}
-        title="Decline the award"
-        text="The kilograms go back to your lot. The buyer sees the reason and may award someone else."
-        confirmLabel="Decline"
-        danger
-        onClose={() => setDeclining(false)}
-        onConfirm={async (reason) => {
-          const r = await answerAward(proposal.code, "DECLINE", reason);
-          return r.ok ? null : r.errors;
-        }}
-      />
     </>
   );
+}
+
+function MyProposals({ proposals, demands }: { proposals: ProposalView[]; demands: DemandView[] }) {
+  const demandOf = (proposal: ProposalView) => demands.find((item) => item.code === proposal.demandCode);
+  const title = (proposal: ProposalView) => {
+    const demand = demandOf(proposal);
+    return demand ? nameOf(demand) : proposal.demandCode;
+  };
+  // What waits for my answer first, then the latest sent.
+  const rows = [...proposals].sort((a, b) => Number(waitsForMe(b)) - Number(waitsForMe(a)) || b.submittedAt.localeCompare(a.submittedAt));
+
+  const columns: Column<ProposalView>[] = [
+    { key: "demand", header: t("supplier.demands.demand"), mobile: "title", cell: (row) => <ProductCell name={title(row)} sub={[row.demandCode, demandOf(row)?.buyerName].filter(Boolean).join(" · ")} /> },
+    {
+      key: "offer",
+      header: t("supplier.demands.offer"),
+      cell: (row) => <CellPair plain main={`${demandWeight(Number(row.agreedQuantity))} × ${formatNumber(Number(row.agreedPrice))} ${t("supplier.demands.perKg")}`} sub={t("supplier.demands.totalValue", { total: formatNumber(Number(row.agreedQuantity) * Number(row.agreedPrice)) })} />,
+    },
+    { key: "status", header: t("common.status"), mobile: "corner", cell: (row) => <StatusBadge group="supplierProposal" code={proposalState(row)} /> },
+    {
+      key: "due",
+      header: t("supplier.demands.answerBy"),
+      cell: (row) => (row.award && proposalState(row) === "AWARD_PENDING" ? <Countdown until={Date.parse(row.award.deadline)} /> : <span className="text-muted-foreground">—</span>),
+    },
+    {
+      key: "action",
+      header: t("supplier.demands.action"),
+      mobile: "action",
+      align: "right",
+      cell: (row) => (
+        <Button size="sm" variant="outline" className="relative z-10" asChild>
+          <Link to={pathOf(row.demandCode)}>{waitsForMe(row) ? t("supplier.demands.answer") : t("common.view")}</Link>
+        </Button>
+      ),
+    },
+  ];
+
+  if (rows.length === 0) return <EmptyState title={t("supplier.demands.noProposals")} description={t("supplier.demands.noProposalsHint")} />;
+  return <DataTable caption={t("supplier.demands.mineTab")} columns={columns} rows={rows} rowKey={(row) => row.code} rowHref={(row) => pathOf(row.demandCode)} />;
 }

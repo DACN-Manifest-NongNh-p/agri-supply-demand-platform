@@ -175,7 +175,6 @@ export type Demand = {
   deliveryTo: string;
   deliveryLocation: string;
   // Commercial (optional)
-  budget?: number;
   commercialTerms?: string;
   // Additional (optional)
   requiredCertifications: string[];
@@ -273,7 +272,7 @@ export type Auction = {
   startingPrice: number;
   /**
    * Other buyers with a live bid. Bids are sealed, so only this count is shown, never who or how much;
-   * the signed-in buyer's own bid is added on top (see model/auctions.ts).
+   * the signed-in buyer's own bid is added on top.
    */
   otherBidders?: number;
   startTime: number;

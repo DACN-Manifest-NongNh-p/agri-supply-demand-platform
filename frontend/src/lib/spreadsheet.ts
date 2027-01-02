@@ -2,6 +2,7 @@
 // loaded only when needed) or .csv. Columns are found by their header, in English or Vietnamese,
 // so users can keep their own sheet layout.
 import { getSite } from "@/lib/site";
+import { t, translated } from "@/i18n";
 
 export type Cell = string | number | boolean | Date | null;
 
@@ -60,7 +61,7 @@ export async function readRows(file: File): Promise<Cell[][]> {
     const { readSheet } = await import("read-excel-file/browser");
     return (await readSheet(file)) as Cell[][];
   }
-  throw new Error("Use an Excel (.xlsx) or CSV file.");
+  throw new Error(t("spreadsheet.useExcelXlsxCsvFile"));
 }
 
 export type Column<K extends string> = { key: K; label: string; aliases: string[]; required?: boolean };
@@ -177,10 +178,10 @@ export function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 
 /** Vietnamese (and common English) names for the products on Farmora, keyed by normalizeHeader. */
-const PRODUCT_NAMES: Record<string, string> = {
-  thanhlong: "Dragon fruit",
-  dragonfruit: "Dragon fruit",
-  pitaya: "Dragon fruit",
+const PRODUCT_NAMES: Record<string, string> = translated(() => ({
+  thanhlong: t("spreadsheet.dragonFruit"),
+  dragonfruit: t("spreadsheet.dragonFruit"),
+  pitaya: t("spreadsheet.dragonFruit"),
   xoai: "Mango",
   mango: "Mango",
   buoi: "Pomelo",
@@ -203,7 +204,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   dua: "Pineapple",
   thom: "Pineapple",
   pineapple: "Pineapple",
-};
+}));
 
 /**
  * The product name Farmora uses for what a sheet says: "Thanh long" → "Dragon fruit",

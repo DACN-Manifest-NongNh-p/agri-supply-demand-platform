@@ -17,7 +17,7 @@ import com.agrisupply.platform.dto.AuctionDtos.AuctionBundle;
 import com.agrisupply.platform.dto.AuctionDtos.BidRequest;
 import com.agrisupply.platform.service.AuctionService;
 
-/** Auctions the signed-in buyer can bid on, its sealed bids and the results it must confirm (SRD03 B3.2). */
+/** Auctions the signed-in buyer can bid on, its bids and the results it must confirm (SRD03 B3.2). */
 @RestController
 @RequestMapping("/api/buyer")
 @PreAuthorize("hasRole('BUYER')")

@@ -19,7 +19,7 @@ Copy-Item frontend/.env.example frontend/.env.local
 Copy-Item backend/.env.example backend/.env
 ```
 
-The examples use local-only defaults. `.env` configures Docker Compose (Keycloak, PostgreSQL, Elasticsearch, AI service); `backend/.env` configures the Spring Boot API (database, Keycloak issuer, CORS origin, AI service URL, evidence folder); `frontend/.env.local` configures the Keycloak URL, realm, client ID and API URL. Do not commit real secrets or expose the default admin credentials outside local development.
+The examples use local-only defaults. `.env` configures Docker Compose (Keycloak, PostgreSQL, MinIO, Elasticsearch, AI service); `backend/.env` configures the Spring Boot API (database, Keycloak issuer, CORS origin, AI service URL, MinIO); `frontend/.env.local` configures the Keycloak URL, realm, client ID and API URL. Do not commit real secrets or expose the default admin credentials outside local development.
 
 ## 2. Start Keycloak and PostgreSQL
 
@@ -34,18 +34,31 @@ docker compose ps
 
 Wait until `keycloak-db` and `app-db` are `healthy` and `keycloak` is `Up`. `app-db` is the API's own PostgreSQL database (site content, announcements, operating rules, product catalog), published on host port 5433; the API creates its tables with Flyway on first start. On first startup, Keycloak imports `docker/keycloak/realms/agri-platform-realm.json`, replacing `${FRONTEND_URL}` and `${KEYCLOAK_SYNC_CLIENT_SECRET}` with the values from `.env`. Open the admin console at `http://localhost:8081/admin`; default local credentials are `admin` / `admin` unless overridden in `.env`.
 
+### Object storage (MinIO)
+
+`minio` stores the uploaded evidence files. `minio-init` creates the private bucket `farmora-evidence` and exits, so `docker compose ps -a` shows it as `Exited (0)`. Without MinIO the API runs, but uploads and downloads answer 503.
+
+- **Console:** `http://localhost:9001`, with `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` from `.env` (default `farmora` / `farmora-local-secret`).
+- **API settings:** `MINIO_*` in `backend/.env`; the defaults match the container. Outside local development, use a key limited to this bucket instead of the root account.
+- **Image:** MinIO no longer publishes its own images, so Compose uses `pgsty/silo`, a community-maintained fork with the same S3 API. Set `MINIO_IMAGE` in `.env` to use another one.
+- **Start it alone:** `docker compose up -d minio minio-init`.
+
 ### Registration profile: phone and account type
 
 The realm import contains the registration profile: a required Vietnamese phone number and the required `account_type` choice (Buyer / Supplier). A new Keycloak database needs no extra step. The phone number reaches the API as the `phone` claim.
 
-`docker/keycloak/user-profile.json` is the same profile on its own. Apply it only to a realm imported before the profile was part of the import:
+### Update a realm imported earlier
+
+Keycloak imports the realm only into an empty database. A realm that already exists needs this once after pulling the new sign-up and log-in pages (safe to run again):
 
 ```powershell
-docker compose exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password admin
-docker compose exec keycloak /opt/keycloak/bin/kcadm.sh update users/profile -r agri-platform -f /opt/keycloak/user-profile.json
+docker compose cp docker/keycloak/update-realm.sh keycloak:/tmp/update-realm.sh
+docker compose exec keycloak bash /tmp/update-realm.sh
 ```
 
-If `KEYCLOAK_ADMIN` or `KEYCLOAK_ADMIN_PASSWORD` differs in `.env`, substitute those values in the credentials command. Such a realm also lacks the `phone-claim` mapper of the `farmora-web` client; the simplest fix locally is a reset (`docker compose down -v`).
+It sets the one-page registration with the consent to the terms, the 8-character password rule, the two languages, the lock after five wrong passwords, no "Remember me", the 30-minute session, the Farmora mail theme, the address of the site and the profile from `docker/keycloak/user-profile.json`. Accounts stay as they are; people who log in with an old username still can. The mail server is not changed: set it under **Realm settings → Email**.
+
+Such a realm may also lack the `phone-claim` mapper of the `farmora-web` client; the simplest fix locally is a reset (`docker compose down -v`, see below), after which the import provides everything.
 
 ### Create the user-sync client (realms imported before it existed)
 
@@ -115,7 +128,7 @@ Port `8080` is not the host API port: it is Keycloak's port inside the Docker ne
 
 A Farmora admin account is pre-provisioned for local development: username `farmora.admin`, temporary password `Admin@123` (you must change it on first login). See [Pre-provisioned admin account](../auth/README.md#pre-provisioned-admin-account), including the commands to create it on an existing database.
 
-From the landing page, **Log in** and **Sign Up** go directly to Keycloak. Registration includes the required Buyer / Supplier choice. Forgot Password uses Keycloak's reset flow; actual email delivery needs SMTP configuration.
+From the landing page, **Log in** and **Sign Up** go directly to Keycloak. Registration includes the required choice to sell or to buy. Forgot password uses Keycloak's reset flow; actual email delivery needs the `SMTP_*` values in `.env`.
 
 ## Ports
 
@@ -126,6 +139,8 @@ From the landing page, **Log in** and **Sign Up** go directly to Keycloak. Regis
 | `8082` | Spring Boot API | `server.port` in `backend/src/main/resources/application.yml` (or the `SERVER_PORT` environment variable) |
 | `5432` | PostgreSQL (Keycloak) | Internal to Compose; not published to the host |
 | `5433` | PostgreSQL (app, `app-db`) | The API's database; `docker compose down -v` also deletes it |
+| `9000` | MinIO S3 API | Reachable from this computer only; `http://minio:9000` from sibling containers |
+| `9001` | MinIO web console | Reachable from this computer only |
 | `8080` | Keycloak container port | Use `http://keycloak:8080` from sibling containers or `http://localhost:8081` from the host |
 
 ## Verify and stop
@@ -151,13 +166,13 @@ Stop services but keep the database volume with:
 docker compose down
 ```
 
-`docker compose down -v` deletes the Keycloak and app database volumes, including local users and realm state. Use it only when intentionally resetting local data; the next start imports the realm (with its registration profile) again.
+`docker compose down -v` deletes the Keycloak, app database and MinIO volumes, including local users, realm state and stored files. Use it only when intentionally resetting local data; the next start imports the realm (with its registration profile) again.
 
 ## Troubleshooting
 
 - **Spring Whitelabel page at `localhost:8081`:** the request reached Spring instead of Keycloak. Confirm Compose maps `8081:8080` and do not set Spring to host port `8081`.
 - **Backend fails with “Port already in use”:** check host port `8082`. The API is configured for `8082`; stop the process using that port or update both the backend and `VITE_API_URL`.
 - **Keycloak login says invalid redirect URI:** use the Vite origin `http://localhost:5173`; update the `farmora-web` client if intentionally using another port.
-- **Signup has no phone or account-type field:** the realm was imported before the profile was part of the import. Apply `user-profile.json` with the kcadm commands above, or reset locally.
-- **Forgot Password does not send an email:** configure SMTP under the realm's email settings; no local mail server is included.
+- **Signup has no phone or account-type field:** the realm was imported before the profile was part of the import. Run `update-realm.sh` as above, or reset locally.
+- **Forgot Password does not send an email:** no local mail server is included. Set `SMTP_*` in `.env` before the first import, or the realm's email settings afterwards.
 - **API returns 401:** ensure the backend is running, initialize/login through the SPA, and call protected APIs through `apiFetch()` so it attaches a current Bearer token.

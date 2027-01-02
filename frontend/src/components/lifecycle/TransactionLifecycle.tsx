@@ -48,18 +48,22 @@ import { ContractSummaryCard, TermSheetSummaryCard } from "./contract/ContractSu
 import { Facts, Field, Pill, ReasonDialog, Steps, type Tone } from "@/components/screens/Buyer/ui/parts";
 import { formatDateTime } from "@/components/screens/Buyer/model/time";
 import "./TransactionLifecycle.css";
+import { codeLabel, dataLabel, LOCALE, t } from "@/i18n";
 
-const kg = (value: number) => `${value.toLocaleString("en-GB")} kg`;
-const vnd = (value: number) => `${Math.round(value).toLocaleString("en-GB")} ₫`;
+const kg = (value: number) => t("common.quantityInKg", { value: value.toLocaleString(LOCALE) });
+const vnd = (value: number) => `${Math.round(value).toLocaleString(LOCALE)} ₫`;
 const toInput = (ms: number) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const fromInput = (value: string) => (value ? new Date(value).getTime() : 0);
 
 type Ask = { title: string; text: string; label: string; danger?: boolean; noReason?: boolean; run: (reason: string) => string | null };
 
-export function TransactionLifecycle({ code, side }: { code: string; side: Side }) {
+/** One stage on its own, as the order page opens it. */
+export type LifecyclePart = "TRANSPORT" | "ACCEPTANCE" | "PAYMENT";
+
+export function TransactionLifecycle({ code, side, part }: { code: string; side: Side; part?: LifecyclePart }) {
   const record = useFulfilment(code);
   const [ask, setAsk] = useState<Ask | null>(null);
-  if (!record) return <p className="ph-empty">Preparing the term sheet…</p>;
+  if (!record) return <p className="ph-empty">{t("fulfilment.preparingTheTermSheet")}</p>;
   const stage = stageOf(record);
   const index = STAGES.findIndex((item) => item.id === stage);
   const step = nextStep(record);
@@ -67,30 +71,32 @@ export function TransactionLifecycle({ code, side }: { code: string; side: Side 
 
   return (
     <div className="lc">
+      {!part && (
       <section className="ph-card bf-verify">
         <Steps steps={STAGES.map((item) => item.label)} current={stage === "COMPLETED" ? STAGES.length : index} />
         <p className={mine ? "lc-next lc-next--you" : "lc-next"} role="status">
           {stage === "COMPLETED" ? <CheckCircle2 size={16} aria-hidden="true" /> : <Flag size={16} aria-hidden="true" />}
           <span>
-            <strong>{stage === "COMPLETED" ? "Completed" : mine ? "Your turn" : step.who === "COORDINATOR" ? "With the coordinator" : step.who ? `Waiting for the ${step.who.toLowerCase()}` : "Next"}:</strong> {step.text}
+            <strong>{stage === "COMPLETED" ? t("common.completed") : mine ? t("common.yourTurn") : step.who === "COORDINATOR" ? t("fulfilment.withTheCoordinator") : step.who ? t("fulfilment.waitingForThe", { who: codeLabel(step.who) }) : t("common.next")}:</strong> {step.text}
           </span>
         </p>
       </section>
+      )}
 
-      <TermSheetSummaryCard record={record} side={side} />
-      {record.contract && <ContractSummaryCard record={record} side={side} />}
-      {record.contract?.status === "ACTIVE" && <PlanPanel record={record} side={side} setAsk={setAsk} />}
-      {record.plan?.status === "CONFIRMED" && <ShipmentPanel record={record} side={side} setAsk={setAsk} />}
-      {record.shipment.status === "ARRIVED" && <AcceptancePanel record={record} side={side} setAsk={setAsk} />}
-      {record.settlement && <SettlementPanel record={record} side={side} setAsk={setAsk} />}
-      {record.obligations.length > 0 && <PaymentPanel record={record} side={side} setAsk={setAsk} />}
-      <LifecycleHistory record={record} side={side} />
+      {!part && <TermSheetSummaryCard record={record} side={side} />}
+      {!part && record.contract && <ContractSummaryCard record={record} side={side} />}
+      {(!part || part === "TRANSPORT") && record.contract?.status === "ACTIVE" && <PlanPanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "TRANSPORT") && record.plan?.status === "CONFIRMED" && <ShipmentPanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "ACCEPTANCE") && record.shipment.status === "ARRIVED" && <AcceptancePanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "PAYMENT") && record.settlement && <SettlementPanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "PAYMENT") && record.obligations.length > 0 && <PaymentPanel record={record} side={side} setAsk={setAsk} />}
+      {!part && <LifecycleHistory record={record} side={side} />}
 
       <ReasonDialog
         open={!!ask}
         title={ask?.title ?? ""}
         text={ask?.text ?? ""}
-        confirmLabel={ask?.label ?? "Confirm"}
+        confirmLabel={ask?.label ?? t("common.confirm")}
         danger={ask?.danger}
         noReason={ask?.noReason}
         onClose={() => setAsk(null)}
@@ -144,7 +150,7 @@ function PlanForm({ record, side, onDone }: { record: Fulfilment; side: Side; on
     const start = Date.now() + 24 * 3_600_000;
     return record.plan
       ? { carrierSource: record.plan.carrierSource, carrierName: record.plan.carrierName, vehicle: record.plan.vehicle, driverContact: record.plan.driverContact, pickupLocation: record.plan.pickupLocation, pickupAt: record.plan.pickupAt, deliveryLocation: record.plan.deliveryLocation, etaAt: record.plan.etaAt, note: record.plan.note }
-      : { carrierSource: side === "BUYER" ? "BUYER" : "THIRD_PARTY", carrierName: "", vehicle: "", driverContact: "", pickupLocation: side === "SUPPLIER" ? `${record.tx.supplier} packhouse` : "", pickupAt: start, deliveryLocation: record.termSheet.additionalTerms.transportation.deliveryLocation, etaAt: start + 8 * 3_600_000 };
+      : { carrierSource: side === "BUYER" ? "BUYER" : "THIRD_PARTY", carrierName: "", vehicle: "", driverContact: "", pickupLocation: side === "SUPPLIER" ? t("fulfilment.packhouseOf", { supplier: record.tx.supplier }) : "", pickupAt: start, deliveryLocation: record.termSheet.additionalTerms.transportation.deliveryLocation, etaAt: start + 8 * 3_600_000 };
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof PlanDraft>(key: K, value: PlanDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
@@ -160,50 +166,50 @@ function PlanForm({ record, side, onDone }: { record: Fulfilment; side: Side; on
       }}
     >
       <div className="bf-grid">
-        <Field label="Who carries the goods" wide>
+        <Field label={t("fulfilment.whoCarriesTheGoods")} wide>
           <select value={draft.carrierSource} onChange={(e) => setDraft({ ...draft, carrierSource: e.target.value as CarrierSource, carrierName: e.target.value === "THIRD_PARTY" ? "" : e.target.value === "SUPPLIER" ? record.tx.supplier : record.tx.buyer })}>
             {Object.entries(CARRIER_SOURCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
         {draft.carrierSource === "THIRD_PARTY" ? (
-          <Field label="Carrier" error={errors.carrierName} wide hint={chosen ? `${chosen.contactName} · ${chosen.phone} · ${chosen.vehicleTypes.join(", ")} · up to ${chosen.capacityTonnes} t. Book it directly; Farmora does not dispatch carriers.` : "Listed by Farmora coordinators. You contact and book the carrier yourselves."}>
+          <Field label={t("common.carrier")} error={errors.carrierName} wide hint={chosen ? t("fulfilment.upTBookDirectlyFarmoraDoes", { contactName: chosen.contactName, phone: chosen.phone, vehicleTypes: chosen.vehicleTypes.map((type) => dataLabel(type)).join(", "), capacityTonnes: chosen.capacityTonnes }) : t("fulfilment.listedFarmoraCoordinatorsContactBookCarrier")}>
             <select value={draft.carrierName} onChange={(e) => set("carrierName", e.target.value)}>
-              <option value="">Choose a carrier…</option>
+              <option value="">{t("fulfilment.chooseACarrier")}</option>
               {partners.map((item) => <option key={item.id} value={item.name}>{item.name} · {item.serviceZones.join(", ")}</option>)}
             </select>
           </Field>
         ) : (
-          <Field label="Carrier name" error={errors.carrierName} wide>
+          <Field label={t("fulfilment.carrierName")} error={errors.carrierName} wide>
             <input value={draft.carrierName} onChange={(e) => set("carrierName", e.target.value)} />
           </Field>
         )}
-        <Field label="Vehicle" error={errors.vehicle}>
-          <input value={draft.vehicle} placeholder="Type and plate" onChange={(e) => set("vehicle", e.target.value)} />
+        <Field label={t("common.vehicle")} error={errors.vehicle}>
+          <input value={draft.vehicle} placeholder={t("fulfilment.typeAndPlate")} onChange={(e) => set("vehicle", e.target.value)} />
         </Field>
-        <Field label="Contact on the day" error={errors.driverContact}>
-          <input value={draft.driverContact} placeholder="Name · phone" onChange={(e) => set("driverContact", e.target.value)} />
+        <Field label={t("fulfilment.contactOnTheDay")} error={errors.driverContact}>
+          <input value={draft.driverContact} placeholder={t("fulfilment.namePhone")} onChange={(e) => set("driverContact", e.target.value)} />
         </Field>
-        <Field label="Pickup location" error={errors.pickupLocation}>
+        <Field label={t("fulfilment.pickupLocation")} error={errors.pickupLocation}>
           <input value={draft.pickupLocation} onChange={(e) => set("pickupLocation", e.target.value)} />
         </Field>
-        <Field label="Pickup time">
+        <Field label={t("fulfilment.pickupTime")}>
           <input type="datetime-local" value={toInput(draft.pickupAt)} onChange={(e) => set("pickupAt", fromInput(e.target.value))} />
         </Field>
-        <Field label="Delivery location" error={errors.deliveryLocation}>
+        <Field label={t("common.deliveryLocation")} error={errors.deliveryLocation}>
           <input value={draft.deliveryLocation} onChange={(e) => set("deliveryLocation", e.target.value)} />
         </Field>
-        <Field label="Expected arrival" error={errors.etaAt}>
+        <Field label={t("fulfilment.expectedArrival")} error={errors.etaAt}>
           <input type="datetime-local" value={toInput(draft.etaAt)} onChange={(e) => set("etaAt", fromInput(e.target.value))} />
         </Field>
-        <Field label="Note" wide>
+        <Field label={t("common.note")} wide>
           <input value={draft.note ?? ""} onChange={(e) => set("note", e.target.value)} />
         </Field>
       </div>
       <Problem text={errors.form ?? null} />
       <div className="bf-actions">
-        <span className="ph-muted">The other side has {RULES.transportPlanConfirmHours} h to confirm.</span>
+        <span className="ph-muted">{t("fulfilment.otherSideHConfirm", { transportPlanConfirmHours: RULES.transportPlanConfirmHours })}</span>
         <button type="submit" className="ph-btn ph-btn--primary">
-          Propose the plan
+          {t("fulfilment.proposeThePlan")}
         </button>
       </div>
     </form>
@@ -215,38 +221,38 @@ function PlanPanel({ record, side, setAsk }: PanelProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const canPropose = !plan || (plan.status === "REVISION_REQUESTED" && plan.proposedBy === side);
   return (
-    <Panel icon={<Truck size={18} />} title={plan ? `Transportation plan v${plan.version}` : "Transportation plan"} brd="B5" status={plan && <Pill tone={tone(plan.status)}>{PLAN_LABEL[plan.status]}</Pill>}>
-      {plan?.requestNote && plan.status === "REVISION_REQUESTED" && <p className="bf-callout bf-callout--warn">{actorName(plan.proposedBy === "BUYER" ? "SUPPLIER" : "BUYER", side)} asked: “{plan.requestNote}”</p>}
+    <Panel icon={<Truck size={18} />} title={plan ? t("fulfilment.transportationPlanV", { version: plan.version }) : t("fulfilment.transportationPlan")} brd="B5" status={plan && <Pill tone={tone(plan.status)}>{PLAN_LABEL[plan.status]}</Pill>}>
+      {plan?.requestNote && plan.status === "REVISION_REQUESTED" && <p className="bf-callout bf-callout--warn">{t("fulfilment.actorAskedRequestNote", { actor: actorName(plan.proposedBy === "BUYER" ? "SUPPLIER" : "BUYER", side), requestNote: plan.requestNote })}</p>}
       {plan && !canPropose && (
         <Facts
           items={[
-            ["Proposed by", actorName(plan.proposedBy, side)],
-            ["Carrier", `${plan.carrierName} (${CARRIER_SOURCE_LABEL[plan.carrierSource].toLowerCase()})`],
-            ["Vehicle", plan.vehicle],
-            ["Contact", plan.driverContact],
-            ["Pickup", `${plan.pickupLocation}, ${formatDateTime(plan.pickupAt)}`],
-            ["Delivery", `${plan.deliveryLocation}, expected ${formatDateTime(plan.etaAt)}`],
-            ["Note", plan.note],
+            [t("fulfilment.proposedBy"), actorName(plan.proposedBy, side)],
+            [t("common.carrier"), `${plan.carrierName} (${CARRIER_SOURCE_LABEL[plan.carrierSource].toLowerCase()})`],
+            [t("common.vehicle"), plan.vehicle],
+            [t("common.contact"), plan.driverContact],
+            [t("fulfilment.pickup"), `${plan.pickupLocation}, ${formatDateTime(plan.pickupAt)}`],
+            [t("common.delivery"), t("fulfilment.deliveryLocationExpectedEtaAt", { deliveryLocation: plan.deliveryLocation, etaAt: formatDateTime(plan.etaAt) })],
+            [t("common.note"), plan.note],
           ]}
         />
       )}
       {canPropose && (
         <>
-          {!plan && <p className="ph-muted">Either side proposes how the goods travel; the other confirms. Choose a carrier from the directory, the supplier's own vehicle, or buyer pickup.</p>}
+          {!plan && <p className="ph-muted">{t("fulfilment.eitherSideProposesHowGoodsTravel")}</p>}
           <PlanForm key={plan?.version ?? 0} record={record} side={side} />
         </>
       )}
       {plan?.status === "PENDING_CONFIRMATION" && plan.proposedBy !== side && (
         <div className="bf-actions">
-          <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Ask for changes", text: "Say what should change in the plan.", label: "Send", run: (note) => answerPlan(record.tx.code, side, false, note) })}>
-            Ask for changes
+          <button type="button" className="ph-btn" onClick={() => setAsk({ title: t("fulfilment.askForChanges"), text: t("fulfilment.sayShouldChangePlan"), label: t("common.send"), run: (note) => answerPlan(record.tx.code, side, false, note) })}>
+            {t("fulfilment.askForChanges")}
           </button>
           <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(answerPlan(record.tx.code, side, true))}>
-            Confirm the plan
+            {t("fulfilment.confirmThePlan")}
           </button>
         </div>
       )}
-      {plan?.status === "PENDING_CONFIRMATION" && plan.proposedBy === side && <p className="ph-muted">Waiting for the other side to confirm.</p>}
+      {plan?.status === "PENDING_CONFIRMATION" && plan.proposedBy === side && <p className="ph-muted">{t("fulfilment.waitingOtherSideConfirm")}</p>}
       <Problem text={problem} />
     </Panel>
   );
@@ -262,8 +268,8 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
   const now = useNow(30_000);
   const late = s.status === "DEPARTED" && record.plan && now > record.plan.etaAt;
   return (
-    <Panel icon={<Truck size={18} />} title="Shipment" brd="B6" status={<Pill tone={late ? "bad" : tone(s.status)}>{late ? "Past expected arrival" : SHIPMENT_LABEL[s.status]}</Pill>}>
-      <p className="ph-muted">Updates are entered by the two sides; Farmora does not track vehicles.</p>
+    <Panel icon={<Truck size={18} />} title={t("common.shipment")} brd="B6" status={<Pill tone={late ? "bad" : tone(s.status)}>{late ? t("fulfilment.pastExpectedArrival") : SHIPMENT_LABEL[s.status]}</Pill>}>
+      <p className="ph-muted">{t("fulfilment.updatesEnteredTwoSidesFarmoraDoes")}</p>
       {s.events.length > 0 && (
         <ol className="lc-timeline">
           {s.events.map((item) => (
@@ -278,25 +284,25 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
       )}
       <div className="bf-actions">
         {side === "SUPPLIER" && s.status === "PLANNED" && (
-          <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(recordEvent(record.tx.code, side, "DEPARTED", "Loaded and departed"))}>
-            Record departure
+          <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(recordEvent(record.tx.code, side, "DEPARTED", t("fulfilment.loadedAndDeparted")))}>
+            {t("fulfilment.recordDeparture")}
           </button>
         )}
         {s.status === "DEPARTED" && (
           <>
-            <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Progress update", text: "Where is the shipment? Both sides see it.", label: "Add update", run: (note) => recordEvent(record.tx.code, side, "IN_TRANSIT", note) })}>
-              Add update
+            <button type="button" className="ph-btn" onClick={() => setAsk({ title: t("fulfilment.progressUpdate"), text: t("fulfilment.whereShipmentBothSidesSee"), label: t("fulfilment.addUpdate"), run: (note) => recordEvent(record.tx.code, side, "IN_TRANSIT", note) })}>
+              {t("fulfilment.addUpdate")}
             </button>
             {side === "BUYER" && (
-              <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(recordEvent(record.tx.code, side, "ARRIVED", "Arrived at the delivery point"))}>
-                Record arrival
+              <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(recordEvent(record.tx.code, side, "ARRIVED", t("fulfilment.arrivedDeliveryPoint")))}>
+                {t("fulfilment.recordArrival")}
               </button>
             )}
           </>
         )}
         {s.status !== "ARRIVED" && (
           <button type="button" className="ph-btn" onClick={() => setReporting(!reporting)}>
-            <AlertTriangle size={14} /> Report an incident
+            <AlertTriangle size={14} /> {t("fulfilment.reportAnIncident")}
           </button>
         )}
       </div>
@@ -314,31 +320,31 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
           }}
         >
           <div className="bf-grid">
-            <Field label="Type">
+            <Field label={t("common.type")}>
               <select value={incident.type} onChange={(e) => setIncident({ ...incident, type: e.target.value as IncidentType })}>
                 {Object.entries(INCIDENT_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </Field>
-            <Field label="Severity">
+            <Field label={t("fulfilment.severity")}>
               <select value={incident.severity} onChange={(e) => setIncident({ ...incident, severity: e.target.value as "LOW" })}>
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
+                <option value="LOW">{t("fulfilment.low")}</option>
+                <option value="MEDIUM">{t("fulfilment.medium")}</option>
+                <option value="HIGH">{t("fulfilment.high")}</option>
               </select>
             </Field>
-            <Field label="What happened" wide>
+            <Field label={t("fulfilment.whatHappened")} wide>
               <textarea rows={2} value={incident.description} onChange={(e) => setIncident({ ...incident, description: e.target.value })} />
             </Field>
-            <Field label="Evidence file (name)" hint={`Photos or documents, up to ${RULES.maxEvidenceFileSizeMb} MB each`} wide>
+            <Field label={t("fulfilment.evidenceFileName")} hint={t("fulfilment.photosDocumentsUpMbEach", { maxEvidenceFileSizeMb: RULES.maxEvidenceFileSizeMb })} wide>
               <input type="file" onChange={(e) => setIncident({ ...incident, evidence: e.target.files?.[0]?.name ?? "" })} />
             </Field>
           </div>
           <div className="bf-actions">
             <button type="button" className="ph-btn" onClick={() => setReporting(false)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button type="submit" className="ph-btn ph-btn--primary">
-              Report
+              {t("common.report")}
             </button>
           </div>
         </form>
@@ -347,17 +353,17 @@ function ShipmentPanel({ record, side, setAsk }: PanelProps) {
         <ul className="lc-items">
           {s.incidents.map((item) => (
             <li key={item.id}>
-              <Pill tone={tone(item.status)}>{item.status.toLowerCase().replace("_", " ")}</Pill> <strong>{INCIDENT_LABEL[item.type]}</strong> ({item.severity.toLowerCase()}) · {actorName(item.by, side)}, {formatDateTime(item.at)}
+              <Pill tone={tone(item.status)}>{codeLabel(item.status)}</Pill> <strong>{INCIDENT_LABEL[item.type]}</strong> ({codeLabel(item.severity)}) · {actorName(item.by, side)}, {formatDateTime(item.at)}
               <p>{item.description}</p>
-              {item.evidence.length > 0 && <small>Evidence: {item.evidence.join(", ")}</small>}
-              {item.resolution && <small> · Outcome: {item.resolution}</small>}
+              {item.evidence.length > 0 && <small>{t("fulfilment.evidence", { evidence: item.evidence.join(", ") })}</small>}
+              {item.resolution && <small> {t("fulfilment.outcomeResolution", { resolution: item.resolution })}</small>}
               {item.status === "OPEN" && (
                 <span className="lc-inline-actions">
-                  <button type="button" className="ph-link-btn" onClick={() => setAsk({ title: "Mark as handled", text: "How was it handled?", label: "Resolve", run: (note) => resolveIncident(record.tx.code, item.id, side, note) })}>
-                    Mark handled
+                  <button type="button" className="ph-link-btn" onClick={() => setAsk({ title: t("fulfilment.markAsHandled"), text: t("fulfilment.howWasItHandled"), label: t("fulfilment.resolve"), run: (note) => resolveIncident(record.tx.code, item.id, side, note) })}>
+                    {t("fulfilment.markHandled")}
                   </button>
                   <button type="button" className="ph-link-btn" onClick={() => setProblem(escalateIncident(record.tx.code, item.id, side))}>
-                    Escalate to coordinator
+                    {t("fulfilment.escalateToCoordinator")}
                   </button>
                 </span>
               )}
@@ -385,12 +391,12 @@ function AcceptanceForm({ record }: { record: Fulfilment }) {
         setErrors(recordAcceptance(record.tx.code, draft) ?? {});
       }}
     >
-      <p className="ph-muted">Check the goods against the contract's acceptance criteria within {RULES.acceptanceWindowHours} h of arrival. Tolerance: {record.termSheet.additionalTerms.acceptance.tolerancePercent} % ({kg(Math.floor((record.termSheet.additionalTerms.acceptance.tolerancePercent / 100) * record.tx.quantity))}).</p>
+      <p className="ph-muted">{t("fulfilment.checkGoodsAgainstContractsAcceptanceCriteria", { acceptanceWindowHours: RULES.acceptanceWindowHours, tolerancePercent: record.termSheet.additionalTerms.acceptance.tolerancePercent, toleranceQuantity: kg(Math.floor((record.termSheet.additionalTerms.acceptance.tolerancePercent / 100) * record.tx.quantity)) })}</p>
       <div className="bf-grid">
-        <Field label="Quantity delivered (kg)" error={errors.deliveredQty}>
+        <Field label={t("fulfilment.quantityDeliveredKg")} error={errors.deliveredQty}>
           <input type="number" min={0} value={draft.deliveredQty} onChange={(e) => set("deliveredQty", Number(e.target.value))} />
         </Field>
-        <Field label="Result" error={errors.result}>
+        <Field label={t("common.result")} error={errors.result}>
           <select
             value={draft.result}
             onChange={(e) => {
@@ -401,10 +407,10 @@ function AcceptanceForm({ record }: { record: Fulfilment }) {
             {Object.entries(ACCEPTANCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
-        <Field label="Quantity accepted (kg)" error={errors.acceptedQty}>
+        <Field label={t("fulfilment.quantityAcceptedKg")} error={errors.acceptedQty}>
           <input type="number" min={0} value={draft.acceptedQty} disabled={draft.result !== "PARTIALLY_ACCEPTED"} onChange={(e) => set("acceptedQty", Number(e.target.value))} />
         </Field>
-        <Field label="Acceptance criteria" wide group>
+        <Field label={t("common.acceptanceCriteria")} wide group>
           <div className="bf-checks">
             {draft.checks.map((item, i) => (
               <label key={item.criterion}>
@@ -413,37 +419,37 @@ function AcceptanceForm({ record }: { record: Fulfilment }) {
             ))}
           </div>
         </Field>
-        <Field label="Discrepancies" error={errors.discrepancies} wide group>
+        <Field label={t("fulfilment.discrepancies")} error={errors.discrepancies} wide group>
           <div className="lc-rows">
             {draft.discrepancies.map((item, i) => (
               <div key={i} className="lc-row">
-                <select aria-label="Type" value={item.type} onChange={(e) => set("discrepancies", draft.discrepancies.map((x, j) => (j === i ? { ...x, type: e.target.value as DiscrepancyType } : x)))}>
+                <select aria-label={t("common.type")} value={item.type} onChange={(e) => set("discrepancies", draft.discrepancies.map((x, j) => (j === i ? { ...x, type: e.target.value as DiscrepancyType } : x)))}>
                   {Object.entries(DISCREPANCY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
-                <input aria-label="Quantity (kg)" type="number" min={0} value={item.quantity} onChange={(e) => set("discrepancies", draft.discrepancies.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)))} />
-                <span>kg</span>
-                <input aria-label="Description" value={item.description} placeholder="What is wrong" onChange={(e) => set("discrepancies", draft.discrepancies.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
-                <button type="button" className="ph-btn ph-btn--icon" aria-label="Remove" onClick={() => set("discrepancies", draft.discrepancies.filter((_, j) => j !== i))}>
+                <input aria-label={t("common.quantityKg")} type="number" min={0} value={item.quantity} onChange={(e) => set("discrepancies", draft.discrepancies.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)))} />
+                <span>{t("common.kg")}</span>
+                <input aria-label={t("common.description")} value={item.description} placeholder={t("fulfilment.whatIsWrong")} onChange={(e) => set("discrepancies", draft.discrepancies.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+                <button type="button" className="ph-btn ph-btn--icon" aria-label={t("fulfilment.remove")} onClick={() => set("discrepancies", draft.discrepancies.filter((_, j) => j !== i))}>
                   <Trash2 size={14} />
                 </button>
               </div>
             ))}
             <button type="button" className="ph-link-btn" onClick={() => set("discrepancies", [...draft.discrepancies, { type: "QUANTITY_DISCREPANCY", quantity: 0, description: "" }])}>
-              <Plus size={14} /> Add discrepancy
+              <Plus size={14} /> {t("fulfilment.addDiscrepancy")}
             </button>
           </div>
         </Field>
-        <Field label="Evidence" error={errors.evidence} hint={draft.evidence.length ? draft.evidence.join(", ") : `Photos, signed delivery note; up to ${RULES.maxEvidenceFileSizeMb} MB each`} wide>
+        <Field label={t("common.evidence")} error={errors.evidence} hint={draft.evidence.length ? draft.evidence.join(", ") : t("fulfilment.photosSignedDeliveryNoteUpMb", { maxEvidenceFileSizeMb: RULES.maxEvidenceFileSizeMb })} wide>
           <input type="file" multiple onChange={(e) => set("evidence", [...draft.evidence, ...Array.from(e.target.files ?? []).map((file) => file.name)])} />
         </Field>
-        <Field label="Note" wide>
+        <Field label={t("common.note")} wide>
           <input value={draft.note ?? ""} onChange={(e) => set("note", e.target.value)} />
         </Field>
       </div>
       <Problem text={errors.form ?? null} />
       <div className="bf-actions">
         <button type="submit" className="ph-btn ph-btn--primary">
-          Record acceptance
+          {t("fulfilment.recordAcceptance")}
         </button>
       </div>
     </form>
@@ -454,32 +460,32 @@ function AcceptancePanel({ record, side, setAsk }: PanelProps) {
   const a = record.acceptance;
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <Panel icon={<PackageCheck size={18} />} title="Delivery and acceptance" brd="B7" status={a && <Pill tone={tone(a.status === "INSPECTED" ? "SUBMITTED" : a.status)}>{a.status === "INSPECTED" ? "Waiting for the supplier" : a.status === "CONFIRMED" ? "Agreed" : a.status === "DISCREPANCY_PROCESSING" ? "Disputed" : "Resolved by coordinator"}</Pill>}>
+    <Panel icon={<PackageCheck size={18} />} title={t("fulfilment.deliveryAndAcceptance")} brd="B7" status={a && <Pill tone={tone(a.status === "INSPECTED" ? "SUBMITTED" : a.status)}>{a.status === "INSPECTED" ? t("fulfilment.waitingForTheSupplier") : a.status === "CONFIRMED" ? t("fulfilment.agreed") : a.status === "DISCREPANCY_PROCESSING" ? t("fulfilment.disputed") : t("fulfilment.resolvedByCoordinator")}</Pill>}>
       {!a && side === "BUYER" && <AcceptanceForm record={record} />}
-      {!a && side === "SUPPLIER" && <p className="ph-muted">The goods have arrived. The buyer checks them and records the result.</p>}
+      {!a && side === "SUPPLIER" && <p className="ph-muted">{t("fulfilment.goodsArrivedBuyerChecksRecordsResult")}</p>}
       {a && (
         <>
           <Facts
             items={[
-              ["Received", formatDateTime(a.receivedAt)],
-              ["Delivered", kg(a.deliveredQty)],
-              ["Result", `${ACCEPTANCE_LABEL[a.result]} · ${kg(a.acceptedQty)} accepted`],
-              ["Criteria", <ul key="c" className="lc-list">{a.checks.map((item) => <li key={item.criterion} className={item.passed ? undefined : "lc-fail"}>{item.passed ? "✓" : "✗"} {item.criterion}</li>)}</ul>],
-              ["Discrepancies", a.discrepancies.length ? <ul key="d" className="lc-list">{a.discrepancies.map((item, i) => <li key={i}>{DISCREPANCY_LABEL[item.type]}: {kg(item.quantity)} · {item.description}</li>)}</ul> : "None"],
-              ["Evidence", a.evidence.join(", ")],
-              ["Buyer's note", a.note],
-              ["Supplier's answer", a.supplierNote],
-              ["Coordinator's decision", a.resolution],
+              [t("common.received"), formatDateTime(a.receivedAt)],
+              [t("common.delivered"), kg(a.deliveredQty)],
+              [t("common.result"), t("fulfilment.acceptanceAcceptedQtyAccepted", { acceptance: ACCEPTANCE_LABEL[a.result], acceptedQty: kg(a.acceptedQty) })],
+              [t("common.criteria"), <ul key="c" className="lc-list">{a.checks.map((item) => <li key={item.criterion} className={item.passed ? undefined : "lc-fail"}>{item.passed ? "✓" : "✗"} {item.criterion}</li>)}</ul>],
+              [t("fulfilment.discrepancies"), a.discrepancies.length ? <ul key="d" className="lc-list">{a.discrepancies.map((item, i) => <li key={i}>{DISCREPANCY_LABEL[item.type]}: {kg(item.quantity)} · {item.description}</li>)}</ul> : t("common.none")],
+              [t("common.evidence"), a.evidence.join(", ")],
+              [t("fulfilment.buyersNote"), a.note],
+              [t("fulfilment.suppliersAnswer"), a.supplierNote],
+              [t("fulfilment.coordinatorsDecision"), a.resolution],
             ]}
           />
           {side === "SUPPLIER" && a.status === "INSPECTED" && (
             <div className="bf-actions">
-              <span className="ph-muted">Answer within {RULES.discrepancyResponseHours} h.</span>
-              <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Dispute the result", text: "A coordinator reviews both sides' evidence and sets the accepted quantity.", label: "Dispute", danger: true, run: (note) => answerAcceptance(record.tx.code, false, note) })}>
-                Dispute
+              <span className="ph-muted">{t("fulfilment.answerWithinH", { discrepancyResponseHours: RULES.discrepancyResponseHours })}</span>
+              <button type="button" className="ph-btn" onClick={() => setAsk({ title: t("fulfilment.disputeTheResult"), text: t("fulfilment.coordinatorReviewsBothSidesEvidenceSets"), label: t("fulfilment.dispute"), danger: true, run: (note) => answerAcceptance(record.tx.code, false, note) })}>
+                {t("fulfilment.dispute")}
               </button>
               <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(answerAcceptance(record.tx.code, true))}>
-                Agree with the result
+                {t("fulfilment.agreeWithTheResult")}
               </button>
             </div>
           )}
@@ -499,26 +505,26 @@ function SettlementPanel({ record, side, setAsk }: PanelProps) {
   const [adj, setAdj] = useState<{ kind: "DEDUCTION" | "ADDITION"; amount: number; reason: string }>({ kind: "DEDUCTION", amount: 0, reason: "" });
   const mineConfirmed = side === "BUYER" ? s.buyerConfirmedAt : s.supplierConfirmedAt;
   return (
-    <Panel icon={<Receipt size={18} />} title="Settlement" brd="B8" status={<Pill tone={tone(s.status)}>{s.status === "PENDING_CONFIRMATION" ? "Waiting for confirmation" : s.status === "CONFIRMED" ? "Confirmed" : "Disputed"}</Pill>}>
+    <Panel icon={<Receipt size={18} />} title={t("common.settlement")} brd="B8" status={<Pill tone={tone(s.status)}>{s.status === "PENDING_CONFIRMATION" ? t("fulfilment.waitingForConfirmation") : s.status === "CONFIRMED" ? t("common.confirmed") : t("fulfilment.disputed")}</Pill>}>
       <table className="at-table lc-money">
         <tbody>
           <tr>
             <td>
-              {kg(s.acceptedQty)} accepted × {s.unitPrice.toLocaleString("en-GB")} ₫/kg
+              {t("fulfilment.acceptedPerKg", { acceptedQty: kg(s.acceptedQty), unitPrice: s.unitPrice.toLocaleString(LOCALE) })}
             </td>
             <td className="at-num">{vnd(s.gross)}</td>
           </tr>
           {s.adjustments.map((item) => (
             <tr key={item.id} className={item.status === "REJECTED" ? "lc-struck" : undefined}>
               <td>
-                {item.kind === "DEDUCTION" ? "Deduction" : "Addition"}: {item.reason} <small>({actorName(item.by, side)}, {item.status.toLowerCase()})</small>
+                {item.kind === "DEDUCTION" ? t("fulfilment.deduction") : t("fulfilment.addition")}: {item.reason} <small>({actorName(item.by, side)}, {codeLabel(item.status)})</small>
                 {item.status === "PROPOSED" && item.by !== side && (
                   <span className="lc-inline-actions">
                     <button type="button" className="ph-link-btn" onClick={() => setProblem(answerAdjustment(record.tx.code, item.id, side, true))}>
-                      Accept
+                      {t("common.accept")}
                     </button>
                     <button type="button" className="ph-link-btn" onClick={() => setProblem(answerAdjustment(record.tx.code, item.id, side, false))}>
-                      Reject
+                      {t("common.reject")}
                     </button>
                   </span>
                 )}
@@ -531,7 +537,7 @@ function SettlementPanel({ record, side, setAsk }: PanelProps) {
           ))}
           <tr className="lc-total">
             <td>
-              <strong>Amount due</strong>
+              <strong>{t("fulfilment.amountDue")}</strong>
             </td>
             <td className="at-num">
               <strong>{vnd(netAmount(s))}</strong>
@@ -541,22 +547,22 @@ function SettlementPanel({ record, side, setAsk }: PanelProps) {
       </table>
       <Facts
         items={[
-          ["Buyer confirmed", s.buyerConfirmedAt ? formatDateTime(s.buyerConfirmedAt) : "Not yet"],
-          ["Supplier confirmed", s.supplierConfirmedAt ? formatDateTime(s.supplierConfirmedAt) : "Not yet"],
+          [t("fulfilment.buyerConfirmed"), s.buyerConfirmedAt ? formatDateTime(s.buyerConfirmedAt) : t("fulfilment.notYet")],
+          [t("common.supplierConfirmed"), s.supplierConfirmedAt ? formatDateTime(s.supplierConfirmedAt) : t("fulfilment.notYet")],
         ]}
       />
       {s.status === "PENDING_CONFIRMATION" && (
         <>
           <div className="bf-actions">
             <button type="button" className="ph-btn" onClick={() => setAdding(!adding)}>
-              <Plus size={14} /> Propose an adjustment
+              <Plus size={14} /> {t("fulfilment.proposeAnAdjustment")}
             </button>
-            <button type="button" className="ph-btn" onClick={() => setAsk({ title: "Dispute the settlement", text: "A coordinator reviews the amount with both sides.", label: "Dispute", danger: true, run: (note) => disputeSettlement(record.tx.code, side, note) })}>
-              Dispute
+            <button type="button" className="ph-btn" onClick={() => setAsk({ title: t("fulfilment.disputeTheSettlement"), text: t("fulfilment.coordinatorReviewsAmountBothSides"), label: t("fulfilment.dispute"), danger: true, run: (note) => disputeSettlement(record.tx.code, side, note) })}>
+              {t("fulfilment.dispute")}
             </button>
             {!mineConfirmed && (
               <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(confirmSettlement(record.tx.code, side))}>
-                Confirm {vnd(netAmount(s))}
+                {t("fulfilment.confirmAmount", { amount: vnd(netAmount(s)) })}
               </button>
             )}
           </div>
@@ -574,27 +580,27 @@ function SettlementPanel({ record, side, setAsk }: PanelProps) {
               }}
             >
               <div className="bf-grid">
-                <Field label="Kind">
+                <Field label={t("common.kind")}>
                   <select value={adj.kind} onChange={(e) => setAdj({ ...adj, kind: e.target.value as "DEDUCTION" })}>
-                    <option value="DEDUCTION">Deduction</option>
-                    <option value="ADDITION">Addition</option>
+                    <option value="DEDUCTION">{t("fulfilment.deduction")}</option>
+                    <option value="ADDITION">{t("fulfilment.addition")}</option>
                   </select>
                 </Field>
-                <Field label="Amount (₫)">
+                <Field label={t("fulfilment.amountInDong")}>
                   <input type="number" min={0} value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: Number(e.target.value) })} />
                 </Field>
-                <Field label="Reason (e.g. penalty clause, extra packaging)" wide>
+                <Field label={t("fulfilment.reasonEGPenaltyClauseExtra")} wide>
                   <input value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} />
                 </Field>
               </div>
               <div className="bf-actions">
                 <button type="submit" className="ph-btn ph-btn--primary">
-                  Propose
+                  {t("common.propose")}
                 </button>
               </div>
             </form>
           )}
-          <p className="ph-muted">Both sides confirm within {RULES.settlementConfirmHours} h. A new adjustment clears earlier confirmations.</p>
+          <p className="ph-muted">{t("fulfilment.bothSidesConfirmWithinHNew", { settlementConfirmHours: RULES.settlementConfirmHours })}</p>
         </>
       )}
       <Problem text={problem} />
@@ -612,16 +618,16 @@ function PaymentPanel({ record, side, setAsk }: PanelProps) {
   const paid = record.obligations.filter((item) => item.status === "PAID").reduce((sum, item) => sum + item.amount, 0);
   const total = record.obligations.reduce((sum, item) => sum + item.amount, 0);
   return (
-    <Panel icon={<Wallet size={18} />} title="Payment" brd="B8" status={<Pill tone={paid === total ? "good" : "info"}>{vnd(paid)} of {vnd(total)} paid</Pill>}>
-      <p className="ph-muted">The buyer pays outside Farmora and declares each payment; the supplier confirms receipt. Reminders go out {RULES.paymentReminderDays} days before each due date.</p>
+    <Panel icon={<Wallet size={18} />} title={t("common.payment")} brd="B8" status={<Pill tone={paid === total ? "good" : "info"}>{t("fulfilment.ofPaid", { paid: vnd(paid), total: vnd(total) })}</Pill>}>
+      <p className="ph-muted">{t("fulfilment.buyerPaysOutsideFarmoraDeclaresEach", { paymentReminderDays: RULES.paymentReminderDays })}</p>
       <table className="at-table">
         <thead>
           <tr>
-            <th>Obligation</th>
-            <th>Due</th>
-            <th className="at-num">Amount</th>
-            <th>Status</th>
-            <th aria-label="Action" />
+            <th>{t("fulfilment.obligation")}</th>
+            <th>{t("common.due")}</th>
+            <th className="at-num">{t("fulfilment.amount")}</th>
+            <th>{t("common.status")}</th>
+            <th aria-label={t("common.action")} />
           </tr>
         </thead>
         <tbody>
@@ -633,28 +639,28 @@ function PaymentPanel({ record, side, setAsk }: PanelProps) {
                   <strong>{item.label}</strong>
                   {item.declaration && (
                     <small className="lc-block">
-                      Declared {formatDateTime(item.declaration.paidAt)} · ref {item.declaration.reference} · {item.declaration.evidence}
+                      {t("fulfilment.declaredRef", { paidAt: formatDateTime(item.declaration.paidAt), reference: item.declaration.reference, evidence: item.declaration.evidence })}
                     </small>
                   )}
                 </td>
                 <td>{formatDateTime(item.dueAt)}</td>
                 <td className="at-num">{vnd(item.amount)}</td>
                 <td>
-                  <Pill tone={overdue ? "bad" : tone(item.status)}>{overdue ? "Overdue" : item.status === "PAID" ? "Paid" : item.declaration ? "Declared" : "To pay"}</Pill>
+                  <Pill tone={overdue ? "bad" : tone(item.status)}>{overdue ? t("common.overdue") : item.status === "PAID" ? t("fulfilment.paid") : item.declaration ? t("fulfilment.declared") : t("fulfilment.toPay")}</Pill>
                 </td>
                 <td className="at-action">
                   {side === "BUYER" && item.status === "PENDING" && (
                     <button type="button" className="ph-btn ph-btn--primary" onClick={() => setDeclaring(declaring === item.id ? null : item.id)}>
-                      Declare payment
+                      {t("fulfilment.declarePayment")}
                     </button>
                   )}
                   {side === "SUPPLIER" && item.status === "PENDING" && item.declaration && (
                     <span className="lc-inline-actions">
                       <button type="button" className="ph-btn ph-btn--primary" onClick={() => setProblem(confirmPayment(record.tx.code, item.id, true))}>
-                        Confirm received
+                        {t("fulfilment.confirmReceived")}
                       </button>
-                      <button type="button" className="ph-link-btn" onClick={() => setAsk({ title: "Payment not received", text: "Tell the buyer what does not match; they declare again.", label: "Send", danger: true, run: (note) => confirmPayment(record.tx.code, item.id, false, note) })}>
-                        Not received
+                      <button type="button" className="ph-link-btn" onClick={() => setAsk({ title: t("fulfilment.paymentNotReceived"), text: t("fulfilment.tellBuyerDoesNotMatchDeclare"), label: t("common.send"), danger: true, run: (note) => confirmPayment(record.tx.code, item.id, false, note) })}>
+                        {t("fulfilment.notReceived")}
                       </button>
                     </span>
                   )}
@@ -679,22 +685,22 @@ function PaymentPanel({ record, side, setAsk }: PanelProps) {
           }}
         >
           <div className="bf-grid">
-            <Field label="Paid on">
+            <Field label={t("fulfilment.paidOn")}>
               <input type="datetime-local" value={form.paidAt} onChange={(e) => setForm({ ...form, paidAt: e.target.value })} />
             </Field>
-            <Field label="Bank reference">
+            <Field label={t("fulfilment.bankReference")}>
               <input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
             </Field>
-            <Field label="Transfer slip" hint={form.evidence || undefined} wide>
+            <Field label={t("fulfilment.transferSlip")} hint={form.evidence || undefined} wide>
               <input type="file" onChange={(e) => setForm({ ...form, evidence: e.target.files?.[0]?.name ?? "" })} />
             </Field>
           </div>
           <div className="bf-actions">
             <button type="button" className="ph-btn" onClick={() => setDeclaring(null)}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button type="submit" className="ph-btn ph-btn--primary">
-              Declare {vnd(record.obligations.find((entry) => entry.id === declaring)?.amount ?? 0)}
+              {t("fulfilment.declareAmount", { amount: vnd(record.obligations.find((entry) => entry.id === declaring)?.amount ?? 0) })}
             </button>
           </div>
         </form>
@@ -707,20 +713,20 @@ function PaymentPanel({ record, side, setAsk }: PanelProps) {
 // ── history ────────────────────────────────────────────────────────────────
 
 function actorName(by: Actor, side: Side) {
-  if (by === side) return "You";
-  return { BUYER: "Buyer", SUPPLIER: "Supplier", COORDINATOR: "Coordinator", SYSTEM: "Farmora" }[by];
+  if (by === side) return t("common.you");
+  return { BUYER: t("common.buyer"), SUPPLIER: t("common.supplier"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") }[by];
 }
 
 function LifecycleHistory({ record, side }: { record: Fulfilment; side: Side }) {
   return (
-    <section className="ph-card bf-history" aria-label="Transaction history">
-      <h2>History</h2>
+    <section className="ph-card bf-history" aria-label={t("fulfilment.transactionHistory")}>
+      <h2>{t("common.history")}</h2>
       <ol>
         {[...record.history].reverse().map((entry, index) => (
           <li key={`${entry.at}-${index}`}>
             <time>{formatDateTime(entry.at)}</time>
             <span>
-              <strong>{actorName(entry.by, side)}</strong> · {entry.action}
+              <strong>{actorName(entry.by, side)}</strong> · {dataLabel(entry.action)}
               {entry.note && <small>{entry.note}</small>}
             </span>
           </li>

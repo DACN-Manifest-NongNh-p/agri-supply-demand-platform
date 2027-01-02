@@ -1,5 +1,5 @@
 .eyebrow-text {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 
 .eyebrow-dot {
@@ -9,6 +9,6 @@
   width: 0.375rem;
   transform: translateY(-1px);
   border-radius: 9999px;
-  background-color: hsl(var(--lime));
+  background-color: var(--lime);
   vertical-align: middle;
 }

@@ -214,9 +214,9 @@ describe("takeSnapshot", () => {
     expect(text).toContain(`- Instalment: Deposit · Share: 30%`);
   });
 
-  it("points anchorForRef at the visible label for hidden inputs and prioritises <main> ahead of <header.ws-header>", () => {
+  it("points anchorForRef at the visible label for hidden inputs and prioritises <main> ahead of the menu bar", () => {
     const text = page(`
-      <header class="ws-header"><a href="/">Farmora</a><button aria-expanded="false">Supply</button></header>
+      <header data-nav-chrome><a href="/">Farmora</a><button aria-expanded="false">Supply</button></header>
       <main class="ph-main">
         <h1>Verification</h1>
         <label id="vis-lbl"><input type="radio" name="kind" data-test-hidden checked /> Cooperative</label>

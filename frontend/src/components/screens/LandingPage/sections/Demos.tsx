@@ -1,144 +1,68 @@
-// The five demos on the landing page, one per part of the Farmora flow. Every figure is example data
+// The demos of the three ways to trade, and of a transaction until delivery. Every figure is example data
 // and every step follows the BRDs: verification gate, sealed limit prices, both sides confirm, no
 // payment on the platform. Each demo has its own accent, each step its own name and spotlight.
-import { Check, CheckCircle2, Clock, FileText, Gavel, ListOrdered, Lock, Megaphone, ShieldCheck, Truck, Upload } from "lucide-react";
+import { Check, CheckCircle2, Clock, Gavel, ListOrdered, Lock, Megaphone, Truck } from "lucide-react";
 import { Countdown, DemoPlayer, Typed, type DemoStep } from "./DemoPlayer";
 import { ACCENT, focus } from "./demoFocus";
+import { t, translated } from "@/i18n";
 
 const on = (step: number, from: number) => step >= from;
 
-// ── 1. Verification (B0) ───────────────────────────────────────────────────
+// ── 1. Order matching (B3.3) ───────────────────────────────────────────────
 
-const VERIFY: DemoStep[] = [
-  { title: "Business details", ms: 2800, caption: "The buyer declares the business behind the account", cursor: [46, 30] },
-  { title: "Upload document", ms: 2400, caption: "…uploads the business registration certificate", cursor: [30, 62], click: true },
-  { title: "Submit", ms: 2000, caption: "…and submits the profile for review", cursor: [80, 86], click: true },
-  { title: "Coordinator review", ms: 2800, caption: "A Farmora coordinator checks the business, then the representative", cursor: [86, 50] },
-  { title: "Verified", ms: 2800, caption: "Verified: publishing, bidding, ordering and confirming are unlocked", cursor: [70, 22] },
-];
+const MATCHING: DemoStep[] = translated(() => [
+  { title: t("common.quantity"), ms: 2800, caption: t("landing.demos.buyerPlacesBuyOrderProductMinimum"), cursor: [30, 42] },
+  { title: t("common.maxPrice"), ms: 2400, caption: t("landing.demos.highestPriceAcceptNobodyElseSees"), cursor: [30, 62] },
+  { title: t("landing.demos.joinTheBook"), ms: 2200, caption: t("landing.demos.orderJoinsBookNextSession11"), cursor: [26, 84], click: true },
+  { title: t("landing.demos.sessionMatch"), ms: 3200, caption: t("landing.demos.engineSetsClearingPrice"), cursor: [74, 40] },
+  { title: t("common.matchResult"), ms: 2600, caption: t("landing.demos.matchResult1500Kg31800Per"), cursor: [74, 60] },
+  { title: t("landing.common.bothConfirm"), ms: 2600, caption: t("landing.demos.bothSidesConfirmTransactionCreated"), cursor: [86, 86], click: true },
+]);
 
-export function VerifyDemo() {
-  return (
-    <DemoPlayer
-      name="Verification"
-      icon={ShieldCheck}
-      accent={ACCENT.verify}
-      label="Demo: verifying a buyer business"
-      url="/buyer/company"
-      steps={VERIFY}
-      render={(s) => (
-        <div className="dm-split">
-          <div className="dm-card dm-grow">
-            <p className="dm-kicker">A. Business</p>
-            <div className="dm-field">
-              <small>Business name</small>
-              <div className={focus(s === 0, "dm-input")}>
-                <Typed text="GreenBasket Supermarkets" active={s === 0} done={s > 0} />
-              </div>
-            </div>
-            <div className="dm-row2">
-              <div className="dm-field">
-                <small>Type</small>
-                <div className="dm-input">Retailer</div>
-              </div>
-              <div className="dm-field">
-                <small>Tax code</small>
-                <div className="dm-input">0314552908</div>
-              </div>
-            </div>
-            <p className="dm-kicker">E. Documents</p>
-            {on(s, 1) ? (
-              <div className={focus(s === 1, "dm-file is-in")}>
-                <FileText size={14} /> business-registration.pdf <Check size={14} className="dm-ok" />
-              </div>
-            ) : (
-              <div className="dm-upload">
-                <Upload size={14} /> Upload file
-              </div>
-            )}
-            <div className="dm-actions">
-              <span className={focus(s === 2, s === 2 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary")}>{on(s, 2) ? "Submitted" : "Submit for verification"}</span>
-            </div>
-          </div>
-          <div className={focus(s === 3, "dm-card dm-side")}>
-            <p className="dm-kicker">Status</p>
-            <ol className="dm-steps">
-              <li className={on(s, 2) ? "is-done" : "is-now"}>Profile</li>
-              <li className={on(s, 3) ? "is-done" : on(s, 2) ? "is-now" : ""}>Submitted</li>
-              <li className={on(s, 4) ? "is-done" : on(s, 3) ? "is-now" : ""}>Business checked</li>
-              <li className={on(s, 4) ? "is-done" : ""}>Representative checked</li>
-            </ol>
-            {on(s, 4) ? (
-              <span className={focus(true, "dm-pill dm-pill--good dm-pop dm-pill--big")}>
-                <ShieldCheck size={16} /> Verified buyer
-              </span>
-            ) : (
-              <span className="dm-pill dm-pill--warn">
-                <Lock size={13} /> Trading locked
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-    />
-  );
-}
-
-// ── 2. Order matching (B3.3) ───────────────────────────────────────────────
-
-const MATCHING: DemoStep[] = [
-  { title: "Quantity", ms: 2800, caption: "Buyer places a buy order: product, minimum grade, quantity", cursor: [30, 42] },
-  { title: "Max price", ms: 2400, caption: "…and the highest price they accept. Nobody else sees it", cursor: [30, 62] },
-  { title: "Join the book", ms: 2200, caption: "The order joins the book for the next session at 11:00", cursor: [26, 84], click: true },
-  { title: "Session match", ms: 3200, caption: "At 11:00 the engine sets one clearing price for the product group", cursor: [74, 40] },
-  { title: "Match result", ms: 2600, caption: "A match result: 1,500 kg at 31,800 ₫/kg, below the buyer's maximum", cursor: [74, 60] },
-  { title: "Both confirm", ms: 2600, caption: "Both sides confirm → a transaction is created", cursor: [86, 86], click: true },
-];
-
-const BOOK = [
-  { side: "Buy", who: "You", qty: "2,000 kg", price: "33,000", mine: true },
-  { side: "Buy", who: "Buyer", qty: "800 kg", price: "•••" },
-  { side: "Sell", who: "Supplier", qty: "1,500 kg", price: "•••" },
-  { side: "Sell", who: "Supplier", qty: "900 kg", price: "•••" },
-];
+const BOOK = translated(() => [
+  { side: t("common.buy"), who: t("common.you"), qty: t("landing.demos.quantity2000Kg"), price: "33,000", mine: true },
+  { side: t("common.buy"), who: t("common.buyer"), qty: t("landing.demos.quantity800Kg"), price: "•••" },
+  { side: t("landing.demos.sell"), who: t("common.supplier"), qty: t("landing.common.quantity1500Kg"), price: "•••" },
+  { side: t("landing.demos.sell"), who: t("common.supplier"), qty: t("landing.demos.quantity900Kg"), price: "•••" },
+]);
 
 export function MatchingDemo() {
   return (
     <DemoPlayer
-      name="Order matching"
+      name={t("common.orderMatching")}
       icon={ListOrdered}
       accent={ACCENT.matching}
-      label="Demo: a buy order matched in a session"
+      label={t("landing.demos.demoBuyOrderMatchedSession")}
       url="/buyer/orders/new"
       steps={MATCHING}
       render={(s) => (
         <div className="dm-split">
           <div className="dm-card dm-grow">
-            <p className="dm-kicker">Buy order</p>
+            <p className="dm-kicker">{t("common.buyOrder")}</p>
             <div className="dm-row2">
               <div className="dm-field">
-                <small>Product</small>
-                <div className="dm-input">Mango · Grade B+</div>
+                <small>{t("common.product")}</small>
+                <div className="dm-input">{t("landing.demos.mangoGradeB")}</div>
               </div>
               <div className="dm-field">
-                <small>Valid</small>
-                <div className="dm-input">Day order</div>
+                <small>{t("landing.demos.valid")}</small>
+                <div className="dm-input">{t("landing.demos.dayOrder")}</div>
               </div>
             </div>
             <div className="dm-field">
-              <small>Quantity</small>
+              <small>{t("common.quantity")}</small>
               <div className={focus(s === 0, "dm-input")}>
-                <Typed text="2,000 kg" active={s === 0} done={s > 0} />
+                <Typed text={t("landing.demos.quantity2000Kg")} active={s === 0} done={s > 0} />
               </div>
             </div>
             <div className="dm-field">
-              <small>Maximum price</small>
+              <small>{t("common.maximumPrice")}</small>
               <div className={focus(s === 1, "dm-input")}>
-                <Typed text="33,000 ₫/kg" active={s === 1} done={s > 1} />
+                <Typed text={t("landing.demos.price33000PerKg")} active={s === 1} done={s > 1} />
               </div>
             </div>
             <div className="dm-actions">
-              <span className={focus(s === 2, s === 2 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary")}>{on(s, 2) ? "Placed · BO-1042" : "Place buy order"}</span>
+              <span className={focus(s === 2, s === 2 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary")}>{on(s, 2) ? t("landing.demos.placedBo1042") : t("common.placeBuyOrder")}</span>
             </div>
           </div>
 
@@ -146,7 +70,7 @@ export function MatchingDemo() {
             {s < 4 ? (
               <>
                 <p className="dm-kicker">
-                  <Clock size={12} /> {s < 3 ? "Order book · next session 11:00" : "11:00 session · matching"}
+                  <Clock size={12} /> {s < 3 ? t("landing.demos.orderBookNextSession1100") : t("landing.demos.at1100SessionMatching")}
                 </p>
                 <ul className="dm-book">
                   {BOOK.map((row, index) => (
@@ -163,31 +87,31 @@ export function MatchingDemo() {
                 </ul>
                 {s === 3 && (
                   <div className="dm-clear dm-pop dm-focus">
-                    <small>Clearing price</small>
-                    <strong>31,800 ₫/kg</strong>
-                    <small>Mango · Grade B · HCMC</small>
+                    <small>{t("common.clearingPrice")}</small>
+                    <strong>{t("landing.common.price31800PerKg")}</strong>
+                    <small>{t("landing.demos.mangoGradeBHcmc")}</small>
                   </div>
                 )}
               </>
             ) : (
               <div className={focus(s === 4, "dm-match dm-pop")}>
-                <p className="dm-kicker">Match result MR-8840</p>
-                <strong className="dm-big">1,500 kg · 31,800 ₫/kg</strong>
-                <p className="dm-muted">Thuan Nam Mango Growers · lot SL-MG-334</p>
+                <p className="dm-kicker">{t("landing.demos.matchResultMr8840")}</p>
+                <strong className="dm-big">{t("landing.demos.quantity1500Kg31800PerKg")}</strong>
+                <p className="dm-muted">{t("landing.demos.thuanNamMangoGrowersLotSl")}</p>
                 <ul className="dm-confirm">
                   <li className={on(s, 5) ? "is-yes" : ""}>
-                    <CheckCircle2 size={14} /> You {on(s, 5) ? "confirmed" : "— not yet"}
+                    <CheckCircle2 size={14} /> {t("landing.demos.youStatus", { status: on(s, 5) ? t("common.confirmedInline") : t("landing.demos.notYet") })}
                   </li>
                   <li className="is-yes">
-                    <CheckCircle2 size={14} /> Supplier confirmed
+                    <CheckCircle2 size={14} /> {t("common.supplierConfirmed")}
                   </li>
                 </ul>
                 {on(s, 5) ? (
-                  <span className="dm-pill dm-pill--good dm-pop dm-focus">Transaction TX-3014 created</span>
+                  <span className="dm-pill dm-pill--good dm-pop dm-focus">{t("landing.demos.transactionTx3014Created")}</span>
                 ) : (
                   <span className="dm-actions">
-                    <span className="dm-btn">Reject</span>
-                    <span className="dm-btn dm-btn--primary">Confirm</span>
+                    <span className="dm-btn">{t("common.reject")}</span>
+                    <span className="dm-btn dm-btn--primary">{t("common.confirm")}</span>
                   </span>
                 )}
               </div>
@@ -199,58 +123,58 @@ export function MatchingDemo() {
   );
 }
 
-// ── 3. Buyer-led procurement (B3.1) ────────────────────────────────────────
+// ── 2. Buyer-led procurement (B3.1) ────────────────────────────────────────
 
-const PROCUREMENT: DemoStep[] = [
-  { title: "Publish demand", ms: 2800, caption: "Buyer publishes a demand with a submission deadline", cursor: [80, 20] },
-  { title: "Proposals arrive", ms: 2800, caption: "Verified suppliers send proposals from their own supply lots", cursor: [60, 55] },
-  { title: "Compare", ms: 2800, caption: "At the deadline submissions close: compare price, quality and delivery", cursor: [86, 46] },
-  { title: "Negotiate", ms: 2800, caption: "Negotiate a proposal: terms change only if the supplier accepts", cursor: [66, 64] },
-  { title: "Award", ms: 2400, caption: "Select one or more suppliers and confirm the award", cursor: [84, 88], click: true },
-  { title: "Suppliers confirm", ms: 2600, caption: "Each supplier confirms → one transaction per supplier", cursor: [84, 88] },
-];
+const PROCUREMENT: DemoStep[] = translated(() => [
+  { title: t("common.publishDemand"), ms: 2800, caption: t("landing.demos.buyerPublishesDemandSubmissionDeadline"), cursor: [80, 20] },
+  { title: t("landing.demos.proposalsArrive"), ms: 2800, caption: t("landing.demos.verifiedSuppliersSendProposalsOwnSupply"), cursor: [60, 55] },
+  { title: t("landing.demos.compare"), ms: 2800, caption: t("landing.demos.deadlineSubmissionsCloseComparePriceQuality"), cursor: [86, 46] },
+  { title: t("landing.demos.negotiate"), ms: 2800, caption: t("landing.demos.negotiateProposalTermsChangeOnlySupplier"), cursor: [66, 64] },
+  { title: t("common.award"), ms: 2400, caption: t("landing.demos.selectOneMoreSuppliersConfirmAward"), cursor: [84, 88], click: true },
+  { title: t("landing.demos.suppliersConfirm"), ms: 2600, caption: t("landing.demos.eachSupplierConfirmsOneTransactionPer"), cursor: [84, 88] },
+]);
 
-const PROPOSALS = [
-  { who: "Thuan Nam Mango Growers", qty: "1,500 kg", price: "38,000", quality: "A · verified", score: 86 },
-  { who: "Green Hills Farm", qty: "1,200 kg", price: "34,500", quality: "B · declared", score: 74 },
-  { who: "Tanh Linh Orchard", qty: "800 kg", price: "36,000", quality: "B · declared", score: 61 },
-];
+const PROPOSALS = translated(() => [
+  { who: t("landing.demos.thuanNamMangoGrowers"), qty: t("landing.common.quantity1500Kg"), price: "38,000", quality: t("landing.demos.aVerified"), score: 86 },
+  { who: t("landing.demos.greenHillsFarm"), qty: t("landing.demos.quantity1200Kg"), price: "34,500", quality: t("landing.demos.bDeclared"), score: 74 },
+  { who: t("landing.demos.tanhLinhOrchard"), qty: t("landing.demos.quantity800Kg"), price: "36,000", quality: t("landing.demos.bDeclared"), score: 61 },
+]);
 
 export function ProcurementDemo() {
   return (
     <DemoPlayer
-      name="Procurement"
+      name={t("common.procurement")}
       icon={Megaphone}
       accent={ACCENT.procurement}
-      label="Demo: a demand from publishing to award"
+      label={t("landing.demos.demoDemandPublishingAward")}
       url="/buyer/demands/DM-0592"
       steps={PROCUREMENT}
       render={(s) => (
         <div className="dm-stack">
           <div className={focus(s === 0, "dm-card dm-head")}>
             <div>
-              <p className="dm-kicker">Demand DM-0592</p>
-              <strong>2,000 kg Cat Hoa Loc mango · deliver in 4 days</strong>
+              <p className="dm-kicker">{t("landing.demos.demandDm0592")}</p>
+              <strong>{t("landing.demos.quantity2000KgCatHoaLocMango")}</strong>
             </div>
             {s < 2 ? (
               <span className="dm-pill dm-pill--info">
-                Closes in <Countdown from={7200} active={s < 2} />
+                {t("landing.demos.closesIn")} <Countdown from={7200} active={s < 2} />
               </span>
             ) : s < 5 ? (
-              <span className="dm-pill dm-pill--warn">Under evaluation</span>
+              <span className="dm-pill dm-pill--warn">{t("common.underEvaluation")}</span>
             ) : (
-              <span className="dm-pill dm-pill--good">Awarded</span>
+              <span className="dm-pill dm-pill--good">{t("common.awarded")}</span>
             )}
           </div>
 
           <div className="dm-card dm-grow">
-            {s === 0 && <p className="dm-muted dm-center">Published · waiting for proposals…</p>}
+            {s === 0 && <p className="dm-muted dm-center">{t("landing.demos.publishedWaitingForProposals")}</p>}
             {s === 1 && (
               <ul className="dm-sealed">
                 {PROPOSALS.map((item, index) => (
                   <li key={item.who} className="dm-slide dm-focus" style={{ animationDelay: `${index * 500}ms` }}>
-                    <Lock size={13} /> Proposal from {item.who}
-                    <span>opens at the deadline</span>
+                    <Lock size={13} /> {t("landing.demos.proposalFrom", { who: item.who })}
+                    <span>{t("landing.demos.opensAtTheDeadline")}</span>
                   </li>
                 ))}
               </ul>
@@ -260,11 +184,11 @@ export function ProcurementDemo() {
                 <thead>
                   <tr>
                     <th />
-                    <th>Supplier</th>
-                    <th>Qty</th>
-                    <th>₫/kg</th>
-                    <th>Quality</th>
-                    <th>Score</th>
+                    <th>{t("common.supplier")}</th>
+                    <th>{t("landing.demos.qty")}</th>
+                    <th>{t("common.dongPerKg")}</th>
+                    <th>{t("common.quality")}</th>
+                    <th>{t("common.score")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -295,20 +219,20 @@ export function ProcurementDemo() {
             )}
             {s === 3 && (
               <div className="dm-chat dm-focus">
-                <p className="dm-bubble dm-bubble--me dm-pop">Can you do 37,000 for 1,500 kg?</p>
+                <p className="dm-bubble dm-bubble--me dm-pop">{t("landing.demos.do370001500Kg")}</p>
                 <p className="dm-bubble dm-pop" style={{ animationDelay: "900ms" }}>
-                  Thuan Nam: Accepted ✓
+                  {t("landing.demos.thuanNamAccepted")}
                 </p>
               </div>
             )}
             {on(s, 4) && (
               <div className={focus(true, "dm-award")}>
-                <span>2 selected · 2,700 kg of 2,000 kg (your choice, not blocked)</span>
+                <span>{t("landing.demos.selectedQuantityNote")}</span>
                 {s === 4 ? (
-                  <span className="dm-btn dm-btn--primary is-pressed">Confirm award</span>
+                  <span className="dm-btn dm-btn--primary is-pressed">{t("common.confirmAward")}</span>
                 ) : (
                   <span className="dm-pill dm-pill--good dm-pop">
-                    <CheckCircle2 size={14} /> Both suppliers confirmed
+                    <CheckCircle2 size={14} /> {t("landing.demos.bothSuppliersConfirmed")}
                   </span>
                 )}
               </div>
@@ -320,59 +244,59 @@ export function ProcurementDemo() {
   );
 }
 
-// ── 4. Supplier-led auction (B3.2) ─────────────────────────────────────────
+// ── 3. Supplier-led auction (B3.2) ─────────────────────────────────────────
 
-const AUCTION: DemoStep[] = [
-  { title: "Auction opens", ms: 2600, caption: "A supplier auctions a lot with a starting price and minimum bid", cursor: [30, 30] },
-  { title: "Place bid", ms: 2800, caption: "Buyer bids a price and a quantity; other bids stay hidden", cursor: [76, 40] },
-  { title: "Update bid", ms: 2200, caption: "Bids can be changed or withdrawn until the auction ends", cursor: [76, 70], click: true },
-  { title: "Supplier allocates", ms: 3000, caption: "The supplier chooses bids and allocates quantity, not only the highest price", cursor: [40, 64] },
-  { title: "Confirm", ms: 2600, caption: "The buyer confirms the allocation → transaction", cursor: [76, 62], click: true },
-];
+const AUCTION: DemoStep[] = translated(() => [
+  { title: t("landing.demos.auctionOpens"), ms: 2600, caption: t("landing.demos.supplierAuctionsLotStartingPriceMinimum"), cursor: [30, 30] },
+  { title: t("landing.demos.placeBid"), ms: 2800, caption: t("landing.demos.buyerBidsPriceQuantityOtherBids"), cursor: [76, 40] },
+  { title: t("common.updateBid"), ms: 2200, caption: t("landing.demos.bidsChangedWithdrawnUntilAuctionEnds"), cursor: [76, 70], click: true },
+  { title: t("landing.demos.supplierAllocates"), ms: 3000, caption: t("landing.demos.supplierChoosesBidsAllocatesQuantityNot"), cursor: [40, 64] },
+  { title: t("common.confirm"), ms: 2600, caption: t("landing.demos.buyerConfirmsAllocationTransaction"), cursor: [76, 62], click: true },
+]);
 
 export function AuctionDemo() {
   return (
     <DemoPlayer
-      name="Auction"
+      name={t("common.auction")}
       icon={Gavel}
       accent={ACCENT.auction}
-      label="Demo: bidding in a supplier auction"
+      label={t("landing.demos.demoBiddingSupplierAuction")}
       url="/buyer/auctions/AU-311"
       steps={AUCTION}
       render={(s) => (
         <div className="dm-split">
           <div className={focus(s === 0, "dm-card dm-grow")}>
-            <p className="dm-kicker">Auction AU-311 · Hoa Phat Cooperative</p>
-            <strong className="dm-big">Red-flesh dragon fruit</strong>
+            <p className="dm-kicker">{t("landing.demos.auctionAu311HoaPhatCooperative")}</p>
+            <strong className="dm-big">{t("landing.demos.redFleshDragonFruit")}</strong>
             <div className="dm-facts">
               <span>
-                <small>Quantity</small>1,500 kg
+                <small>{t("common.quantity")}</small>{t("landing.common.quantity1500Kg")}
               </span>
               <span>
-                <small>Start price</small>25,000 ₫
+                <small>{t("landing.demos.startPrice")}</small>25,000 ₫
               </span>
               <span>
-                <small>Min. bid</small>200 kg
+                <small>{t("landing.demos.minBid")}</small>{t("landing.demos.quantity200Kg")}
               </span>
             </div>
             {s < 3 ? (
               <p className="dm-pill dm-pill--info">
-                Ends in <Countdown from={10740} active={s < 3} />
+                {t("landing.demos.endsIn")} <Countdown from={10740} active={s < 3} />
               </p>
             ) : (
               <div className={focus(s === 3, "dm-alloc-wrap")}>
-                <p className="dm-kicker">Supplier allocates</p>
+                <p className="dm-kicker">{t("landing.demos.supplierAllocates")}</p>
                 <ul className="dm-alloc">
                   <li className="is-on dm-slide">
-                    <span>You · 27,000 × 800 kg</span>
-                    <b>800 kg</b>
+                    <span>{t("landing.demos.you27000800Kg")}</span>
+                    <b>{t("landing.demos.quantity800Kg")}</b>
                   </li>
                   <li className="is-on dm-slide" style={{ animationDelay: "400ms" }}>
-                    <span>Buyer · 26,200 × 1,000 kg</span>
-                    <b>700 kg</b>
+                    <span>{t("landing.demos.buyer262001000Kg")}</span>
+                    <b>{t("landing.demos.quantity700Kg")}</b>
                   </li>
                   <li className="dm-slide" style={{ animationDelay: "800ms" }}>
-                    <span>Buyer · 27,500 × 1,500 kg</span>
+                    <span>{t("landing.demos.buyer275001500Kg")}</span>
                     <b>—</b>
                   </li>
                 </ul>
@@ -381,32 +305,32 @@ export function AuctionDemo() {
           </div>
 
           <div className={focus(s === 1 || s === 2 || s === 4, "dm-card dm-side")}>
-            <p className="dm-kicker">{s < 3 ? "Your bid" : "Result for you"}</p>
+            <p className="dm-kicker">{s < 3 ? t("common.yourBid") : t("common.resultForYou")}</p>
             {s < 3 ? (
               <>
                 <div className="dm-field">
-                  <small>Price</small>
-                  <div className="dm-input">{s === 2 ? <b className="dm-changed">27,000 ₫/kg</b> : <Typed text="26,500 ₫/kg" active={s === 1} done={s > 1} />}</div>
+                  <small>{t("common.price")}</small>
+                  <div className="dm-input">{s === 2 ? <b className="dm-changed">{t("landing.demos.price27000PerKg")}</b> : <Typed text={t("landing.demos.price26500PerKg")} active={s === 1} done={s > 1} />}</div>
                 </div>
                 <div className="dm-field">
-                  <small>Quantity</small>
-                  <div className="dm-input">{on(s, 1) && "800 kg"}</div>
+                  <small>{t("common.quantity")}</small>
+                  <div className="dm-input">{on(s, 1) && t("landing.demos.quantity800Kg")}</div>
                 </div>
-                <span className={s === 2 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary"}>{s === 2 ? "Update bid" : "Submit bid"}</span>
-                {s === 2 && <p className="dm-muted dm-pop">26,500 → 27,000 · kept in history</p>}
+                <span className={s === 2 ? "dm-btn dm-btn--primary is-pressed" : "dm-btn dm-btn--primary"}>{s === 2 ? t("common.updateBid") : t("common.submitBid")}</span>
+                {s === 2 && <p className="dm-muted dm-pop">{t("landing.demos.value2650027000KeptHistory")}</p>}
               </>
             ) : (
               <div className="dm-pop">
-                <strong className="dm-big">800 kg · 27,000 ₫/kg</strong>
-                <p className="dm-muted">Confirm within 24 h</p>
+                <strong className="dm-big">{t("landing.demos.quantity800Kg27000PerKg")}</strong>
+                <p className="dm-muted">{t("landing.demos.confirmWithin24H")}</p>
                 {s === 4 ? (
                   <span className="dm-pill dm-pill--good dm-pop">
-                    <CheckCircle2 size={14} /> Confirmed · TX-3015
+                    <CheckCircle2 size={14} /> {t("landing.demos.confirmedTx3015")}
                   </span>
                 ) : (
                   <span className="dm-actions">
-                    <span className="dm-btn">Decline</span>
-                    <span className="dm-btn dm-btn--primary">Confirm</span>
+                    <span className="dm-btn">{t("common.decline")}</span>
+                    <span className="dm-btn dm-btn--primary">{t("common.confirm")}</span>
                   </span>
                 )}
               </div>
@@ -418,33 +342,33 @@ export function AuctionDemo() {
   );
 }
 
-// ── 5. Transaction to delivery ─────────────────────────────────────────────
+// ── 4. Transaction to delivery ─────────────────────────────────────────────
 
-const TX: DemoStep[] = [
-  { title: "Transaction", ms: 2400, caption: "Every confirmed result becomes a transaction with the agreed terms", cursor: [20, 70] },
-  { title: "Term sheet", ms: 2200, caption: "The terms go into a term sheet", cursor: [38, 40] },
-  { title: "Contract", ms: 2200, caption: "The contract is signed and becomes active", cursor: [56, 40] },
-  { title: "On the road", ms: 3400, caption: "The shipment is tracked to the buyer's dock", cursor: [70, 72] },
-  { title: "Delivered", ms: 2600, caption: "Delivered with proof. Payment follows the contract, outside Farmora", cursor: [88, 40] },
-];
+const TX: DemoStep[] = translated(() => [
+  { title: t("common.transaction"), ms: 2400, caption: t("landing.demos.everyConfirmedResultBecomesTransactionAgreed"), cursor: [20, 70] },
+  { title: t("common.termSheet"), ms: 2200, caption: t("landing.demos.termsGoTermSheet"), cursor: [38, 40] },
+  { title: t("common.contract"), ms: 2200, caption: t("landing.demos.contractSignedBecomesActive"), cursor: [56, 40] },
+  { title: t("common.onTheRoad"), ms: 3400, caption: t("landing.demos.shipmentTrackedBuyersDock"), cursor: [70, 72] },
+  { title: t("common.delivered"), ms: 2600, caption: t("landing.demos.deliveredProofPaymentFollowsContractOutside"), cursor: [88, 40] },
+]);
 
-const TX_STEPS = ["Confirmed", "Term sheet", "Contract", "On the road", "Delivered"];
+const TX_STEPS = translated(() => [t("common.confirmed"), t("common.termSheet"), t("common.contract"), t("common.onTheRoad"), t("common.delivered")]);
 
 export function TransactionDemo() {
   return (
     <DemoPlayer
-      name="Transaction"
+      name={t("common.transaction")}
       icon={Truck}
       accent={ACCENT.transaction}
-      label="Demo: a transaction from confirmation to delivery"
+      label={t("landing.demos.demoTransactionConfirmationDelivery")}
       url="/buyer/transactions/TX-3011"
       steps={TX}
       render={(s) => (
         <div className="dm-stack">
           <div className="dm-card dm-head">
             <div>
-              <p className="dm-kicker">Transaction TX-3011 · order matching</p>
-              <strong>1,000 kg Da xanh pomelo · 34,500 ₫/kg</strong>
+              <p className="dm-kicker">{t("landing.demos.transactionTx3011OrderMatching")}</p>
+              <strong>{t("landing.demos.quantity1000KgDaXanhPomelo34500")}</strong>
             </div>
             <span className={s === 4 ? "dm-pill dm-pill--good" : "dm-pill dm-pill--info"}>{TX_STEPS[s]}</span>
           </div>
@@ -462,10 +386,10 @@ export function TransactionDemo() {
             {s < 3 ? (
               <div className="dm-terms">
                 {[
-                  ["Quantity", "1,000 kg"],
-                  ["Price", "34,500 ₫/kg"],
-                  ["Quality", "Grade A, document-verified"],
-                  ["Delivery", "GreenBasket DC, District 7"],
+                  [t("common.quantity"), t("landing.demos.quantity1000Kg")],
+                  [t("common.price"), "34,500 ₫/kg"],
+                  [t("common.quality"), t("landing.demos.gradeADocumentVerified")],
+                  [t("common.delivery"), t("landing.demos.greenBasketDcDistrict7")],
                 ].map(([k, v]) => (
                   <span key={k}>
                     <small>{k}</small>
@@ -475,14 +399,14 @@ export function TransactionDemo() {
               </div>
             ) : (
               <div className="dm-route">
-                <span className="dm-route-end">Muong Man, Binh Thuan</span>
+                <span className="dm-route-end">{t("landing.demos.muongManBinhThuan")}</span>
                 <span className="dm-road">
                   <span className={s === 4 ? "dm-truck is-there" : "dm-truck"}>
                     <Truck size={18} />
                   </span>
                 </span>
-                <span className="dm-route-end">District 7, HCMC</span>
-                {s === 4 && <p className="dm-pill dm-pill--good dm-pop">Signed for at dock 3 · 05:42</p>}
+                <span className="dm-route-end">{t("landing.demos.district7Hcmc")}</span>
+                {s === 4 && <p className="dm-pill dm-pill--good dm-pop">{t("landing.demos.signedDock30542")}</p>}
               </div>
             )}
           </div>

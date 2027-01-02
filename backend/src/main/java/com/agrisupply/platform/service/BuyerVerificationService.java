@@ -12,18 +12,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.agrisupply.platform.domain.PlatformRule;
 import com.agrisupply.platform.domain.VerificationTypes;
+import com.agrisupply.platform.domain.VerificationTypes.BusinessType;
 import com.agrisupply.platform.domain.VerificationTypes.BuyerDocumentType;
+import com.agrisupply.platform.domain.VerificationTypes.RepresentativeType;
 import com.agrisupply.platform.domain.VerificationTypes.Status;
 import com.agrisupply.platform.domain.VerificationTypes.SubjectType;
 import com.agrisupply.platform.dto.UserDtos.UserView;
 import com.agrisupply.platform.dto.VerificationDtos.BuyerProfileRequest;
 import com.agrisupply.platform.dto.VerificationDtos.BuyerProfileView;
+import com.agrisupply.platform.dto.VerificationDtos.BuyerSubmitRequest;
+import com.agrisupply.platform.dto.VerificationDtos.ProfileData;
 import com.agrisupply.platform.exception.FieldErrors;
 import com.agrisupply.platform.repository.BuyerRepository;
 import com.agrisupply.platform.repository.BuyerRepository.BuyerRow;
-import com.agrisupply.platform.repository.ReviewSql.Review;
 import com.agrisupply.platform.repository.SupplierRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository;
 import com.agrisupply.platform.repository.VerificationDocumentRepository.DocumentRow;
@@ -40,19 +42,19 @@ public class BuyerVerificationService {
     private final VerificationDocumentRepository documents;
     private final VerificationHistoryRepository history;
     private final DocumentStorage storage;
-    private final PlatformRuleService rules;
+    private final VerificationProfileService profiles;
     private final VerificationViews views;
 
     public BuyerVerificationService(UserService users, BuyerRepository buyers, SupplierRepository suppliers,
                                     VerificationDocumentRepository documents, VerificationHistoryRepository history,
-                                    DocumentStorage storage, PlatformRuleService rules, VerificationViews views) {
+                                    DocumentStorage storage, VerificationProfileService profiles, VerificationViews views) {
         this.users = users;
         this.buyers = buyers;
         this.suppliers = suppliers;
         this.documents = documents;
         this.history = history;
         this.storage = storage;
-        this.rules = rules;
+        this.profiles = profiles;
         this.views = views;
     }
 
@@ -62,76 +64,58 @@ public class BuyerVerificationService {
     }
 
     /**
-     * Saves the profile. Procurement information is free to change at any time. On a VERIFIED profile a change to a
-     * critical field sends it back to the queue (SRD01-FR-37); on a profile waiting for more information, a change to
-     * the business details voids a business check already passed in this round.
+     * Saves the draft. Contact and procurement details are free to change at any time. What a coordinator has checked on
+     * a VERIFIED profile changes through a new submission, and only once that one is approved.
      */
     @Transactional
     public BuyerProfileView update(Jwt jwt, BuyerProfileRequest input) {
         UserView me = users.sync(jwt);
-        BuyerProfileRequest request = VerificationRules.clean(input);
-        FieldErrors errors = new FieldErrors();
-        VerificationRules.buyerFormat(request, errors);
-        List<Long> productIds = request.procurementProductIds().stream().filter(Objects::nonNull).distinct().toList();
-        Set<Long> known = new HashSet<>(buyers.activeProducts(productIds));
-        if (request.procurementProductIds().stream().anyMatch(id -> id == null || !known.contains(id))) {
-            errors.add("procurementProductIds", "Unknown product");
-        }
-        errors.throwIfAny("Some fields are not valid");
-
         BuyerRow before = lockOwn(me.id());
+        BuyerProfileRequest request = checked(input, before, me);
         Status status = VerificationWorkflow.status(before.review());
         if (!status.ownerCanEdit()) {
             throw VerificationWorkflow.conflict("The profile is waiting for or under verification and cannot be changed now");
         }
-        buyers.updateDetails(me.id(), request);
-        BuyerRow after = buyers.find(me.id()).orElseThrow();
-        int round = before.review().round();
-
         if (status == Status.VERIFIED) {
-            List<String> changed = VerificationRules.buyerCriticalChanges(before, after);
-            if (changed.isEmpty()) {
-                history.event(SubjectType.BUYER, me.id(), round, "EDITED", me.id(), "BUYER",
-                        "Contact, description or procurement details changed");
-            } else {
-                requireComplete(me, after);
-                Review next = VerificationWorkflow.submitted(before.review(), Instant.now(), null);
-                buyers.saveReview(me.id(), next);
-                history.event(SubjectType.BUYER, me.id(), next.round(), "REVERIFICATION_ON_EDIT", me.id(), "BUYER",
-                        "Changed: " + String.join(", ", changed));
+            if (!VerificationRules.buyerCriticalChanges(live(before), request).isEmpty()) {
+                throw VerificationWorkflow.conflict("Legal details change only through a profile sent for review");
             }
-        } else if (status == Status.NEEDS_ADDITIONAL_INFORMATION) {
-            List<String> changed = VerificationRules.buyerBusinessChanges(before, after);
-            if (!changed.isEmpty()) {
-                history.event(SubjectType.BUYER, me.id(), round, "BUSINESS_DETAILS_CHANGED", me.id(), "BUYER",
-                        "Changed: " + String.join(", ", changed));
-            }
+            history.event(SubjectType.BUYER, me.id(), before.review().round(), "EDITED", me.id(), "BUYER",
+                    "Contact, description or procurement details changed");
         }
+        buyers.updateDetails(me.id(), request);
         return views.buyer(me.id());
     }
 
+    /** Sends a named profile to the queue. A verified buyer keeps trading on the approved data until it is approved. */
     @Transactional
-    public BuyerProfileView submit(Jwt jwt) {
+    public BuyerProfileView submit(Jwt jwt, BuyerSubmitRequest request) {
         UserView me = users.sync(jwt);
-        BuyerRow buyer = buyers.findForUpdate(me.id())
+        BuyerRow before = buyers.findForUpdate(me.id())
                 .orElseThrow(() -> VerificationWorkflow.conflict("Fill in the profile before submitting it"));
-        Review review = buyer.review();
-        Status status = VerificationWorkflow.status(review);
-        if (status != Status.NOT_SUBMITTED && status != Status.NEEDS_ADDITIONAL_INFORMATION && status != Status.REJECTED) {
-            throw VerificationWorkflow.conflict("The profile is already submitted or verified");
+        profiles.requireSubmittable(me.id());
+
+        BuyerProfileRequest details = request.profile() == null ? live(before) : checked(request.profile(), before, me);
+        List<DocumentRow> papers = documents.active(Scope.BUYER, me.id());
+        FieldErrors errors = new FieldErrors();
+        VerificationProfileService.checkName(request.profileName(), errors);
+        VerificationRules.buyerComplete(details, papers, errors);
+        if (!Boolean.TRUE.equals(request.consent())) {
+            errors.add("consent", "Agree to the processing of personal data to continue");
         }
-        if (status == Status.REJECTED) {
-            Instant at = VerificationWorkflow.resubmitAvailableAt(review, history.lastBuyerRejection(me.id()),
-                    rules.value(PlatformRule.VERIFICATION_RESUBMIT_WAIT_HOURS));
-            if (at != null) {
-                throw VerificationWorkflow.conflict("The profile can be submitted again from " + at);
-            }
+        errors.throwIfAny("The profile is not complete");
+
+        boolean asNew = Boolean.TRUE.equals(request.newProfile());
+        int number = profiles.submit(me.id(), "BUYER", request.profileName(), asNew, null,
+                new ProfileData(null, null, details, VerificationRules.sentDocuments(papers)));
+        if (VerificationWorkflow.status(before.review()) == Status.VERIFIED) {
+            buyers.updateDetails(me.id(), withPhone(live(before), details.businessPhone()));
+        } else {
+            buyers.updateDetails(me.id(), details);
+            buyers.saveReview(me.id(), VerificationWorkflow.submitted(before.review(), Instant.now(), null));
         }
-        requireComplete(me, buyer);
-        Review next = VerificationWorkflow.submitted(review, Instant.now(), null);
-        buyers.saveReview(me.id(), next);
-        history.event(SubjectType.BUYER, me.id(), next.round(),
-                status == Status.NEEDS_ADDITIONAL_INFORMATION ? "RESUBMITTED" : "SUBMITTED", me.id(), "BUYER", null);
+        history.event(SubjectType.BUYER, me.id(), number, asNew ? "SUBMITTED" : "RESUBMITTED", me.id(), "BUYER",
+                VerificationWorkflow.CONSENT);
         return views.buyer(me.id());
     }
 
@@ -146,10 +130,10 @@ public class BuyerVerificationService {
             throw new FieldErrors().add("description", "At most 1000 characters").asException();
         }
         BuyerRow buyer = lockOwn(me.id());
-        if (!VerificationWorkflow.status(buyer.review()).ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("Documents cannot change while the profile waits for or is under verification");
-        }
+        profiles.requireNoneWaiting(me.id());
         DocumentStorage.StoredFile stored = storage.store(file);
+        VerificationRules.replacedBy(documentType, documents.active(Scope.BUYER, me.id()))
+                .forEach(d -> documents.markRemoved(Scope.BUYER, d.id()));
         documents.insert(Scope.BUYER, me.id(), documentType, stored.fileName(), stored.key(), stored.contentType(),
                 stored.sizeBytes(), note);
         history.event(SubjectType.BUYER, me.id(), buyer.review().round(), "DOCUMENT_ADDED", me.id(), "BUYER",
@@ -163,9 +147,7 @@ public class BuyerVerificationService {
         UserView me = users.sync(jwt);
         java.util.Map<String, String> details = DocumentFields.validate(Scope.BUYER, documentType, fields);
         BuyerRow buyer = lockOwn(me.id());
-        if (!VerificationWorkflow.status(buyer.review()).ownerCanEdit()) {
-            throw VerificationWorkflow.conflict("Documents cannot change while the profile waits for or is under verification");
-        }
+        profiles.requireNoneWaiting(me.id());
         if (!"OTHER".equals(documentType)) {
             documents.active(Scope.BUYER, me.id()).stream().filter(d -> documentType.equals(d.documentType()))
                     .forEach(d -> documents.markRemoved(Scope.BUYER, d.id()));
@@ -200,10 +182,52 @@ public class BuyerVerificationService {
         return new DocumentStorage.Download(storage.load(document.fileUrl()), document.fileName(), document.contentType());
     }
 
-    private void requireComplete(UserView me, BuyerRow buyer) {
+    /**
+     * What the form does not ask. Values already on the profile come first, so that changing only the phone number of a
+     * VERIFIED profile changes nothing a coordinator has checked; for the same reason the representative's number then
+     * stays as it is.
+     */
+    private static BuyerProfileRequest withDefaults(BuyerProfileRequest r, BuyerRow before, UserView me) {
+        boolean verified = VerificationWorkflow.status(before.review()) == Status.VERIFIED;
+        boolean noCode = BusinessType.OTHER.name().equals(r.businessType()) && !r.businessType().equals(before.businessType());
+        String taxCode = noCode || r.taxCode() == null ? null : r.taxCode().replaceAll("[\\s-]", "");
+        String storedRegNo = taxCode != null && taxCode.equals(before.taxCode()) ? before.businessRegNo() : null;
+        String regNo = noCode ? null : VerificationRules.firstOf(r.businessRegNo(), storedRegNo, taxCode);
+        return new BuyerProfileRequest(r.businessName(), r.businessType(), regNo, taxCode,
+                VerificationRules.firstOf(r.industry(), before.industry()),
+                VerificationRules.firstOf(r.businessDescription(), before.businessDescription()),
+                VerificationRules.firstOf(r.website(), before.website()),
+                VerificationRules.firstOf(r.businessEmail(), before.businessEmail(), me.email()), r.businessPhone(), r.country(),
+                r.province(), r.ward(), r.streetAddress(), r.addressPlaceRef(), r.repName(),
+                VerificationRules.firstOf(r.repPosition(), before.repPosition()),
+                VerificationRules.firstOf(r.repEmail(), before.repEmail(), me.email()),
+                VerificationRules.firstOf(r.repPhone(), verified ? before.repPhone() : null, r.businessPhone()),
+                VerificationRules.firstOf(r.repType(), before.repType(), RepresentativeType.LEGAL_REPRESENTATIVE.name()),
+                r.expectedPurchaseVolume(), r.procurementFrequency(), r.procurementProductIds(), r.preferredProvinces());
+    }
+
+    private BuyerProfileRequest live(BuyerRow b) {
+        return VerificationRules.of(b, buyers.procurementProducts(b.userId()), buyers.preferredProvinces(b.userId()));
+    }
+
+    private BuyerProfileRequest checked(BuyerProfileRequest input, BuyerRow before, UserView me) {
+        BuyerProfileRequest request = withDefaults(VerificationRules.clean(input), before, me);
         FieldErrors errors = new FieldErrors();
-        VerificationRules.buyerComplete(buyer, documents.active(Scope.BUYER, buyer.userId()), errors);
-        errors.throwIfAny("The profile is not complete");
+        VerificationRules.buyerFormat(request, errors);
+        List<Long> productIds = request.procurementProductIds().stream().filter(Objects::nonNull).distinct().toList();
+        Set<Long> known = new HashSet<>(buyers.activeProducts(productIds));
+        if (request.procurementProductIds().stream().anyMatch(id -> id == null || !known.contains(id))) {
+            errors.add("procurementProductIds", "Unknown product");
+        }
+        errors.throwIfAny("Some fields are not valid");
+        return request;
+    }
+
+    private static BuyerProfileRequest withPhone(BuyerProfileRequest r, String phone) {
+        return new BuyerProfileRequest(r.businessName(), r.businessType(), r.businessRegNo(), r.taxCode(), r.industry(),
+                r.businessDescription(), r.website(), r.businessEmail(), phone, r.country(), r.province(), r.ward(),
+                r.streetAddress(), r.addressPlaceRef(), r.repName(), r.repPosition(), r.repEmail(), r.repPhone(), r.repType(),
+                r.expectedPurchaseVolume(), r.procurementFrequency(), r.procurementProductIds(), r.preferredProvinces());
     }
 
     /** The caller's buyer row, created on first use. One account holds one role (SRD01-D02). */

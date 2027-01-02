@@ -3,27 +3,28 @@
 // filtered here; email, SMS and Zalo are recorded in a demo outbox (nothing is really sent yet).
 import { createStore } from "./store";
 import { getKeycloakUsername } from "./keycloak";
+import { t, translated } from "@/i18n";
 
 export type NotifyArea = "supplier" | "buyer" | "coordinator";
 export type NotifyChannel = "in_app" | "email" | "sms" | "zalo";
 export type NotifyEvent = "match" | "procurement" | "message" | "transaction" | "deadline" | "verification" | "coordinator";
 
-export const CHANNEL_LABEL: Record<NotifyChannel, string> = {
-  in_app: "In the app",
+export const CHANNEL_LABEL: Record<NotifyChannel, string> = translated(() => ({
+  in_app: t("notifications.inTheApp"),
   email: "Email",
   sms: "SMS",
   zalo: "Zalo",
-};
+}));
 
-export const EVENT_LABEL: Record<NotifyEvent, { label: string; hint: string }> = {
-  match: { label: "Results to confirm", hint: "A matching session, auction allocation or award needs your confirmation." },
-  procurement: { label: "Demands, proposals and bids", hint: "A new demand fits you, a proposal or bid arrives, or a negotiation round is answered." },
-  message: { label: "Messages", hint: "Someone writes to you in Messages." },
-  transaction: { label: "Transaction steps", hint: "Term sheet, contract, transportation plan, shipment, acceptance, settlement and payment." },
-  deadline: { label: "Deadlines", hint: "A confirmation, review or payment deadline is close." },
-  verification: { label: "Verification", hint: "Your identity, production area or business verification is decided." },
-  coordinator: { label: "From Farmora", hint: "Coordinator cases and platform announcements." },
-};
+export const EVENT_LABEL: Record<NotifyEvent, { label: string; hint: string }> = translated(() => ({
+  match: { label: t("common.resultsToConfirm"), hint: t("notifications.matchingSessionAuctionAllocationAwardNeeds") },
+  procurement: { label: t("notifications.demandsProposalsAndBids"), hint: t("notifications.newDemandFitsProposalBidArrives") },
+  message: { label: t("common.messages"), hint: t("notifications.someoneWritesMessages") },
+  transaction: { label: t("notifications.transactionSteps"), hint: t("notifications.termSheetContractTransportationPlanShipment") },
+  deadline: { label: t("notifications.deadlines"), hint: t("notifications.confirmationReviewPaymentDeadlineClose") },
+  verification: { label: t("common.verification"), hint: t("notifications.identityProductionAreaBusinessVerificationDecided") },
+  coordinator: { label: t("notifications.fromFarmora"), hint: t("notifications.coordinatorCasesPlatformAnnouncements") },
+}));
 
 /** Events each area can get. */
 export const AREA_EVENTS: Record<NotifyArea, NotifyEvent[]> = {

@@ -3,14 +3,14 @@ import { Sprig } from "./crop-art"
 import { TwoTone } from "./page-header"
 
 /**
- * Khối mở đầu của trang tổng quan: ảnh vườn phủ xanh tràn ngang, nối liền với thanh menu.
+ * Khối mở đầu của trang tổng quan: ảnh vườn phủ xanh tràn ngang, bắt đầu từ sau thanh menu kính.
  * Tiêu đề nói việc quan trọng nhất hôm nay. Children (thường là ProcessBar) nhô lên trên khối này,
  * nên người dùng thấy ngay số liệu và chức năng, không phải cuộn qua một tấm ảnh.
  */
-export function Hero({ title, accent, lead, actions, photo, position = "50% 50%", children }: { title: string; /** Phần cuối tiêu đề, hiện bằng màu xanh lá. */ accent?: string; lead: ReactNode; actions?: ReactNode; photo?: string; /** Phần ảnh cần giữ, theo object-position. */ position?: string; children: ReactNode }) {
+export function Hero({ title, accent, lead, actions, photo, position = "50% 50%", children }: { title: string; /** Phần cuối tiêu đề, hiện bằng màu vàng. */ accent?: string; lead: ReactNode; actions?: ReactNode; photo?: string; /** Phần ảnh cần giữ, theo object-position. */ position?: string; children: ReactNode }) {
   return (
     <>
-      <section className="band full relative overflow-hidden pb-20">
+      <section data-under-bar className="band full relative -mt-14 overflow-hidden pt-14 pb-20">
         {photo && (
           <div aria-hidden className="absolute inset-0">
             <img src={photo} alt="" className="size-full object-cover" style={{ objectPosition: position }} />

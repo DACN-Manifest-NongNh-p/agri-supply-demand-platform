@@ -1,136 +1,110 @@
-import { useState, type FormEvent } from "react";
-import { PROVINCES, type DeliveryAddress } from "../data/mockBuyer";
-
-const PHONE = /^0\d{9,10}$/;
-
-type Draft = Omit<DeliveryAddress, "id" | "receivingHours"> & { from: string; to: string };
-
-function toDraft(address?: DeliveryAddress): Draft {
-  const [from = "06:00", to = "10:00"] = address?.receivingHours.split("–") ?? [];
-  return {
-    label: address?.label ?? "",
-    street: address?.street ?? "",
-    ward: address?.ward ?? "",
-    district: address?.district ?? "",
-    province: address?.province ?? PROVINCES[0],
-    contactName: address?.contactName ?? "",
-    phone: address?.phone ?? "",
-    note: address?.note ?? "",
-    from,
-    to,
-  };
-}
+// BUY-03: one warehouse in a dialog, for adding and for editing.
+import { useRef, useState } from "react";
+import { Combobox, FormField } from "@/components/farmora/form";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { AddressSearch } from "@/components/verification/VerificationKit";
+import { focusFirstError, provinceOf, provinceOptions } from "@/lib/verification/forms";
+import { t } from "@/i18n";
+import type { DeliveryAddress } from "../data/mockBuyer";
+import { addressErrors, toAddressDraft, type AddressDraft, type AddressErrors } from "../model/addressDraft";
+import { zoneForProvince, zoneLabel } from "../model/catalog";
 
 type Props = {
-  /** The address being edited; empty for a new one. */
+  /** The warehouse being edited; empty for a new one. */
   address?: DeliveryAddress;
-  submitLabel: string;
+  /** The names of the other warehouses. */
+  others: string[];
   onSave: (address: Omit<DeliveryAddress, "id">) => void;
-  onCancel: () => void;
+  onClose: () => void;
 };
 
-/** Everything a carrier needs to deliver: where, who signs, when the dock is open, how to get in. */
-export function AddressForm({ address, submitLabel, onSave, onCancel }: Props) {
-  const [draft, setDraft] = useState<Draft>(() => toDraft(address));
-  const [errors, setErrors] = useState<string[]>([]);
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
+export function AddressDialog({ address, others, onSave, onClose }: Props) {
+  const [draft, setDraft] = useState(() => toAddressDraft(address));
+  const [errors, setErrors] = useState<AddressErrors>({});
+  const form = useRef<HTMLFormElement>(null);
+  const zone = zoneForProvince(draft.province);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const problems: string[] = [];
-    if (!draft.label.trim()) problems.push("Name the delivery point, e.g. Thu Duc store.");
-    if (!draft.street.trim() || !draft.district.trim()) problems.push("Enter the street and district.");
-    if (!draft.contactName.trim()) problems.push("Enter who receives the goods.");
-    if (!PHONE.test(draft.phone.replace(/[\s.-]/g, ""))) problems.push("Enter a valid phone number, e.g. 0903 112 458.");
-    if (draft.from >= draft.to) problems.push("Receiving hours must end after they start.");
-    setErrors(problems);
-    if (problems.length > 0) return;
-
-    const { from, to, ...rest } = draft;
+  const set = (change: Partial<AddressDraft>) => {
+    setDraft((current) => ({ ...current, ...change }));
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !(key in change))));
+  };
+  const submit = () => {
+    const found = addressErrors(draft, others);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return focusFirstError(form.current);
     onSave({
-      label: rest.label.trim(),
-      street: rest.street.trim(),
-      ward: rest.ward?.trim() || undefined,
-      district: rest.district.trim(),
-      province: rest.province,
-      contactName: rest.contactName.trim(),
-      phone: rest.phone.trim(),
-      note: rest.note?.trim() || undefined,
-      receivingHours: `${from}–${to}`,
+      label: draft.label.trim(),
+      street: draft.street.trim(),
+      ward: draft.ward.trim(),
+      province: draft.province,
+      contactName: draft.contactName.trim(),
+      phone: draft.phone.trim(),
+      receivingHours: `${draft.from}–${draft.to}`,
+      note: draft.note.trim() || undefined,
     });
   };
+  const text = (key: keyof AddressDraft, label: string, props: React.ComponentProps<typeof Input> = {}, className?: string) => (
+    <FormField label={label} error={errors[key]} className={className}>
+      {(control) => <Input {...control} maxLength={255} {...props} value={draft[key]} onChange={(event) => set({ [key]: event.target.value })} />}
+    </FormField>
+  );
 
   return (
-    <form className="bu-address-form" onSubmit={submit} noValidate>
-      <div className="ph-field-row">
-        <label className="ph-field">
-          <span>Name of the place</span>
-          <input placeholder="e.g. Thu Duc store" value={draft.label} autoFocus onChange={(event) => set("label", event.target.value)} />
-        </label>
-        <label className="ph-field">
-          <span>Province / city</span>
-          <select value={draft.province} onChange={(event) => set("province", event.target.value)}>
-            {PROVINCES.map((province) => (
-              <option key={province}>{province}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="ph-field-row">
-        <label className="ph-field">
-          <span>District</span>
-          <input placeholder="e.g. Thu Duc" value={draft.district} onChange={(event) => set("district", event.target.value)} />
-        </label>
-        <label className="ph-field">
-          <span>Ward (optional)</span>
-          <input placeholder="e.g. Binh Tho" value={draft.ward} onChange={(event) => set("ward", event.target.value)} />
-        </label>
-      </div>
-      <label className="ph-field">
-        <span>Street and number</span>
-        <input placeholder="e.g. 216 Vo Van Ngan" autoComplete="street-address" value={draft.street} onChange={(event) => set("street", event.target.value)} />
-      </label>
-      <div className="ph-field-row">
-        <label className="ph-field">
-          <span>Received by</span>
-          <input placeholder="Who signs for the goods" value={draft.contactName} onChange={(event) => set("contactName", event.target.value)} />
-        </label>
-        <label className="ph-field">
-          <span>Phone</span>
-          <input type="tel" inputMode="tel" placeholder="0903 112 458" value={draft.phone} onChange={(event) => set("phone", event.target.value)} />
-        </label>
-      </div>
-      <div className="ph-field-row">
-        <div className="ph-field">
-          <span id="address-hours">Receiving hours</span>
-          <div className="bu-hours" role="group" aria-labelledby="address-hours">
-            <input type="time" aria-label="From" value={draft.from} onChange={(event) => set("from", event.target.value)} />
-            <span className="ph-muted">to</span>
-            <input type="time" aria-label="To" value={draft.to} onChange={(event) => set("to", event.target.value)} />
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl">
+        <DialogHeader className="pr-8">
+          <DialogTitle>{address ? t("buyer.addressForm.editTitle") : t("buyer.addressForm.addTitle")}</DialogTitle>
+          <DialogDescription>{t("buyer.addressForm.whoSeesIt")}</DialogDescription>
+        </DialogHeader>
+        <form
+          ref={form}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="-mx-6 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-1 sm:grid-cols-2">
+            {text("label", t("buyer.addressForm.name"), { maxLength: 80 }, "sm:col-span-2")}
+            <FormField label={t("verification.findAddress")} optional className="sm:col-span-2">
+              {({ id }) => (
+                <AddressSearch
+                  id={id}
+                  onPick={(place, suggestion) =>
+                    set({ province: place.province ? provinceOf(place.province) : draft.province, ward: place.ward ?? draft.ward, street: suggestion.mainText || draft.street })
+                  }
+                />
+              )}
+            </FormField>
+            <FormField
+              label={t("verification.province")}
+              error={errors.province}
+              hint={draft.province ? (zone ? t("buyer.addressForm.zoneIs", { zone: zoneLabel(zone) }) : t("buyer.deliveryPoints.noZone")) : undefined}
+            >
+              {(control) => <Combobox {...control} options={provinceOptions(draft.province)} value={draft.province} onChange={(province) => set({ province })} placeholder={t("verification.chooseAProvince")} />}
+            </FormField>
+            {text("ward", t("verification.ward"), { maxLength: 100 })}
+            {text("street", t("verification.detailAddress"), { autoComplete: "street-address" }, "sm:col-span-2")}
+            {text("contactName", t("buyer.deliveryPoints.storekeeper"))}
+            {text("phone", t("common.phone"), { type: "tel", inputMode: "tel", maxLength: 20 })}
+            {text("from", t("buyer.addressForm.opensAt"), { type: "time" })}
+            {text("to", t("buyer.addressForm.closesAt"), { type: "time" })}
+            <FormField label={t("common.note")} optional className="sm:col-span-2">
+              {(control) => <Textarea {...control} rows={2} maxLength={300} value={draft.note} onChange={(event) => set({ note: event.target.value })} />}
+            </FormField>
           </div>
-        </div>
-        <label className="ph-field">
-          <span>Instructions for the driver (optional)</span>
-          <input placeholder="e.g. Dock 2, enter from the side street" value={draft.note} onChange={(event) => set("note", event.target.value)} />
-        </label>
-      </div>
-
-      {errors.length > 0 && (
-        <ul className="ph-form-errors" role="alert">
-          {errors.map((error) => (
-            <li key={error}>{error}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="ph-form-actions">
-        <button type="button" className="ph-btn" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="submit" className="ph-btn ph-btn--primary">
-          {submitLabel}
-        </button>
-      </div>
-    </form>
+          <DialogFooter className="shrink-0">
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit">{t("buyer.addressForm.save")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

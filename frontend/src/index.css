@@ -1,200 +1,526 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/*
+ * Order of the layers, weakest first. "legacy" holds every stylesheet written before the shared library (the
+ * legacyLayer plugin in vite.config.ts puts them there); "common" gives their shared classes the new look.
+ */
+@layer theme, base, legacy, common, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource/anton";
+@import "@fontsource-variable/inter";
+@import "./styles/common-ui.css" layer(common);
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * FARMORA UI STANDARD: the only source of colours, text sizes, corners, shadows and breakpoints.
+ * Taken from sample-ui; change both together.
+ *
+ * The "--xxx-*: initial" lines switch off Tailwind's own scales, so classes outside the standard (bg-red-500,
+ * text-xl, shadow-2xl) produce no CSS and nobody adds a new colour or size by accident.
+ */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+
+  /* 8 text sizes on a computer. On a phone the body text and controls are larger: see the @media block below. */
+  --text-xs: 0.75rem; /* 12px: status labels, units */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem; /* 13px: captions, column headers */
+  --text-sm--line-height: 1.125rem;
+  --text-base: 0.875rem; /* 14px: body, buttons, inputs, tables */
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1rem; /* 16px: block titles */
+  --text-lg--line-height: 1.375rem;
+  --text-2xl: 1.25rem; /* 20px: the main figure of a block */
+  --text-2xl--line-height: 1.625rem;
+  --text-3xl: 1.875rem; /* 30px: page titles; the font is narrow */
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 2.5rem; /* 40px: titles inside a forest block */
+  --text-4xl--line-height: 3.25rem;
+
+  --text-5xl: 3.5rem; /* 56px: sign-in page only */
+  --text-5xl--line-height: 4.5rem;
+
+  /* Corners: inputs 10px, cards and dialogs 16px. Buttons and labels use rounded-full. */
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --radius-4xl: 999px;
+
+  /* Shadows: card, menu, dialog */
+  --shadow-sm: 0 1px 2px rgb(33 53 26 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(33 53 26 / 0.12);
+  --shadow-lg: 0 12px 32px -8px rgb(33 53 26 / 0.18);
+
+  /* Breakpoints */
+  --breakpoint-sm: 40rem; /* 640px */
+  --breakpoint-md: 48rem; /* 768px: tables replace cards, the top menu replaces the bottom one */
+  --breakpoint-lg: 64rem; /* 1024px: two columns */
+  --breakpoint-xl: 80rem; /* 1280px: wide tables fit */
+
+  /* Height of buttons and inputs: 36px, inside tables 30px */
+  --spacing-control: 2.25rem;
+  --spacing-control-sm: 1.875rem;
+
+  --color-black: #000;
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
 }
 
-html {
-  scroll-behavior: smooth;
-  /* Room for the scrollbar is always kept, so pages don't shift sideways when one gets long enough to scroll. */
-  scrollbar-gutter: stable;
-}
-html,
-body {
-  width: 100%;
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
-  overflow-x: clip;
-}
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-heading: "Anton", "Inter Variable", system-ui, sans-serif;
 
-#root {
-  width: 100%;
-  max-width: 100%;
-  min-height: 100svh;
-}
-:root {
-  --text: #000000;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-  --intelligence-bg: 80 15% 90%;
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-  --heading: var(--sans);
-
-  /* ---- Landing page design tokens (light) ---- */
-  --background: 40 33% 98%;
-  --foreground: 150 15% 12%;
-  --card: 0 0% 100%;
-  --card-foreground: 150 15% 12%;
-  --secondary: 90 20% 94%;
-  --secondary-foreground: 150 15% 20%;
-  --muted: 90 15% 92%;
-  --muted-foreground: 150 8% 45%;
-  --primary: 150 45% 15%;
-  --primary-foreground: 60 20% 96%;
-  --lime: 84 75% 55%;
-  --lime-foreground: 150 45% 12%;
-  --forest: 150 45% 12%;
-  --sage: 110 20% 55%;
-  --risk-high: 0 72% 51%;
-  --risk-medium: 32 85% 55%;
-  --risk-low: 142 60% 40%;
-  --shadow-soft: 0 4px 14px -2px rgba(20, 30, 20, 0.08), 0 2px 4px -2px rgba(20, 30, 20, 0.04);
-  --shadow-lift: 0 20px 40px -12px rgba(20, 30, 20, 0.18), 0 8px 16px -8px rgba(20, 30, 20, 0.1);
-
-  font: 16px/1.5 var(--sans);
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tint: var(--tint);
+  --color-lime: var(--lime);
+  --color-rest: var(--rest);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-bar: var(--bar);
+  --color-title-accent: var(--title-accent);
+  --color-mango: var(--mango);
+  --color-mango-foreground: var(--mango-foreground);
 }
 
-@media (prefers-color-scheme: light) {
+/* Phones and touch screens: 16px text and 44px controls, to read outdoors and press with a finger. */
+@media (max-width: 47.99rem), (pointer: coarse) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-
-    /* ---- Landing page design tokens (dark) ---- */
-    --background: 150 20% 7%;
-    --foreground: 60 15% 94%;
-    --card: 150 18% 10%;
-    --card-foreground: 60 15% 94%;
-    --secondary: 150 15% 14%;
-    --secondary-foreground: 60 10% 88%;
-    --muted: 150 12% 16%;
-    --muted-foreground: 90 8% 60%;
-    --primary: 84 60% 60%;
-    --primary-foreground: 150 30% 10%;
-    --lime: 84 70% 58%;
-    --lime-foreground: 150 45% 10%;
-    --forest: 150 30% 8%;
-    --sage: 110 18% 45%;
-    --risk-high: 0 70% 60%;
-    --risk-medium: 32 80% 60%;
-    --risk-low: 142 55% 48%;
-    --shadow-soft: 0 4px 14px -2px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
-    --shadow-lift: 0 20px 40px -12px rgba(0, 0, 0, 0.55), 0 8px 16px -8px rgba(0, 0, 0, 0.35);
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.25rem;
+    --text-base: 1rem;
+    --text-base--line-height: 1.5rem;
+    --text-lg: 1.0625rem;
+    --spacing-control: 2.75rem;
+    --spacing-control-sm: 2.5rem;
   }
 }
 
-#root {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+/*
+ * Neutral page, white cards, and the two colours of the logo: deep green for what can be clicked, gold for what matters now.
+ * Green is not used as a page or block background, except the deep green of .band. Only the main button is strong.
+ */
+:root {
+  --background: #f7f7f4;
+  --foreground: #1f2a20;
+  --card: #ffffff;
+  --card-foreground: #1f2a20;
+  --popover: #ffffff;
+  --popover-foreground: #1f2a20;
+
+  --primary: #17692b;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f1ec;
+  --secondary-foreground: #2c3a2d;
+  --muted: #f5f5f1;
+  --muted-foreground: #586158;
+  --accent: #e9ebe4;
+  --accent-foreground: #1f2a20;
+  --tint: #fff3d9; /* background of the block to act on now, warm */
+  --lime: #1c5a2e; /* the open item of a menu */
+  --lime-foreground: #ffffff;
+  --mango: #fde0a0; /* urgent today, the current step */
+  --mango-foreground: #5c3d05;
+  --bar: #4f9f33; /* the booked part of a quantity bar */
+  --rest: #e3e6dd; /* the part still on sale */
+  --title-accent: #c2680a; /* the accent of a title; large text, 3 : 1 contrast */
+
+  /* 4 status colours: dark text and pale background go in pairs */
+  --success: #23692a;
+  --success-soft: #e0f0dc;
+  --warning: #7a4a00;
+  --warning-soft: #fdf0cc;
+  --destructive: #b3372c;
+  --destructive-soft: #fbe7e1;
+  --info: #2a5f8c;
+  --info-soft: #e3eff5;
+
+  /* Tables: an almost neutral head, white rows and thin lines */
+  --head: #f2f3ee;
+  --head-foreground: #4a544a;
+  --row-hover: #fafaf7;
+
+  --border: #e2e4dc;
+  --input: #868e85;
+  --ring: #4f9f33;
+  --radius: 10px;
+  color-scheme: light;
 }
 
-body {
-  margin: 0;
+.dark {
+  --background: #101812;
+  --foreground: #eef2ec;
+  --card: #19241c;
+  --card-foreground: #eef2ec;
+  --popover: #202d23;
+  --popover-foreground: #eef2ec;
+
+  --primary: #86cf7c;
+  --primary-foreground: #0c2411;
+  --secondary: #233027;
+  --secondary-foreground: #dfe7dc;
+  --muted: #28352b;
+  --muted-foreground: #acb8ac;
+  --accent: #2e3d32;
+  --accent-foreground: #eef2ec;
+  --tint: #372d15;
+  --lime: #2f7a3f;
+  --lime-foreground: #ffffff;
+  --mango: #5d4715;
+  --mango-foreground: #fde6b0;
+  --bar: #63b052;
+  --rest: #3a493d;
+  --title-accent: #f5b84a;
+
+  --success: #a6dc9c;
+  --success-soft: #21472a;
+  --warning: #f3cd77;
+  --warning-soft: #44380f;
+  --destructive: #ffb5a9;
+  --destructive-soft: #4c261f;
+  --info: #a9d0ea;
+  --info-soft: #1f3d4c;
+
+  --head: #202d23;
+  --head-foreground: #c0cbbf;
+  --row-hover: #1e2b22;
+
+  --border: #2f3d33;
+  --input: #76867a;
+  --ring: #63b052;
+  color-scheme: dark;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/*
+ * Opening a select, menu or dialog: the library hides the scrollbar of the body and adds a margin in its place.
+ * Here html always keeps its scrollbar, so that margin would make the page narrower. Drop both; the library still
+ * stops wheel and touch scrolling.
+ */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  overflow: visible !important;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
+/*
+ * Coloured blocks: each class only changes token values, so the components inside follow the background.
+ * soft: a side block. leaf: the block to act on now, one per page.
+ * band: deep green, only for what matters most: the menu bar, the opening block, order progress, sign-in. Its accent is gold.
+ */
+.soft {
+  --background: var(--secondary);
+  --muted: var(--card);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+.leaf {
+  --background: var(--tint);
+  --secondary: var(--card);
+  --muted: var(--card);
+  --muted-foreground: color-mix(in oklab, var(--foreground) 78%, var(--tint));
+  --rest: var(--card);
+  --border: color-mix(in oklab, var(--mango-foreground) 20%, var(--tint));
+  background-color: var(--background);
+  color: var(--foreground);
+}
+.band {
+  --background: #14291d;
+  --foreground: #fbfcf8;
+  --card: #1f3a2a;
+  --card-foreground: #fbfcf8;
+  --primary: #f9b233;
+  --primary-foreground: #2b1b00;
+  --secondary: #2a4a37;
+  --secondary-foreground: #eef4ec;
+  --muted: #2a4a37;
+  --muted-foreground: #cbd9cb;
+  --accent: #325641;
+  --accent-foreground: #ffffff;
+  --title-accent: #f9b233;
+  --warning: #fbe3ab;
+  --destructive: #ffc9bf;
+  --border: #355441;
+  --input: #7f9a85;
+  --ring: #f9b233;
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
-@media (max-width: 1024px) {
-  h1 {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+/*
+ * The menu bar: deep green glass. With data-merged, over the photo that opens a page, it has no edge: its green fades
+ * into the photo. Both looks are layers that cross-fade.
+ */
+.glass {
+  --secondary: rgb(255 255 255 / 0.14);
+  --accent: rgb(255 255 255 / 0.16);
+  --border: rgb(255 255 255 / 0.16);
+  --muted-foreground: #dfe9de;
+  isolation: isolate;
+  background-color: transparent;
+  backdrop-filter: blur(18px) saturate(1.4);
 }
-
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
+.glass::before,
+.glass::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+  transition: opacity 0.3s;
 }
-
-@media (max-width: 1024px) {
-  h2 {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
-}
-
-/* ---- Landing page shared utility classes ---- */
-.editorial {
-  font-family: var(--heading);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-
-.label-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.reveal {
+.glass::before {
+  bottom: -2.5rem;
   opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 700ms ease, transform 700ms ease;
+  background: linear-gradient(rgb(20 41 29), rgb(20 41 29 / 0.98) 50%, rgb(20 41 29 / 0));
+}
+.glass::after {
+  background: linear-gradient(rgb(20 41 29 / 0.96), rgb(20 41 29 / 0.96));
+}
+.glass[data-merged]::before {
+  opacity: 1;
+}
+.glass[data-merged]::after {
+  opacity: 0;
+}
+/* The layer that leaves waits for the other one, so the bar never turns pale in between. */
+.glass:not([data-merged])::before,
+.glass[data-merged]::after {
+  transition-delay: 0.3s;
 }
 
-.reveal-in {
-  opacity: 1;
-  transform: translateY(0);
+/*
+ * The logo, in the menu bar and on pages (components/workspace/Logo.tsx): the F emblem, then the letters "armora".
+ * With data-compact="true" the letters turn away one by one and fold in behind the emblem, which never changes.
+ * The logo keeps its width, so nothing beside it moves.
+ */
+.logo {
+  --fold: cubic-bezier(0.4, 0, 0.1, 1);
+  --logo-green-1: #a6e04f;
+  --logo-green-2: #45b83f;
+  --logo-green-3: #168a3a;
+  --logo-gold-1: #ffd261;
+  --logo-gold-2: #fbab2c;
+  --logo-gold-3: #ec8212;
+  --logo-green-shade: #06401c;
+  --logo-gold-shade: #a84a06;
+  position: relative;
+  display: flex;
+  width: 9.7em;
+  height: 2.25em;
+  flex-shrink: 0;
+  align-items: flex-end;
+  font-size: 1rem;
+  perspective: 22em;
+  perspective-origin: 1.2em 50%;
+}
+/* On a light page: deeper tones of the same two colours. */
+.logo-large {
+  font-size: 1.35rem;
+}
+@media (width < 48rem) {
+  .logo-large {
+    font-size: 1.05rem;
+  }
+}
+.logo-page:not(.dark *) {
+  --logo-green-1: #62b82f;
+  --logo-green-2: #23902f;
+  --logo-green-3: #0b6428;
+  --logo-gold-1: #fbb936;
+  --logo-gold-2: #f0951c;
+  --logo-gold-3: #d76d0a;
+}
+.logo-mark {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  height: 2.25em;
+  max-width: none;
+  margin-right: 0;
+  filter: drop-shadow(0 0.06em 0.1em rgb(0 20 6 / 0.35));
+}
+.logo[data-compact] .logo-mark {
+  animation: logo-open 0.5s var(--fold);
+}
+.logo-letter {
+  width: auto;
+  height: 1.3em;
+  flex-shrink: 0;
+  margin-bottom: 0.12em;
+  filter: drop-shadow(0 0.05em 0.06em rgb(0 20 6 / 0.3));
+  overflow: visible;
+  transform-origin: 0 50%;
+  transition:
+    transform 0.42s var(--fold),
+    opacity 0.2s;
+  transition-delay: calc(var(--i) * 18ms);
+  will-change: transform, opacity;
+}
+.logo[data-compact="true"] .logo-letter {
+  opacity: 0;
+  /* --x: how far the letter stands from the emblem */
+  transform: translate3d(calc(var(--x) * -1em - 1.4em), 0, -9em) rotateY(-82deg);
+  transition-delay: calc((5 - var(--i)) * 18ms), calc((5 - var(--i)) * 18ms + 0.18s);
+}
+.logo[data-compact="true"] .logo-mark {
+  animation-name: logo-close;
+}
+/* The emblem turns a little as the letters reach it or leave it; it ends as it began. */
+@keyframes logo-close {
+  45% {
+    transform: rotateY(0) scale(1);
+  }
+  72% {
+    transform: rotateY(-32deg) scale(1.1);
+  }
+}
+@keyframes logo-open {
+  28% {
+    transform: rotateY(32deg) scale(1.08);
+  }
+}
+/* A tablet has the sections and the account beside the logo, with little room. */
+@media (48rem <= width < 80rem) {
+  .logo[data-compact] {
+    font-size: 0.9rem;
+  }
+}
+@media (48rem <= width < 64rem) {
+  .logo[data-compact] {
+    font-size: 0.7rem;
+  }
+}
+@media (width < 26rem) {
+  .logo[data-compact] {
+    font-size: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo[data-compact] .logo-mark {
+    animation: none;
+  }
+  .logo-letter,
+  .logo[data-compact="true"] .logo-letter {
+    transition: none;
+  }
+}
+
+/* Room taken by the menu at the bottom of a phone's screen, on the pages that have one. */
+@media (width < 48rem) {
+  html:has([data-bottom-menu]) {
+    --bottom-menu: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Toasts sit above the assistant button and the chat windows in the bottom-right corner. */
+html [data-sonner-toaster][data-y-position="bottom"] {
+  bottom: calc(var(--offset-bottom) + var(--dock, 0px));
+  @media (width < 48rem) {
+    bottom: calc(1rem + var(--bottom-menu, 0px) + var(--dock, 0px));
+  }
+}
+
+/* A page: content in the middle; a block with the class "full" spans the screen. */
+@utility page-grid {
+  display: grid;
+  grid-template-columns: [full-start] minmax(1rem, 1fr) [content-start] minmax(0, 76rem) [content-end] minmax(1rem, 1fr) [full-end];
+  align-content: start;
+  & > * {
+    grid-column: content;
+    width: 100%;
+  }
+  & > .full {
+    grid-column: full;
+  }
+}
+
+/* A ticket with a stub: two half circles cut out at the tear line. For tasks with a deadline. */
+@utility ticket {
+  --stub: 5rem;
+  @media (width >= 48rem) {
+    --stub: 6.5rem;
+  }
+  mask:
+    radial-gradient(circle 7px at var(--stub) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle 7px at var(--stub) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
+}
+
+/* Page title: narrow capitals. The line height leaves room for Vietnamese marks. */
+@utility title {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans font-normal;
+    font-synthesis-weight: none; /* Anton has one weight; do not let the browser thicken it */
+    overflow-y: scroll; /* always keep the scrollbar, so pages do not shift */
+  }
+  html:has(.landing-page) {
+    scroll-behavior: smooth;
+  }
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  body {
+    @apply bg-background text-base text-foreground antialiased;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+  /* Digits line up in tables and figures */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

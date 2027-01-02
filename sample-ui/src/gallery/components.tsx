@@ -19,7 +19,9 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import photo from "@/assets/hero-harvest.jpg"
 import { Notifications, UserMenu } from "@/components/farmora/app-shell"
+import { Logo } from "@/components/farmora/logo"
 import { CellPair, DataTable, type Column } from "@/components/farmora/data-table"
 import { UnitSwitch } from "@/components/farmora/unit-switch"
 import { toKg, toPrice, unitOf, unitsFor, type Measure } from "@/lib/units"
@@ -120,9 +122,21 @@ export function Inputs() {
 
 export function Navigation() {
   const [page, setPage] = useState(2)
+  const [compact, setCompact] = useState(false)
   return (
     <>
       <Intro title="Điều hướng">Bốn vai trò dùng chung một khung: menu trên ở máy tính, menu dưới ở điện thoại, tối đa bốn mục.</Intro>
+      <Demo title="Thanh menu và logo" use="Kính xanh đậm, trên ảnh mở đầu thì tan liền vào ảnh. Lăn chuột xuống một nấc là logo thu về chữ F, lăn lên một nấc thì mở ra đủ chữ. Các tab nằm giữa và đứng yên." code={`const { bar, compact, merged } = useMenuBar(pathname)\n\n<header ref={bar} data-merged={merged || undefined} className="band glass sticky top-0 z-40">\n  <Logo compact={compact} />\n</header>`}>
+        <div className="relative h-44 overflow-hidden rounded-lg">
+          <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
+          <div className="band glass relative flex h-14 items-center gap-6 px-4">
+            <Logo compact={compact} />
+            <span className="rounded-full bg-accent px-3.5 py-1.5 font-semibold">Tổng quan</span>
+            <span className="font-medium text-muted-foreground max-sm:hidden">Nguồn hàng</span>
+          </div>
+        </div>
+        <Button variant="outline" className="mt-3" onClick={() => setCompact(!compact)}>{compact ? "Mở ra đủ chữ" : "Thu về chữ F"}</Button>
+      </Demo>
       <Demo title="Đầu trang" use="Có ở mọi trang bên trong hệ thống." code={`<PageHeader title="Nguồn hàng" accent="hàng" badge={…} actions={<Button>…</Button>} crumbs={[…]} />`}><div className="-mt-6 -mb-5"><PageHeader title="Xoài Cát Hòa Lộc" accent="Cát Hòa Lộc" badge={<StatusIcon group="lot" code="PUBLISHED" />} description="Mã SL-0331, đăng ngày 26/12/2026" crumbs={[{ label: "Nguồn hàng", to: "/mau/supplier/lots" }]} actions={<Button variant="outline">Sửa</Button>} /></div></Demo>
       <Demo title="Tab" use="Chuyển giữa các phần của cùng một đối tượng, tối đa 5 tab." code={`<Tabs defaultValue="offers">\n  <TabsList variant="line">\n    <TabsTrigger value="offers">Báo giá (3)</TabsTrigger>\n  </TabsList>\n  <TabsContent value="offers">…</TabsContent>\n</Tabs>`}><Tabs defaultValue="a"><TabsList variant="line"><TabsTrigger value="a">Báo giá (3)</TabsTrigger><TabsTrigger value="b">Yêu cầu</TabsTrigger><TabsTrigger value="c">Lịch sử</TabsTrigger></TabsList>{[["a", "Ba người bán đã gửi báo giá."], ["b", "Cần 2.000 kg xoài Cát Hòa Lộc."], ["c", "Yêu cầu được đăng ngày 26/12/2026."]].map(([value, text]) => <TabsContent key={value} value={value} className="pt-4 text-base">{text}</TabsContent>)}</Tabs></Demo>
       <Demo title="Đổi cách xem" use="Hai hoặc ba kiểu xem của cùng một dữ liệu."><Tabs defaultValue="a"><TabsList><TabsTrigger value="a">Đang bán</TabsTrigger><TabsTrigger value="b">Bản nháp</TabsTrigger></TabsList><TabsContent value="a" className="pt-3 text-base">3 nguồn hàng đang bán.</TabsContent><TabsContent value="b" className="pt-3 text-base">1 bản nháp.</TabsContent></Tabs></Demo>

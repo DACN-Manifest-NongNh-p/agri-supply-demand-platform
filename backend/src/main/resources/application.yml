@@ -16,7 +16,7 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
-    # db/seed holds local sample data (R__demo_data.sql). In production set
+    # db/seed holds local sample data (R__seed_farmora.sql). In production set
     # FLYWAY_LOCATIONS=classpath:db/migration so only the schema is applied.
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
     # A database seeded earlier still validates when the seed location is left out.
@@ -54,9 +54,12 @@ app:
     messages-per-minute: ${ASSISTANT_MESSAGES_PER_MINUTE:10}
     # Voice input: one recorded question per request, transcribed by the AI service (local Whisper).
     transcriptions-per-minute: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:20}
-  # Evidence files of entity verification, on the local disk (kept outside the database).
-  storage:
-    dir: ${APP_STORAGE_DIR:./data/uploads}
+  # Evidence files (DocumentStorage): private MinIO bucket, see compose.yml. The bucket must already exist.
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:farmora}
+    secret-key: ${MINIO_SECRET_KEY:farmora-local-secret}
+    bucket: ${MINIO_BUCKET:farmora-evidence}
   # Address suggestions (Goong Places API). Without a key the forms take a typed address only.
   geo:
     goong-url: ${GOONG_API_URL:https://rsapi.goong.io}

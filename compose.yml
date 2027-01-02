@@ -31,6 +31,48 @@ services:
       timeout: 5s
       retries: 10
 
+  # Object storage for evidence files (identity papers, land-use proofs, delivery evidence...).
+  # S3 API on 9000, web console on 9001, both on this computer only. MinIO no longer publishes its own images:
+  # Silo is a community-maintained MinIO fork with the same API, MINIO_* settings and console.
+  # Only the API reads and writes it (DocumentStorage).
+  minio:
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-26T00-00-00Z}
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-farmora}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Creates the private bucket and copies in the sample files the seed data points to, then exits.
+  # Safe to run again: an existing bucket and its files are kept.
+  minio-init:
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-26T00-00-00Z}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-farmora}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-farmora-evidence}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set farmora http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "farmora/$$MINIO_BUCKET"
+        mc anonymous set none "farmora/$$MINIO_BUCKET"
+        mc cp --recursive /seed/ "farmora/$$MINIO_BUCKET/seed/"
+    volumes:
+      - ./docker/minio/seed:/seed:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+
   keycloak:
     build:
       context: ./docker/keycloak
@@ -55,10 +97,18 @@ services:
       # They only apply when the realm is first imported into an empty Keycloak database.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       KEYCLOAK_SYNC_CLIENT_SECRET: ${KEYCLOAK_SYNC_CLIENT_SECRET:-farmora-api-local-secret}
+      # Mail server for "Forgot password". The default expects a mail catcher on the host, port 1025.
+      SMTP_HOST: ${SMTP_HOST:-host.docker.internal}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@farmora.test}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     ports:
       - "8081:8080"
     # The image already contains these files; the mounts let theme and realm edits show without a rebuild.
-    # The theme keeps its own copies of logo.png and auth-pic.jpg: update them when frontend/src/assets changes.
+    # The theme keeps its own copies of the logo, auth-pic.jpg and the fonts: update them when the frontend changes.
     volumes:
       - ./docker/keycloak/realms:/opt/keycloak/data/import:ro
       - ./docker/keycloak/user-profile.json:/opt/keycloak/user-profile.json:ro
@@ -87,14 +137,18 @@ services:
       AI_SERVICE_URL: http://ai:8000
       ASSISTANT_MESSAGES_PER_MINUTE: ${ASSISTANT_MESSAGES_PER_MINUTE:-10}
       ASSISTANT_TRANSCRIPTIONS_PER_MINUTE: ${ASSISTANT_TRANSCRIPTIONS_PER_MINUTE:-20}
-      # Entity verification: evidence files on the api-uploads volume, address suggestions from Goong.
-      APP_STORAGE_DIR: /data/uploads
+      # Entity verification: address suggestions from Goong.
       GOONG_API_KEY: ${GOONG_API_KEY:-}
-    volumes:
-      - api-uploads:/data/uploads
+      # Evidence files.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-farmora}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-farmora-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-farmora-evidence}
     ports:
       - "8082:8082"
     depends_on:
+      minio-init:
+        condition: service_completed_successfully
       app-db:
         condition: service_healthy
       keycloak:
@@ -182,6 +236,6 @@ services:
 volumes:
   keycloak-db-data:
   app-db-data:
-  api-uploads:
+  minio-data:
   es-data:
   ai-models:

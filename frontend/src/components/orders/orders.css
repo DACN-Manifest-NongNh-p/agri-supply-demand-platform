@@ -76,11 +76,11 @@
 }
 
 .ord-card--attention {
-  border-left-color: var(--ph-amber, #6c7f1d);
+  border-left-color: var(--ph-amber);
 }
 
 .ord-card--waiting {
-  border-left-color: #d8c98f;
+  border-left-color: color-mix(in oklab, var(--warning) 35%, transparent);
 }
 
 .ord-card--active {
@@ -88,7 +88,7 @@
 }
 
 .ord-card--done {
-  border-left-color: var(--g-300, #a9c9ab);
+  border-left-color: var(--g-300);
 }
 
 .ord-card--closed {
@@ -236,7 +236,7 @@
 }
 
 .ord-next.is-waiting {
-  color: var(--cream-ink, #6b5a1e);
+  color: var(--cream-ink);
   font-weight: 600;
 }
 
@@ -284,7 +284,7 @@
 
 .ord-notice-close:hover {
   color: var(--ph-ink);
-  background: var(--ph-subtle, #f3f4f1);
+  background: var(--ph-subtle);
 }
 
 .ord-notice-icon {
@@ -294,7 +294,7 @@
   place-items: center;
   margin-bottom: 14px;
   border-radius: 50%;
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green);
   box-shadow: 0 0 0 8px var(--ph-green-soft);
 }
@@ -320,7 +320,7 @@
   padding: 12px;
   border-radius: 12px;
   color: var(--ph-muted);
-  background: var(--ph-subtle, #f6f7f4);
+  background: var(--ph-subtle);
   font-size: 12px;
   list-style: none;
 }
@@ -346,7 +346,7 @@
   place-items: center;
   border: 1px solid var(--ph-line-strong);
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   font-size: 11px;
   font-weight: 600;
 }
@@ -357,7 +357,7 @@
 
 .ord-notice-steps .is-done span {
   border-color: var(--ph-green);
-  color: #fff;
+  color: var(--primary-foreground);
   background: var(--ph-green);
 }
 
@@ -367,9 +367,9 @@
 }
 
 .ord-notice-steps .is-now span {
-  border-color: #c58a1c;
-  color: #7a520c;
-  background: #fbe8c2;
+  border-color: color-mix(in oklab, var(--warning) 35%, transparent);
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 .ord-notice-actions {
@@ -441,7 +441,7 @@
 
 .ord-notice-icon.is-lock {
   color: var(--ph-ink);
-  background: var(--ph-lime, #b9dd72);
+  background: var(--ph-lime);
   box-shadow: 0 0 0 8px var(--ph-green-soft);
 }
 

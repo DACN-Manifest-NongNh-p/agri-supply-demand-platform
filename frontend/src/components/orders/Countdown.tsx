@@ -1,5 +1,6 @@
 import { useNow } from "./useNow";
 import "./orders.css";
+import { t } from "@/i18n";
 
 /** Under this many seconds the timer turns red. */
 const URGENT_SECONDS = 120;
@@ -15,7 +16,7 @@ export function Countdown({ expiresAt, large = false }: { expiresAt: number; lar
     hours > 0 ? `${hours}:${String(minutes % 60).padStart(2, "0")}:${String(seconds).padStart(2, "0")}` : `${minutes}:${String(seconds).padStart(2, "0")}`;
   const className = ["ord-timer", large && "ord-timer--large", left <= URGENT_SECONDS && "is-urgent"].filter(Boolean).join(" ");
   return (
-    <time className={className} dateTime={`PT${minutes}M${seconds}S`} aria-label={`${minutes} minutes ${seconds} seconds left`}>
+    <time className={className} dateTime={`PT${minutes}M${seconds}S`} aria-label={t("orders.minutesSecondsLeft", { minutes, seconds })}>
       {text}
     </time>
   );

@@ -4,9 +4,10 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CalendarClock, Check, Info, TriangleAlert } from "lucide-react";
 import { useNow } from "@/components/orders/useNow";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CERTIFICATIONS, GRADE_LABEL, GRADES, SESSION_TYPE_LABEL, varietiesOf, zoneForProvince, zoneLabel, ZONES } from "./model/catalog";
 import { compatibleLots, orderLocked, placeBuyOrder, upcomingSlot, updateBuyOrder, useBuyerData } from "./model/store";
+import { addedAddressId, addWarehousePath, dropDraft, keepDraft, keptDraft } from "./model/formDraft";
 import { addDays, formatDate, formatDateRange, formatTime, todayIso } from "./model/time";
 import type { QualityGrade, TimeInForce } from "./model/types";
 import { validateBuyOrder, type BuyOrderDraft, type Errors } from "./model/validation";
@@ -16,19 +17,20 @@ import { AddressPicker } from "./ui/AddressPicker";
 import { ProductPicker } from "./sections/ProductPicker";
 import { FormError, GateNote, PageHead } from "./ui/parts";
 import { kg, perKg, useVerified, vnd } from "./ui/format";
+import { dataLabel, LOCALE, t, translated } from "@/i18n";
 
-const STEPS: { title: string; hint: string; fields: (keyof BuyOrderDraft)[] }[] = [
-  { title: "Product", hint: "What you want to buy", fields: ["crop", "variety"] },
-  { title: "Quantity & price", hint: "How much, and the most you pay", fields: ["requested", "maxPrice"] },
-  { title: "Delivery", hint: "Where and when you receive it", fields: ["deliveryLocation", "zone", "deliveryStart", "deliveryEnd"] },
-  { title: "Review", hint: "How long it stays, then place it", fields: ["validUntil"] },
-];
+const STEPS: { title: string; hint: string; fields: (keyof BuyOrderDraft)[] }[] = translated(() => [
+  { title: t("common.product"), hint: t("buyer.buyOrderForm.wantBuy"), fields: ["crop", "variety"] },
+  { title: t("buyer.buyOrderForm.quantityPrice"), hint: t("buyer.buyOrderForm.howMuchMostPay"), fields: ["requested", "maxPrice"] },
+  { title: t("common.delivery"), hint: t("buyer.buyOrderForm.whereWhenReceive"), fields: ["deliveryLocation", "zone", "deliveryStart", "deliveryEnd"] },
+  { title: t("common.review"), hint: t("buyer.buyOrderForm.howLongStaysPlace"), fields: ["validUntil"] },
+]);
 
-const GRADE_HELP: Record<QualityGrade, string> = {
-  A: "Top quality. Fewer lots, usually a higher price.",
-  B: "Standard for retail shelves. Most lots are B or better.",
-  C: "Fine for processing, juice or catering. The widest choice.",
-};
+const GRADE_HELP: Record<QualityGrade, string> = translated(() => ({
+  A: t("buyer.buyOrderForm.topQualityFewerLotsUsuallyHigher"),
+  B: t("buyer.buyOrderForm.standardRetailShelvesMostLotsB"),
+  C: t("buyer.buyOrderForm.fineProcessingJuiceCateringWidestChoice"),
+}));
 
 const QUANTITY_CHIPS = [500, 1000, 2000, 5000];
 
@@ -48,14 +50,19 @@ export default function BuyOrderFormPage() {
   const { code } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const path = location.pathname + location.search;
   const data = useBuyerData();
   const verified = useVerified();
   const now = useNow(5000);
   const editing = code ? data.buyOrders.find((item) => item.code === code) : undefined;
   const home = data.addresses[0];
 
-  const [draft, setDraft] = useState<BuyOrderDraft>(() =>
-    editing
+  const [kept] = useState(() => keptDraft<{ draft: BuyOrderDraft; step: number; reached: number }>(path, location.state));
+  const [draft, setDraft] = useState<BuyOrderDraft>(() => {
+    const added = data.addresses.find((item) => item.id === addedAddressId(location.state));
+    if (kept) return added ? { ...kept.draft, deliveryLocation: formatAddress(added), zone: zoneForProvince(added.province) ?? "" } : kept.draft;
+    return editing
       ? {
           crop: editing.crop,
           variety: editing.variety,
@@ -83,14 +90,14 @@ export default function BuyOrderFormPage() {
           maxPrice: Number(params.get("price")) || 0,
           certifications: [],
           deliveryLocation: home ? formatAddress(home) : "",
-          zone: home ? zoneForProvince(home.province) : "SE-HCM",
+          zone: (home && zoneForProvince(home.province)) ?? "",
           deliveryStart: addDays(todayIso(), 1),
           deliveryEnd: addDays(todayIso(), 3),
           timeInForce: "DAY",
-        },
-  );
-  const [step, setStep] = useState(0);
-  const [reached, setReached] = useState(editing ? STEPS.length - 1 : 0);
+        };
+  });
+  const [step, setStep] = useState(kept?.step ?? 0);
+  const [reached, setReached] = useState(kept?.reached ?? (editing ? STEPS.length - 1 : 0));
   const [errors, setErrors] = useState<Errors>({});
   const [showZone, setShowZone] = useState(false);
 
@@ -98,9 +105,9 @@ export default function BuyOrderFormPage() {
     return (
       <main className="ph-main">
         <Link to="/buyer/orders" className="ph-back">
-          <ArrowLeft size={16} /> Buy orders
+          <ArrowLeft size={16} /> {t("common.buyOrders")}
         </Link>
-        <p className="ph-empty">Buy order {code} was not found.</p>
+        <p className="ph-empty">{t("buyer.buyOrderForm.buyOrderNotFound", { code })}</p>
       </main>
     );
   }
@@ -150,21 +157,22 @@ export default function BuyOrderFormPage() {
       setErrors(result.errors);
       return;
     }
+    dropDraft(path);
     navigate(`/buyer/orders/${editing ? editing.code : result.value}`);
   };
 
   return (
     <main className="ph-main bf-page">
       <Link to={editing ? `/buyer/orders/${editing.code}` : "/buyer/orders"} className="ph-back">
-        <ArrowLeft size={16} /> {editing ? editing.code : "Buy orders"}
+        <ArrowLeft size={16} /> {editing ? editing.code : t("common.buyOrders")}
       </Link>
       <PageHead
-        eyebrow={editing ? `Change ${editing.code}` : "Buy order"}
-        title={editing ? "Change your buy order" : "What do you want to buy?"}
-        summary="Four short steps."
+        eyebrow={editing ? t("buyer.buyOrderForm.changeCode", { code: editing.code }) : t("common.buyOrder")}
+        title={editing ? t("buyer.buyOrderForm.changeYourBuyOrder") : t("buyer.buyOrderForm.doWantBuy")}
+        summary={t("buyer.buyOrderForm.fourShortSteps")}
       />
 
-      <ol className="bw-steps" aria-label="Steps">
+      <ol className="bw-steps" aria-label={t("common.steps")}>
         {STEPS.map((item, index) => (
           <li key={item.title} className={index === step ? "is-now" : index < step || index <= reached ? "is-done" : undefined}>
             <button type="button" onClick={() => goTo(index)} disabled={index > reached + 1 && !editing}>
@@ -191,7 +199,7 @@ export default function BuyOrderFormPage() {
           {step === 0 && (
             <>
               <section className="bw-block">
-                <h2>Product</h2>
+                <h2>{t("common.product")}</h2>
                 <ProductPicker
                   value={draft.crop}
                   usual={data.profile.procurementCategories}
@@ -207,22 +215,22 @@ export default function BuyOrderFormPage() {
               {draft.crop && (
                 <>
                   <section className="bw-block">
-                    <h3>Variety</h3>
+                    <h3>{t("common.variety")}</h3>
                     <div className="bw-chips">
                       {[undefined, ...varietiesOf(draft.crop)].map((variety) => {
                         const count = lotsFor({ variety }).length;
                         return (
                           <button key={variety ?? "any"} type="button" className={draft.variety === variety ? "bw-chip is-on" : "bw-chip"} onClick={() => set("variety", variety)}>
-                            {variety ?? "Any variety"} <small>{count}</small>
+                            {variety ? dataLabel(variety) : t("buyer.common.anyVariety")} <small>{count}</small>
                           </button>
                         );
                       })}
                     </div>
-                    <Hint>“Any variety” lets more suppliers match. Pick one only if you really need it.</Hint>
+                    <Hint>{t("buyer.buyOrderForm.anyVarietyLetsMoreSuppliersMatch")}</Hint>
                   </section>
 
                   <section className="bw-block">
-                    <h3>Minimum grade</h3>
+                    <h3>{t("buyer.buyOrderForm.minimumGrade")}</h3>
                     <div className="bw-options">
                       {GRADES.map((grade) => {
                         const count = lotsFor({ grade }).length;
@@ -231,7 +239,7 @@ export default function BuyOrderFormPage() {
                             <span className="bw-radio" aria-hidden="true" />
                             <span>
                               <strong>
-                                {GRADE_LABEL[grade]} or better <small>{count} lots</small>
+                                {t("buyer.common.orBetter", { grade: GRADE_LABEL[grade] })} <small>{t("buyer.buyOrderForm.countLots", { count: count })}</small>
                               </strong>
                               <small>{GRADE_HELP[grade]}</small>
                             </span>
@@ -243,7 +251,7 @@ export default function BuyOrderFormPage() {
 
                   <section className="bw-block">
                     <h3>
-                      Certificates <span className="bw-optional">optional</span>
+                      {t("buyer.buyOrderForm.certificates")} <span className="bw-optional">{t("buyer.buyOrderForm.optional")}</span>
                     </h3>
                     <div className="bw-chips">
                       {CERTIFICATIONS.map((cert) => {
@@ -251,12 +259,12 @@ export default function BuyOrderFormPage() {
                         const next = onIt ? draft.certifications.filter((item) => item !== cert) : [...draft.certifications, cert];
                         return (
                           <button key={cert} type="button" className={onIt ? "bw-chip is-on" : "bw-chip"} onClick={() => set("certifications", next)}>
-                            {onIt && <Check size={13} />} {cert} <small>{lotsFor({ certifications: onIt ? draft.certifications : next }).length}</small>
+                            {onIt && <Check size={13} />} {dataLabel(cert)} <small>{lotsFor({ certifications: onIt ? draft.certifications : next }).length}</small>
                           </button>
                         );
                       })}
                     </div>
-                    <Hint>Each certificate you require leaves out lots without it. The number shows how many lots would still fit.</Hint>
+                    <Hint>{t("buyer.buyOrderForm.eachCertificateRequireLeavesOutLots")}</Hint>
                   </section>
                 </>
               )}
@@ -266,7 +274,7 @@ export default function BuyOrderFormPage() {
           {step === 1 && (
             <>
               <section className="bw-block">
-                <h2>How much?</h2>
+                <h2>{t("buyer.buyOrderForm.howMuch")}</h2>
                 <label className="bw-big-input">
                   <input
                     type="number"
@@ -275,9 +283,9 @@ export default function BuyOrderFormPage() {
                     placeholder="e.g. 2,000"
                     value={draft.requested || ""}
                     onChange={(event) => set("requested", Number(event.target.value))}
-                    aria-label="Quantity in kilograms"
+                    aria-label={t("buyer.buyOrderForm.quantityInKilograms")}
                   />
-                  <span>kg</span>
+                  <span>{t("common.kg")}</span>
                 </label>
                 <div className="bw-chips">
                   {QUANTITY_CHIPS.map((value) => (
@@ -288,45 +296,44 @@ export default function BuyOrderFormPage() {
                 </div>
                 {errors.requested && <p className="bf-error">{errors.requested}</p>}
                 <Hint>
-                  You may receive it from several suppliers, in parts. {supply > 0 ? `${kg(supply)} of matching supply is published right now.` : ""}
-                  {filled ? ` ${kg(filled)} is already matched and cannot be removed.` : ""}
+                  {t("buyer.buyOrderForm.mayReceiveSeveralSuppliersParts", { supplyNote: supply > 0 ? t("buyer.buyOrderForm.matchingSupplyPublishedRightNow", { supply: kg(supply) }) : "", matchedNote: filled ? t("buyer.buyOrderForm.alreadyMatchedCannotRemoved", { filled: kg(filled) }) : "" })}
                 </Hint>
               </section>
 
               <section className="bw-block">
-                <h2>The most you will pay</h2>
+                <h2>{t("buyer.buyOrderForm.mostPay")}</h2>
                 <label className="bw-big-input">
                   <input
                     type="number"
                     min={1}
                     step={100}
                     inputMode="numeric"
-                    placeholder={marketPrice ? `e.g. ${marketPrice.toLocaleString("en-GB")}` : "e.g. 30,000"}
+                    placeholder={marketPrice ? `e.g. ${marketPrice.toLocaleString(LOCALE)}` : "e.g. 30,000"}
                     value={draft.maxPrice || ""}
                     onChange={(event) => set("maxPrice", Number(event.target.value))}
-                    aria-label="Maximum price in dong per kilogram"
+                    aria-label={t("buyer.buyOrderForm.maximumPriceDongPerKilogram")}
                   />
-                  <span>₫/kg</span>
+                  <span>{t("common.dongPerKg")}</span>
                 </label>
                 {marketPrice && (
                   <div className="bw-chips">
                     <button type="button" className={draft.maxPrice === marketPrice ? "bw-chip is-on" : "bw-chip"} onClick={() => set("maxPrice", marketPrice)}>
-                      Market price {marketPrice.toLocaleString("en-GB")}
+                      {t("buyer.buyOrderForm.marketPrice", { marketPrice: marketPrice.toLocaleString(LOCALE) })}
                     </button>
                     <button type="button" className="bw-chip" onClick={() => set("maxPrice", Math.round((marketPrice * 1.05) / 100) * 100)}>
-                      +5% to match sooner
+                      {t("buyer.buyOrderForm.plus5ToMatchSooner")}
                     </button>
                   </div>
                 )}
                 {errors.maxPrice && <p className="bf-error">{errors.maxPrice}</p>}
                 {belowMarket ? (
                   <p className="bw-warn">
-                    <TriangleAlert size={15} aria-hidden="true" /> Below the last market price ({perKg(marketPrice!)}). The order may wait several sessions before it matches.
+                    <TriangleAlert size={15} aria-hidden="true" /> {t("buyer.buyOrderForm.belowLastMarketPriceOrderMay", { marketPrice: perKg(marketPrice!) })}
                   </p>
                 ) : (
-                  <Hint>You never pay more than this. Everyone in the session pays the same clearing price, which can be lower. Other buyers and suppliers never see your limit.</Hint>
+                  <Hint>{t("buyer.buyOrderForm.neverPayMoreEveryoneSessionPays")}</Hint>
                 )}
-                {editing && draft.maxPrice !== editing.maxPrice && <p className="bw-warn">Changing the price puts the order behind others at the same price.</p>}
+                {editing && draft.maxPrice !== editing.maxPrice && <p className="bw-warn">{t("buyer.buyOrderForm.changingPricePutsOrderBehindOthers")}</p>}
               </section>
             </>
           )}
@@ -334,23 +341,30 @@ export default function BuyOrderFormPage() {
           {step === 2 && (
             <>
               <section className="bw-block">
-                <h2>Deliver to</h2>
+                <h2>{t("buyer.common.deliverTo")}</h2>
                 <AddressPicker
                   value={draft.deliveryLocation}
-                  onChange={(value, province) => {
-                    set("deliveryLocation", value);
-                    set("zone", zoneForProvince(province));
+                  invalid={!!errors.deliveryLocation}
+                  onChange={(address) => {
+                    set("deliveryLocation", formatAddress(address));
+                    set("zone", zoneForProvince(address.province) ?? "");
+                  }}
+                  onAdd={() => {
+                    keepDraft(path, { draft, step, reached });
+                    navigate(addWarehousePath(path));
                   }}
                 />
                 {errors.deliveryLocation && <p className="bf-error">{errors.deliveryLocation}</p>}
+                {errors.zone && <p className="bf-error">{errors.zone}</p>}
                 <p className="bw-zone">
-                  Delivery zone: <strong>{zoneLabel(draft.zone)}</strong>{" "}
+                  {t("buyer.buyOrderForm.deliveryZone")} <strong>{draft.zone ? zoneLabel(draft.zone) : t("buyer.deliveryPoints.noZone")}</strong>{" "}
                   <button type="button" className="ph-link-btn" onClick={() => setShowZone(!showZone)}>
-                    {showZone ? "Done" : "Change"}
+                    {showZone ? t("buyer.common.done") : t("common.change")}
                   </button>
                 </p>
-                {showZone && (
-                  <select value={draft.zone} onChange={(event) => set("zone", event.target.value)} className="bw-select" aria-label="Delivery zone">
+                {(showZone || !draft.zone) && (
+                  <select value={draft.zone} onChange={(event) => set("zone", event.target.value)} className="bw-select" aria-label={t("common.deliveryZone")}>
+                    {!draft.zone && <option value="">{t("common.choose")}</option>}
                     {ZONES.map((zone) => (
                       <option key={zone.code} value={zone.code}>
                         {zone.label}
@@ -358,16 +372,16 @@ export default function BuyOrderFormPage() {
                     ))}
                   </select>
                 )}
-                <Hint>Only lots that can ship to this zone are matched. It is set from your delivery point.</Hint>
+                <Hint>{t("buyer.buyOrderForm.onlyLotsShipZoneMatchedSet")}</Hint>
               </section>
 
               <section className="bw-block">
-                <h2>When can you receive it?</h2>
+                <h2>{t("buyer.buyOrderForm.whenReceive")}</h2>
                 <div className="bw-chips">
                   {[
-                    ["Next 3 days", 1, 3],
-                    ["This week", 1, 7],
-                    ["Next 2 weeks", 1, 14],
+                    [t("buyer.buyOrderForm.next3Days"), 1, 3],
+                    [t("buyer.common.thisWeek"), 1, 7],
+                    [t("buyer.buyOrderForm.next2Weeks"), 1, 14],
                   ].map(([label, from, to]) => {
                     const start = addDays(todayIso(), from as number);
                     const end = addDays(todayIso(), to as number);
@@ -385,17 +399,17 @@ export default function BuyOrderFormPage() {
                 </div>
                 <div className="bw-dates">
                   <label>
-                    <small>From</small>
+                    <small>{t("common.from")}</small>
                     <input type="date" min={todayIso()} value={draft.deliveryStart} onChange={(event) => set("deliveryStart", event.target.value)} />
                   </label>
                   <span aria-hidden="true">→</span>
                   <label>
-                    <small>Until</small>
+                    <small>{t("common.until")}</small>
                     <input type="date" min={draft.deliveryStart || todayIso()} value={draft.deliveryEnd} onChange={(event) => set("deliveryEnd", event.target.value)} />
                   </label>
                 </div>
                 {(errors.deliveryStart || errors.deliveryEnd) && <p className="bf-error">{errors.deliveryStart ?? errors.deliveryEnd}</p>}
-                <Hint>A wider window lets more lots match: a supplier's lot must be available on at least one of these days.</Hint>
+                <Hint>{t("buyer.buyOrderForm.widerWindowLetsMoreLotsMatch")}</Hint>
               </section>
             </>
           )}
@@ -403,17 +417,17 @@ export default function BuyOrderFormPage() {
           {step === 3 && (
             <>
               <section className="bw-block">
-                <h2>How long should the order stay?</h2>
+                <h2>{t("buyer.buyOrderForm.howLongShouldOrderStay")}</h2>
                 <div className="bw-options bw-options--2">
                   {(["DAY", "GTC"] as TimeInForce[]).map((tif) => (
                     <button key={tif} type="button" className={draft.timeInForce === tif ? "bw-option is-on" : "bw-option"} onClick={() => set("timeInForce", tif)}>
                       <span className="bw-radio" aria-hidden="true" />
                       <span>
-                        <strong>{tif === "DAY" ? "Today only" : "Until a date"}</strong>
+                        <strong>{tif === "DAY" ? t("buyer.buyOrderForm.todayOnly") : t("common.untilADate")}</strong>
                         <small>
                           {tif === "DAY"
-                            ? "Joins today's remaining sessions, then expires tonight."
-                            : "Carries over from session to session until filled, cancelled or the date."}
+                            ? t("buyer.buyOrderForm.joinsTodaysRemainingSessionsExpiresTonight")
+                            : t("buyer.buyOrderForm.carriesOverSessionSessionUntilFilled")}
                         </small>
                       </span>
                     </button>
@@ -422,7 +436,7 @@ export default function BuyOrderFormPage() {
                 {draft.timeInForce === "GTC" && (
                   <label className="bw-dates">
                     <span>
-                      <small>Valid until</small>
+                      <small>{t("common.validUntil")}</small>
                       <input type="date" min={addDays(todayIso(), 1)} value={draft.validUntil ?? ""} onChange={(event) => set("validUntil", event.target.value)} />
                     </span>
                   </label>
@@ -431,35 +445,35 @@ export default function BuyOrderFormPage() {
               </section>
 
               <details className="bw-block bw-notes">
-                <summary>Add notes for suppliers (optional)</summary>
+                <summary>{t("buyer.buyOrderForm.addNotesSuppliersOptional")}</summary>
                 <label>
-                  <small>Size, ripeness, packing</small>
-                  <input value={draft.qualityRequirements ?? ""} placeholder="e.g. 350 g and up, export cartons" onChange={(event) => set("qualityRequirements", event.target.value || undefined)} />
+                  <small>{t("buyer.common.sizeRipenessPacking")}</small>
+                  <input value={draft.qualityRequirements ?? ""} placeholder={t("buyer.buyOrderForm.eG350GUpExport")} onChange={(event) => set("qualityRequirements", event.target.value || undefined)} />
                 </label>
                 <label>
-                  <small>Delivery conditions</small>
-                  <input value={draft.deliveryConditions ?? ""} placeholder="e.g. Refrigerated truck, unload at dock 3" onChange={(event) => set("deliveryConditions", event.target.value || undefined)} />
+                  <small>{t("buyer.common.deliveryConditions")}</small>
+                  <input value={draft.deliveryConditions ?? ""} placeholder={t("buyer.buyOrderForm.eGRefrigeratedTruckUnloadDock")} onChange={(event) => set("deliveryConditions", event.target.value || undefined)} />
                 </label>
                 <label>
-                  <small>Anything else</small>
+                  <small>{t("buyer.buyOrderForm.anythingElse")}</small>
                   <input value={draft.additionalConditions ?? ""} onChange={(event) => set("additionalConditions", event.target.value || undefined)} />
                 </label>
               </details>
 
               <section className="bw-block bw-confirm">
-                <h2>Check your order</h2>
+                <h2>{t("buyer.buyOrderForm.checkYourOrder")}</h2>
                 <dl>
                   {[
-                    [0, "Product", `${draft.crop}${draft.variety ? ` · ${draft.variety}` : " · any variety"}, ${GRADE_LABEL[draft.grade]} or better${draft.certifications.length ? `, ${draft.certifications.join(" + ")}` : ""}`],
-                    [1, "Quantity", kg(draft.requested)],
-                    [1, "Most you pay", `${perKg(draft.maxPrice)} · up to ${vnd(draft.requested * draft.maxPrice)} in total`],
-                    [2, "Delivery", `${address?.label ?? draft.deliveryLocation} · ${formatDate(draft.deliveryStart)} – ${formatDate(draft.deliveryEnd)}`],
+                    [0, t("common.product"), t("buyer.buyOrderForm.orBetter", { crop: dataLabel(draft.crop), variety: draft.variety ? ` · ${dataLabel(draft.variety)}` : t("buyer.common.anyVarietySuffix"), grade: GRADE_LABEL[draft.grade], certifications: draft.certifications.length ? `, ${draft.certifications.join(" + ")}` : "" })],
+                    [1, t("common.quantity"), kg(draft.requested)],
+                    [1, t("buyer.buyOrderForm.mostYouPay"), t("buyer.buyOrderForm.upToInTotal", { maxPrice: perKg(draft.maxPrice), requested: vnd(draft.requested * draft.maxPrice) })],
+                    [2, t("common.delivery"), `${address?.label ?? draft.deliveryLocation} · ${formatDate(draft.deliveryStart)} – ${formatDate(draft.deliveryEnd)}`],
                   ].map(([target, label, value]) => (
                     <div key={label as string}>
                       <dt>{label}</dt>
                       <dd>{value}</dd>
                       <button type="button" className="ph-link-btn" onClick={() => setStep(target as number)}>
-                        Edit
+                        {t("common.edit")}
                       </button>
                     </div>
                   ))}
@@ -468,28 +482,28 @@ export default function BuyOrderFormPage() {
             </>
           )}
 
-          {locked && <p className="bw-warn">This order is locked while the session runs. Changes open again after it has matched.</p>}
+          {locked && <p className="bw-warn">{t("buyer.buyOrderForm.orderLockedWhileSessionRunsChanges")}</p>}
           {step === STEPS.length - 1 && <GateNote />}
           <FormError errors={errors} />
 
           <div className="bw-nav">
             {step > 0 ? (
               <button type="button" className="ph-btn" onClick={() => goTo(step - 1)}>
-                <ArrowLeft size={15} /> Back
+                <ArrowLeft size={15} /> {t("common.back")}
               </button>
             ) : (
               <span />
             )}
             <span className="bw-count">
-              Step {step + 1} of {STEPS.length}
+              {t("buyer.buyOrderForm.stepOf", { step: step + 1, steps: STEPS.length })}
             </span>
             {step < STEPS.length - 1 ? (
               <button type="submit" className="ph-btn ph-btn--primary">
-                Next: {STEPS[step + 1].title} <ArrowRight size={15} />
+                {t("buyer.buyOrderForm.nextTitle", { title: STEPS[step + 1].title })} <ArrowRight size={15} />
               </button>
             ) : (
               <button type="submit" className="ph-btn ph-btn--primary" disabled={!verified || locked}>
-                {editing ? "Save changes" : "Place buy order"}
+                {editing ? t("common.saveChanges") : t("common.placeBuyOrder")}
               </button>
             )}
           </div>
@@ -497,53 +511,53 @@ export default function BuyOrderFormPage() {
 
         <aside className="bf-col-side">
           <div className="ph-card bf-sticky bw-summary">
-            <p className="ph-eyebrow">Your order</p>
+            <p className="ph-eyebrow">{t("buyer.buyOrderForm.yourOrder")}</p>
             <dl className="bw-receipt">
               <div>
-                <dt>Product</dt>
-                <dd>{draft.crop ? `${draft.crop}${draft.variety ? ` · ${draft.variety}` : ""}` : <Missing>Not chosen</Missing>}</dd>
+                <dt>{t("common.product")}</dt>
+                <dd>{draft.crop ? `${dataLabel(draft.crop)}${draft.variety ? ` · ${dataLabel(draft.variety)}` : ""}` : <Missing>{t("buyer.buyOrderForm.notChosen")}</Missing>}</dd>
               </div>
               <div>
-                <dt>Quality</dt>
-                <dd>{GRADE_LABEL[draft.grade]} or better</dd>
+                <dt>{t("common.quality")}</dt>
+                <dd>{t("buyer.common.orBetter", { grade: GRADE_LABEL[draft.grade] })}</dd>
               </div>
               <div>
-                <dt>Quantity</dt>
-                <dd>{draft.requested > 0 ? `up to ${kg(draft.requested)}` : <Missing>Not set</Missing>}</dd>
+                <dt>{t("common.quantity")}</dt>
+                <dd>{draft.requested > 0 ? t("buyer.buyOrderForm.upTo", { requested: kg(draft.requested) }) : <Missing>{t("common.notSet")}</Missing>}</dd>
               </div>
               <div>
-                <dt>Max price</dt>
-                <dd>{draft.maxPrice > 0 ? perKg(draft.maxPrice) : <Missing>Not set</Missing>}</dd>
+                <dt>{t("common.maxPrice")}</dt>
+                <dd>{draft.maxPrice > 0 ? perKg(draft.maxPrice) : <Missing>{t("common.notSet")}</Missing>}</dd>
               </div>
               <div>
-                <dt>Deliver to</dt>
-                <dd>{address?.label ?? <Missing>Not chosen</Missing>}</dd>
+                <dt>{t("buyer.common.deliverTo")}</dt>
+                <dd>{address?.label ?? <Missing>{t("buyer.buyOrderForm.notChosen")}</Missing>}</dd>
               </div>
               <div>
-                <dt>Delivery</dt>
+                <dt>{t("common.delivery")}</dt>
                 <dd>{formatDateRange(draft.deliveryStart, draft.deliveryEnd)}</dd>
               </div>
             </dl>
 
             <div className="bw-total">
-              <span>Most you pay</span>
+              <span>{t("buyer.buyOrderForm.mostYouPay")}</span>
               <strong>{draft.requested > 0 && draft.maxPrice > 0 ? vnd(draft.requested * draft.maxPrice) : "—"}</strong>
             </div>
             <div className="bw-outlook">
               <span>
-                <small>On the market</small>
-                <strong>{draft.crop ? `${lots.length} lot${lots.length === 1 ? "" : "s"} · ${kg(supply)}` : "—"}</strong>
+                <small>{t("common.onTheMarket")}</small>
+                <strong>{draft.crop ? t("buyer.buyOrderForm.lotsSupply", { lots: lots.length, pluralSuffix: lots.length === 1 ? "" : "s", supply: kg(supply) }) : "—"}</strong>
               </span>
               <span>
-                <small>Last price</small>
+                <small>{t("buyer.buyOrderForm.lastPrice")}</small>
                 <strong>{marketPrice ? perKg(marketPrice) : "—"}</strong>
               </span>
             </div>
             <p className="bw-session">
               <CalendarClock size={15} aria-hidden="true" />
               <span>
-              Joins the <strong>{SESSION_TYPE_LABEL[slot.type].toLowerCase()} session at {formatTime(slot.scheduled)}</strong>
-              {slot.date !== todayIso() ? " tomorrow" : ""}. Orders close at {formatTime(slot.cutoff)}.
+              {t("buyer.buyOrderForm.joinsThe")} <strong>{t("buyer.buyOrderForm.sessionAt", { sessionType: SESSION_TYPE_LABEL[slot.type].toLowerCase(), scheduled: formatTime(slot.scheduled) })}</strong>
+              {t("buyer.buyOrderForm.ordersCloseAt", { day: slot.date !== todayIso() ? t("common.tomorrowSuffix") : "", cutoff: formatTime(slot.cutoff) })}
               </span>
             </p>
           </div>

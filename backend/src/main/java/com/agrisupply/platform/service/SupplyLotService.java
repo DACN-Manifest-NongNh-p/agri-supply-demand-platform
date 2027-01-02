@@ -29,13 +29,16 @@ import com.agrisupply.platform.dto.SupplyDtos.LotRevisionRequest;
 import com.agrisupply.platform.dto.SupplyDtos.LotSummary;
 import com.agrisupply.platform.dto.SupplyDtos.LotTerms;
 import com.agrisupply.platform.dto.SupplyDtos.LotView;
+import com.agrisupply.platform.dto.SupplyDtos.PlanRequest;
 import com.agrisupply.platform.dto.SupplyDtos.OverPlanView;
 import com.agrisupply.platform.dto.SupplyDtos.PublishCheckView;
 import com.agrisupply.platform.dto.SupplyDtos.PublishRequest;
+import com.agrisupply.platform.dto.SupplyDtos.QuickPlan;
 import com.agrisupply.platform.dto.SupplyDtos.QuantityEventView;
 import com.agrisupply.platform.dto.SupplyDtos.StandardRequest;
 import com.agrisupply.platform.dto.SupplyDtos.VersionView;
 import com.agrisupply.platform.exception.FieldErrors;
+import com.agrisupply.platform.exception.ValidationFailedException;
 import com.agrisupply.platform.repository.ProductionPlanRepository;
 import com.agrisupply.platform.repository.ProductionPlanRepository.PlanRow;
 import com.agrisupply.platform.repository.SupplyCatalogRepository;
@@ -61,10 +64,12 @@ public class SupplyLotService {
     private final DocumentStorage storage;
     private final PlatformRuleService rules;
     private final ObjectMapper json;
+    private final ProductionPlanService planService;
 
     public SupplyLotService(UserService users, ProductionPlanRepository plans, SupplyLotRepository lots,
                             SupplyCatalogRepository catalog, LotAssembler assembler, LotQuantityService quantities,
-                            DocumentStorage storage, PlatformRuleService rules, ObjectMapper json) {
+                            DocumentStorage storage, PlatformRuleService rules, ObjectMapper json,
+                            ProductionPlanService planService) {
         this.users = users;
         this.plans = plans;
         this.lots = lots;
@@ -74,6 +79,7 @@ public class SupplyLotService {
         this.storage = storage;
         this.rules = rules;
         this.json = json;
+        this.planService = planService;
     }
 
     // ── Reading ───────────────────────────────────────────────────────────
@@ -112,20 +118,20 @@ public class SupplyLotService {
 
     // ── Drafting (F03 → F05) ──────────────────────────────────────────────
 
-    /** SRD02-FR-16 → FR-20: a draft from a usable plan, its origin copied, its terms started from the area. */
+    /**
+     * SRD02-FR-16 → FR-20: a draft from a usable plan, its origin copied, its terms started from the area. With
+     * quickPlan the plan is made first, in the same transaction (SUP-05).
+     */
     @Transactional
     public LotView create(Jwt jwt, LotCreateRequest request) {
         String me = users.sync(jwt).id();
-        if (request == null || request.productionPlanId() == null) {
-            throw new FieldErrors().add("productionPlanId", "Choose a production plan").asException();
-        }
-        PlanRow plan = plans.find(request.productionPlanId()).filter(p -> p.supplierId().equals(me))
-                .orElseThrow(() -> new FieldErrors().add("productionPlanId", "Choose one of your production plans").asException());
-        String unusable = ProductionPlanService.unusableReason(plan);
-        if (unusable != null) {
-            throw new FieldErrors().add("productionPlanId", unusable).asException();
+        if (request == null || (request.productionPlanId() == null) == (request.quickPlan() == null)) {
+            throw new FieldErrors().add("productionPlanId", "Choose a production plan, or an area and a variety to make one")
+                    .asException();
         }
         LotBasics basics = SupplyInputs.basics(request.basics());
+        PlanRow plan = request.quickPlan() != null ? quickPlan(me, request.quickPlan(), basics)
+                : usablePlan(me, request.productionPlanId());
         if (basics != null && basics.quantityUnit() == null) {
             basics = withUnit(basics, plan.unitCode());
         }
@@ -242,7 +248,7 @@ public class SupplyLotService {
         if (!LotStatus.DRAFT.name().equals(lot.status())) {
             throw VerificationWorkflow.conflict("Only a draft is published");
         }
-        LotRules.LotData data = assembler.data(assembler.parts(lot));
+        LotRules.LotData data = LotDefaults.fill(assembler.data(assembler.parts(lot)), origin(lot));
         FieldErrors errors = LotRules.publication(data, assembler.context(lot, SupplyTypes.today()));
         OverPlanView over = overPlan(lot, lot.total());
         return new PublishCheckView(errors.isEmpty(), errors.asMap(), over);
@@ -257,7 +263,8 @@ public class SupplyLotService {
         }
         LocalDate today = SupplyTypes.today();
         LotRules.LotData data = assembler.data(assembler.parts(lot));
-        FieldErrors errors = LotRules.publication(data, assembler.context(lot, today));
+        LotRules.LotData filled = LotDefaults.fill(data, origin(lot));
+        FieldErrors errors = LotRules.publication(filled, assembler.context(lot, today));
         String reason = SupplyInputs.text(request == null ? null : request.overPlanReason());
         OverPlanView over = overPlan(lot, lot.total());
         if (over != null && reason == null) {
@@ -265,6 +272,7 @@ public class SupplyLotService {
                     + over.quantityUnit() + " above its expected quantity; give a reason to publish");
         }
         errors.throwIfAny("The lot is not ready to publish");
+        write(lot, data, filled.basics(), filled.quality(), filled.terms(), lot.total(), me);
 
         LotStatus status = LotStatusRules.derive(new LotStatusRules.Counters(LotStatus.PUBLISHED, lot.available(),
                 lot.reserved(), lot.inTransaction(), lot.availableUntil(), false), today);
@@ -431,6 +439,42 @@ public class SupplyLotService {
         }
         newVersion(lot.id(), lot.currentVersion() + 1, reason, me);
         return assembler.view(lots.find(lot.id()).orElseThrow());
+    }
+
+    private PlanRow usablePlan(String me, UUID id) {
+        PlanRow plan = plans.find(id).filter(p -> p.supplierId().equals(me))
+                .orElseThrow(() -> new FieldErrors().add("productionPlanId", "Choose one of your production plans").asException());
+        String unusable = ProductionPlanService.unusableReason(plan);
+        if (unusable != null) {
+            throw new FieldErrors().add("productionPlanId", unusable).asException();
+        }
+        return plan;
+    }
+
+    /** The plan of a supplier who has none yet: harvest at the first delivery day, expected yield the lot's quantity. */
+    private PlanRow quickPlan(String me, QuickPlan quick, LotBasics basics) {
+        FieldErrors errors = new FieldErrors();
+        errors.required("basics.totalQuantity", basics == null ? null : basics.totalQuantity());
+        errors.positive("basics.totalQuantity", basics == null ? null : basics.totalQuantity());
+        errors.required("basics.availableFrom", basics == null ? null : basics.availableFrom());
+        errors.throwIfAny("Check the lot");
+        UnitRow unit = weightUnit(basics.quantityUnit() == null ? "KG" : basics.quantityUnit());
+        PlanRequest plan = new PlanRequest(quick.productionAreaId(), quick.varietyId(), null, "QUANH_NAM", null, null, null,
+                null, basics.availableFrom(), null, quick.cultivationAreaHa(), null, null,
+                basics.totalQuantity().multiply(unit.factor()), "KG", null, null, null);
+        try {
+            return planService.createFor(me, plan);
+        } catch (ValidationFailedException failure) {
+            Map<String, String> fields = new LinkedHashMap<>();
+            failure.getErrors().forEach((field, message) -> fields.put("quickPlan." + field, message));
+            throw new ValidationFailedException(failure.getMessage(), fields);
+        }
+    }
+
+    private LotDefaults.Origin origin(LotRow lot) {
+        PlanRow plan = plans.find(lot.planId()).orElseThrow();
+        return new LotDefaults.Origin(lot.varietyName(), lot.province(), lot.ward(), lot.detailAddress(),
+                plan.productionStart(), plan.harvestStart());
     }
 
     /**

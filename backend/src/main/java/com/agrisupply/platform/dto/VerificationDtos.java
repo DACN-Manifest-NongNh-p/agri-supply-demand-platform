@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 /** Request and response bodies of entity verification (SRD-01). Value sets are in VerificationTypes. */
 public final class VerificationDtos {
 
@@ -58,6 +60,16 @@ public final class VerificationDtos {
                                       List<DecisionView> decisions, List<EventView> history) {
     }
 
+    /**
+     * The identity and a production area, sent together as one profile. newProfile starts profile x + 1; otherwise the
+     * latest profile is edited. identity is left out when the saved draft is what should be checked.
+     */
+    public record VerificationSubmitRequest(UUID areaId, Boolean consent, String profileName, Boolean newProfile,
+                                            SupplierProfileRequest identity) {
+    }
+
+    public record VerificationSubmitView(SupplierProfileView profile, AreaView area) {
+    }
 
     // ── Production areas ───────────────────────────────────────────────────
 
@@ -114,45 +126,38 @@ public final class VerificationDtos {
                                    List<DecisionView> decisions, List<EventView> history) {
     }
 
-    // ── Coordinator ────────────────────────────────────────────────────────
-
-    /**
-     * subjectType is SUPPLIER_IDENTITY, PRODUCTION_AREA or BUYER; kind is the supplier type, area code or business type.
-     * identityStatus: for a production area, the status of its supplier's identity; otherwise the request's own status.
-     */
-    public record QueueItem(String subjectType, String subjectId, String title, String kind, String ownerId,
-                            String ownerName, String status, int reviewRound, Instant submittedAt,
-                            String assignedCoordinatorId, String assignedCoordinatorName, long waitingHours,
-                            boolean overdue, String currentStage, String identityStatus) {
+    /** profile is left out when the saved draft is what should be checked; see VerificationSubmitRequest. */
+    public record BuyerSubmitRequest(Boolean consent, String profileName, Boolean newProfile, BuyerProfileRequest profile) {
     }
 
-    public record AccountView(String id, String username, String name, String email, String phone) {
+    // ── Verification profiles ──────────────────────────────────────────────
+
+    /** The data as submitted: supplier with area (or none), or buyer. area.crops is null when the crops do not change. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ProfileData(SupplierProfileRequest supplier, AreaRequest area, BuyerProfileRequest buyer, List<UUID> documentIds) {
     }
 
-    /**
-     * Everything a coordinator needs on one screen (SRD01-FR-29). autoCheckProblems repeats the automatic checks on
-     * the data as it is now; empty means they pass.
-     */
-    public record SubjectDetail(String subjectType, String subjectId, AccountView owner, SupplierProfileView supplier,
-                                AreaView area, BuyerProfileView buyer, Map<String, String> autoCheckProblems) {
+    /** One submission, for its owner. version is x.y: profile x, edit y. */
+    public record OwnProfileView(UUID id, String name, String version, String status, Instant submittedAt, Instant decidedAt,
+                                 String note, Instant resubmitAvailableAt, UUID areaId, ProfileData data) {
     }
 
-    /** For a supplier identity or a production area. note is required unless the decision is VERIFIED. */
-    public record DecisionRequest(String decision, String note, List<String> requestedDocumentTypes,
-                                  Boolean pucConfirmed, Boolean locationConfirmed) {
+    /** role is SUPPLIER or BUYER; waitingHours is 0 once decided. */
+    public record ProfileItem(UUID id, String role, String name, String version, String ownerId, String ownerName,
+                              String status, Instant submittedAt, long waitingHours, boolean overdue) {
     }
 
-    public record BuyerStageRequest(String stage, String result, String note, List<String> requestedDocumentTypes,
-                                    LocalDate authorizationExpiryDate) {
+    public record ProfileReview(UUID id, String name, String version, String status, String note, String reviewerName,
+                                Instant decidedAt) {
     }
 
-    public record DocumentReviewRequest(String status, String note) {
+    /** history holds every decided submission of the owner, newest decision first. */
+    public record ProfileDetail(ProfileItem profile, SupplierProfileRequest supplier, AreaRequest area,
+                                BuyerProfileRequest buyer, List<DocumentView> documents, List<ProfileReview> history) {
     }
 
-    public record InspectionResultRequest(String result) {
-    }
-
-    public record ReasonRequest(String reason) {
+    /** decision is VERIFIED, NEEDS_ADDITIONAL_INFORMATION or REJECTED; note is required for the last two. */
+    public record ProfileDecisionRequest(String decision, String note) {
     }
 
     // ── Gating (SRD01-F07) ─────────────────────────────────────────────────

@@ -1,5 +1,7 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import type { Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
 import { readFileSync } from 'fs'
 import path from 'path'
 
@@ -36,9 +38,25 @@ function vadAssets(): Plugin {
   }
 }
 
+/**
+ * Stylesheets imported by components were written before the shared UI library. They go into the "legacy" layer, so
+ * the library's classes always win, whatever the old selectors are. The library's own CSS is src/index.css.
+ */
+function legacyLayer(): Plugin {
+  return {
+    name: 'legacy-layer',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/\/src\/(components|styles)\/[^?]+\.css$/.test(id)) return
+      // The order is repeated here because this file may be the first one the browser sees.
+      return { code: `@layer theme, base, legacy, common, components, utilities;\n@layer legacy {\n${code}\n}\n`, map: null }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), vadAssets()],
+  plugins: [legacyLayer(), react(), tailwindcss(), vadAssets()],
   server: {
     port: 5173,
     strictPort: true,
@@ -47,5 +65,9 @@ export default defineConfig({
     alias: {
       '@': path.resolve(root, './src'),
     },
+  },
+  test: {
+    env: { VITE_DEFAULT_LANGUAGE: 'en' },
+    setupFiles: './src/i18n/testSetup.ts',
   },
 })
