@@ -161,15 +161,20 @@ Details: [docs/admin](docs/admin/README.md#database) and [backend/README.md](bac
 
 Flyway applies `backend/src/main/resources/db/migration/` when the API starts, then the local demo data in `db/seed/` (leave it out in production with `FLYWAY_LOCATIONS=classpath:db/migration`). Hibernate only checks the schema (`ddl-auto: validate`).
 
-| Version | File | Adds |
-| --- | --- | --- |
-| V1 | `V1__core.sql` | `app_user`, site configuration, `product` and the M02 catalogs (+ seed) |
-| V2 | `V2__entity_verification.sql` | Supplier identity and production areas, buyer profile, decision records and history |
-| V3 | `V3__declared_documents.sql` | Documents declared as typed fields |
-| V4 | `V4__area_essentials.sql` | Areas verified on their essentials; the crop calendar moves to planning |
-| V5 | `V5__supply_management.sql` | Production plans, supply lots, notifications |
+| File | Holds |
+| --- | --- |
+| `db/migration/V1__farmora_schema.sql` | The whole schema: each table with its keys, checks, triggers and indexes in one block |
+| `db/seed/R__seed_farmora.sql` | Local sample data for every table, with fixed ids and dates relative to the day it is loaded |
 
-Change the schema only with a **new** `V6__….sql`. Never edit an applied file: Flyway checksums them, and the API refuses to start. Never alter tables by hand on Neon either; the entity check fails at start-up. To try a migration safely, create a Neon branch and point `backend/.env` at it.
+Change the schema only with a **new** `V2__….sql`. Never edit an applied file: Flyway checksums them, and the API refuses to start. A database migrated with older files has to be emptied first:
+
+```powershell
+docker compose exec app-db psql -U farmora -d farmora -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+```
+
+Never alter tables by hand on Neon; the entity check fails at start-up. To try a migration safely, create a Neon branch and point `backend/.env` at it.
+
+Load the sample accounts into Keycloak with [docker/keycloak/seed](docker/keycloak/seed/README.md). The sample photos and documents in `docker/minio/seed/` are copied into MinIO by `minio-init`.
 
 ## Repository map
 

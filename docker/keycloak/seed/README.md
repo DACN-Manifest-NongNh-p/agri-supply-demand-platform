@@ -1,36 +1,27 @@
 # Test accounts
 
-`test-users.json` adds thirty-one local test accounts to the `agri-platform` realm, on top of the three demo accounts
-of the realm import. Every account has a phone number. Each holds one Farmora role (one account, one role). Password
-for all of them: `Test@1234`.
+`test-users.json` adds the accounts of the seed data to the `agri-platform` realm, on top of the three demo accounts of
+the realm import. Each holds one Farmora role (one account, one role) and has the same fixed id as its row in the app
+database, so the sample data belongs to it.
 
-| Username | Role | Case |
+| Role | Accounts | Sign in with (all end in `@farmora.local`) |
 | --- | --- | --- |
-| `admin.quan` | ADMIN | Administrator |
-| `coord.ha`, `coord.khoa` | COORDINATOR | Two coordinators, to try taking requests from the shared queue |
-| `coord.thang.vu`, `coord.trung.le`, `coord.vinh.tran`, `coord.trang.luong`, `coord.huong.mai`, `coord.vinh.nguyen`, `coord.kien.thai`, `coord.loi.nguyen`, `coord.lan.lam`, `coord.tuan.phan` | COORDINATOR | The other coordinators of the seed data; their decisions and history are in the verification records |
-| `supplier.hoaphat`, `supplier.thuannam`, `coop.mientay` | SUPPLIER | Suppliers with no profile yet |
-| `supplier.lamha` | SUPPLIER | Email not verified |
-| `buyer.greenbasket`, `buyer.bepviet` | BUYER | Buyers with no profile yet |
-| `buyer.locked` | BUYER | Disabled account |
-| `pending.norole` | none | Registered as a buyer but holds no role |
+| ADMIN | 1 | `tien.admin` |
+| COORDINATOR | 50 | `tien.dieuphoi`, `dp02` to `dp50` |
+| SUPPLIER | 50 | `tien.ncc`, `ncc02` to `ncc50` |
+| BUYER | 50 | `tien.mua`, `mua02` to `mua50` |
 
-Accounts with sample profiles (rows in the [`backend/src/main/resources/db/seed/R__seed_*.sql`](../../../backend/src/main/resources/db/seed/) files, loaded by Flyway):
+The realm uses the email address as the username.
 
-| Username | Role | Profile | Verification |
-| --- | --- | --- | --- |
-| `ncc.nguyenvantam` | SUPPLIER | Nông dân cá thể, sầu riêng Ri6, Đồng Tháp | Identity and area verified: can sell |
-| `ncc.xoaibahung` | SUPPLIER | Hộ kinh doanh, xoài Cát Chu, Đồng Tháp | Under review (coord.ha) |
-| `ncc.htxhamminh` | SUPPLIER | Hợp tác xã, thanh long, Lâm Đồng | Verified; one area verified, one asked for a new lease |
-| `ncc.xanhkrongpac` | SUPPLIER | Công ty TNHH, bơ Booth, Đắk Lắk | Waiting in the queue |
-| `ncc.lethimydung` | SUPPLIER | Nông dân cá thể, bưởi da xanh, Vĩnh Long | Rejected (citizen ID details do not match) |
-| `ncc.vuonlongkhanh` | SUPPLIER | Nông dân cá thể, Đồng Nai | Draft, not submitted |
-| `mua.phuongnamviet` | BUYER | Distributor, TP. Hồ Chí Minh | Verified |
-| `mua.cuulongvang` | BUYER | Exporter, Cần Thơ, authorized representative | Business check passed, representative check open (coord.ha) |
-| `mua.bepmoc` | BUYER | Restaurant group, Hà Nội | Sent back: name differs from the registration |
-| `mua.minhchau` | BUYER | Household shop, Cần Thơ | Waiting in the queue |
+Passwords: the four `tien.*` demo accounts have the password written in `test-users.json`; all the others use
+`Test@1234`. These are local sample accounts only: never load this file into a server that other people can reach.
 
-Load them once the realm exists, from the repository root:
+The four demo accounts are the ones to show the product with: `tien.ncc` (verified supplier) and `tien.mua` (verified
+buyer) each have about twenty orders and trade with each other, `tien.dieuphoi` has a queue of profiles waiting for a
+decision. Suppliers and buyers `02` to `36` are verified, `37` to `43` are waiting, `44` to `46` were sent back,
+`47` and `48` were rejected, `49` and `50` have not sent a profile.
+
+Load the accounts once the realm exists, from the repository root:
 
 ```powershell
 docker compose cp docker/keycloak/seed/test-users.json keycloak:/tmp/test-users.json
@@ -38,5 +29,4 @@ docker compose exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --ser
 docker compose exec keycloak /opt/keycloak/bin/kcadm.sh create partialImport -r agri-platform -s ifResourceExists=SKIP -o -f /tmp/test-users.json
 ```
 
-Then copy them into the app database with Admin → Users → Sync from Keycloak (or `POST /api/admin/users/sync`).
-They have fixed ids (`f0a7a000-0000-4000-8000-0000000000NN`), so the backend seed data can refer to them.
+The app database already has these accounts (the Flyway seed inserts them), so no sync is needed.

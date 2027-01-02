@@ -16,7 +16,7 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
-    # db/seed holds local sample data (R__demo_data.sql). In production set
+    # db/seed holds local sample data (R__seed_farmora.sql). In production set
     # FLYWAY_LOCATIONS=classpath:db/migration so only the schema is applied.
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
     # A database seeded earlier still validates when the seed location is left out.

@@ -298,9 +298,8 @@ The API has its **own** PostgreSQL, separate from Keycloak's:
 
 Flyway applies on first start:
 
-- `V1__core.sql`: `app_user` (with `phone`), the four configuration tables, `product` and the M02 catalogs `crop_category`, `measurement_unit`, `variety`, `quality_standard` + `product_standard`, `quality_grade`, `quality_attribute`, `delivery_zone` + `product_zone`, with seed data. The catalogs are read through `GET /api/public/catalog`.
-- `V2__entity_verification.sql` to `V4__area_essentials.sql`: supplier, production area and buyer verification.
-- `V5__supply_management.sql`: production plans, supply lots and notifications.
+- `V1__farmora_schema.sql`: the whole schema. The catalogs are read through `GET /api/public/catalog`.
+- `R__seed_farmora.sql` (from `db/seed/`, left out in production): catalogs and sample data.
 
 The migrations were rebuilt for the BRD roles (Supplier, Buyer, Coordinator, Admin). A database migrated with the earlier files must be reset; see [local setup](../setup/README.md).
 
