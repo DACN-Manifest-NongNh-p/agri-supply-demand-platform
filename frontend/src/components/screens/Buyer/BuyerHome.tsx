@@ -7,7 +7,8 @@ import { useProfile } from "@/components/profile/profileStore";
 import { SHIPMENT_LABEL, useFulfilmentState, type Fulfilment } from "@/lib/fulfilmentStore";
 import { Bars, DashCard, DashEmpty, DashHero, DashPage, DashRow, Kpi, KpiRow, type DotTone } from "@/components/dashboard/Dashboard";
 import { SESSION_TYPE_LABEL, VERIFICATION_LABEL } from "./model/catalog";
-import { answerAuctionAllocation, confirmMatch, pendingActions, tradable, upcomingSlot, useBuyerData } from "./model/store";
+import { confirmMatch, pendingActions, tradable, upcomingSlot, useBuyerData } from "./model/store";
+import { useAuctionActivity } from "./model/useAuctionActivity";
 import { addDays, formatDate, formatLeft, formatTime, todayIso, vnDate } from "./model/time";
 import type { Errors } from "./model/validation";
 import { kg, perKg, vnd } from "./ui/format";
@@ -31,18 +32,15 @@ function NeedsYou() {
   const [errors, setErrors] = useState<Errors>({});
   const [confirming, setConfirming] = useState(false);
   const pending = pendingActions(data, now);
+  const { waiting } = useAuctionActivity();
 
   const match = [...pending.matches].sort((a, b) => a.deadline - b.deadline)[0];
-  const won = [...pending.auctionResults].sort((a, b) => a.deadline - b.deadline)[0];
-  const featured = match && (!won || match.deadline <= won.deadline) ? { kind: "match" as const, match } : won ? { kind: "auction" as const, won } : undefined;
 
   const others: Decision[] = [
+    ...waiting.map((item) => ({ id: item.id, title: t("buyer.home.confirmWonAtAuction", { quantity: kg(item.quantity) }), meta: `${item.auctionCode} · ${perKg(item.price)}`, to: `/buyer/auctions/${item.auctionCode}`, deadline: item.due ? Date.parse(item.due) : undefined, badge: t("common.auction"), tone: "teal" as const })),
     ...pending.matches
-      .filter((item) => item !== match || featured?.kind !== "match")
+      .filter((item) => item !== match)
       .map((item) => ({ id: item.code, title: t("buyer.home.confirmQuantityCrop", { quantity: kg(item.quantity), crop: dataLabel(item.crop).toLowerCase() }), meta: `${item.code} · ${perKg(item.clearingPrice)}`, to: `/buyer/orders/${item.buyOrderCode}`, deadline: item.deadline, badge: t("buyer.home.match"), tone: "blue" as const })),
-    ...pending.auctionResults
-      .filter((item) => item !== won || featured?.kind !== "auction")
-      .map((item) => ({ id: item.id, title: t("buyer.home.confirmWonAtAuction", { quantity: kg(item.quantity) }), meta: `${item.auctionCode} · ${perKg(item.acceptedPrice)}`, to: `/buyer/auctions/${item.auctionCode}`, deadline: item.deadline, badge: t("common.auction"), tone: "teal" as const })),
     ...pending.counters.map((item) => ({ id: item.code, title: t("buyer.home.supplierCountered", { supplier: item.supplier }), meta: t("buyer.home.codeDemandDemandCode", { code: item.code, demandCode: item.demandCode }), to: `/buyer/demands/${item.demandCode}`, badge: t("buyer.common.counter"), tone: "violet" as const })),
     ...pending.declinedAwards.map((item) => ({ id: item.id, title: t("buyer.home.replaceSupplier", { supplier: item.supplier }), meta: t("buyer.home.demandCodeQuantityReleased", { demandCode: item.demandCode, quantity: kg(item.quantity) }), to: `/buyer/demands/${item.demandCode}`, badge: t("common.declined"), tone: "rose" as const })),
     ...pending.toEvaluate.map((item) => {
@@ -53,18 +51,9 @@ function NeedsYou() {
 
   return (
     <DashCard title={t("common.needsYou")} icon={ListChecks} action={{ label: t("buyer.home.allResults"), to: "/buyer/orders?tab=matches" }} span={7}>
-      {featured &&
+      {match &&
         (() => {
-          const isMatch = featured.kind === "match";
-          const auction = !isMatch ? data.auctions.find((item) => item.code === featured.won.auctionCode)! : undefined;
-          const quantity = isMatch ? featured.match.quantity : featured.won.quantity;
-          const price = isMatch ? featured.match.clearingPrice : featured.won.acceptedPrice;
-          const deadline = isMatch ? featured.match.deadline : featured.won.deadline;
-          const crop = isMatch ? featured.match.crop : auction!.crop;
-          const variety = isMatch ? featured.match.variety : auction!.variety;
-          const supplier = isMatch ? featured.match.supplier : auction!.supplier;
-          const lotCode = isMatch ? featured.match.lotCode : auction!.lotCode;
-          const review = isMatch ? `/buyer/orders/${featured.match.buyOrderCode}` : `/buyer/auctions/${auction!.code}`;
+          const { quantity, clearingPrice: price, deadline, crop, variety, supplier, lotCode } = match;
           return (
             <article className="db-feature" aria-label={t("buyer.home.mostUrgent")}>
               <header>
@@ -73,7 +62,7 @@ function NeedsYou() {
                     {kg(quantity)} {dataLabel(crop).toLowerCase()}
                     {variety && ` · ${dataLabel(variety)}`}
                   </strong>
-                  <small>{isMatch ? t("buyer.home.matchBuyOrder", { code: featured.match.code, buyOrderCode: featured.match.buyOrderCode }) : t("buyer.home.wonAtAuction", { code: auction!.code })}</small>
+                  <small>{t("buyer.home.matchBuyOrder", { code: match.code, buyOrderCode: match.buyOrderCode })}</small>
                 </div>
                 <span className="db-due">
                   <Clock size={13} aria-hidden="true" /> {t("buyer.home.toConfirm", { deadline: formatLeft(deadline - now) })}
@@ -81,7 +70,7 @@ function NeedsYou() {
               </header>
               <dl>
                 <div>
-                  <dt>{isMatch ? t("common.clearingPrice") : t("common.yourBid")}</dt>
+                  <dt>{t("common.clearingPrice")}</dt>
                   <dd>{perKg(price)}</dd>
                 </div>
                 <div>
@@ -89,7 +78,7 @@ function NeedsYou() {
                   <dd>{vnd(quantity * price)}</dd>
                 </div>
                 <div>
-                  <dt>{t("buyer.home.supplierStatus", { status: isMatch ? (featured.match.supplierSide === "CONFIRMED" ? t("common.confirmedInline") : t("buyer.home.notConfirmedYet")) : t("buyer.home.selectedYou") })}</dt>
+                  <dt>{t("buyer.home.supplierStatus", { status: match.supplierSide === "CONFIRMED" ? t("common.confirmedInline") : t("buyer.home.notConfirmedYet") })}</dt>
                   <dd>{supplier}</dd>
                   <dd>
                     <small>
@@ -101,7 +90,7 @@ function NeedsYou() {
               <FormError errors={errors} />
               <footer>
                 <button type="button" className="ph-btn ph-btn--primary" onClick={() => setConfirming(true)}>
-                  {isMatch ? t("buyer.home.confirmMatch") : t("buyer.common.confirmResult")}
+                  {t("buyer.home.confirmMatch")}
                 </button>
                 <ReasonDialog
                   open={confirming}
@@ -116,18 +105,18 @@ function NeedsYou() {
                         [t("common.price"), perKg(price)],
                         [t("common.totalValue"), <strong key="v">{vnd(quantity * price)}</strong>],
                       ]}
-                      note={isMatch ? t("buyer.home.whenSupplierConfirmsTooTransactionCreated") : t("buyer.home.transactionSupplierCreatedRightAway")}
+                      note={t("buyer.home.whenSupplierConfirmsTooTransactionCreated")}
                     />
                   }
                   onClose={() => setConfirming(false)}
                   onConfirm={() => {
-                    const result = isMatch ? confirmMatch(featured.match.code) : answerAuctionAllocation(featured.won.id, "CONFIRM");
+                    const result = confirmMatch(match.code);
                     setErrors(result.ok ? {} : result.errors);
                     return result.ok ? null : result.errors;
                   }}
                 />
-                <Link to={review} className="ph-link-btn">
-                  {isMatch ? t("buyer.home.reviewOrReject") : t("buyer.home.reviewOrDecline")} <ArrowRight size={14} />
+                <Link to={`/buyer/orders/${match.buyOrderCode}`} className="ph-link-btn">
+                  {t("buyer.home.reviewOrReject")} <ArrowRight size={14} />
                 </Link>
               </footer>
             </article>
@@ -160,7 +149,7 @@ function NeedsYou() {
           {t("buyer.home.othersMore", { others: others.length - 5 })} <ArrowRight size={14} aria-hidden="true" />
         </Link>
       )}
-      {!featured && others.length === 0 && <DashEmpty>{t("buyer.home.nothingWaitsAnswer")}</DashEmpty>}
+      {!match && others.length === 0 && <DashEmpty>{t("buyer.home.nothingWaitsAnswer")}</DashEmpty>}
     </DashCard>
   );
 }
@@ -172,13 +161,13 @@ function OrderPipeline() {
   const pending = pendingActions(data, now);
   const live = data.buyOrders.filter((order) => order.status === "OPEN" || order.status === "PARTIALLY_FILLED");
   const openDemands = data.demands.filter((demand) => ["PUBLISHED", "CLOSED", "UNDER_EVALUATION"].includes(demand.status));
-  const bids = data.bids.filter((bid) => bid.status === "SUBMITTED");
+  const { waiting, bids } = useAuctionActivity();
   const tx = data.transactions.filter((item) => item.status !== "CANCELLED");
   const { records } = useFulfilmentState();
   const onRoad = tx.filter((item) => records[item.code]?.shipment.status === "DEPARTED");
   const rows = [
     { label: t("buyer.home.waitingToMatch"), value: live.length + openDemands.length + bids.length, to: "/buyer/orders" },
-    { label: t("buyer.common.toConfirm"), value: pending.matches.length + pending.auctionResults.length, to: "/buyer/orders?tab=matches" },
+    { label: t("buyer.common.toConfirm"), value: pending.matches.length + waiting.length, to: "/buyer/orders?tab=matches" },
     { label: t("buyer.home.termSheetContract"), value: tx.filter((item) => ["CONFIRMED", "PENDING_TERM_SHEET", "PENDING_CONTRACT"].includes(item.status)).length, to: "/buyer/transactions" },
     { label: t("common.onTheRoad"), value: onRoad.length, to: "/buyer/transactions" },
     { label: t("common.received"), value: tx.filter((item) => item.status === "COMPLETED").length, to: "/buyer/transactions" },
@@ -363,11 +352,11 @@ export default function BuyerHome() {
   const shipments = useMyShipments();
   const now = useNow(30_000);
   const pending = pendingActions(data, now);
-  const toConfirm = pending.matches.length + pending.auctionResults.length;
+  const { waiting, bids } = useAuctionActivity();
+  const toConfirm = pending.matches.length + waiting.length;
   const decisions = toConfirm + pending.counters.length + pending.toEvaluate.length + pending.declinedAwards.length;
   const orders = data.buyOrders.filter((order) => order.status === "OPEN" || order.status === "PARTIALLY_FILLED");
   const demands = data.demands.filter((demand) => ["PUBLISHED", "CLOSED", "UNDER_EVALUATION"].includes(demand.status));
-  const bids = data.bids.filter((bid) => bid.status === "SUBMITTED");
   const trades = data.transactions.filter((item) => item.status !== "CANCELLED");
   const openTrades = trades.filter((item) => item.status !== "COMPLETED");
   return (

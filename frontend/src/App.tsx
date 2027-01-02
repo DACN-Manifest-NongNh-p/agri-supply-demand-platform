@@ -10,16 +10,13 @@ import DemandsPage from './components/screens/Buyer/DemandsPage'
 import DemandDetailPage from './components/screens/Buyer/DemandDetailPage'
 import DemandFormPage from './components/screens/Buyer/DemandFormPage'
 import DeliveryPointsPage from './components/screens/Buyer/DeliveryPointsPage'
-import MarketPage from './components/screens/Buyer/MarketPage'
 import SupplyMarketPage from './components/screens/Buyer/SupplyMarketPage'
 import MarketLotPage from './components/screens/Buyer/MarketLotPage'
 import BuyOrderFormPage from './components/screens/Buyer/BuyOrderFormPage'
 import BuyOrderDetailPage from './components/screens/Buyer/BuyOrderDetailPage'
 import { TransactionsPage, TransactionDetailPage } from './components/screens/Buyer/TransactionsPage'
-import { TermSheetPage } from './components/lifecycle/contract/TermSheetPage'
-import { ContractPage } from './components/lifecycle/contract/ContractPage'
-import { TermSheetsListPage } from './components/lifecycle/contract/TermSheetsListPage'
-import { ContractsListPage } from './components/lifecycle/contract/ContractsListPage'
+import { ContractPage, ToContract } from './components/lifecycle/contract/shared/ContractPage'
+import { ContractsPage } from './components/lifecycle/contract/shared/ContractsPage'
 import CompanyPage from './components/screens/Buyer/CompanyPage'
 import BuyerProfilePage from './components/screens/Buyer/ProfilePage'
 import BuyOrdersPage from './components/screens/Buyer/BuyOrdersPage'
@@ -103,11 +100,11 @@ function App() {
           <Route path="auctions/:code/edit" element={<SupplierAuctionFormPage />} />
           <Route path="transactions" element={<SupplierTransactionsPage />} />
           <Route path="transactions/:code" element={<SupplierTransactionDetailPage />} />
-          <Route path="transactions/:code/term-sheet" element={<TermSheetPage side="SUPPLIER" />} />
-          <Route path="transactions/:code/contract" element={<ContractPage side="SUPPLIER" />} />
-          <Route path="term-sheets" element={<TermSheetsListPage side="SUPPLIER" />} />
-          <Route path="term-sheets/:code" element={<TermSheetPage side="SUPPLIER" />} />
-          <Route path="contracts" element={<ContractsListPage side="SUPPLIER" />} />
+          <Route path="transactions/:code/term-sheet" element={<ToContract side="SUPPLIER" />} />
+          <Route path="transactions/:code/contract" element={<ToContract side="SUPPLIER" />} />
+          <Route path="term-sheets" element={<ToContract side="SUPPLIER" />} />
+          <Route path="term-sheets/:code" element={<ToContract side="SUPPLIER" />} />
+          <Route path="contracts" element={<ContractsPage side="SUPPLIER" />} />
           <Route path="contracts/:code" element={<ContractPage side="SUPPLIER" />} />
           <Route path="messages" element={<SupplierMessagesPage />} />
           <Route path="profile" element={<SupplierProfilePage />} />
@@ -123,7 +120,7 @@ function App() {
           <Route index element={<BuyerHome />} />
           <Route path="market" element={<SupplyMarketPage />} />
           <Route path="market/:code" element={<MarketLotPage />} />
-          <Route path="prices" element={<MarketPage />} />
+          <Route path="prices" element={<Navigate to="/buyer/market?tab=prices" replace />} />
           <Route path="orders" element={<BuyOrdersPage />} />
           <Route path="orders/new" element={<BuyOrderFormPage />} />
           <Route path="orders/:code" element={<BuyOrderDetailPage />} />
@@ -136,11 +133,11 @@ function App() {
           <Route path="auctions/:id" element={<BuyerAuctionDetailPage />} />
           <Route path="transactions" element={<TransactionsPage />} />
           <Route path="transactions/:code" element={<TransactionDetailPage />} />
-          <Route path="transactions/:code/term-sheet" element={<TermSheetPage side="BUYER" />} />
-          <Route path="transactions/:code/contract" element={<ContractPage side="BUYER" />} />
-          <Route path="term-sheets" element={<TermSheetsListPage side="BUYER" />} />
-          <Route path="term-sheets/:code" element={<TermSheetPage side="BUYER" />} />
-          <Route path="contracts" element={<ContractsListPage side="BUYER" />} />
+          <Route path="transactions/:code/term-sheet" element={<ToContract side="BUYER" />} />
+          <Route path="transactions/:code/contract" element={<ToContract side="BUYER" />} />
+          <Route path="term-sheets" element={<ToContract side="BUYER" />} />
+          <Route path="term-sheets/:code" element={<ToContract side="BUYER" />} />
+          <Route path="contracts" element={<ContractsPage side="BUYER" />} />
           <Route path="contracts/:code" element={<ContractPage side="BUYER" />} />
           <Route path="company" element={<CompanyPage />} />
           <Route path="delivery-points" element={<DeliveryPointsPage />} />

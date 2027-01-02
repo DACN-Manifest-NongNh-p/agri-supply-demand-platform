@@ -190,7 +190,7 @@ public final class SupplyDtos {
     public record MarketFilter(Long productId, Long varietyId, String province, String zone, BigDecimal minQuantityKg,
                                Integer maxGradeRank, String standard, Boolean pucVerified, LocalDate availableFrom,
                                LocalDate availableTo, BigDecimal priceMin, BigDecimal priceMax, String deliveryMethod,
-                               String sort, int page, int size) {
+                               String sort, int page, int size, Boolean originChecked, String search) {
     }
 
     public record MarketLotCard(String lotCode, long productId, String productName, String productNameVi,
@@ -199,7 +199,8 @@ public final class SupplyDtos {
                                 String quantityUnit, LocalDate availableFrom, LocalDate availableUntil,
                                 BigDecimal askingPrice, String currency, String priceUnit, String deliveryMethod,
                                 boolean pucVerified, List<String> standards, String supplierName,
-                                UUID imageEvidenceId, Instant publishedAt) {
+                                UUID imageEvidenceId, Instant publishedAt, boolean originChecked, UUID ownLotId,
+                                BigDecimal minimumOrderQuantity, String puc) {
     }
 
     public record MarketPage(List<MarketLotCard> items, int page, int size, long total) {
@@ -207,7 +208,8 @@ public final class SupplyDtos {
 
     /**
      * What a buyer sees of a lot: the current version, available quantity only (SRD02-FR-56). Quality and
-     * standards are self-declared; disclaimer is shown with them (FR-55).
+     * standards are self-declared; disclaimer is shown with them (FR-55). auctionCode: the scheduled or running
+     * auction of the lot, or null.
      */
     public record MarketLotDetail(MarketLotCard card, String lotName, String description, String additionalInfo,
                                   LocalDate harvestDate, LocalDate expectedHarvestDate, BigDecimal minimumOrderQuantity,
@@ -215,7 +217,7 @@ public final class SupplyDtos {
                                   String cultivationMethod, String puc, List<QualityValueView> quality,
                                   List<StandardView> standards, String packagingType, String packagingSpec,
                                   String storageCondition, String storageTemperature, List<EvidenceView> evidence,
-                                  TermsView terms, int version, String disclaimer) {
+                                  TermsView terms, int version, String disclaimer, String auctionCode) {
     }
 
     // ── Notifications (SRD02-FR-50) ───────────────────────────────────────

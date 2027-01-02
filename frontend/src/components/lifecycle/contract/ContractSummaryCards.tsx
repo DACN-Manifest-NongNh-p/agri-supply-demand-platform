@@ -63,7 +63,7 @@ export function TermSheetSummaryCard({ record, side }: { record: Fulfilment; sid
       )}
 
       <div className="bf-actions" style={{ marginTop: 12 }}>
-        <Link to={`/${areaOf(side)}/term-sheets/${record.tx.code}`} className={myTurn ? "ph-btn ph-btn--primary" : "ph-btn"}>
+        <Link to={`/${areaOf(side)}/contracts/${record.tx.code}`} className={myTurn ? "ph-btn ph-btn--primary" : "ph-btn"}>
           {ctaLabel} <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </div>

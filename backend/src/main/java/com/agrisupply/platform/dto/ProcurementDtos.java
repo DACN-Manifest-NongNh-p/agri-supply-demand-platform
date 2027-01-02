@@ -84,7 +84,7 @@ public final class ProcurementDtos {
                                String deliveryLocation, String deliveryMethod, String additionalTerms, String status,
                                Instant submittedAt, Instant withdrawnAt, String invalidReason, List<RoundView> rounds,
                                BigDecimal agreedPrice, BigDecimal agreedQuantity, String agreedTerms,
-                               List<EvidenceView> evidence, AllocationView award) {
+                               List<EvidenceView> evidence, AllocationView award, boolean originChecked) {
     }
 
     /** A demand with what the caller may see of its proposals and award. */

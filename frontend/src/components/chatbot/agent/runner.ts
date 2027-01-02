@@ -25,11 +25,11 @@ export type TurnCallbacks = {
  * missed verbs that end in an accented letter ("Giữ", "Xoá", "Huỷ").
  * Besides the usual verbs, the list holds the buttons of this app that change a record at once:
  * "Mark delivered", "Move to Allocated", "Verify Green Hills Farm", "Turn off", "Make default", "Ask producers",
- * "Find me a buyer" (both ask a coordinator), "Reopen", "Start evaluation", "Match now". Plain "Resolve" and
+ * "Find me a buyer" (both ask a coordinator), "Reopen", "Start choosing", "Award", "Match now". Plain "Resolve" and
  * "Open 6" are left out: one opens a form, the other is a filter.
  */
 export const CONSEQUENTIAL =
-  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|declare|record|delete|remove|cancel|reopen|mark|move|verify|invite|ask|find me a buyer|make default|turn on|turn off|open auction|start evaluation|match now|withdraw|yes|agree|escalate|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|khai|ghi nhận|nộp|rút|gỡ|bỏ|có|đồng ý|yêu cầu thay|yêu cầu bổ sung|yêu cầu sửa|chuyển lên|đăng|xóa|xoá|hủy|huỷ|mở lại|đánh dấu|chuyển sang|xác minh|mời|bật|tắt|mở phiên|bắt đầu đánh giá|khớp ngay|chạy phiên|đăng xuất)(?![\p{L}\p{N}])/iu;
+  /^(place|confirm|hold|reserve|pay|deposit|bid|buy|accept|approve|decline|reject|send|submit|save|publish|create|declare|record|delete|remove|cancel|reopen|mark|move|verify|invite|ask|find me a buyer|make default|turn on|turn off|open auction|start evaluation|start choosing|award|publish the|match now|withdraw|yes|agree|escalate|sign out|log out|đặt|xác nhận|giữ|thanh toán|mua|chấp nhận|duyệt|từ chối|gửi|lưu|tạo|khai|ghi nhận|nộp|rút|gỡ|bỏ|có|đồng ý|yêu cầu thay|yêu cầu bổ sung|yêu cầu sửa|chuyển lên|đăng|xóa|xoá|hủy|huỷ|mở lại|đánh dấu|chuyển sang|xác minh|mời|bật|tắt|mở phiên|bắt đầu đánh giá|bắt đầu chọn|trao thầu|công bố|thu hồi|khớp ngay|chạy phiên|đăng xuất)(?![\p{L}\p{N}])/iu;
 
 /** Moving between the steps of a form commits nothing, even when the button submits it. */
 const NEXT_STEP = /^(next|back|previous|continue|tiếp|tiếp tục|quay lại|trở lại)(?![\p{L}\p{N}])/iu;

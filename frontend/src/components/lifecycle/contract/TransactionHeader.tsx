@@ -25,7 +25,7 @@ export function TransactionHeader({ record, side, active, actions, summary }: Pr
   const area = side === "BUYER" ? "buyer" : "supplier";
   const listPath = `/${area}/transactions`;
   const txPath = `${listPath}/${tx.code}`;
-  const termSheetPath = `/${area}/term-sheets/${tx.code}`;
+  const termSheetPath = `/${area}/contracts/${tx.code}`;
   const contractPath = `/${area}/contracts/${tx.code}`;
   const txStatus = transactionStatus(record);
 

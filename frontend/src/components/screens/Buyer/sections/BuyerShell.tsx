@@ -1,10 +1,16 @@
 // The buyer's menu: Overview, Market, Trading and Transactions, each opening a panel with its pages.
 import type { ReactNode } from "react";
-import { Building2, ChartLine, FileSignature, FileText, Gavel, Handshake, House, LayoutDashboard, ListOrdered, Megaphone, Package, ShieldCheck, ShoppingBasket, Sprout, Warehouse } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { Building2, FileSignature, Gavel, Handshake, House, LayoutDashboard, ListOrdered, Megaphone, ShieldCheck, ShoppingBasket, Sprout, Store, Warehouse } from "lucide-react";
 import { AreaShell } from "@/components/workspace/AreaShell";
 import type { NavItem } from "@/components/workspace/nav";
+import { CLOSED, orderStage } from "@/components/lifecycle/orders/orderStage";
+import { useFulfilmentState } from "@/lib/fulfilmentStore";
+import { tradeApi } from "@/lib/trade/api";
+import { useResource } from "@/lib/verification/api";
 import { STATUS_LABEL } from "@/lib/verification/labels";
 import { dismissNotice, pendingActions, SELF, useBuyerData } from "../model/store";
+import { useAuctionActivity } from "../model/useAuctionActivity";
 import { t } from "@/i18n";
 
 export function BuyerShell({ children }: { children: ReactNode }) {
@@ -15,7 +21,13 @@ export function BuyerShell({ children }: { children: ReactNode }) {
   const onMarket = data.lots.filter((lot) => lot.status === "PUBLISHED" || lot.status === "PARTIALLY_RESERVED").length;
   const openOrders = data.buyOrders.filter((order) => order.status === "OPEN" || order.status === "PARTIALLY_FILLED").length;
   const openDemands = data.demands.filter((demand) => ["PUBLISHED", "CLOSED", "UNDER_EVALUATION"].includes(demand.status)).length;
-  const inProgress = data.transactions.filter((tx) => tx.status !== "COMPLETED" && tx.status !== "CANCELLED").length;
+  // Auctions and orders come from the server; the counts are read again on each move between pages.
+  const { pathname } = useLocation();
+  const { waiting } = useAuctionActivity([pathname]);
+  const trades = useResource(() => tradeApi.all(), [pathname]);
+  const { records } = useFulfilmentState();
+  const orders = (trades.data ?? []).filter((trade) => trade.side === "BUYER");
+  const inProgress = orders.filter((trade) => !CLOSED.includes(orderStage(trade, records[trade.code]))).length;
 
   const nav: NavItem[] = [
     {
@@ -46,8 +58,7 @@ export function BuyerShell({ children }: { children: ReactNode }) {
         action: { label: t("buyer.navigation.browseTheMarket"), to: "/buyer/market" },
       },
       pages: [
-        { label: t("common.supplyLots"), hint: t("buyer.navigation.verifiedSuppliersLotsOffer"), to: "/buyer/market", icon: Package },
-        { label: t("buyer.navigation.priceBoard"), hint: t("buyer.navigation.clearingPricesMatchingSessions"), to: "/buyer/prices", icon: ChartLine },
+        { label: t("buyer.supplyMarket.title"), hint: t("buyer.navigation.lotsAndClearingPrices"), to: "/buyer/market", icon: Store },
       ],
     },
     {
@@ -63,7 +74,7 @@ export function BuyerShell({ children }: { children: ReactNode }) {
       pages: [
         { label: t("common.buyOrders"), hint: t("buyer.navigation.buyMarketPriceMatchedSession"), to: "/buyer/orders", icon: ListOrdered, count: pending.matches.length },
         { label: t("common.demands"), hint: t("buyer.navigation.askSuppliersOffersPickBest"), to: "/buyer/demands", icon: Megaphone, count: pending.toEvaluate.length + pending.counters.length + pending.declinedAwards.length },
-        { label: t("common.auctions"), hint: t("buyer.navigation.bidSuppliersLot"), to: "/buyer/auctions", icon: Gavel, count: pending.auctionResults.length },
+        { label: t("common.auctions"), hint: t("buyer.navigation.bidSuppliersLot"), to: "/buyer/auctions", icon: Gavel, count: waiting.length },
       ],
     },
     {
@@ -72,14 +83,13 @@ export function BuyerShell({ children }: { children: ReactNode }) {
       summary: {
         stats: [
           { label: t("common.inProgress"), value: inProgress },
-          { label: t("common.allTrades"), value: data.transactions.length },
+          { label: t("common.allTrades"), value: orders.length },
         ],
         action: { label: t("common.seeTransactions"), to: "/buyer/transactions" },
       },
       pages: [
         { label: t("common.allTransactions"), hint: t("common.confirmedTradesTermsPayment"), to: "/buyer/transactions", icon: Handshake },
-        { label: t("common.termSheets"), hint: t("buyer.navigation.termsAgreedEachSupplier"), to: "/buyer/term-sheets", icon: FileSignature },
-        { label: t("common.contracts"), hint: t("common.contractsConfirmAmendments"), to: "/buyer/contracts", icon: FileText },
+        { label: t("common.contracts"), hint: t("common.contractsConfirmAmendments"), to: "/buyer/contracts", icon: FileSignature },
       ],
     },
   ];

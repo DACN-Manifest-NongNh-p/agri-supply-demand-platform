@@ -3,37 +3,13 @@
 import type {
   AuctionAllocationStatus,
   AuctionStatus,
-  AwardAllocationStatus,
   BidStatus,
-  DemandStatus,
   MatchStatus,
   OrderStatus,
-  ProposalStatus,
   TransactionStatus,
   VerificationStatus,
 } from "../model/types";
 import type { Tone } from "./parts";
-
-export const DEMAND_TONE: Record<DemandStatus, Tone> = {
-  DRAFT: "neutral",
-  PUBLISHED: "info",
-  CLOSED: "warn",
-  UNDER_EVALUATION: "warn",
-  AWARDED: "good",
-  CANCELLED: "muted",
-  NO_PROPOSAL: "bad",
-};
-
-export const PROPOSAL_TONE: Record<ProposalStatus, Tone> = {
-  SUBMITTED: "info",
-  UNDER_REVIEW: "info",
-  SELECTED: "good",
-  NOT_SELECTED: "muted",
-  WITHDRAWN: "muted",
-  INVALID: "bad",
-};
-
-export const AWARD_TONE: Record<AwardAllocationStatus, Tone> = { PENDING_SUPPLIER_CONFIRMATION: "info", CONFIRMED: "good", DECLINED: "bad" };
 
 export const AUCTION_TONE: Record<AuctionStatus, Tone> = {
   SCHEDULED: "neutral",

@@ -543,7 +543,7 @@ public class AuctionService {
         return new AuctionView(a.code(), a.name(), a.description(), a.lotId(), a.lotCode(), a.supplierName(), a.productName(),
                 a.varietyName(), a.grade(), a.province(), a.quantity(), a.minimumBidQuantity(), a.startingPrice(), a.startAt(),
                 a.endAt(), a.endedAt(), a.endReason(), a.deliveryLocation(), a.deliveryTerms(), a.additionalConditions(), a.status(),
-                a.cancelReason(), a.publishedAt(), a.createdAt(), a.bidders(), a.confirmed());
+                a.cancelReason(), a.publishedAt(), a.createdAt(), a.bidders(), a.confirmed(), a.highestPrice(), a.originChecked());
     }
 
     private static AuctionAllocationView view(AllocationRow a) {

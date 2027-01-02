@@ -47,6 +47,7 @@ import com.agrisupply.platform.dto.ProcurementDtos.ReopenRequest;
 import com.agrisupply.platform.dto.ProcurementDtos.RoundView;
 import com.agrisupply.platform.dto.ProcurementDtos.TermsRequest;
 import com.agrisupply.platform.exception.FieldErrors;
+import com.agrisupply.platform.repository.BuyerRepository;
 import com.agrisupply.platform.repository.ProcurementRepository;
 import com.agrisupply.platform.repository.ProcurementRepository.AllocationRow;
 import com.agrisupply.platform.repository.ProcurementRepository.CriterionRow;
@@ -77,9 +78,11 @@ public class ProcurementService {
     private final VerificationGateService gate;
     private final PlatformRuleService rules;
     private final NotificationService notices;
+    private final BuyerRepository buyers;
 
     public ProcurementService(UserService users, ProcurementRepository repo, SupplyLotRepository lots, LotQuantityService quantities,
-                              VerificationGateService gate, PlatformRuleService rules, NotificationService notices) {
+                              VerificationGateService gate, PlatformRuleService rules, NotificationService notices,
+                              BuyerRepository buyers) {
         this.users = users;
         this.repo = repo;
         this.lots = lots;
@@ -87,6 +90,7 @@ public class ProcurementService {
         this.gate = gate;
         this.rules = rules;
         this.notices = notices;
+        this.buyers = buyers;
     }
 
     // ══ Buyer ════════════════════════════════════════════════════════════════
@@ -121,6 +125,7 @@ public class ProcurementService {
     @Transactional
     public DemandDetail create(Jwt jwt, DemandRequest request) {
         String me = users.sync(jwt).id();
+        buyers.insertIfMissing(me); // a buyer drafts before ever opening the company profile
         String code = repo.insertDemand(me, demandFields(request));
         return detail(own(me, code), null);
     }
@@ -839,7 +844,7 @@ public class ProcurementService {
             return new ProposalView(p.code(), p.demandCode(), p.supplierId(), p.supplierName(), p.lotId(), p.lotCode(), p.lotGrade(), declaration,
                     p.quantity(), p.unitPrice(), p.qualityDescription(), p.deliveryDate(), p.deliveryLocation(), p.deliveryMethod(),
                     p.additionalTerms(), p.status(), p.submittedAt(), p.withdrawnAt(), p.invalidReason(), roundViews, agreed.price(),
-                    agreed.quantity(), agreed.terms(), evidence.getOrDefault(p.id(), List.of()), awards.get(p.id()));
+                    agreed.quantity(), agreed.terms(), evidence.getOrDefault(p.id(), List.of()), awards.get(p.id()), p.originChecked());
         }).toList();
     }
 

@@ -29,7 +29,7 @@ public final class AuctionDtos {
     public record AllocateRequest(List<AllocationInput> allocations) {
     }
 
-    /** The buyer's sealed bid (B3.2.3); a second submit updates the live bid. */
+    /** The buyer's bid (B3.2.3); a second submit updates the live bid. */
     public record BidRequest(BigDecimal price, BigDecimal quantity, String deliveryPreference, String conditions) {
     }
 
@@ -38,13 +38,14 @@ public final class AuctionDtos {
 
     // ── Views ───────────────────────────────────────────────────────────────
 
-    /** bidders counts the buyers with a live bid; buyers never see who or how much. */
+    /** bidders counts the buyers with a live bid; buyers see the highest price but never who bid or the other bids. */
     public record AuctionView(String code, String name, String description, UUID lotId, String lotCode, String supplierName,
                               String productName, String varietyName, String grade, String province, BigDecimal quantity,
                               BigDecimal minimumBidQuantity, BigDecimal startingPrice, Instant startAt, Instant endAt,
                               Instant endedAt, String endReason, String deliveryLocation, String deliveryTerms,
                               String additionalConditions, String status, String cancelReason, Instant publishedAt,
-                              Instant createdAt, int bidders, BigDecimal confirmedQuantity) {
+                              Instant createdAt, int bidders, BigDecimal confirmedQuantity, BigDecimal highestPrice,
+                              boolean originChecked) {
     }
 
     public record BidChange(int no, BigDecimal oldPrice, BigDecimal oldQuantity, Instant changedAt) {

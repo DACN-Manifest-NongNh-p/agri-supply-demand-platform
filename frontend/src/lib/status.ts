@@ -1,5 +1,5 @@
 // Labels and tones of record states. Every page takes them from here.
-import { CircleCheck, CircleDashed, CircleX, Clock, Info, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Ban, CalendarX, CircleCheck, CircleDashed, CircleX, Clock, FilePen, FileSearch, FileSignature, Info, PenLine, RotateCcw, Scale, TriangleAlert, Truck, Wallet, type LucideIcon } from "lucide-react";
 import { codeLabel, t } from "@/i18n";
 
 /** A colour says what a state means to the user, not what kind of data it is. */
@@ -35,6 +35,105 @@ const VERIFICATION = {
 export const STATUS = {
   /** An account or a production area. */
   verification: VERIFICATION,
+  /** A lot the market shows. */
+  lot: { PUBLISHED: { label: t("buyer.supplyMarket.onOffer"), tone: "success" }, PARTIALLY_RESERVED: { label: t("buyer.supplyMarket.onOffer"), tone: "success" } },
+  /** A buyer's demand. */
+  demand: {
+    DRAFT: { label: t("common.draft"), tone: "neutral" },
+    PUBLISHED: { label: t("buyer.demands.statusPublished"), tone: "success" },
+    CLOSED: { label: t("buyer.demands.statusClosed"), tone: "warning" },
+    UNDER_EVALUATION: { label: t("buyer.demands.statusChoosing"), tone: "warning" },
+    AWARDED: { label: t("buyer.demands.statusAwarded"), tone: "info" },
+    NO_PROPOSAL: { label: t("buyer.demands.statusNoProposal"), tone: "neutral" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral" },
+  },
+  /** One supplier's proposal, worded for the buyer. */
+  proposal: {
+    SUBMITTED: { label: t("buyer.demandDetail.proposalReceived"), tone: "info" },
+    UNDER_REVIEW: { label: t("buyer.demandDetail.proposalUnderReview"), tone: "info" },
+    SELECTED: { label: t("buyer.demandDetail.proposalSelected"), tone: "success" },
+    NOT_SELECTED: { label: t("buyer.demandDetail.proposalNotSelected"), tone: "neutral" },
+    INVALID: { label: t("buyer.demandDetail.proposalInvalid"), tone: "danger" },
+    WITHDRAWN: { label: t("common.withdrawn"), tone: "neutral" },
+  },
+  /** What a supplier answered to an award. */
+  award: {
+    PENDING_SUPPLIER_CONFIRMATION: { label: t("buyer.demandDetail.awardPending"), tone: "warning" },
+    CONFIRMED: { label: t("buyer.demandDetail.awardConfirmed"), tone: "success" },
+    DECLINED: { label: t("buyer.demandDetail.awardDeclined"), tone: "danger" },
+  },
+  /** A negotiation round. */
+  round: {
+    PENDING: { label: t("buyer.demandDetail.roundPending"), tone: "warning" },
+    ACCEPTED: { label: t("buyer.demandDetail.roundAccepted"), tone: "success" },
+    REJECTED: { label: t("buyer.demandDetail.roundRejected"), tone: "danger" },
+    COUNTERED: { label: t("buyer.demandDetail.roundCountered"), tone: "neutral" },
+    WITHDRAWN: { label: t("common.withdrawn"), tone: "neutral" },
+  },
+  /** A supplier-led auction, worded for a buyer. */
+  auction: {
+    SCHEDULED: { label: t("buyer.auctions.statusScheduled"), tone: "info", icon: Clock },
+    ACTIVE: { label: t("buyer.auctions.statusActive"), tone: "success", icon: Clock },
+    ENDED: { label: t("buyer.auctions.statusChoosing"), tone: "warning" },
+    PENDING_CONFIRMATION: { label: t("buyer.auctions.statusConfirming"), tone: "warning" },
+    COMPLETED: { label: t("buyer.auctions.statusCompleted"), tone: "neutral" },
+    NO_WINNER: { label: t("buyer.auctions.statusNoWinner"), tone: "neutral" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral" },
+  },
+  /** The buyer's own bid. */
+  bid: {
+    SUBMITTED: { label: t("buyer.auctions.bidSubmitted"), tone: "info" },
+    ACCEPTED: { label: t("buyer.auctions.bidAccepted"), tone: "warning" },
+    CONFIRMED: { label: t("buyer.auctions.bidConfirmed"), tone: "success" },
+    REJECTED: { label: t("buyer.auctions.bidRejected"), tone: "neutral" },
+    WITHDRAWN: { label: t("common.withdrawn"), tone: "neutral" },
+    DECLINED: { label: t("buyer.auctions.bidDeclined"), tone: "neutral" },
+    EXPIRED: { label: t("buyer.auctions.bidExpired"), tone: "danger" },
+  },
+  /** Where a confirmed order stands. */
+  order: {
+    WAITING_CONTRACT: { label: t("buyer.transactions.stageContract"), tone: "warning", icon: FileSignature },
+    SHIPPING: { label: t("buyer.transactions.stageShipping"), tone: "info", icon: Truck },
+    WAITING_ACCEPTANCE: { label: t("buyer.transactions.stageAcceptance"), tone: "warning", icon: Scale },
+    SETTLING: { label: t("buyer.transactions.stageSettlement"), tone: "info", icon: Wallet },
+    DONE: { label: t("common.completed"), tone: "success" },
+    DISPUTED: { label: t("buyer.transactions.stageDisputed"), tone: "danger" },
+    EXPIRED: { label: t("buyer.transactions.stageExpired"), tone: "neutral", icon: CalendarX },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral", icon: Ban },
+  },
+  /** The term sheet, then the contract, of an order, worded for the buyer. */
+  contract: {
+    PENDING_SUPPLIER_INPUT: { label: t("contract.state.supplierWriting"), tone: "info", icon: Clock },
+    REVISION_REQUESTED: { label: t("contract.state.supplierRevising"), tone: "info", icon: RotateCcw },
+    PENDING_BUYER_REVIEW: { label: t("contract.state.yourReview"), tone: "warning", icon: FileSearch },
+    CONFIRMED: { label: t("contract.state.termsAgreed"), tone: "success" },
+    PENDING_REVIEW: { label: t("contract.state.waitingBoth"), tone: "warning", icon: FileSignature },
+    PARTIALLY_SIGNED: { label: t("contract.state.oneSigned"), tone: "info", icon: PenLine },
+    ACTIVE: { label: t("contract.state.active"), tone: "success" },
+    EXPIRED: { label: t("contract.state.expired"), tone: "neutral", icon: CalendarX },
+    TERMINATED: { label: t("contract.state.terminated"), tone: "danger" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral", icon: Ban },
+  },
+  /** The same states, worded for the supplier. */
+  supplierContract: {
+    PENDING_SUPPLIER_INPUT: { label: t("contract.state.writeTerms"), tone: "warning", icon: FilePen },
+    REVISION_REQUESTED: { label: t("contract.state.buyerAsksChange"), tone: "warning", icon: RotateCcw },
+    PENDING_BUYER_REVIEW: { label: t("contract.waitingForBuyerReview"), tone: "info", icon: Clock },
+    CONFIRMED: { label: t("contract.state.termsAgreed"), tone: "success" },
+    PENDING_REVIEW: { label: t("contract.state.waitingBoth"), tone: "warning", icon: FileSignature },
+    PARTIALLY_SIGNED: { label: t("contract.state.oneSigned"), tone: "info", icon: PenLine },
+    ACTIVE: { label: t("contract.state.active"), tone: "success" },
+    EXPIRED: { label: t("contract.state.expired"), tone: "neutral", icon: CalendarX },
+    TERMINATED: { label: t("contract.state.terminated"), tone: "danger" },
+    CANCELLED: { label: t("common.cancelled"), tone: "neutral", icon: Ban },
+  },
+  /** An amendment of a contract. */
+  amendment: {
+    PENDING_APPROVAL: { label: t("contract.state.amendmentPending"), tone: "warning", icon: Clock },
+    APPROVED: { label: t("common.approved"), tone: "success" },
+    REJECTED: { label: t("common.rejected"), tone: "danger" },
+    CANCELLED: { label: t("common.withdrawn"), tone: "neutral", icon: Ban },
+  },
   /** One profile sent for review. */
   profile: { ...VERIFICATION, VERIFIED: { label: t("common.verified"), tone: "success" } },
 } satisfies Record<string, Record<string, Status>>;

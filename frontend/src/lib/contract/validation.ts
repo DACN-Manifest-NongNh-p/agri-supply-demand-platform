@@ -32,6 +32,13 @@ export function validateAdditionalTerms(terms: AdditionalTerms): FieldErrors {
     errors["transportation.deliveryWindow"] = t("contract.deliveryEndDateMustAfterStart");
   }
 
+  if (!terms.transportation.deliveryMethod) {
+    errors["transportation.deliveryMethod"] = t("termSheet.write.chooseMethod");
+  }
+  if (!terms.transportation.transportCostBy) {
+    errors["transportation.transportCostBy"] = t("termSheet.write.choosePayer");
+  }
+
   // 4. Inspection
   if (!terms.inspection.method.trim()) {
     errors["inspection.method"] = t("contract.specifyTheInspectionMethod");
@@ -45,7 +52,8 @@ export function validateAdditionalTerms(terms: AdditionalTerms): FieldErrors {
   if (validCriteria.length === 0) {
     errors["acceptance.criteria"] = t("contract.listLeastOneAcceptanceCriterion");
   }
-  if (Number.isNaN(terms.acceptance.tolerancePercent) || terms.acceptance.tolerancePercent < 0 || terms.acceptance.tolerancePercent > 20) {
+  const { tolerancePercent } = terms.acceptance;
+  if (tolerancePercent == null || Number.isNaN(tolerancePercent) || tolerancePercent < 0 || tolerancePercent > 20) {
     errors["acceptance.tolerancePercent"] = t("contract.quantityToleranceMustBetween020");
   }
   if (!terms.acceptance.acceptanceWindow.trim()) {
@@ -68,7 +76,7 @@ export function validateAdditionalTerms(terms: AdditionalTerms): FieldErrors {
   const totalPercent = instalments.reduce((sum, item) => sum + (Number(item.percent) || 0), 0);
   if (instalments.length === 0 || totalPercent !== 100) {
     errors["settlement.instalments"] = t("contract.instalmentsTotalMustTotalExactly100", { totalPercent });
-  } else if (instalments.some((item) => !item.label.trim() || !(item.percent > 0) || item.dueDays < 0 || Number.isNaN(item.dueDays))) {
+  } else if (instalments.some((item) => !item.label.trim() || !(item.percent > 0) || item.dueDays == null || item.dueDays < 0)) {
     errors["settlement.instalments"] = t("contract.eachInstalmentNeedsNameShare0");
   }
 

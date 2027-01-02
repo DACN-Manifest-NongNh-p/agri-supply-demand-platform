@@ -534,24 +534,6 @@
   color: var(--ph-muted);
   background: var(--ph-subtle);
 }
-.pb-spark-line {
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pb-spark-area {
-  opacity: 0.12;
-}
-.pb-spark--up .pb-spark-line { stroke: var(--destructive); }
-.pb-spark--up .pb-spark-area, .pb-spark--up .pb-spark-dot { fill: var(--destructive); }
-.pb-spark--down .pb-spark-line { stroke: var(--ph-green); }
-.pb-spark--down .pb-spark-area, .pb-spark--down .pb-spark-dot { fill: var(--ph-green); }
-.pb-spark--flat .pb-spark-line { stroke: var(--ph-muted); }
-.pb-spark--flat .pb-spark-area, .pb-spark--flat .pb-spark-dot { fill: var(--ph-muted); }
-.pb-spark-none {
-  color: var(--ph-line-strong);
-}
 .pb-meta {
   display: flex;
   flex-direction: column;

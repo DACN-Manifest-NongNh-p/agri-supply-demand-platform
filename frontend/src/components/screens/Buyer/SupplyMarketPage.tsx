@@ -1,243 +1,244 @@
-// Supply lots on offer (SRD02-F09): only published lots before their deadline, with a verified area and supplier.
-// Filters combine and live in the address, so a search can be shared or come back to.
-import { useMemo } from "react";
+// BUY-04: lots on offer, and the prices past matching sessions cleared at. The tab, the view and the filters live
+// in the page address, so a search can be shared or come back to.
 import { Link, useSearchParams } from "react-router-dom";
-import { ImageOff, ListPlus, Megaphone, Package, ShieldCheck } from "lucide-react";
-import { LoadFailed, Loading } from "@/components/verification/VerificationKit";
-import { marketApi, useCatalog, useProtectedImage } from "@/lib/supply/api";
-import { cropName, dayRange, DELIVERY_LABEL, options, price, qty } from "@/lib/supply/labels";
-import type { MarketFilter, MarketLotCard } from "@/lib/supply/types";
-import { useSite } from "@/lib/site";
+import { ChartLine, LayoutGrid, List, Package, Plus } from "lucide-react";
+import { EmptyState, LoadError } from "@/components/farmora/display";
+import { LotCard } from "@/components/farmora/lot-card";
+import { LotRow } from "@/components/farmora/lot-row";
+import { PageHeader } from "@/components/farmora/page-header";
+import { MarketFilters, type SetFilter } from "@/components/market/MarketFilters";
+import { PriceBoardTab } from "@/components/market/PriceBoardTab";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink } from "@/components/ui/pagination";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { marketApi } from "@/lib/supply/api";
+import { lotPath } from "@/lib/supply/lotDisplay";
+import type { MarketFilter, MarketPage } from "@/lib/supply/types";
 import { useResource } from "@/lib/verification/api";
-import { Field, PageHead, Pill } from "./ui/parts";
-import { dataLabel, t } from "@/i18n";
+import { t } from "@/i18n";
 
-const NUMBER_KEYS = ["productId", "varietyId", "minQuantityKg", "priceMin", "priceMax", "page"] as const;
+const PAGE_SIZE = 20;
+const NUMBER_KEYS = ["productId", "varietyId", "maxGradeRank", "minQuantityKg", "priceMin", "priceMax", "page"];
+const FLAG_KEYS = ["pucVerified", "originChecked"];
+/** Address keys that choose what is shown, not which lots; they are not sent to the server. */
+const SCREEN_KEYS = ["tab", "view"];
 
 function readFilter(params: URLSearchParams): MarketFilter {
   const filter: Record<string, unknown> = {};
   params.forEach((value, key) => {
-    if (!value) return;
-    if ((NUMBER_KEYS as readonly string[]).includes(key)) filter[key] = Number(value);
-    else if (key === "pucVerified") filter[key] = value === "true";
+    if (!value || SCREEN_KEYS.includes(key)) return;
+    if (NUMBER_KEYS.includes(key)) filter[key] = Number(value);
+    else if (FLAG_KEYS.includes(key)) filter[key] = value === "true";
     else filter[key] = value;
   });
-  return { size: 12, ...filter } as MarketFilter;
+  return { size: PAGE_SIZE, ...filter } as MarketFilter;
+}
+
+/** The address with some keys changed; an empty value removes its key. */
+function changed(params: URLSearchParams, changes: Parameters<SetFilter>[0]) {
+  const next = new URLSearchParams(params);
+  Object.entries(changes).forEach(([key, value]) => (value === undefined || value === "" || value === false ? next.delete(key) : next.set(key, String(value))));
+  return next;
 }
 
 export default function SupplyMarketPage() {
   const [params, setParams] = useSearchParams();
-  const filter = useMemo(() => readFilter(params), [params]);
-  const page = useResource(() => marketApi.search(filter), [params.toString()]);
-  const set = (key: string, value: string | number | boolean | undefined | null) => {
-    const next = new URLSearchParams(params);
-    if (value === undefined || value === null || value === "" || value === false) next.delete(key);
-    else next.set(key, String(value));
-    if (key !== "page") next.delete("page");
-    if (key === "productId") next.delete("varietyId");
-    setParams(next, { replace: true });
-  };
-  const active = Array.from(params.keys()).filter((key) => key !== "page" && key !== "sort").length;
-  const data = page.data;
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  const tab = params.get("tab") === "prices" ? "prices" : "lots";
 
   return (
-    <main className="ph-main bf-page">
-      <PageHead
-        icon={Package}
-        title={t("buyer.supplyMarket.supplyOnOffer")}
-        summary={t("buyer.supplyMarket.lotsPublishedVerifiedSuppliersVerifiedProduction")}
-        help={t("buyer.supplyMarket.everyLotTracesBackProductionPlan")}
+    <main className="ph-main">
+      <PageHeader
+        title={t("buyer.supplyMarket.title")}
+        accent={t("buyer.supplyMarket.titleAccent")}
+        description={t("buyer.supplyMarket.intro")}
         actions={
-          <>
-            <Link to="/buyer/orders/new" className="ph-btn ph-btn--primary">
-              <ListPlus size={16} /> {t("buyer.common.placeABuyOrder")}
+          <Button asChild>
+            <Link to="/buyer/demands/new">
+              <Plus /> {t("buyer.marketLot.createDemand")}
             </Link>
-            <Link to="/buyer/demands/new" className="ph-btn">
-              <Megaphone size={16} /> {t("buyer.common.postADemand")}
-            </Link>
-          </>
+          </Button>
         }
       />
-
-      <div className="sm-market">
-        <Filters key={active === 0 ? "empty" : "set"} filter={filter} set={set} clear={() => setParams({}, { replace: true })} active={active} />
-
-        <section>
-          <div className="sm-results-head">
-            <span>{data ? t("buyer.supplyMarket.lotsOnOffer", { total: data.total, pluralSuffix: data.total === 1 ? "" : "s" }) : t("buyer.supplyMarket.searching")}</span>
-            <label>
-              {t("buyer.supplyMarket.sort")}
-              <select value={filter.sort ?? "newest"} onChange={(event) => set("sort", event.target.value === "newest" ? null : event.target.value)}>
-                <option value="newest">{t("buyer.supplyMarket.newest")}</option>
-                <option value="ready">{t("buyer.supplyMarket.readySoonest")}</option>
-                <option value="price">{t("buyer.supplyMarket.lowestPrice")}</option>
-                <option value="quantity">{t("buyer.supplyMarket.largestQuantity")}</option>
-              </select>
-            </label>
-          </div>
-          {page.loading && !data ? (
-            <Loading label={t("buyer.supplyMarket.searchingTheMarket")} />
-          ) : page.error ? (
-            <LoadFailed problem={page.error} onRetry={() => void page.reload()} />
-          ) : data && data.items.length === 0 ? (
-            <div className="ph-card ph-empty">
-              <p>{t("buyer.supplyMarket.noLotMatches", { scope: active ? t("buyer.supplyMarket.theseFilters") : t("buyer.supplyMarket.yet") })}</p>
-              {active > 0 && (
-                <button type="button" className="ph-btn" onClick={() => setParams({}, { replace: true })}>
-                  {t("common.clearFilters")}
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="sm-grid">
-                {data?.items.map((lot) => <LotCard key={lot.lotCode} lot={lot} />)}
-              </div>
-              {pages > 1 && (
-                <div className="sm-pager">
-                  <button type="button" className="ph-btn" disabled={(filter.page ?? 0) === 0} onClick={() => set("page", (filter.page ?? 0) - 1)}>
-                    {t("common.previous")}
-                  </button>
-                  <span>
-                    {t("buyer.supplyMarket.pageOf", { page: (filter.page ?? 0) + 1, pages })}
-                  </span>
-                  <button type="button" className="ph-btn" disabled={(filter.page ?? 0) + 1 >= pages} onClick={() => set("page", (filter.page ?? 0) + 1)}>
-                    {t("common.next")}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
+      <Tabs value={tab} onValueChange={(next) => setParams(changed(params, { tab: next === "prices" ? next : undefined }), { replace: true })} className="gap-4">
+        <TabsList variant="line" className="max-sm:w-full">
+          <TabsTrigger value="lots">
+            <Package className="max-sm:hidden" /> {t("buyer.supplyMarket.tabLots")}
+          </TabsTrigger>
+          <TabsTrigger value="prices">
+            <ChartLine className="max-sm:hidden" /> {t("buyer.supplyMarket.tabPrices")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="lots">
+          <LotsTab />
+        </TabsContent>
+        <TabsContent value="prices">
+          <PriceBoardTab />
+        </TabsContent>
+      </Tabs>
     </main>
   );
 }
 
-function Filters({ filter, set, clear, active }: { filter: MarketFilter; set: (key: string, value: string | number | boolean | undefined | null) => void; clear: () => void; active: number }) {
-  const site = useSite();
-  const catalog = useCatalog();
-  const products = site.products.filter((product) => product.active && product.id !== undefined);
-  const product = products.find((item) => item.id === filter.productId);
-  const varieties = product ? catalog.varieties.filter((item) => item.crop === product.name) : [];
+function LotsTab() {
+  const [params, setParams] = useSearchParams();
+  const filter = readFilter(params);
+  const view = params.get("view") === "list" ? "list" : "grid";
+  const page = useResource(() => marketApi.search(filter), [JSON.stringify(filter)]);
+  const data = page.data;
+
+  // A new filter starts from the first page.
+  const set: SetFilter = (changes) => setParams(changed(params, { page: undefined, ...changes }), { replace: true });
+  const clear = () => setParams(changed(new URLSearchParams(), { view: params.get("view") ?? undefined }), { replace: true });
+  const views = [
+    { value: "grid", icon: LayoutGrid, label: t("buyer.supplyMarket.viewGrid") },
+    { value: "list", icon: List, label: t("buyer.supplyMarket.viewList") },
+  ];
+
   return (
-    <aside className="ph-card bf-section sm-filters" aria-label={t("common.filters")}>
-      <div className="sm-section-title">
-        <h2>{t("buyer.supplyMarket.filter")}</h2>
-        {active > 0 && (
-          <button type="button" className="ph-link" onClick={clear}>
-            {t("buyer.supplyMarket.clearActive", { active })}
-          </button>
-        )}
-      </div>
-      <Field label={t("common.produce")}>
-        <select value={filter.productId ?? ""} onChange={(event) => set("productId", event.target.value)}>
-          <option value="">{t("common.any")}</option>
-          {products.map((item) => (
-            <option key={item.id} value={item.id}>
-              {cropName(item.name, item.nameVi)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {varieties.length > 0 && (
-        <Field label={t("common.variety")}>
-          <select value={filter.varietyId ?? ""} onChange={(event) => set("varietyId", event.target.value)}>
-            <option value="">{t("common.any")}</option>
-            {varieties.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
-      <Field label={t("common.deliveryZone")}>
-        <select value={filter.zone ?? ""} onChange={(event) => set("zone", event.target.value)}>
-          <option value="">{t("buyer.supplyMarket.anywhere")}</option>
-          {catalog.zones.map((zone) => (
-            <option key={zone.code} value={zone.code}>
-              {zone.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t("buyer.supplyMarket.provinceOfOrigin")}>
-        <input defaultValue={filter.province ?? ""} placeholder={t("buyer.supplyMarket.eG", { example: "Đồng Tháp" })} onBlur={(event) => set("province", event.target.value.trim())} onKeyDown={(event) => event.key === "Enter" && set("province", event.currentTarget.value.trim())} />
-      </Field>
-      <Field label={t("buyer.supplyMarket.atLeastKgAvailable")}>
-        <input type="number" min={0} defaultValue={filter.minQuantityKg ?? ""} onBlur={(event) => set("minQuantityKg", event.target.value)} />
-      </Field>
-      <Field label={t("buyer.supplyMarket.readyBetween")}>
-        <input type="date" value={filter.availableFrom ?? ""} onChange={(event) => set("availableFrom", event.target.value)} />
-        <input type="date" value={filter.availableTo ?? ""} onChange={(event) => set("availableTo", event.target.value)} style={{ marginTop: 6 }} />
-      </Field>
-      <Field label={t("common.askingPricePerKg")}>
-        <div className="sm-actions">
-          <input type="number" min={0} placeholder={t("common.from")} defaultValue={filter.priceMin ?? ""} onBlur={(event) => set("priceMin", event.target.value)} style={{ width: 100 }} />
-          <input type="number" min={0} placeholder={t("common.to")} defaultValue={filter.priceMax ?? ""} onBlur={(event) => set("priceMax", event.target.value)} style={{ width: 100 }} />
+    <div className="flex flex-col gap-4">
+      <MarketFilters filter={filter} set={set} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Label>
+          <Switch checked={!!filter.originChecked} onCheckedChange={(on) => set({ originChecked: on })} />
+          {t("landing.trustLabels.origin")}
+        </Label>
+        <Label>
+          <Switch checked={!!filter.pucVerified} onCheckedChange={(on) => set({ pucVerified: on })} />
+          {t("buyer.supplyMarket.withGrowingCode")}
+        </Label>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <span aria-live="polite" className="tabular text-sm text-muted-foreground">
+            {data && !page.loading ? t("buyer.supplyMarket.matching", { total: data.total, pluralSuffix: data.total === 1 ? "" : "s" }) : t("buyer.supplyMarket.searching")}
+          </span>
+          <Select value={filter.sort ?? "newest"} onValueChange={(sort) => set({ sort: sort === "newest" ? undefined : sort })}>
+            <SelectTrigger aria-label={t("common.sort")}>
+              <span className="text-muted-foreground">{t("common.sort")}:</span>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">{t("buyer.supplyMarket.newest")}</SelectItem>
+              <SelectItem value="ready">{t("buyer.supplyMarket.readySoonest")}</SelectItem>
+              <SelectItem value="price">{t("buyer.supplyMarket.lowestPrice")}</SelectItem>
+              <SelectItem value="quantity">{t("buyer.supplyMarket.largestQuantity")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <TooltipProvider>
+            <ToggleGroup type="single" variant="outline" aria-label={t("buyer.supplyMarket.viewMode")} value={view} onValueChange={(next) => next && setParams(changed(params, { view: next === "list" ? next : undefined }), { replace: true })}>
+              {views.map(({ value, icon: Icon, label }) => (
+                <Tooltip key={value}>
+                  {/* The wrapper takes the tooltip's state, so that the toggle keeps its own. */}
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">
+                      <ToggleGroupItem value={value} aria-label={label} className="data-[state=on]:border-primary data-[state=on]:bg-secondary data-[state=on]:text-primary">
+                        <Icon />
+                      </ToggleGroupItem>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{label}</TooltipContent>
+                </Tooltip>
+              ))}
+            </ToggleGroup>
+          </TooltipProvider>
         </div>
-      </Field>
-      <Field label={t("common.standard")}>
-        <select value={filter.standard ?? ""} onChange={(event) => set("standard", event.target.value)}>
-          <option value="">{t("common.any")}</option>
-          {catalog.standards.map((standard) => (
-            <option key={standard.code} value={standard.code}>
-              {standard.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t("common.delivery")}>
-        <select value={filter.deliveryMethod ?? ""} onChange={(event) => set("deliveryMethod", event.target.value)}>
-          <option value="">{t("common.any")}</option>
-          {options(DELIVERY_LABEL).map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <label className="bf-checks">
-        <input type="checkbox" checked={!!filter.pucVerified} onChange={(event) => set("pucVerified", event.target.checked)} /> {t("buyer.supplyMarket.verifiedGrowingAreaCodePuc")}
-      </label>
-    </aside>
+      </div>
+      {page.error ? (
+        <LoadError onRetry={() => void page.reload()} />
+      ) : !data || page.loading ? (
+        <Loading view={view} />
+      ) : data.items.length === 0 ? (
+        <EmptyState
+          title={t("buyer.supplyMarket.noMatchingGoods")}
+          description={t("buyer.supplyMarket.noMatchingGoodsHint")}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={clear}>
+                {t("common.clearFilters")}
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/buyer/demands/new">{t("buyer.marketLot.createDemand")}</Link>
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        <>
+          <Results data={data} view={view} />
+          <Pager data={data} address={(at) => changed(params, { page: at || undefined })} go={(next) => setParams(next, { replace: true })} />
+        </>
+      )}
+    </div>
   );
 }
 
-function LotCard({ lot }: { lot: MarketLotCard }) {
-  const image = useProtectedImage(lot.imageEvidenceId ? marketApi.evidencePath(lot.lotCode, lot.imageEvidenceId) : null);
+function Results({ data, view }: { data: MarketPage; view: string }) {
   return (
-    <Link to={`/buyer/market/${encodeURIComponent(lot.lotCode)}`} className="sm-lot-card">
-      <div className="sm-lot-image">{image ? <img src={image} alt={`${lot.productName} ${lot.varietyName}`} /> : <ImageOff size={28} aria-hidden="true" />}</div>
-      <div className="sm-lot-body">
-        <div className="sm-pills">
-          {lot.pucVerified && (
-            <Pill tone="good">
-              <ShieldCheck size={12} /> {t("buyer.supplyMarket.puc")}
-            </Pill>
-          )}
-          {lot.standards.map((name) => (
-            <Pill key={name} tone="neutral">
-              {dataLabel(name)}
-            </Pill>
-          ))}
-        </div>
-        <h3>
-          {cropName(lot.productName, lot.productNameVi)} · {dataLabel(lot.varietyName)}
-        </h3>
-        <p>
-          {[lot.province, lot.zoneName].filter(Boolean).join(" · ")}
-          {lot.supplierName ? ` · ${lot.supplierName}` : ""}
-        </p>
-        <div className="sm-lot-figures">
-          <strong>{qty(lot.availableQuantity, lot.quantityUnit)}</strong>
-          <span>{price(lot.askingPrice, lot.priceUnit)}</span>
-        </div>
-        <p>{t("buyer.supplyMarket.readyAvailableFrom", { availableFrom: dayRange(lot.availableFrom, lot.availableUntil) })}</p>
-        {lot.deliveryMethod && <p>{DELIVERY_LABEL[lot.deliveryMethod]}</p>}
-      </div>
-    </Link>
+    <div className={view === "grid" ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col gap-3"}>
+      {data.items.map((lot) => {
+        const open = (
+          <Button variant="outline" asChild>
+            <Link to={lotPath(lot)}>{t("buyer.supplyMarket.viewLot")}</Link>
+          </Button>
+        );
+        return view === "grid" ? <LotCard key={lot.lotCode} lot={lot} actions={open} /> : <LotRow key={lot.lotCode} lot={lot} actions={open} />;
+      })}
+    </div>
+  );
+}
+
+function Loading({ view }: { view: string }) {
+  return (
+    <div role="status" aria-label={t("common.loading")} className={view === "grid" ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col gap-3"}>
+      {Array.from({ length: 6 }, (_, index) => (
+        <Skeleton key={index} className={view === "grid" ? "h-96 rounded-xl" : "h-32 rounded-xl"} />
+      ))}
+    </div>
+  );
+}
+
+function Pager({ data, address, go }: { data: MarketPage; address: (page: number) => URLSearchParams; go: (next: URLSearchParams) => void }) {
+  const pages = Math.ceil(data.total / data.size);
+  // The first, the last and the neighbours of the current page; a gap stands for the rest.
+  const shown = Array.from({ length: pages }, (_, index) => index).filter((index) => index === 0 || index === pages - 1 || Math.abs(index - data.page) <= 1);
+  const link = (at: number, label: string | number) => (
+    <PaginationItem key={label}>
+      <PaginationLink
+        href={`?${address(at)}`}
+        isActive={typeof label === "number" && at === data.page}
+        size={typeof label === "number" ? "icon" : "default"}
+        onClick={(event) => {
+          event.preventDefault();
+          go(address(at));
+        }}
+      >
+        {label}
+      </PaginationLink>
+    </PaginationItem>
+  );
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="tabular text-sm text-muted-foreground">{t("buyer.supplyMarket.showingRange", { from: data.page * data.size + 1, to: data.page * data.size + data.items.length, total: data.total })}</p>
+      {pages > 1 && (
+        <Pagination className="mx-0 w-auto">
+          <PaginationContent>
+            {data.page > 0 && link(data.page - 1, t("common.previous"))}
+            {shown.map((index, position) => [
+              position > 0 && index - shown[position - 1] > 1 && (
+                <PaginationItem key={`gap-${index}`}>
+                  <PaginationEllipsis />
+                </PaginationItem>
+              ),
+              link(index, index + 1),
+            ])}
+            {data.page < pages - 1 && link(data.page + 1, t("common.next"))}
+          </PaginationContent>
+        </Pagination>
+      )}
+    </div>
   );
 }

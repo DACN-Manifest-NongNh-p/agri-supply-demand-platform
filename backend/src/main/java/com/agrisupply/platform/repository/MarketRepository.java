@@ -5,6 +5,7 @@ import java.sql.Array;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
@@ -24,12 +25,12 @@ public class MarketRepository {
 
     /**
      * A lot is on offer when it is published or partly reserved, before its deadline, with something available,
-     * and both its production area and its supplier are verified (SRD-02 §5.6). Changing a verification status
-     * hides or shows the lot at once (SRD02-D08).
+     * its supplier is verified and its production area is not rejected (BUY04-D02, SUP06-D03); an area that is not
+     * verified yet shows as self-declared. Changing a verification status hides or shows the lot at once (SRD02-D08).
      */
     static final String ON_OFFER = """
             l.status IN ('PUBLISHED', 'PARTIALLY_RESERVED') AND l.available_to >= :today
-              AND l.available_quantity > 0 AND a.status = 'VERIFIED' AND s.status = 'VERIFIED'
+              AND l.available_quantity > 0 AND a.status <> 'REJECTED' AND s.status = 'VERIFIED'
             """;
 
     private static final String FROM = """
@@ -56,7 +57,10 @@ public class MarketRepository {
                          LEFT JOIN quality_standard qs ON qs.id = ls.quality_standard_id WHERE ls.supply_lot_id = l.id
                          ORDER BY qs.id NULLS LAST, ls.other_name) AS standards,
                    (SELECT e.id FROM supply_lot_evidence e WHERE e.supply_lot_id = l.id AND e.type = 'PRODUCT_IMAGE'
-                      AND e.first_version IS NOT NULL ORDER BY e.uploaded_at, e.id LIMIT 1) AS image_id
+                      AND e.first_version IS NOT NULL ORDER BY e.uploaded_at, e.id LIMIT 1) AS image_id,
+                   a.status = 'VERIFIED' AS origin_checked,
+                   CASE WHEN l.supplier_id = :me THEN l.id END AS own_lot_id,
+                   l.minimum_order_quantity, CASE WHEN a.is_puc_verified THEN a.puc END AS puc
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -68,8 +72,10 @@ public class MarketRepository {
     public record Page(List<MarketLotCard> items, long total) {
     }
 
-    public Page search(MarketFilter filter, LocalDate today) {
-        MapSqlParameterSource params = new MapSqlParameterSource("today", Date.valueOf(today));
+    /** me: the signed-in account, to mark its own lots. */
+    public Page search(MarketFilter filter, String me, LocalDate today) {
+        MapSqlParameterSource params = new MapSqlParameterSource("today", Date.valueOf(today))
+                .addValue("me", me, Types.VARCHAR);
         StringBuilder where = new StringBuilder("WHERE ").append(ON_OFFER);
         if (filter.productId() != null) {
             where.append("AND l.product_id = :product ");
@@ -103,6 +109,14 @@ public class MarketRepository {
         }
         if (Boolean.TRUE.equals(filter.pucVerified())) {
             where.append("AND a.is_puc_verified ");
+        }
+        if (Boolean.TRUE.equals(filter.originChecked())) {
+            where.append("AND a.status = 'VERIFIED' ");
+        }
+        if (filter.search() != null) {
+            // Produce, variety, seller or lot code, typed with or without accents; position() keeps % and _ literal.
+            where.append("AND position(fold_vi(:search) IN fold_vi(concat_ws(' ', p.name_vi, v.name, p.name, s.legal_name, l.code))) > 0 ");
+            params.addValue("search", filter.search());
         }
         // The lot's window [available_from, available_to] overlaps the asked window.
         if (filter.availableTo() != null) {
@@ -140,10 +154,22 @@ public class MarketRepository {
     }
 
     /** One lot on offer, by code; empty when the lot is not on offer. */
-    public Optional<MarketLotCard> card(String lotCode, LocalDate today) {
+    public Optional<MarketLotCard> card(String lotCode, String me, LocalDate today) {
         return jdbc.query(CARD + FROM + "WHERE l.code = :code AND " + ON_OFFER,
-                new MapSqlParameterSource("code", lotCode).addValue("today", Date.valueOf(today)), MarketRepository::card)
+                new MapSqlParameterSource("code", lotCode).addValue("today", Date.valueOf(today))
+                        .addValue("me", me, Types.VARCHAR), MarketRepository::card)
                 .stream().findFirst();
+    }
+
+    /** The scheduled or running auction of a lot, the one ending first. */
+    public Optional<String> openAuctionOf(String lotCode) {
+        return jdbc.queryForList("""
+                SELECT a.code
+                FROM auction a JOIN supply_lot l ON l.id = a.supply_lot_id
+                WHERE l.code = :code AND a.status IN ('SCHEDULED', 'ACTIVE')
+                ORDER BY a.end_at
+                LIMIT 1
+                """, new MapSqlParameterSource("code", lotCode), String.class).stream().findFirst();
     }
 
     private static MarketLotCard card(ResultSet rs, int i) throws SQLException {
@@ -158,6 +184,8 @@ public class MarketRepository {
                 rs.getString("unit_code"), ProductionPlanRepository.date(rs, "available_from"),
                 ProductionPlanRepository.date(rs, "available_to"), price, rs.getString("currency_code"),
                 rs.getString("price_unit_code"), rs.getString("delivery_method"), rs.getBoolean("is_puc_verified"), names,
-                rs.getString("legal_name"), rs.getObject("image_id", UUID.class), ReviewSql.instant(rs, "published_at"));
+                rs.getString("legal_name"), rs.getObject("image_id", UUID.class), ReviewSql.instant(rs, "published_at"),
+                rs.getBoolean("origin_checked"), rs.getObject("own_lot_id", UUID.class),
+                rs.getBigDecimal("minimum_order_quantity"), rs.getString("puc"));
     }
 }

@@ -2,11 +2,12 @@ import { useId, useState, type ReactNode } from "react"
 import { Check, ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { t } from "@/i18n"
-import { plain } from "@/lib/format"
+import { formatNumber, plain } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 type ControlProps = { id: string; "aria-invalid": boolean; "aria-describedby": string | undefined }
@@ -39,6 +40,27 @@ export function FormSection({ title, description, children }: { title: string; d
       </CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-2">{children}</CardContent>
     </Card>
+  )
+}
+
+/** A whole number with its unit; thousands are grouped while typing. */
+export function NumberInput({ value, onChange, unit, ...control }: Partial<ControlProps> & { value: number | null; onChange: (value: number | null) => void; unit: string; placeholder?: string }) {
+  return (
+    <InputGroup>
+      <InputGroupInput
+        {...control}
+        inputMode="numeric"
+        className="tabular"
+        value={value === null ? "" : formatNumber(value)}
+        onChange={(event) => {
+          const digits = event.target.value.replace(/\D/g, "").slice(0, 12)
+          onChange(digits ? Number(digits) : null)
+        }}
+      />
+      <InputGroupAddon align="inline-end">
+        <InputGroupText>{unit}</InputGroupText>
+      </InputGroupAddon>
+    </InputGroup>
   )
 }
 

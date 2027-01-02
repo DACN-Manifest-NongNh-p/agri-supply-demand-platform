@@ -7,6 +7,8 @@ import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,7 +32,8 @@ public class MarketController {
     }
 
     @GetMapping
-    public MarketPage search(@RequestParam(required = false) Long productId, @RequestParam(required = false) Long varietyId,
+    public MarketPage search(@AuthenticationPrincipal Jwt jwt,
+                             @RequestParam(required = false) Long productId, @RequestParam(required = false) Long varietyId,
                              @RequestParam(required = false) String province, @RequestParam(required = false) String zone,
                              @RequestParam(required = false) BigDecimal minQuantityKg,
                              @RequestParam(required = false) Integer maxGradeRank,
@@ -43,14 +46,17 @@ public class MarketController {
                              @RequestParam(required = false) String deliveryMethod,
                              @RequestParam(required = false) String sort,
                              @RequestParam(defaultValue = "0") int page,
-                             @RequestParam(defaultValue = "20") int size) {
-        return market.search(new MarketFilter(productId, varietyId, province, zone, minQuantityKg, maxGradeRank, standard,
-                pucVerified, availableFrom, availableTo, priceMin, priceMax, deliveryMethod, sort, page, size));
+                             @RequestParam(defaultValue = "20") int size,
+                             @RequestParam(required = false) Boolean originChecked,
+                             @RequestParam(required = false, name = "q") String search) {
+        return market.search(jwt, new MarketFilter(productId, varietyId, province, zone, minQuantityKg, maxGradeRank, standard,
+                pucVerified, availableFrom, availableTo, priceMin, priceMax, deliveryMethod, sort, page, size, originChecked,
+                search));
     }
 
     @GetMapping("/{lotCode}")
-    public MarketLotDetail detail(@PathVariable String lotCode) {
-        return market.detail(lotCode);
+    public MarketLotDetail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable String lotCode) {
+        return market.detail(jwt, lotCode);
     }
 
     @GetMapping("/{lotCode}/evidence/{evidenceId}/file")

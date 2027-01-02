@@ -57,7 +57,10 @@ const fromInput = (value: string) => (value ? new Date(value).getTime() : 0);
 
 type Ask = { title: string; text: string; label: string; danger?: boolean; noReason?: boolean; run: (reason: string) => string | null };
 
-export function TransactionLifecycle({ code, side }: { code: string; side: Side }) {
+/** One stage on its own, as the order page opens it. */
+export type LifecyclePart = "TRANSPORT" | "ACCEPTANCE" | "PAYMENT";
+
+export function TransactionLifecycle({ code, side, part }: { code: string; side: Side; part?: LifecyclePart }) {
   const record = useFulfilment(code);
   const [ask, setAsk] = useState<Ask | null>(null);
   if (!record) return <p className="ph-empty">{t("fulfilment.preparingTheTermSheet")}</p>;
@@ -68,6 +71,7 @@ export function TransactionLifecycle({ code, side }: { code: string; side: Side 
 
   return (
     <div className="lc">
+      {!part && (
       <section className="ph-card bf-verify">
         <Steps steps={STAGES.map((item) => item.label)} current={stage === "COMPLETED" ? STAGES.length : index} />
         <p className={mine ? "lc-next lc-next--you" : "lc-next"} role="status">
@@ -77,15 +81,16 @@ export function TransactionLifecycle({ code, side }: { code: string; side: Side 
           </span>
         </p>
       </section>
+      )}
 
-      <TermSheetSummaryCard record={record} side={side} />
-      {record.contract && <ContractSummaryCard record={record} side={side} />}
-      {record.contract?.status === "ACTIVE" && <PlanPanel record={record} side={side} setAsk={setAsk} />}
-      {record.plan?.status === "CONFIRMED" && <ShipmentPanel record={record} side={side} setAsk={setAsk} />}
-      {record.shipment.status === "ARRIVED" && <AcceptancePanel record={record} side={side} setAsk={setAsk} />}
-      {record.settlement && <SettlementPanel record={record} side={side} setAsk={setAsk} />}
-      {record.obligations.length > 0 && <PaymentPanel record={record} side={side} setAsk={setAsk} />}
-      <LifecycleHistory record={record} side={side} />
+      {!part && <TermSheetSummaryCard record={record} side={side} />}
+      {!part && record.contract && <ContractSummaryCard record={record} side={side} />}
+      {(!part || part === "TRANSPORT") && record.contract?.status === "ACTIVE" && <PlanPanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "TRANSPORT") && record.plan?.status === "CONFIRMED" && <ShipmentPanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "ACCEPTANCE") && record.shipment.status === "ARRIVED" && <AcceptancePanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "PAYMENT") && record.settlement && <SettlementPanel record={record} side={side} setAsk={setAsk} />}
+      {(!part || part === "PAYMENT") && record.obligations.length > 0 && <PaymentPanel record={record} side={side} setAsk={setAsk} />}
+      {!part && <LifecycleHistory record={record} side={side} />}
 
       <ReasonDialog
         open={!!ask}

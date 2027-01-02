@@ -6,7 +6,6 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Megaphone } from "lucide-react";
 import { Facts, Field, History, PageHead, Pill, ReasonDialog, TimeLeft } from "../Buyer/ui/parts";
 import { kg, perKg } from "../Buyer/ui/format";
-import { CRITERIA_LABEL } from "../Buyer/model/catalog";
 import { formatDate, formatDateTime } from "../Buyer/model/time";
 import {
   answerAward,
@@ -126,7 +125,6 @@ export function DemandDetailPage() {
                 [t("common.quantity"), kg(demand.quantity)],
                 [t("common.delivery"), `${demand.deliveryLocation}, ${formatDate(demand.deliveryFrom, false)} – ${formatDate(demand.deliveryTo, false)}`],
                 [t("common.certifications"), demand.certifications.join(", ")],
-                [t("common.evaluation"), demand.criteria.map((item) => `${CRITERIA_LABEL[item.type]} ${item.weight} %`).join(" · ")],
                 [t("supplier.common.deadline"), formatDateTime(demand.deadline)],
                 [t("common.notes"), demand.notes],
               ]}

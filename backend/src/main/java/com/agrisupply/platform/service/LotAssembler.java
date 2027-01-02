@@ -59,6 +59,11 @@ class LotAssembler {
         return Status.VERIFIED.name().equals(lot.areaStatus());
     }
 
+    /** Rejected areas take their lots off sale; any other area keeps them, self-declared until verified. */
+    static boolean areaUsable(LotRow lot) {
+        return !Status.REJECTED.name().equals(lot.areaStatus());
+    }
+
     static boolean identityVerified(LotRow lot) {
         return Status.VERIFIED.name().equals(lot.identityStatus());
     }
@@ -74,7 +79,7 @@ class LotAssembler {
     }
 
     static String hiddenReason(LotRow lot, LotStatus status, LocalDate today) {
-        return LotStatusRules.hiddenReason(status, lot.availableUntil(), today, areaVerified(lot), identityVerified(lot));
+        return LotStatusRules.hiddenReason(status, lot.availableUntil(), today, areaUsable(lot), identityVerified(lot));
     }
 
     // ── Rule inputs ───────────────────────────────────────────────────────

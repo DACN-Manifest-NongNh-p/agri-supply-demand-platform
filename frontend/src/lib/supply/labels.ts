@@ -63,7 +63,7 @@ export const QUANTITY_EVENT_LABEL: Record<string, string> = {
 
 export const options = <T extends string>(labels: Record<T, string>) => (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
-const UNIT_SYMBOL: Record<string, string> = { KG: "kg", TA: "tạ", TAN: t("supply.t") };
+const UNIT_SYMBOL: Record<string, string> = { KG: "kg", TA: "tạ", TON: t("supply.t"), TAN: t("supply.t") };
 
 /** 1 250,5 kg — in the lot's own unit. */
 export function qty(value: number | null | undefined, unit: string) {
@@ -75,7 +75,7 @@ export const ha = (value: number | null | undefined) => (value === null || value
 
 export function price(value: number | null | undefined, priceUnit?: string | null) {
   if (value === null || value === undefined) return t("supply.noAskingPrice");
-  const per = priceUnit === "VND_PER_KG" || !priceUnit ? "₫/kg" : priceUnit;
+  const per = priceUnit === "PER_KG" || priceUnit === "VND_PER_KG" || !priceUnit ? "₫/kg" : priceUnit;
   return `${Number(value).toLocaleString(LOCALE)} ${per}`;
 }
 

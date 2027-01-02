@@ -84,7 +84,7 @@ export default function SupplierLayout() {
       icon: ReceiptText,
       pages: [
         { label: t("supplier.navigation.orders"), to: "/supplier/transactions", icon: ReceiptText },
-        { label: t("supplier.navigation.contracts"), to: "/supplier/contracts", icon: FileSignature, match: ["/supplier/term-sheets"] },
+        { label: t("supplier.navigation.contracts"), to: "/supplier/contracts", icon: FileSignature },
         { label: t("supplier.navigation.transport"), to: "/supplier/transactions?stage=TRANSPORT", icon: Truck },
         { label: t("supplier.navigation.acceptance"), to: "/supplier/transactions?stage=ACCEPTANCE", icon: Scale },
         { label: t("supplier.navigation.settlement"), to: "/supplier/transactions?stage=SETTLEMENT", icon: Wallet },

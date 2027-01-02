@@ -91,3 +91,22 @@ export const formatCalendarDate = (value: Date | string | number) => shortDateFo
 
 /** "08:30, 28/12/2026" */
 export const formatDateTime = (value: Date | string | number) => `${timeFormat.format(new Date(value))}, ${formatCalendarDate(value)}`;
+
+/** "2 days 3 h left", "past the deadline" once gone. */
+export function formatLeft(ms: number) {
+  if (ms <= 0) return t("time.overdue");
+  const minutes = Math.floor(ms / 60_000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days) return t("time.daysHoursLeft", { days, hours });
+  return hours ? t("time.hoursMinutesLeft", { hours, minutes: minutes % 60 }) : t("time.minutesLeft", { minutes });
+}
+
+const pad = (value: number) => String(value).padStart(2, "0");
+/** A calendar day as yyyy-mm-dd, and back, without moving it across time zones. */
+export const isoDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const dayOf = (iso: string) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day);
+};
+

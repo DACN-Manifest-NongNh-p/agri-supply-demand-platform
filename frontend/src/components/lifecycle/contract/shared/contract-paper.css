@@ -1,0 +1,65 @@
+/* A contract as it is written in Vietnam: a serif sheet of black text on white, whatever the theme. */
+.paper {
+  position: relative;
+  max-width: 21cm;
+  margin: 0 auto;
+  padding: 2.2cm 1.8cm 2cm 2.2cm;
+  background: #fff;
+  color: #111;
+  font-family: "Times New Roman", "Liberation Serif", "Tinos", serif;
+  font-size: 13pt;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.paper-body { position: relative; z-index: 1; }
+.paper p { margin: 0.35em 0; }
+.paper .center { text-align: center; }
+.paper .right { text-align: right; }
+.paper .justify { text-align: justify; }
+.paper .nation { font-weight: 700; text-transform: uppercase; }
+.paper .motto { display: inline-block; border-bottom: 1px solid #111; padding-bottom: 2px; font-weight: 700; }
+/* !important: the page shell styles every h2 and h3 from a later layer, and a contract keeps its own type. */
+.paper .paper-body h2 { margin: 1.4em 0 0.2em; color: #111 !important; font-family: inherit; font-size: 16pt !important; font-weight: 700 !important; line-height: 1.4 !important; text-align: center; text-transform: uppercase; }
+.paper .paper-body h3 { margin: 1em 0 0.35em; color: #111 !important; font-family: inherit; font-size: 13pt !important; font-weight: 700 !important; line-height: 1.5 !important; text-transform: uppercase; break-after: avoid; }
+.paper .grounds { margin: 1em 0; font-style: italic; }
+.paper .party { margin: 0.9em 0; break-inside: avoid; }
+.paper .party-name { font-weight: 700; text-transform: uppercase; }
+.paper .line { display: grid; grid-template-columns: 11em 1fr; column-gap: 0.5em; }
+.paper ol, .paper ul { margin: 0.3em 0; padding-left: 1.6em; }
+.paper ul { list-style: "- "; }
+.paper ol { list-style: decimal; }
+.paper ol.letters { list-style: lower-alpha; }
+.paper table { width: 100%; margin: 0.5em 0; border-collapse: collapse; font-size: 12pt; }
+.paper th, .paper td { border: 1px solid #222; padding: 4px 6px; vertical-align: top; }
+.paper th { font-weight: 700; text-align: center; }
+.paper td.figure { text-align: right; white-space: nowrap; }
+.paper tr { break-inside: avoid; }
+.paper .closing { break-inside: avoid; }
+.paper .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5em; margin-top: 1em; text-align: center; }
+.paper .signature-box { display: flex; min-height: 3.6cm; flex-direction: column; align-items: center; justify-content: center; }
+.paper .stamp { display: inline-block; border: 2px solid #14632f; border-radius: 6px; padding: 6px 12px; color: #14632f; font-size: 10pt; font-weight: 700; line-height: 1.4; }
+.paper .stamp small { display: block; font-size: 9.5pt; font-weight: 400; }
+.paper .platform-note { margin-top: 2em; border-top: 1px solid #999; padding-top: 0.5em; font-size: 10.5pt; font-style: italic; }
+
+/* The logo behind the text: it stays in view while the sheet scrolls, and repeats on every printed page. */
+.paper-mark { position: sticky; top: 22vh; z-index: 0; height: 0; pointer-events: none; }
+.paper-mark img { display: block; width: 62%; margin: 0 auto; opacity: 0.08; }
+
+@media (max-width: 640px) {
+  .paper { padding: 1.5rem 1.1rem; font-size: 12pt; }
+  .paper .line { grid-template-columns: 1fr; }
+  .paper table { font-size: 10pt; }
+}
+
+/* Printing prints the sheet alone. */
+.contract-print { display: none; }
+@media print {
+  html:has(.contract-print), body:has(> .contract-print) { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body:has(> .contract-print) > *:not(.contract-print) { display: none !important; }
+  body > .contract-print { display: block; }
+  .contract-print .paper { max-width: none; padding: 0 1px; font-size: 12.5pt; }
+  .contract-print .paper .line { grid-template-columns: 11em 1fr; }
+  .contract-print .paper table { font-size: 11.5pt; }
+  .contract-print .paper-mark { position: fixed; top: 30%; right: 0; left: 0; height: auto; }
+  .contract-print .paper .stamp { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

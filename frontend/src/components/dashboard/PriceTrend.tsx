@@ -23,13 +23,15 @@ export function PriceTrend({ trends }: { trends: Trend[] }) {
   const change = before ? last.price - before.price : 0;
   return (
     <>
-      <ToggleGroup type="single" variant="outline" aria-label={t("supplier.home.produce")} className="flex-wrap gap-2" value={trend.key} onValueChange={(key) => key && setPicked(trends.findIndex((item) => item.key === key))}>
-        {trends.map((item) => (
-          <ToggleGroupItem key={item.key} value={item.key} className="rounded-full border-border px-3.5 data-[state=on]:border-primary data-[state=on]:bg-secondary data-[state=on]:text-primary">
-            {nameOf(item)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      {trends.length > 1 && (
+        <ToggleGroup type="single" variant="outline" aria-label={t("supplier.home.produce")} className="flex-wrap gap-2" value={trend.key} onValueChange={(key) => key && setPicked(trends.findIndex((item) => item.key === key))}>
+          {trends.map((item) => (
+            <ToggleGroupItem key={item.key} value={item.key} className="rounded-full border-border px-3.5 data-[state=on]:border-primary data-[state=on]:bg-secondary data-[state=on]:text-primary">
+              {nameOf(item)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
       <div className="grid flex-1 gap-4 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
         <div className="flex flex-col gap-3 max-sm:flex-row max-sm:flex-wrap max-sm:justify-between">
           <p>

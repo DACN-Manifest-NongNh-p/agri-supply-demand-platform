@@ -7,7 +7,7 @@ import { PartyLink } from "@/components/parties/PartyLink";
 import { AUCTION_LABEL, GRADE_LABEL, zoneLabel } from "./model/catalog";
 import { useBuyerData } from "./model/store";
 import { formatDateRange, formatDateTime } from "./model/time";
-import { LotEvidence } from "./MarketPage";
+import { LotEvidence } from "./ui/LotEvidence";
 import { PriceTable } from "./sections/PriceBoard";
 import { Facts, PageHead, Pill } from "./ui/parts";
 import { kg, perKg } from "./ui/format";
@@ -42,7 +42,7 @@ export default function LotDetailPage() {
 
   return (
     <main className="ph-main bf-page">
-      <Link to={`/buyer/market?crop=${encodeURIComponent(lot.crop)}`} className="ph-back">
+      <Link to="/buyer/market" className="ph-back">
         <ArrowLeft size={16} /> {t("common.market")}
       </Link>
       <PageHead

@@ -41,7 +41,7 @@ Under the bar: the admin's announcements, a reminder to complete the profile, an
 |---|---|
 | `/buyer` | Home: things waiting for an answer, next session, entry to each mechanism |
 | `/buyer/market`, `/market/:code` | Published supply lots (read-only), quality evidence |
-| `/buyer/prices` | Price board: latest clearing prices of the matching sessions |
+| `/buyer/market?tab=prices` | Price board tab of the supply market: latest clearing prices of the matching sessions (`/buyer/prices` redirects here) |
 | `/buyer/orders` | Buy orders, match results, session clock |
 | `/buyer/orders/new`, `/orders/:code`, `/orders/:code/edit` | Place, follow, change or cancel a buy order |
 | `/buyer/demands`, `/demands/new`, `/demands/:code`, `/demands/:code/edit` | Demand lifecycle |

@@ -461,6 +461,15 @@ export function presetFor(status: string): Preset | undefined {
 /** B4.1 – Idempotent Term Sheet Draft Generation (SRD04-F01). */
 export function ensureFulfilment(tx: TxInfo, self: Side, preset?: Preset) {
   if (store.get().records[tx.code]) return;
+  const record = draftRecord(tx, self);
+  store.set((state) => ({ ...state, records: { ...state.records, [tx.code]: preset ? advanced(record, preset) : record } }));
+  if (!preset && simulated(record, "SUPPLIER")) schedule(tx.code, "SUPPLIER_SUBMITS_TERMS");
+  if (preset === "IN_TRANSIT" && self === "SUPPLIER") schedule(tx.code, "ARRIVE", 30000);
+  if (preset === "CONTRACT" && self === "SUPPLIER") schedule(tx.code, "SIGN", REPLY_MS * 2, "BUYER");
+}
+
+/** A transaction right after B3: an empty term sheet and nothing else. */
+function draftRecord(tx: TxInfo, self: Side): Fulfilment {
   const snapshot = buildSnapshot(tx);
   const suffix = tx.code.replace(/^TX-/, "");
   const termSheet: TermSheet = {
@@ -490,10 +499,61 @@ export function ensureFulfilment(tx: TxInfo, self: Side, preset?: Preset) {
       },
     ],
   };
-  store.set((state) => ({ ...state, records: { ...state.records, [tx.code]: preset ? advanced(record, preset) : record } }));
-  if (!preset && simulated(record, "SUPPLIER")) schedule(tx.code, "SUPPLIER_SUBMITS_TERMS");
-  if (preset === "IN_TRANSIT" && self === "SUPPLIER") schedule(tx.code, "ARRIVE", 30000);
-  if (preset === "CONTRACT" && self === "SUPPLIER") schedule(tx.code, "SIGN", REPLY_MS * 2, "BUYER");
+  return record;
+}
+
+/** The state of a trade the server knows (BUY-08, SUP-10). */
+export type ServerTradeState = {
+  termSheetStatus: TermSheetStatus | null;
+  termSheetVersion: number;
+  contractCode: string | null;
+  contractStatus: ContractStatus | null;
+  contractCreatedAt: number | null;
+  activatedAt: number | null;
+  signings: Record<Side, "PENDING" | "SIGNED" | "REJECTED">;
+};
+
+/**
+ * Copies the server's term sheet and contract state into the browser's record of the order, creating it if needed.
+ * What was recorded here about transport, acceptance and payment stays. Nothing is simulated. The wording of the
+ * terms is still the sample one until the contract screens read it from the server (BUY-09).
+ */
+export function syncFulfilmentFromTrade(tx: TxInfo, self: Side, server: ServerTradeState) {
+  const record = store.get().records[tx.code] ?? { ...draftRecord(tx, self), history: [] };
+  const status = server.termSheetStatus ?? "PENDING_SUPPLIER_INPUT";
+  let versions = record.termSheet.versions;
+  if (versions.length === 0 && status !== "PENDING_SUPPLIER_INPUT") {
+    versions = [
+      {
+        versionId: `TSV-${tx.code.replace(/^TX-/, "")}-1`,
+        versionNumber: server.termSheetVersion || 1,
+        transactionSnapshot: record.termSheet.transactionSnapshot,
+        additionalTerms: completedSampleTerms(tx),
+        changeReason: tr("fulfilment.initialTermSheetSubmission"),
+        status: status === "CONFIRMED" ? "CONFIRMED" : "SUBMITTED",
+        submittedBy: "SUPPLIER",
+        createdAt: tx.createdAt,
+      },
+    ];
+  }
+  const latest = versions[versions.length - 1];
+  const termSheet: TermSheet = { ...record.termSheet, status, versions, versionNumber: latest?.versionNumber ?? 0, additionalTerms: latest?.additionalTerms ?? record.termSheet.additionalTerms };
+
+  let contract: Contract | undefined;
+  if (server.contractStatus && latest) {
+    const base = record.contract ?? createContractFromVersion(termSheet, latest, server.contractCreatedAt ?? tx.createdAt);
+    const signing = (side: Side) => ({ ...base.signings[side], status: server.signings[side] });
+    contract = {
+      ...base,
+      contractCode: server.contractCode ?? base.contractCode,
+      status: server.contractStatus,
+      activatedAt: server.activatedAt ?? undefined,
+      signings: { BUYER: signing("BUYER"), SUPPLIER: signing("SUPPLIER") },
+    };
+  }
+  const next: Fulfilment = { ...record, tx, self, termSheet, contract };
+  if (JSON.stringify(next) === JSON.stringify(store.get().records[tx.code])) return;
+  store.set((state) => ({ ...state, records: { ...state.records, [tx.code]: next } }));
 }
 
 function advanced(record: Fulfilment, preset: Preset): Fulfilment {

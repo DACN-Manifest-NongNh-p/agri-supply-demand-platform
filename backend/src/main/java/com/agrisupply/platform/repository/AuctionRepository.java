@@ -23,7 +23,7 @@ public class AuctionRepository {
                              Instant startAt, Instant endAt, Instant endedAt, String endReason, String deliveryLocation,
                              String deliveryTerms, String additionalConditions, String status, String cancelReason,
                              Instant publishedAt, Instant createdAt, String lotCode, String productName, String varietyName,
-                             String grade, String province, int bidders, BigDecimal confirmed) {
+                             String grade, String province, int bidders, BigDecimal confirmed, BigDecimal highestPrice, boolean originChecked) {
     }
 
     public record AuctionFields(UUID lotId, String name, String description, BigDecimal startingPrice, long currencyId,
@@ -52,9 +52,11 @@ public class AuctionRepository {
     private static final String AUCTION = """
             SELECT a.*, s.legal_name AS supplier_name, l.code AS lot_code, p.name AS product_name, v.name AS variety_name,
                    g.code AS grade_code, ar.province,
-                   (SELECT COUNT(DISTINCT b.buyer_id) FROM bid b WHERE b.auction_id = a.id AND b.status = 'SUBMITTED') AS bidders,
+                   (SELECT COUNT(DISTINCT b.buyer_id) FROM bid b WHERE b.auction_id = a.id AND b.status <> 'WITHDRAWN') AS bidders,
                    (SELECT COALESCE(SUM(x.allocated_quantity), 0) FROM auction_allocation x
-                     WHERE x.auction_id = a.id AND x.status = 'CONFIRMED') AS confirmed
+                     WHERE x.auction_id = a.id AND x.status = 'CONFIRMED') AS confirmed,
+                   (SELECT MAX(b.price) FROM bid b WHERE b.auction_id = a.id AND b.status <> 'WITHDRAWN') AS highest_price,
+                   ar.status = 'VERIFIED' AS origin_checked
             FROM auction a
             JOIN supplier s ON s.id = a.supplier_id
             JOIN supply_lot l ON l.id = a.supply_lot_id
@@ -355,7 +357,7 @@ public class AuctionRepository {
                 rs.getString("additional_conditions"), rs.getString("status"), rs.getString("cancel_reason"),
                 ReviewSql.instant(rs, "published_at"), ReviewSql.instant(rs, "created_at"), rs.getString("lot_code"),
                 rs.getString("product_name"), rs.getString("variety_name"), rs.getString("grade_code"), rs.getString("province"),
-                rs.getInt("bidders"), rs.getBigDecimal("confirmed"));
+                rs.getInt("bidders"), rs.getBigDecimal("confirmed"), rs.getBigDecimal("highest_price"), rs.getBoolean("origin_checked"));
     }
 
     private static BidRow bid(ResultSet rs, int i) throws SQLException {

@@ -5,21 +5,16 @@ import type {
   AuctionStatus,
   BidStatus,
   BusinessType,
-  CriteriaType,
-  DemandStatus,
   DocumentType,
   Mechanism,
   MatchStatus,
-  NegotiationStatus,
   OrderStatus,
-  ProposalStatus,
   QualityGrade,
   RepresentativeType,
   SessionStatus,
   SessionType,
   TransactionStatus,
   VerificationStatus,
-  AwardAllocationStatus,
 } from "./types";
 import { t } from "@/i18n";
 
@@ -73,8 +68,6 @@ export const canDeliver = (supplyZone: string, receivingZone: string) => ROUTES[
 export const PROVINCES = ["Ho Chi Minh City", "Dong Nai", "Binh Duong", "Long An", "Binh Thuan", "Lam Dong", "Can Tho", "Khanh Hoa", "Da Nang", "Ha Noi"];
 
 /** Supplier regions a demand can be limited to (supplier scope). */
-export const SUPPLY_REGIONS = ["Binh Thuan", "Lam Dong", "Dong Thap", "Tien Giang", "Ben Tre", "Can Tho", "Dak Lak"];
-
 export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
   PROCESSING_COMPANY: t("common.processingCompany"),
   DISTRIBUTOR: t("common.distributor"),
@@ -125,46 +118,6 @@ export const TRANSACTION_LABEL: Record<TransactionStatus, string> = {
   ACTIVE: t("common.active"),
   COMPLETED: t("common.completed"),
   CANCELLED: t("common.cancelled"),
-};
-
-export const DEMAND_LABEL: Record<DemandStatus, string> = {
-  DRAFT: t("common.draft"),
-  PUBLISHED: t("buyer.common.receivingProposals"),
-  CLOSED: t("buyer.catalog.closedReadyToEvaluate"),
-  UNDER_EVALUATION: t("common.underEvaluation"),
-  AWARDED: t("common.awarded"),
-  CANCELLED: t("common.cancelled"),
-  NO_PROPOSAL: t("buyer.common.noProposals"),
-};
-
-export const PROPOSAL_LABEL: Record<ProposalStatus, string> = {
-  SUBMITTED: t("common.submitted"),
-  UNDER_REVIEW: t("common.underReview"),
-  SELECTED: t("common.selected"),
-  NOT_SELECTED: t("common.notSelected"),
-  WITHDRAWN: t("common.withdrawn"),
-  INVALID: t("common.invalid"),
-};
-
-export const NEGOTIATION_LABEL: Record<NegotiationStatus, string> = {
-  PENDING: t("buyer.catalog.waitingForAnswer"),
-  ACCEPTED: t("common.accepted"),
-  REJECTED: t("common.rejected"),
-  COUNTERED: t("buyer.catalog.countered"),
-  WITHDRAWN: t("common.withdrawn"),
-};
-
-export const AWARD_ALLOCATION_LABEL: Record<AwardAllocationStatus, string> = {
-  PENDING_SUPPLIER_CONFIRMATION: t("common.waitingForSupplier"),
-  CONFIRMED: t("common.supplierConfirmed"),
-  DECLINED: t("buyer.catalog.supplierDeclined"),
-};
-
-export const CRITERIA_LABEL: Record<CriteriaType, string> = {
-  PRICE: t("common.price"),
-  QUALITY: t("common.quality"),
-  CAPACITY: t("buyer.catalog.supplyCapacity"),
-  DELIVERY_TIME: t("buyer.catalog.deliveryTime"),
 };
 
 export const AUCTION_LABEL: Record<AuctionStatus, string> = {
