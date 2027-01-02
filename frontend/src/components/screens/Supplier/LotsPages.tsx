@@ -29,7 +29,7 @@ import {
 import type { Evidence, SupplyLot } from "./model/types";
 import { FormProblem, SellingGate } from "./ui";
 import { fileName, LOT_LABEL, LOT_TONE } from "./labels";
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 
 type Filter = "all" | "live" | "DRAFT" | "closed";
 
@@ -111,13 +111,13 @@ export function LotsPage() {
   );
 }
 
-const EVIDENCE_TYPES: { value: Evidence["type"]; label: string }[] = [
+const EVIDENCE_TYPES: { value: Evidence["type"]; label: string }[] = translated(() => [
   { value: "PRODUCE_PHOTO", label: t("common.photoOfTheProduce") },
   { value: "HARVEST_VIDEO", label: t("supplier.lots.harvestVideo") },
   { value: "LAB_RESULT", label: t("supplier.lots.labResult") },
   { value: "CERTIFICATE", label: t("common.certificate") },
   { value: "OTHER", label: t("common.other") },
-];
+]);
 
 export function LotFormPage() {
   const data = useSupplierData();

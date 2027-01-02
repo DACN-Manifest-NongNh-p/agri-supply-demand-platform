@@ -16,7 +16,7 @@ import type {
   TransactionStatus,
   VerificationStatus,
 } from "./types";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 export const CROPS: { name: string; varieties: string[] }[] = [
   { name: "Dragon fruit", varieties: ["Red flesh", "White flesh"] },
@@ -36,20 +36,20 @@ export const varietiesOf = (crop: string) => CROPS.find((item) => item.name === 
 
 /** A is the best grade; "meets the grade" means equal or better (B3.3 §7.5.1). */
 export const GRADES: QualityGrade[] = ["A", "B", "C"];
-export const GRADE_LABEL: Record<QualityGrade, string> = { A: t("buyer.catalog.gradeA"), B: t("buyer.catalog.gradeB"), C: t("buyer.catalog.gradeC") };
+export const GRADE_LABEL: Record<QualityGrade, string> = translated(() => ({ A: t("buyer.catalog.gradeA"), B: t("buyer.catalog.gradeB"), C: t("buyer.catalog.gradeC") }));
 export const meetsGrade = (offered: QualityGrade, required: QualityGrade) => GRADES.indexOf(offered) <= GRADES.indexOf(required);
 
 export const CERTIFICATIONS = ["VietGAP", "GlobalG.A.P.", "Organic", "HACCP"];
 
 /** Standardised delivery zones. */
-export const ZONES: { code: string; label: string }[] = [
+export const ZONES: { code: string; label: string }[] = translated(() => [
   { code: "SE-HCM", label: t("buyer.catalog.hoChiMinhCityArea") },
   { code: "SE-DNI", label: t("buyer.catalog.dongNaiBinhDuong") },
   { code: "SC-BTH", label: t("buyer.catalog.binhThuan") },
   { code: "CH-LDG", label: t("buyer.catalog.lamDong") },
   { code: "MK-CTO", label: t("buyer.catalog.canThoMekong") },
   { code: "N-HNI", label: t("buyer.catalog.haNoiArea") },
-];
+]);
 
 export const zoneLabel = (code: string) => ZONES.find((zone) => zone.code === code)?.label ?? code;
 
@@ -68,7 +68,7 @@ export const canDeliver = (supplyZone: string, receivingZone: string) => ROUTES[
 export const PROVINCES = ["Ho Chi Minh City", "Dong Nai", "Binh Duong", "Long An", "Binh Thuan", "Lam Dong", "Can Tho", "Khanh Hoa", "Da Nang", "Ha Noi"];
 
 /** Supplier regions a demand can be limited to (supplier scope). */
-export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
+export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = translated(() => ({
   PROCESSING_COMPANY: t("common.processingCompany"),
   DISTRIBUTOR: t("common.distributor"),
   WHOLESALER: t("common.wholesaler"),
@@ -78,49 +78,49 @@ export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
   COOPERATIVE: t("common.cooperative"),
   HOUSEHOLD_BUSINESS: t("common.householdBusiness"),
   OTHER: t("common.other"),
-};
+}));
 
 /** A household business has no enterprise registration number (A-04); every other type does. */
 export const needsRegistrationNumber = (type: BusinessType) => type !== "HOUSEHOLD_BUSINESS";
 
-export const REPRESENTATIVE_TYPE_LABEL: Record<RepresentativeType, string> = {
+export const REPRESENTATIVE_TYPE_LABEL: Record<RepresentativeType, string> = translated(() => ({
   LEGAL_REPRESENTATIVE: t("common.legalRepresentative"),
   AUTHORIZED_REPRESENTATIVE: t("common.authorisedRepresentative"),
-};
+}));
 
-export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
+export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = translated(() => ({
   BUSINESS_REGISTRATION: t("buyer.catalog.businessRegistrationCertificate"),
   TAX_DOCUMENT: t("common.taxDocument"),
   REPRESENTATIVE_DOCUMENT: t("buyer.catalog.representativeIdDocument"),
   AUTHORIZATION_DOCUMENT: t("common.letterOfAuthorisation"),
   OTHER: t("buyer.catalog.otherDocument"),
-};
+}));
 
-export const VERIFICATION_LABEL: Record<VerificationStatus, string> = {
+export const VERIFICATION_LABEL: Record<VerificationStatus, string> = translated(() => ({
   NOT_SUBMITTED: t("common.notSubmitted"),
   PENDING_VERIFICATION: t("common.waitingForReview"),
   UNDER_REVIEW: t("common.underReview"),
   NEEDS_ADDITIONAL_INFORMATION: t("buyer.catalog.needsMoreInformation"),
   VERIFIED: t("common.verified"),
   REJECTED: t("common.rejected"),
-};
+}));
 
-export const MECHANISM_LABEL: Record<Mechanism, string> = {
+export const MECHANISM_LABEL: Record<Mechanism, string> = translated(() => ({
   BUYER_LED_PROCUREMENT: t("common.procurement"),
   SUPPLIER_LED_AUCTION: t("common.auction"),
   ORDER_MATCHING: t("common.orderMatching"),
-};
+}));
 
-export const TRANSACTION_LABEL: Record<TransactionStatus, string> = {
+export const TRANSACTION_LABEL: Record<TransactionStatus, string> = translated(() => ({
   CONFIRMED: t("common.confirmed"),
   PENDING_TERM_SHEET: t("buyer.catalog.termSheetInProgress"),
   PENDING_CONTRACT: t("buyer.catalog.contractInProgress"),
   ACTIVE: t("common.active"),
   COMPLETED: t("common.completed"),
   CANCELLED: t("common.cancelled"),
-};
+}));
 
-export const AUCTION_LABEL: Record<AuctionStatus, string> = {
+export const AUCTION_LABEL: Record<AuctionStatus, string> = translated(() => ({
   SCHEDULED: t("common.scheduled"),
   ACTIVE: t("buyer.catalog.openForBids"),
   ENDED: t("buyer.catalog.endedSupplierChoosing"),
@@ -128,9 +128,9 @@ export const AUCTION_LABEL: Record<AuctionStatus, string> = {
   COMPLETED: t("common.completed"),
   NO_WINNER: t("common.noWinner"),
   CANCELLED: t("common.cancelled"),
-};
+}));
 
-export const BID_LABEL: Record<BidStatus, string> = {
+export const BID_LABEL: Record<BidStatus, string> = translated(() => ({
   SUBMITTED: t("common.submitted"),
   WITHDRAWN: t("common.withdrawn"),
   ACCEPTED: t("buyer.catalog.selectedConfirmIt"),
@@ -138,43 +138,43 @@ export const BID_LABEL: Record<BidStatus, string> = {
   CONFIRMED: t("common.confirmed"),
   DECLINED: t("common.declined"),
   EXPIRED: t("common.expired"),
-};
+}));
 
-export const AUCTION_ALLOCATION_LABEL: Record<AuctionAllocationStatus, string> = {
+export const AUCTION_ALLOCATION_LABEL: Record<AuctionAllocationStatus, string> = translated(() => ({
   PENDING_CONFIRMATION: t("buyer.common.waitingForYou"),
   CONFIRMED: t("common.confirmed"),
   DECLINED: t("common.declined"),
   EXPIRED: t("common.expired"),
   RELEASED: t("common.released"),
-};
+}));
 
-export const ORDER_LABEL: Record<OrderStatus, string> = {
+export const ORDER_LABEL: Record<OrderStatus, string> = translated(() => ({
   OPEN: t("common.open"),
   PARTIALLY_FILLED: t("buyer.catalog.partlyFilled"),
   FILLED: t("buyer.catalog.filled"),
   CANCELLED: t("common.cancelled"),
   EXPIRED: t("common.expired"),
-};
+}));
 
-export const SESSION_LABEL: Record<SessionStatus, string> = {
+export const SESSION_LABEL: Record<SessionStatus, string> = translated(() => ({
   SCHEDULED: t("common.scheduled"),
   COLLECTING: t("buyer.common.takingOrders"),
   CLOSED: t("buyer.common.bookClosed"),
   PROCESSING: t("buyer.catalog.matching"),
   COMPLETED: t("common.completed"),
   FAILED: t("buyer.catalog.failed"),
-};
+}));
 
-export const SESSION_TYPE_LABEL: Record<SessionType, string> = { MORNING: t("buyer.common.morning"), MIDDAY: t("buyer.common.midday"), AFTERNOON: t("buyer.common.afternoon") };
+export const SESSION_TYPE_LABEL: Record<SessionType, string> = translated(() => ({ MORNING: t("buyer.common.morning"), MIDDAY: t("buyer.common.midday"), AFTERNOON: t("buyer.common.afternoon") }));
 
-export const MATCH_LABEL: Record<MatchStatus, string> = {
+export const MATCH_LABEL: Record<MatchStatus, string> = translated(() => ({
   PENDING_CONFIRMATION: t("buyer.catalog.waitingForBothSides"),
   PARTIALLY_CONFIRMED: t("buyer.catalog.oneSideConfirmed"),
   CONFIRMED: t("common.confirmed"),
   REJECTED: t("common.rejected"),
   EXPIRED: t("common.expired"),
   CANCELLED: t("common.cancelled"),
-};
+}));
 
 /** Delivery zone of each of the 34 provinces that has one, and of the former provinces on older records. */
 const PROVINCE_ZONE: Record<string, string> = {

@@ -252,23 +252,23 @@ html body[data-scroll-locked] {
   color: var(--foreground);
 }
 .band {
-  --background: #0a2d15;
+  --background: #14291d;
   --foreground: #fbfcf8;
-  --card: #123d20;
+  --card: #1f3a2a;
   --card-foreground: #fbfcf8;
   --primary: #f9b233;
   --primary-foreground: #2b1b00;
-  --secondary: #174526;
+  --secondary: #2a4a37;
   --secondary-foreground: #eef4ec;
-  --muted: #174526;
+  --muted: #2a4a37;
   --muted-foreground: #cbd9cb;
-  --accent: #1f5532;
+  --accent: #325641;
   --accent-foreground: #ffffff;
   --title-accent: #f9b233;
   --warning: #fbe3ab;
   --destructive: #ffc9bf;
-  --border: #2b5d3b;
-  --input: #7f9f88;
+  --border: #355441;
+  --input: #7f9a85;
   --ring: #f9b233;
   background-color: var(--background);
   color: var(--foreground);
@@ -299,10 +299,10 @@ html body[data-scroll-locked] {
 .glass::before {
   bottom: -2.5rem;
   opacity: 0;
-  background: linear-gradient(rgb(8 47 21), rgb(9 46 21 / 0.98) 50%, rgb(10 45 21 / 0));
+  background: linear-gradient(rgb(20 41 29), rgb(20 41 29 / 0.98) 50%, rgb(20 41 29 / 0));
 }
 .glass::after {
-  background: linear-gradient(rgb(9 58 27 / 0.9), rgb(8 47 21 / 0.9));
+  background: linear-gradient(rgb(20 41 29 / 0.96), rgb(20 41 29 / 0.96));
 }
 .glass[data-merged]::before {
   opacity: 1;

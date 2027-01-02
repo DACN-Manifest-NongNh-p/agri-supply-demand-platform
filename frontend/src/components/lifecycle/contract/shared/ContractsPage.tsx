@@ -14,7 +14,7 @@ import type { PartySide } from "@/lib/contract/types";
 import { formatCalendarDate } from "@/lib/format";
 import { tradeApi, type TradeSummary } from "@/lib/trade/api";
 import { useResource } from "@/lib/verification/api";
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 import { SIDES } from "./sides";
 import { PartyLink } from "@/components/parties/PartyLink";
 
@@ -45,7 +45,7 @@ const ALL: Tab = { key: "all", label: (count) => t("contract.list.all", { count 
 const CONFIRM: Tab = { key: "confirm", label: (count) => t("contract.list.toConfirm", { count }) };
 const ACTIVE: Tab = { key: "active", label: (count) => t("contract.list.active", { count }) };
 
-const LISTS: Record<PartySide, { description: string; party: string; mine: Group[]; tabs: Tab[] }> = {
+const LISTS: Record<PartySide, { description: string; party: string; mine: Group[]; tabs: Tab[] }> = translated(() => ({
   BUYER: {
     description: t("contract.list.description"),
     party: t("common.supplier"),
@@ -58,7 +58,7 @@ const LISTS: Record<PartySide, { description: string; party: string; mine: Group
     mine: ["write", "confirm"],
     tabs: [ALL, { key: "write", label: (count) => t("contract.list.toWrite", { count }) }, { key: "negotiating", label: (count) => t("contract.list.negotiating", { count }) }, CONFIRM, ACTIVE],
   },
-};
+}));
 
 export function ContractsPage({ side }: { side: PartySide }) {
   const list = LISTS[side];

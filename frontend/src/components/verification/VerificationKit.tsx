@@ -1,6 +1,6 @@
 // Building blocks shared by the supplier, buyer and coordinator verification screens. They use the
 // buyer area's look (pills, fields, cards) so every role sees the same thing.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Eye, FileText, Loader2, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Field, Pill } from "@/components/screens/Buyer/ui/parts";
 import { Combobox } from "@/components/ui/Combobox";
@@ -12,7 +12,7 @@ import type { AddressSuggestion, DecisionRecord, Doc, EventRecord, PlaceDetail, 
 import { useNow } from "@/components/orders/useNow";
 import type { Papers } from "./papers";
 import "./verification.css";
-import { serverText, t } from "@/i18n";
+import { serverText, t, translated } from "@/i18n";
 
 export function StatusPill({ status }: { status: Status }) {
   return <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>;
@@ -315,20 +315,20 @@ export function DocumentChecklist({
 
 // ── History ─────────────────────────────────────────────────────────────────
 
-const ROLE = { SUPPLIER: t("common.you"), BUYER: t("common.you"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") } as Record<string, string>;
-const PARTY = { SUPPLIER: t("common.supplier"), BUYER: t("common.buyer"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") } as Record<string, string>;
-const RESULT: Record<string, string> = {
+const ROLE = translated(() => ({ SUPPLIER: t("common.you"), BUYER: t("common.you"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") } as Record<string, string>));
+const PARTY = translated(() => ({ SUPPLIER: t("common.supplier"), BUYER: t("common.buyer"), COORDINATOR: t("common.coordinator"), SYSTEM: t("common.farmora") } as Record<string, string>));
+const RESULT: Record<string, string> = translated(() => ({
   VERIFIED: t("common.verified"),
   NEEDS_ADDITIONAL_INFORMATION: t("verification.moreInformationRequested"),
   REJECTED: t("common.rejected"),
   PASSED: t("verification.passed"),
-};
-const STAGE: Record<string, string> = { BUSINESS: t("common.businessCheck"), REPRESENTATIVE: t("common.representativeCheck") };
+}));
+const STAGE: Record<string, string> = translated(() => ({ BUSINESS: t("common.businessCheck"), REPRESENTATIVE: t("common.representativeCheck") }));
 
 /** Decisions and events in one list, newest first. */
 export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { decisions: DecisionRecord[]; history: EventRecord[]; viewer?: "owner" | "coordinator"; limit?: number }) {
   const [all, setAll] = useState(false);
-  const items = useMemo(() => {
+  const items = (() => {
     const fromDecisions = decisions.map((item) => ({
       at: item.decidedAt,
       who: item.coordinatorName ?? t("common.coordinator"),
@@ -346,7 +346,7 @@ export function Timeline({ decisions, history, viewer = "owner", limit = 6 }: { 
         tone: "",
       }));
     return [...fromDecisions, ...fromEvents].sort((a, b) => b.at.localeCompare(a.at));
-  }, [decisions, history, viewer]);
+  })();
   if (items.length === 0) return null;
   const shown = all ? items : items.slice(0, limit);
   return (
@@ -489,7 +489,7 @@ export function AddressSearch({ id, onPick, disabled, placeholder = t("verificat
 export function ProvinceInput({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled?: boolean; id?: string }) {
   return <Combobox value={value} options={PROVINCE_OPTIONS} onChange={onChange} disabled={disabled} placeholder={t("verification.chooseAProvince")} allowCustom ariaLabel={t("common.province")} />;
 }
-const PROVINCE_OPTIONS = toOptions(PROVINCES);
+const PROVINCE_OPTIONS = translated(() => toOptions(PROVINCES));
 
 export function FormSection({ id, title, done, children, aside }: { id?: string; title: string; done?: boolean; children: ReactNode; aside?: ReactNode }) {
   return (

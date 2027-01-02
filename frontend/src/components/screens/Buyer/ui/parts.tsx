@@ -11,7 +11,7 @@ import { formatDateTime, formatLeft, formatTime, slotsOn, todayIso } from "../mo
 import { upcomingSlot, useBuyerData, verificationBlock } from "../model/store";
 import type { HistoryEntry } from "../model/types";
 import type { Errors } from "../model/validation";
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 
 
 export type Tone = "neutral" | "info" | "good" | "warn" | "bad" | "muted";
@@ -206,16 +206,16 @@ function ReasonForm({ title, text, confirmLabel, danger, onConfirm, onClose, ext
   );
 }
 
-const ACTOR = { BUYER: t("common.you"), SUPPLIER: t("common.supplier"), SYSTEM: t("common.farmora"), COORDINATOR: t("common.coordinator") } as const;
+const ACTOR = translated(() => ({ BUYER: t("common.you"), SUPPLIER: t("common.supplier"), SYSTEM: t("common.farmora"), COORDINATOR: t("common.coordinator") } as const));
 
-const ACTION_LABEL: Record<string, string> = {
+const ACTION_LABEL: Record<string, string> = translated(() => ({
   CREATED: t("buyer.labels.orderPlaced"),
   UPDATED: t("buyer.labels.orderChanged"),
   CANCELLED: t("buyer.labels.orderCancelled"),
   PARTIALLY_FILLED: t("buyer.labels.partlyMatched"),
   FILLED: t("buyer.labels.fullyMatched"),
   EXPIRED: t("buyer.labels.orderExpired"),
-};
+}));
 
 /** Audit trail, newest first (FR-B3-06: never edited after the fact). */
 export function History({ entries, title = t("common.history"), self = "BUYER" }: { entries: HistoryEntry[]; title?: string; /** Whose page it is: their entries read "You". */ self?: "BUYER" | "SUPPLIER" }) {

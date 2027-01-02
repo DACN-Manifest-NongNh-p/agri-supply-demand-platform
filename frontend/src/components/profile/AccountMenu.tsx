@@ -1,12 +1,11 @@
 // The avatar on the right of the menu bar, with the organisation and name beside it on wide screens. Opens a menu
-// with the account's pages, the light/dark switch where an area supports it, and log out.
+// with the account's pages, the language, the light/dark switch where an area supports it, and log out.
 import type { ReactNode } from "react";
-import { KeyRound, LogOut, Moon, RotateCcw, Sun, type LucideIcon } from "lucide-react";
+import { KeyRound, LogOut, Moon, Sun, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { LanguageItems } from "@/components/workspace/LanguageSwitch";
+import { LanguageItem } from "@/components/workspace/LanguageSwitch";
 import { isKeycloakAuthenticated, logoutFromKeycloak, openAccountConsole } from "@/lib/keycloak";
-import { resetDemoData } from "@/lib/persist";
 import { useTheme } from "@/lib/theme";
 import { Avatar } from "./Avatar";
 import { t } from "@/i18n";
@@ -22,13 +21,11 @@ type Props = {
   links?: AccountLink[];
   /** Offer the dark background. */
   darkMode?: boolean;
-  /** Offer to put the demo data of this browser back. */
-  demoReset?: boolean;
   /** Shown under the name instead of the links (an account without a workspace). */
   note?: ReactNode;
 };
 
-export function AccountMenu({ name, org, email, photo = null, links = [], darkMode, demoReset, note }: Props) {
+export function AccountMenu({ name, org, email, photo = null, links = [], darkMode, note }: Props) {
   const authenticated = isKeycloakAuthenticated();
   const { theme, setTheme } = useTheme();
   return (
@@ -55,9 +52,9 @@ export function AccountMenu({ name, org, email, photo = null, links = [], darkMo
             </Link>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator className="xl:hidden" />
-        <LanguageItems className="xl:hidden" />
-        {(authenticated || darkMode || demoReset) && <DropdownMenuSeparator />}
+        <DropdownMenuSeparator />
+        <LanguageItem />
+        {(authenticated || darkMode) && <DropdownMenuSeparator />}
         {authenticated && (
           <DropdownMenuItem onSelect={() => void openAccountConsole().catch(console.error)}>
             <KeyRound /> {t("profile.passwordSecurity")}
@@ -66,17 +63,6 @@ export function AccountMenu({ name, org, email, photo = null, links = [], darkMo
         {darkMode && (
           <DropdownMenuItem onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>
             {theme === "dark" ? <Sun /> : <Moon />} {theme === "dark" ? t("profile.lightBackground") : t("profile.darkBackground")}
-          </DropdownMenuItem>
-        )}
-        {demoReset && (
-          <DropdownMenuItem
-            onSelect={() => {
-              if (!window.confirm(t("profile.resetDemoEverySupplierBuyerVerification"))) return;
-              resetDemoData();
-              window.location.reload();
-            }}
-          >
-            <RotateCcw /> {t("profile.resetDemoData")}
           </DropdownMenuItem>
         )}
         {authenticated && (

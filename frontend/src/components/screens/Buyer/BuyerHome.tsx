@@ -14,7 +14,7 @@ import { addDays, formatDate, formatLeft, formatTime, todayIso, vnDate } from ".
 import type { Errors } from "./model/validation";
 import { kg, perKg, vnd } from "./ui/format";
 import { ConfirmFacts, FormError, Pill, ReasonDialog } from "./ui/parts";
-import { dataLabel, LOCALE, t } from "@/i18n";
+import { dataLabel, localeFormat, t } from "@/i18n";
 
 type Decision = {
   id: string;
@@ -247,7 +247,7 @@ function OnTheWay() {
 
 type WeekItem = { id: string; kind: "due" | "arrives"; title: string; detail: string; to: string };
 
-const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: "UTC" });
+const weekday = localeFormat((locale) => new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }));
 
 /** The next seven days: delivery windows of orders and demands, and shipments arriving. */
 function WeekAhead() {

@@ -1,6 +1,6 @@
 // Labels and tones of record states. Every page takes them from here.
 import { Ban, CalendarX, CircleCheck, CircleDashed, CircleX, Clock, FilePen, FileSearch, FileSignature, Info, PenLine, RotateCcw, Scale, TriangleAlert, Truck, Wallet, type LucideIcon } from "lucide-react";
-import { codeLabel, t } from "@/i18n";
+import { codeLabel, t, translated } from "@/i18n";
 
 /** A colour says what a state means to the user, not what kind of data it is. */
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -23,16 +23,16 @@ export const TONE_CLASS: Record<Tone, string> = {
 
 type Status = { label: string; tone: Tone; icon?: LucideIcon };
 
-const VERIFICATION = {
+const VERIFICATION = translated(() => ({
   NOT_SUBMITTED: { label: t("common.notSubmitted"), tone: "neutral" },
   PENDING_VERIFICATION: { label: t("verification.statusPending"), tone: "info", icon: Clock },
   UNDER_REVIEW: { label: t("verification.statusPending"), tone: "info", icon: Clock },
   NEEDS_ADDITIONAL_INFORMATION: { label: t("verification.statusNeedsMore"), tone: "warning" },
   VERIFIED: { label: t("landing.trustLabels.identity"), tone: "success" },
   REJECTED: { label: t("verification.statusRejected"), tone: "danger" },
-} satisfies Record<string, Status>;
+} satisfies Record<string, Status>));
 
-export const STATUS = {
+export const STATUS = translated(() => ({
   /** An account or a production area. */
   verification: VERIFICATION,
   /** A production area, as its owner sees it: the origin is declared until a coordinator checked it. */
@@ -204,7 +204,7 @@ export const STATUS = {
   },
   /** One profile sent for review. */
   profile: { ...VERIFICATION, VERIFIED: { label: t("common.verified"), tone: "success" } },
-} satisfies Record<string, Record<string, Status>>;
+} satisfies Record<string, Record<string, Status>>));
 
 export type StatusGroup = keyof typeof STATUS;
 

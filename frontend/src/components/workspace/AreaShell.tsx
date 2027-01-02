@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { AreaHeader } from "./AreaHeader";
 import { footerLinks, type NavItem } from "./nav";
 import { SiteFooter } from "./SiteFooter";
-import { t } from "@/i18n";
+import { t, useLanguage } from "@/i18n";
 
 type Props = {
   area: "supplier" | "buyer" | "coordinator" | "admin";
@@ -68,6 +68,8 @@ export function AreaShell({ area, audience, roleLabel, nav, menu = [], notices =
 /** The signed-in user's unread notices from the server, refreshed on every page change. */
 function useServerNotices(path: string) {
   const [items, setItems] = useState<Notice[]>([]);
+  // The server's sentences are translated as they are read, so a change of language reads them again.
+  const language = useLanguage();
   useEffect(() => {
     let live = true;
     notificationApi
@@ -92,7 +94,7 @@ function useServerNotices(path: string) {
     return () => {
       live = false;
     };
-  }, [path]);
+  }, [path, language]);
   const dismiss = useCallback(async (id: string) => {
     setItems((current) => current.filter((item) => item.id !== id));
     try {

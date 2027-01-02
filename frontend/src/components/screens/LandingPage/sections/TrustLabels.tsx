@@ -2,12 +2,12 @@ import { MapPinCheck, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { LandingSection } from "./Section";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const LABELS = [
+const LABELS = translated(() => [
   { icon: ShieldCheck, name: t("landing.trustLabels.identity"), means: t("landing.trustLabels.identityMeans"), not: t("landing.trustLabels.identityNot") },
   { icon: MapPinCheck, name: t("landing.trustLabels.origin"), means: t("landing.trustLabels.originMeans"), not: t("landing.trustLabels.originNot") },
-];
+]);
 
 /** What the two labels of Farmora say, and what they do not promise. */
 export function TrustLabelsSection() {

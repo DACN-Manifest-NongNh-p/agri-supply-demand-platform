@@ -4,10 +4,10 @@ import { formatCalendarDate, formatNumber } from "@/lib/format";
 import { cropName } from "@/lib/supply/labels";
 import type { Harvest } from "@/lib/supplier/home";
 import { cn } from "@/lib/utils";
-import { LOCALE, t } from "@/i18n";
+import { localeFormat, t } from "@/i18n";
 
 const MONTHS = 6;
-const monthName = new Intl.DateTimeFormat(LOCALE, { month: "short" });
+const monthName = localeFormat((locale) => new Intl.DateTimeFormat(locale, { month: "short" }));
 
 /** Place of a day on the calendar in %, every month being equally wide. `after`: the end of that day. */
 function place(date: Date, from: Date, after = 0) {

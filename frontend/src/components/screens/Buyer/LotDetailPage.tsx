@@ -11,15 +11,15 @@ import { PriceTable } from "./sections/PriceBoard";
 import { Facts, PageHead, Pill } from "./ui/parts";
 import { kg, perKg } from "./ui/format";
 import { AUCTION_TONE } from "./ui/tones";
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 
-const LOT_STATUS = {
+const LOT_STATUS = translated(() => ({
   PUBLISHED: t("common.open"),
   PARTIALLY_RESERVED: t("common.partlyReserved"),
   FULLY_RESERVED: t("common.fullyReserved"),
   IN_TRANSACTION: t("common.inTransaction"),
   EXPIRED: t("common.expired"),
-} as const;
+} as const));
 
 export default function LotDetailPage() {
   const { code } = useParams();

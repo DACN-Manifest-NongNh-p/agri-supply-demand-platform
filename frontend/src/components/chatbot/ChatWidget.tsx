@@ -15,27 +15,27 @@ import { runAgentTurn } from "./agent/runner";
 import { RichText } from "./RichText";
 import { useVoiceInput, type VoicePhase } from "./voice/useVoiceInput";
 import "./chatbot.css";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 /** Sign-in screens have nothing for the assistant to do. */
 const HIDDEN_ON = ["/login", "/signup", AUTH_CALLBACK_PATH];
 
 /** What the input box says while the microphone is in use. */
-const VOICE_PLACEHOLDER: Record<VoicePhase, string> = {
+const VOICE_PLACEHOLDER: Record<VoicePhase, string> = translated(() => ({
   idle: t("assistant.askOrDoOnPage"),
   starting: t("assistant.openingTheMicrophone"),
   listening: t("assistant.listeningSayYourQuestion"),
   hearing: t("assistant.listeningStopTalkingFinish"),
   recording: t("assistant.recordingPressWhenDone"),
   transcribing: t("assistant.turningSpeechIntoText"),
-};
+}));
 
 /** How fast the pointer works the page; the header button steps through them. */
-const SPEEDS: { id: AgentSpeed; mark: string; name: string }[] = [
+const SPEEDS: { id: AgentSpeed; mark: string; name: string }[] = translated(() => [
   { id: "normal", mark: "1×", name: t("assistant.speedNormal") },
   { id: "fast", mark: "2×", name: t("assistant.speedFast") },
   { id: "instant", mark: "3×", name: t("assistant.speedInstant") },
-];
+]);
 
 /**
  * The assistant's button in the bottom-right corner, and its window beside it. The window is one of the small chat

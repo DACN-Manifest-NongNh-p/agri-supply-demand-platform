@@ -12,7 +12,7 @@ import { formatNumber } from "@/lib/format";
 import { ownProfiles, refreshSummary, supplierApi, useResource } from "@/lib/verification/api";
 import { addressLine } from "@/lib/verification/forms";
 import type { Area, OwnProfile, SupplierProfile } from "@/lib/verification/types";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 import { syncVerification } from "./model/store";
 import { AreaSheet } from "./verification/AreaSheet";
 
@@ -21,14 +21,14 @@ type Page = { profile: SupplierProfile; areas: Area[]; sent: OwnProfile[] };
 /** Areas that wait for the supplier come first. */
 const waitsForSupplier = (area: Area) => area.review.status === "NEEDS_ADDITIONAL_INFORMATION" || area.review.status === "REJECTED";
 
-const OPEN_LABEL: Record<Area["review"]["status"], string> = {
+const OPEN_LABEL: Record<Area["review"]["status"], string> = translated(() => ({
   NOT_SUBMITTED: t("supplier.areas.uploadPapers"),
   PENDING_VERIFICATION: t("supplier.areas.viewRequest"),
   UNDER_REVIEW: t("supplier.areas.viewRequest"),
   NEEDS_ADDITIONAL_INFORMATION: t("supplier.areas.addPapers"),
   VERIFIED: t("supplier.areas.view"),
   REJECTED: t("supplier.areas.view"),
-};
+}));
 
 export default function AreasPage() {
   const { id } = useParams<{ id: string }>();

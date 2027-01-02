@@ -4,15 +4,15 @@ import { DemoPlayer, Typed, type DemoStep } from "./DemoPlayer";
 import { Eyebrow, Reveal } from "./Reveal";
 import { ACCENT, focus } from "./demoFocus";
 import "../styles/Overview.css";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const STEPS: DemoStep[] = [
+const STEPS: DemoStep[] = translated(() => [
   { title: t("landing.overview.supplierLists"), ms: 2800, caption: t("landing.overview.cooperativePublishesHarvested3000KgMango"), cursor: [22, 46], click: true },
   { title: t("landing.overview.buyerOrders"), ms: 2600, caption: t("landing.overview.supermarketBuyerOrders1500KgSets"), cursor: [78, 46], click: true },
   { title: t("landing.overview.fairPrice"), ms: 2600, caption: t("landing.overview.farmoraMatchesFairMarketPrice"), cursor: [50, 40] },
   { title: t("landing.common.bothConfirm"), ms: 2400, caption: t("landing.overview.bothSidesConfirmDealDone"), cursor: [78, 78], click: true },
   { title: t("common.delivered"), ms: 3000, caption: t("landing.overview.goodsShippedTrackedSupermarketsDoor"), cursor: [50, 82] },
-];
+]);
 
 const on = (step: number, from: number) => step >= from;
 
@@ -107,7 +107,7 @@ export function OverviewDemo() {
   );
 }
 
-const ROLES = [
+const ROLES = translated(() => [
   {
     icon: Sprout,
     title: t("landing.overview.ifYouSell"),
@@ -120,7 +120,7 @@ const ROLES = [
     who: t("landing.overview.supermarketsWholesalersProcessorsExporters"),
     items: [t("landing.overview.orderPriceChooseGetMatchedAutomatically"), t("landing.overview.askSuppliersOffersPickBest"), t("landing.overview.bidSuppliersHarvest"), t("landing.overview.followEveryDealThroughContractDelivery")],
   },
-];
+]);
 
 export function Overview() {
   return (

@@ -14,16 +14,16 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supplierAuctionApi, type AuctionStatus, type AuctionView } from "@/lib/auction/api";
 import { formatDateTime } from "@/lib/format";
 import { useResource } from "@/lib/verification/api";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const GROUPS: { id: string; label: string; statuses?: AuctionStatus[] }[] = [
+const GROUPS: { id: string; label: string; statuses?: AuctionStatus[] }[] = translated(() => [
   { id: "all", label: t("supplier.auctions.groupAll") },
   { id: "draft", label: t("common.draft"), statuses: ["DRAFT"] },
   { id: "scheduled", label: t("buyer.auctions.statusScheduled"), statuses: ["SCHEDULED"] },
   { id: "active", label: t("buyer.auctions.statusActive"), statuses: ["ACTIVE"] },
   { id: "allocate", label: t("supplier.auctions.groupToAllocate"), statuses: ["ENDED", "PENDING_CONFIRMATION"] },
   { id: "done", label: t("common.completed"), statuses: ["COMPLETED", "NO_WINNER", "CANCELLED"] },
-];
+]);
 
 const pathOf = (auction: AuctionView) => `/supplier/auctions/${auction.code}`;
 

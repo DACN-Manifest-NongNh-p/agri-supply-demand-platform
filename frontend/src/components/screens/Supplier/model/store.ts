@@ -36,7 +36,7 @@ import type {
   SupplyLot,
   TimeInForce,
 } from "./types";
-import { dataLabel, LOCALE, t } from "@/i18n";
+import { dataLabel, LOCALE, t, translated } from "@/i18n";
 
 export const SELF = seed.SELF;
 export const confirmHours = () => RULES.confirmationHours;
@@ -305,19 +305,19 @@ export function createPlan(draft: PlanDraft): Result<string> {
 // ── B2 supply lots ──────────────────────────────────────────────────────────
 
 /** Quality attributes asked for every product (FR-B2-08); the first two are required. */
-export const QUALITY_ATTRIBUTES: { name: string; required: boolean; hint: string }[] = [
+export const QUALITY_ATTRIBUTES: { name: string; required: boolean; hint: string }[] = translated(() => [
   { name: "Average weight", required: true, hint: "e.g. 400–550 g" },
   { name: "Skin colour", required: true, hint: t("supplier.activity.colourAndRipeness") },
   { name: "Uniformity", required: false, hint: t("supplier.activity.highMediumMixed") },
   { name: "Surface", required: false, hint: t("supplier.activity.bruisesMarksIntact") },
   { name: "Brix", required: false, hint: t("supplier.activity.sweetnessIfMeasured") },
-];
+]);
 export const STANDARDS = ["VietGAP", "GlobalG.A.P.", "Organic"];
-export const DELIVERY_METHODS: { value: DeliveryMethod; label: string }[] = [
+export const DELIVERY_METHODS: { value: DeliveryMethod; label: string }[] = translated(() => [
   { value: "SUPPLIER_DELIVERY", label: t("supplier.activity.iDeliver") },
   { value: "BUYER_PICKUP", label: t("common.buyerPicksUp") },
   { value: "THIRD_PARTY_LOGISTICS", label: t("supplier.activity.carrierAgreedByBoth") },
-];
+]);
 
 export type LotDraft = Omit<SupplyLot, "code" | "areaCode" | "crop" | "variety" | "reserved" | "inTransaction" | "status" | "createdAt" | "publishedAt" | "versions">;
 

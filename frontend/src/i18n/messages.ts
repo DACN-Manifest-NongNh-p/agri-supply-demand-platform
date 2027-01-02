@@ -34,12 +34,21 @@ export function messageSection(of: Language, section: string): Record<string, st
   return i18next.getResource(of, NAMESPACE, section) ?? {};
 }
 
-/** Adds messages to a language, replacing those with the same id. */
-export function addMessages(to: Language, messages: object) {
-  i18next.addResourceBundle(to, NAMESPACE, messages, true, true);
+/** Adds messages to a language, replacing those with the same id unless told to keep them. */
+export function addMessages(to: Language, messages: object, keep = false) {
+  i18next.addResourceBundle(to, NAMESPACE, messages, true, !keep);
+}
+
+const loaded = new Set<Language>();
+
+/** Loads the messages of a language, once. Labels already added from the server (addDataLabels) are kept. */
+export async function loadLanguage(id: Language) {
+  if (loaded.has(id)) return;
+  addMessages(id, (await LANGUAGES[id].load()).default, true);
+  loaded.add(id);
 }
 
 /** Loads the current and the source language. Must finish before any module that calls t() is imported. */
 export async function loadMessages() {
-  await Promise.all([...new Set<Language>([language, SOURCE_LANGUAGE])].map(async (id) => addMessages(id, (await LANGUAGES[id].load()).default)));
+  await Promise.all([...new Set<Language>([language, SOURCE_LANGUAGE])].map(loadLanguage));
 }

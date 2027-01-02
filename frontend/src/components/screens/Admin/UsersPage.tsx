@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { KEYCLOAK_CONSOLE, keycloakUserUrl, listUsers, syncUsers, type AppUser } from "./data/adminApi";
-import { LOCALE, t } from "@/i18n";
+import { LOCALE, t, translated } from "@/i18n";
 import { PartyLink } from "@/components/parties/PartyLink";
 
-const ACCOUNT_LABEL: Record<string, string> = { BUYER: t("common.buyer"), SUPPLIER: t("common.supplier") };
+const ACCOUNT_LABEL: Record<string, string> = translated(() => ({ BUYER: t("common.buyer"), SUPPLIER: t("common.supplier") }));
 
 const when = (value: string | null) =>
   value ? new Date(value).toLocaleString(LOCALE, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : null;

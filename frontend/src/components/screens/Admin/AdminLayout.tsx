@@ -11,9 +11,9 @@ import "../Buyer/styles/Buyer.css";
 import "../Coordinator/styles/Coordinator.css";
 import "@/styles/flat-surfaces.css";
 import "./styles/Admin.css";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const NAV: NavItem[] = [
+const NAV: NavItem[] = translated(() => [
   { label: t("common.overview"), to: "/admin", end: true, icon: LayoutGrid },
   {
     label: t("admin.navigation.catalog"),
@@ -43,7 +43,7 @@ const NAV: NavItem[] = [
       { label: t("admin.navigation.knowledge"), to: "/admin/knowledge", icon: Bot },
     ],
   },
-];
+]);
 
 /** Shell for /admin: where an administrator manages the catalogs, the accounts and the public documents. */
 export default function AdminLayout() {

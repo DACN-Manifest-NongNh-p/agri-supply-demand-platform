@@ -13,9 +13,9 @@ import { buyerApi, toProblem } from "@/lib/verification/api";
 import { buyerInput, cleanPhone, focusFirstError, paperOf, refusedFile, validPhone, validTaxCode, type FieldMessages } from "@/lib/verification/forms";
 import { BUSINESS_TYPE_LABEL } from "@/lib/verification/labels";
 import type { BuyerProfile, BuyerProfileInput, OwnProfile } from "@/lib/verification/types";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const TYPES = Object.entries(BUSINESS_TYPE_LABEL).map(([value, label]) => ({ value, label }));
+const TYPES = translated(() => Object.entries(BUSINESS_TYPE_LABEL).map(([value, label]) => ({ value, label })));
 
 /** One tax code box for the two numbers on the record, which are the same unless they were given separately. */
 type Draft = Pick<BuyerProfileInput, "businessName" | "businessType" | "province" | "ward" | "streetAddress" | "addressPlaceRef" | "repName"> & { code: string; phone: string };

@@ -18,22 +18,3 @@ export function saveState(key: string, value: unknown) {
     // Storage blocked or full: the data lives for this visit only.
   }
 }
-
-/** Every demo key, so "Reset demo data" can clear them in one go. */
-export const DEMO_KEYS = [
-  "farmora.supplier.v2",
-  "farmora.buyer.v2",
-  "farmora.verification.v1",
-  "farmora.fulfilment.v3",
-  "farmora.logisticsDirectory.v1",
-];
-
-export function resetDemoData() {
-  DEMO_KEYS.forEach((key) => {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // ignore
-    }
-  });
-}

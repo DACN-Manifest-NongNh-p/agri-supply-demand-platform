@@ -9,15 +9,15 @@ import type {
   TermSheetVersionStatus,
   TransportCostBearer,
 } from "./types";
-import { LOCALE, t } from "@/i18n";
+import { LOCALE, t, translated } from "@/i18n";
 
-export const TERM_SHEET_STATUS_LABEL: Record<TermSheetStatus, string> = {
+export const TERM_SHEET_STATUS_LABEL: Record<TermSheetStatus, string> = translated(() => ({
   PENDING_SUPPLIER_INPUT: t("common.waitingForSupplier"),
   PENDING_BUYER_REVIEW: t("contract.waitingForBuyerReview"),
   REVISION_REQUESTED: t("common.revisionRequested"),
   CONFIRMED: t("common.confirmed"),
   CANCELLED: t("common.cancelled"),
-};
+}));
 
 export const TERM_SHEET_STATUS_TONE: Record<TermSheetStatus, Tone> = {
   PENDING_SUPPLIER_INPUT: "warn",
@@ -27,11 +27,11 @@ export const TERM_SHEET_STATUS_TONE: Record<TermSheetStatus, Tone> = {
   CANCELLED: "muted",
 };
 
-export const VERSION_STATUS_LABEL: Record<TermSheetVersionStatus, string> = {
+export const VERSION_STATUS_LABEL: Record<TermSheetVersionStatus, string> = translated(() => ({
   SUBMITTED: t("common.submitted"),
   SUPERSEDED: t("contract.superseded"),
   CONFIRMED: t("common.confirmed"),
-};
+}));
 
 export const VERSION_STATUS_TONE: Record<TermSheetVersionStatus, Tone> = {
   SUBMITTED: "info",
@@ -39,14 +39,14 @@ export const VERSION_STATUS_TONE: Record<TermSheetVersionStatus, Tone> = {
   CONFIRMED: "good",
 };
 
-export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
+export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = translated(() => ({
   PENDING_REVIEW: t("contract.pendingConfirmation"),
   PARTIALLY_SIGNED: t("contract.partiallyConfirmed"),
   ACTIVE: t("common.active"),
   EXPIRED: t("common.expired"),
   TERMINATED: t("contract.terminated"),
   CANCELLED: t("common.cancelled"),
-};
+}));
 
 export const CONTRACT_STATUS_TONE: Record<ContractStatus, Tone> = {
   PENDING_REVIEW: "warn",
@@ -57,11 +57,11 @@ export const CONTRACT_STATUS_TONE: Record<ContractStatus, Tone> = {
   CANCELLED: "muted",
 };
 
-export const SIGNING_STATUS_LABEL: Record<ContractSigningStatus, string> = {
+export const SIGNING_STATUS_LABEL: Record<ContractSigningStatus, string> = translated(() => ({
   PENDING: t("contract.notYetConfirmed"),
   SIGNED: t("common.confirmed"),
   REJECTED: t("common.rejected"),
-};
+}));
 
 export const SIGNING_STATUS_TONE: Record<ContractSigningStatus, Tone> = {
   PENDING: "warn",
@@ -69,12 +69,12 @@ export const SIGNING_STATUS_TONE: Record<ContractSigningStatus, Tone> = {
   REJECTED: "bad",
 };
 
-export const AMENDMENT_STATUS_LABEL: Record<AmendmentStatus, string> = {
+export const AMENDMENT_STATUS_LABEL: Record<AmendmentStatus, string> = translated(() => ({
   PENDING_APPROVAL: t("contract.pendingApproval"),
   APPROVED: t("common.approved"),
   REJECTED: t("common.rejected"),
   CANCELLED: t("common.cancelled"),
-};
+}));
 
 export const AMENDMENT_STATUS_TONE: Record<AmendmentStatus, Tone> = {
   PENDING_APPROVAL: "warn",
@@ -83,17 +83,17 @@ export const AMENDMENT_STATUS_TONE: Record<AmendmentStatus, Tone> = {
   CANCELLED: "muted",
 };
 
-export const DELIVERY_METHOD_LABEL: Record<DeliveryMethod, string> = {
+export const DELIVERY_METHOD_LABEL: Record<DeliveryMethod, string> = translated(() => ({
   SUPPLIER_DELIVERY: t("common.supplierDelivers"),
   BUYER_PICKUP: t("common.buyerPicksUp"),
   THIRD_PARTY_LOGISTICS: t("contract.agreedThirdPartyCarrier"),
-};
+}));
 
-export const COST_BEARER_LABEL: Record<TransportCostBearer, string> = {
+export const COST_BEARER_LABEL: Record<TransportCostBearer, string> = translated(() => ({
   SUPPLIER: t("common.supplier"),
   BUYER: t("common.buyer"),
   SHARED: t("contract.shared"),
-};
+}));
 
 export const REVISION_WARNING_THRESHOLD = 3;
 

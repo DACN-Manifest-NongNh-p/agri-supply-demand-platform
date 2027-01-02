@@ -13,21 +13,21 @@ import { getKeycloakUsername, isKeycloakAuthenticated } from "@/lib/keycloak";
 import type { Tone } from "@/lib/status";
 import { useResource } from "@/lib/verification/api";
 import { adminHome } from "./data/adminApi";
-import { dataLabel, LOCALE, t } from "@/i18n";
+import { dataLabel, localeFormat, t, translated } from "@/i18n";
 
 type State = { tone: Tone; label: string };
 
-const CHECKING: State = { tone: "neutral", label: t("admin.home.checking") };
-const RUNNING: State = { tone: "success", label: t("admin.home.running") };
-const UNKNOWN: State = { tone: "neutral", label: t("admin.home.unknown") };
-const ASSISTANT: Record<AssistantState, State> = {
+const CHECKING: State = translated(() => ({ tone: "neutral", label: t("admin.home.checking") }));
+const RUNNING: State = translated(() => ({ tone: "success", label: t("admin.home.running") }));
+const UNKNOWN: State = translated(() => ({ tone: "neutral", label: t("admin.home.unknown") }));
+const ASSISTANT: Record<AssistantState, State> = translated(() => ({
   READY: { tone: "success", label: t("admin.home.assistantCurrent") },
   OUTDATED: { tone: "warning", label: t("admin.home.needsRefresh") },
   RUNNING: { tone: "info", label: t("admin.home.refreshing") },
   UNAVAILABLE: { tone: "danger", label: t("admin.home.unreachable") },
-};
+}));
 
-const monthName = new Intl.DateTimeFormat(LOCALE, { month: "short" });
+const monthName = localeFormat((locale) => new Intl.DateTimeFormat(locale, { month: "short" }));
 const monthLabel = (month: string) => {
   const [year, index] = month.split("-").map(Number);
   return monthName.format(new Date(year, index - 1, 1));

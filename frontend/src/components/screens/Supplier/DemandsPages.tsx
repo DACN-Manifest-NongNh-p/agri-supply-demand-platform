@@ -17,7 +17,7 @@ import { supplierProcurementApi, type DemandView, type ProposalView } from "@/li
 import { lotApi } from "@/lib/supply/api";
 import type { LotSummary } from "@/lib/supply/types";
 import { useResource } from "@/lib/verification/api";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 import { demandWeight, deliveryPeriod, produceName } from "../Buyer/model/demandText";
 import { fitOf, proposalState, provinceOf, takesProposals, waitsForMe } from "./demands/demandFacts";
 
@@ -25,11 +25,11 @@ const HOUR = 3_600_000;
 const pathOf = (code: string) => `/supplier/demands/${code}`;
 const nameOf = (demand: DemandView) => demand.title ?? produceName(demand.productName, demand.productNameVi, demand.varietyName);
 
-const FIT = {
+const FIT = translated(() => ({
   full: { tone: "success", label: t("supplier.demands.fitFull") },
   part: { tone: "warning", label: t("supplier.demands.fitPart") },
   none: { tone: "neutral", label: t("supplier.demands.fitNone") },
-} as const;
+} as const));
 
 export function DemandsPage() {
   const [params, setParams] = useSearchParams();

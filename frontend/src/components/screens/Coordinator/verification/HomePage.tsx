@@ -19,18 +19,18 @@ import { useBuyerData } from "../../Buyer/model/store";
 import { formatTime, MINUTE, slotsOn, vnDate } from "../../Buyer/model/time";
 import { useSupplierData } from "../../Supplier/model/store";
 import { refreshQueue, useQueue } from "./openQueue";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 const QUEUE = "/coordinator/verification";
 const ORDERS = "/coordinator/transactions";
 
-const STEP_LABEL: Record<string, string> = {
+const STEP_LABEL: Record<string, string> = translated(() => ({
   terms: t("coordinator.home.stepTerms"),
   contract: t("common.contract"),
   transport: t("common.transportation"),
   acceptance: t("common.acceptance"),
   payment: t("coordinator.home.stepPayment"),
-};
+}));
 
 const apps = (waiting: number, late: number, openCases: number): JourneySegment[] => [
   {
@@ -52,12 +52,12 @@ const apps = (waiting: number, late: number, openCases: number): JourneySegment[
 ];
 
 const OPEN_ORDER = ["OPEN", "PARTIALLY_FILLED"];
-const STATE_LABEL = {
+const STATE_LABEL = translated(() => ({
   open: t("buyer.common.takingOrders"),
   closed: t("coordinator.home.sessionClosed"),
   matched: t("coordinator.home.sessionMatched"),
   none: t("coordinator.home.sessionNoResult"),
-};
+}));
 
 export function CoordinatorHome() {
   const queue = useQueue();

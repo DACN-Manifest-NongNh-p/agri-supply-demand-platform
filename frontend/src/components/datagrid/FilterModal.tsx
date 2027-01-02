@@ -7,7 +7,7 @@ import { AreaModal } from "@/components/ui/AreaModal";
 import { DateField } from "@/components/ui/DateField";
 import { activeCount, fromKey, toKey, type FilterDef, type FilterValues } from "./filters";
 import "./datagrid.css";
-import { LOCALE, t } from "@/i18n";
+import { LOCALE, t, translated } from "@/i18n";
 
 type Props = {
   title: string;
@@ -20,12 +20,12 @@ type Props = {
 const formatDay = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /** Ready-made ranges, relative to today. */
-const PRESETS = [
+const PRESETS = translated(() => [
   { label: t("common.today"), days: 0 },
   { label: t("dataTable.last7Days"), days: 6 },
   { label: t("dataTable.last30Days"), days: 29 },
   { label: t("dataTable.last90Days"), days: 89 },
-];
+]);
 
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 

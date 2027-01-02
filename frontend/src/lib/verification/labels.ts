@@ -1,17 +1,17 @@
 // Short labels for every value set of entity verification.
 import type { BusinessType, CultivationMethod, DocumentStatus, Frequency, OwnershipType, RepType, Season, Status, SupplierType } from "./types";
-import { codeLabel, LOCALE, t } from "@/i18n";
+import { codeLabel, LOCALE, t, translated } from "@/i18n";
 
 export type Tone = "neutral" | "info" | "good" | "warn" | "bad" | "muted";
 
-export const STATUS_LABEL: Record<Status, string> = {
+export const STATUS_LABEL: Record<Status, string> = translated(() => ({
   NOT_SUBMITTED: t("common.notSubmitted"),
   PENDING_VERIFICATION: t("common.waitingForReview"),
   UNDER_REVIEW: t("common.underReview"),
   NEEDS_ADDITIONAL_INFORMATION: t("common.actionNeeded"),
   VERIFIED: t("common.verified"),
   REJECTED: t("common.rejected"),
-};
+}));
 
 export const STATUS_TONE: Record<Status, Tone> = {
   NOT_SUBMITTED: "neutral",
@@ -27,14 +27,14 @@ export const ownerCanEdit = (status: Status) => status === "NOT_SUBMITTED" || st
 export const canSubmit = (status: Status) => status === "NOT_SUBMITTED" || status === "NEEDS_ADDITIONAL_INFORMATION" || status === "REJECTED";
 export const isOpen = (status: Status) => status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW";
 
-export const SUPPLIER_TYPE_LABEL: Record<SupplierType, string> = {
+export const SUPPLIER_TYPE_LABEL: Record<SupplierType, string> = translated(() => ({
   INDIVIDUAL_FARMER: t("verification.individualFarmer"),
   HOUSEHOLD_BUSINESS: t("common.householdBusiness"),
   COOPERATIVE: t("common.cooperative"),
   ENTERPRISE: t("verification.enterprise"),
-};
+}));
 
-export const DOCUMENT_LABEL: Record<string, string> = {
+export const DOCUMENT_LABEL: Record<string, string> = translated(() => ({
   IDENTITY_CARD: t("verification.citizenIdCard"),
   HOUSEHOLD_BUSINESS_CERT: t("verification.householdBusinessCertificate"),
   COOPERATIVE_CERT: t("verification.cooperativeRegistration"),
@@ -50,35 +50,35 @@ export const DOCUMENT_LABEL: Record<string, string> = {
   REPRESENTATIVE_DOCUMENT: t("common.representativesCitizenId"),
   AUTHORIZATION_DOCUMENT: t("common.letterOfAuthorisation"),
   OTHER: t("common.other"),
-};
+}));
 
 export const SUPPLIER_DOCUMENTS = ["IDENTITY_CARD", "HOUSEHOLD_BUSINESS_CERT", "COOPERATIVE_CERT", "BUSINESS_REGISTRATION_CERT", "OTHER"];
 export const AREA_DOCUMENTS = ["LAND_USE_PROOF", "CULTIVATION_PROOF", "PRODUCTION_STANDARD_CERT", "PUC_CERTIFICATE", "FIELD_INSPECTION_REPORT", "OTHER"];
 export const BUYER_DOCUMENTS = ["BUSINESS_REGISTRATION", "TAX_DOCUMENT", "REPRESENTATIVE_DOCUMENT", "AUTHORIZATION_DOCUMENT", "OTHER"];
 
-export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = { PENDING: t("common.received"), ACCEPTED: t("common.accepted"), NEEDS_REPLACEMENT: t("common.replace"), REJECTED: t("common.rejected") };
+export const DOC_STATUS_LABEL: Record<DocumentStatus, string> = translated(() => ({ PENDING: t("common.received"), ACCEPTED: t("common.accepted"), NEEDS_REPLACEMENT: t("common.replace"), REJECTED: t("common.rejected") }));
 export const DOC_STATUS_TONE: Record<DocumentStatus, Tone> = { PENDING: "info", ACCEPTED: "good", NEEDS_REPLACEMENT: "warn", REJECTED: "bad" };
 
-export const OWNERSHIP_LABEL: Record<OwnershipType, string> = {
+export const OWNERSHIP_LABEL: Record<OwnershipType, string> = translated(() => ({
   OWNED: t("verification.owned"),
   LEASED: t("verification.leased"),
   CONTRACT_FARMING: t("verification.contractFarming"),
   COOPERATIVE_MANAGED: t("verification.cooperativeManaged"),
   OTHER: t("common.other"),
-};
+}));
 
-export const METHOD_LABEL: Record<CultivationMethod, string> = { CONVENTIONAL: t("common.conventional"), VIETGAP: t("common.vietGAP"), GLOBALGAP: t("common.globalGAP"), ORGANIC: t("common.organic") };
+export const METHOD_LABEL: Record<CultivationMethod, string> = translated(() => ({ CONVENTIONAL: t("common.conventional"), VIETGAP: t("common.vietGAP"), GLOBALGAP: t("common.globalGAP"), ORGANIC: t("common.organic") }));
 
-export const SEASON_LABEL: Record<Season, string> = {
+export const SEASON_LABEL: Record<Season, string> = translated(() => ({
   DONG_XUAN: t("common.winterSpring"),
   HE_THU: t("common.summerAutumn"),
   THU_DONG: t("common.autumnWinter"),
   MUA_KHO: t("common.drySeason"),
   MUA_MUA: t("common.rainySeason"),
   QUANH_NAM: t("common.yearRound"),
-};
+}));
 
-export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
+export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = translated(() => ({
   PROCESSING_COMPANY: t("common.processingCompany"),
   DISTRIBUTOR: t("common.distributor"),
   WHOLESALER: t("common.wholesaler"),
@@ -88,13 +88,13 @@ export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
   COOPERATIVE: t("common.cooperative"),
   HOUSEHOLD_BUSINESS: t("common.householdBusiness"),
   OTHER: t("common.other"),
-};
+}));
 
-export const REP_TYPE_LABEL: Record<RepType, string> = { LEGAL_REPRESENTATIVE: t("common.legalRepresentative"), AUTHORIZED_REPRESENTATIVE: t("common.authorisedRepresentative") };
+export const REP_TYPE_LABEL: Record<RepType, string> = translated(() => ({ LEGAL_REPRESENTATIVE: t("common.legalRepresentative"), AUTHORIZED_REPRESENTATIVE: t("common.authorisedRepresentative") }));
 
-export const FREQUENCY_LABEL: Record<Frequency, string> = { DAILY: t("verification.daily"), WEEKLY: t("verification.weekly"), MONTHLY: t("verification.monthly"), SEASONAL: t("verification.seasonal"), AD_HOC: t("verification.asNeeded") };
+export const FREQUENCY_LABEL: Record<Frequency, string> = translated(() => ({ DAILY: t("verification.daily"), WEEKLY: t("verification.weekly"), MONTHLY: t("verification.monthly"), SEASONAL: t("verification.seasonal"), AD_HOC: t("verification.asNeeded") }));
 
-export const EVENT_LABEL: Record<string, string> = {
+export const EVENT_LABEL: Record<string, string> = translated(() => ({
   CREATED: t("verification.profileCreated"),
   UPDATED: t("common.saved"),
   EDITED: t("common.saved"),
@@ -117,7 +117,7 @@ export const EVENT_LABEL: Record<string, string> = {
   REJECTED: t("common.rejected"),
   INSPECTION_REQUESTED: t("verification.fieldInspectionAssigned"),
   INSPECTION_RECORDED: t("verification.fieldInspectionRecorded"),
-};
+}));
 
 export const eventLabel = (type: string) => EVENT_LABEL[type] ?? codeLabel(type);
 

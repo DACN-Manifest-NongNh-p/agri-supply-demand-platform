@@ -2,7 +2,7 @@
 // loaded only when needed) or .csv. Columns are found by their header, in English or Vietnamese,
 // so users can keep their own sheet layout.
 import { getSite } from "@/lib/site";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 export type Cell = string | number | boolean | Date | null;
 
@@ -178,7 +178,7 @@ export function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 
 /** Vietnamese (and common English) names for the products on Farmora, keyed by normalizeHeader. */
-const PRODUCT_NAMES: Record<string, string> = {
+const PRODUCT_NAMES: Record<string, string> = translated(() => ({
   thanhlong: t("spreadsheet.dragonFruit"),
   dragonfruit: t("spreadsheet.dragonFruit"),
   pitaya: t("spreadsheet.dragonFruit"),
@@ -204,7 +204,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   dua: "Pineapple",
   thom: "Pineapple",
   pineapple: "Pineapple",
-};
+}));
 
 /**
  * The product name Farmora uses for what a sheet says: "Thanh long" → "Dragon fruit",

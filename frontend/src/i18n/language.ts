@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, LANGUAGES, type Language } from "./config";
 
 /** Checks that a stored value is a language of the app. */
@@ -13,15 +14,30 @@ function readLanguage(): Language {
   }
 }
 
-/** The current language. It stays the same until the page reloads. */
-export const language: Language = readLanguage();
+/** The current language. */
+export let language: Language = readLanguage();
 
 /** The locale that formats dates and numbers in the current language. */
-export const LOCALE: string = LANGUAGES[language].locale;
+export let LOCALE: string = LANGUAGES[language].locale;
 
-/** Saves the chosen language and reloads the page in it. */
-export function setLanguage(next: Language) {
-  if (next === language) return;
-  localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
-  window.location.reload();
+const listeners = new Set<() => void>();
+
+/** Runs after each change of language. */
+export function onLanguageChange(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** The current language in a component, which renders again when it changes. The app root uses it for the whole tree. */
+export function useLanguage() {
+  return useSyncExternalStore(onLanguageChange, () => language);
+}
+
+/** For setLanguage (switch.ts): makes a loaded language the current one. */
+export function applyLanguage(next: Language, prepare: () => void) {
+  language = next;
+  LOCALE = LANGUAGES[next].locale;
+  document.documentElement.lang = next;
+  prepare();
+  listeners.forEach((listener) => listener());
 }

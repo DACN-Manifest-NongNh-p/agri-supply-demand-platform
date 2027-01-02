@@ -49,6 +49,7 @@ import { PlannedPage } from './components/workspace/PlannedPage'
 import PublicLayout from './components/workspace/PublicLayout'
 import { ChatWidget } from './components/chatbot/ChatWidget'
 import { Toaster } from './components/ui/sonner'
+import { useLanguage } from './i18n'
 
 // The producer and logistics areas became the supplier area (BRD: Supplier role; carriers have no account).
 function LegacyProducerRedirect() {
@@ -58,6 +59,8 @@ function LegacyProducerRedirect() {
 }
 
 function App() {
+  // A change of language renders the whole app again, in place.
+  useLanguage()
   return (
     <BrowserRouter>
       <Routes>

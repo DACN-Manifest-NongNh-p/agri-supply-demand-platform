@@ -1,13 +1,13 @@
 import { CheckCircle2, ListOrdered, ShieldCheck, Truck } from "lucide-react";
 import { LandingSection, Steps } from "./Section";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const STEPS = [
+const STEPS = translated(() => [
   { icon: ShieldCheck, title: t("common.verify"), body: t("landing.howItWorks.registerGetBusinessChecked") },
   { icon: ListOrdered, title: t("common.trade"), body: t("landing.howItWorks.pickWayFitsDeal") },
   { icon: CheckCircle2, title: t("common.confirm"), body: t("landing.howItWorks.buyerSupplierBothSayYesOnly") },
   { icon: Truck, title: t("landing.howItWorks.deliver"), body: t("landing.howItWorks.contractShipmentProofDeliveryAllTracked") },
-].map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` }));
+].map((step, index) => ({ ...step, title: `${index + 1}. ${step.title}` })));
 
 /** The way from sign-up to delivery in four steps. */
 export function HowItWorks() {

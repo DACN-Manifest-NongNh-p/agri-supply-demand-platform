@@ -27,20 +27,20 @@ import { syncTrade } from "@/lib/trade/sync";
 import { deliveryText, qualityText } from "@/lib/trade/text";
 import { useUnits } from "@/lib/units";
 import { useResource } from "@/lib/verification/api";
-import { codeLabel, dataLabel, t } from "@/i18n";
+import { codeLabel, dataLabel, t, translated } from "@/i18n";
 import { orderStage, type OrderStage } from "./orderStage";
 import { NameInText } from "@/components/parties/PartyLink";
 
 const STEP_OF: Record<OrderStage, number> = { WAITING_CONTRACT: 0, SHIPPING: 1, WAITING_ACCEPTANCE: 2, SETTLING: 3, DISPUTED: 3, DONE: 4, EXPIRED: 0, CANCELLED: 0 };
 
-const EVENT_LABEL = {
+const EVENT_LABEL = translated(() => ({
   ORDER_CREATED: t("buyer.transactions.eventCreated"),
   TERM_SHEET_SUBMITTED: t("buyer.transactions.eventTermsSent"),
   TERM_SHEET_CONFIRMED: t("buyer.transactions.eventTermsAgreed"),
   REVISION_REQUESTED: t("buyer.transactions.eventRevision"),
   CONTRACT_SIGNED: t("buyer.transactions.eventContractSigned"),
   CONTRACT_ACTIVATED: t("buyer.transactions.eventContractActive"),
-};
+}));
 
 export function OrderDetailView({ side, code }: { side: Side; code: string }) {
   const area = side === "BUYER" ? "buyer" : "supplier";

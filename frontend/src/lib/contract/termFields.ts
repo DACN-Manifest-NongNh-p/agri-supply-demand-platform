@@ -1,5 +1,5 @@
 // The fields of the additional terms, in the three groups a buyer reviews, and how two versions differ.
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 import { formatCalendarDate } from "@/lib/format";
 import { COST_BEARER_LABEL, DELIVERY_METHOD_LABEL } from "./labels";
 import type { AdditionalTerms } from "./types";
@@ -15,11 +15,11 @@ export type TermField = {
   extended?: boolean;
 };
 
-export const TERM_GROUPS: { key: TermGroup; label: string }[] = [
+export const TERM_GROUPS: { key: TermGroup; label: string }[] = translated(() => [
   { key: "delivery", label: t("termSheet.review.delivery") },
   { key: "quality", label: t("termSheet.review.quality") },
   { key: "payment", label: t("termSheet.review.payment") },
-];
+]);
 
 const text = (value: string | null | undefined) => value?.trim() || "—";
 const day = (value: string | null | undefined) => (value ? formatCalendarDate(value) : "—");
@@ -39,7 +39,7 @@ export const method = (terms: AdditionalTerms) => DELIVERY_METHOD_LABEL[terms.tr
 
 export const paidBy = (terms: AdditionalTerms) => COST_BEARER_LABEL[terms.transportation.transportCostBy] ?? "—";
 
-export const TERM_FIELDS: TermField[] = [
+export const TERM_FIELDS: TermField[] = translated(() => [
   { path: "transportation.window", group: "delivery", label: t("common.window"), value: deliveryWindow },
   { path: "transportation.deliveryLocation", group: "delivery", label: t("common.deliveryLocation"), value: (x) => text(x.transportation.deliveryLocation) },
   { path: "transportation.deliveryMethod", group: "delivery", label: t("common.method"), value: method },
@@ -66,7 +66,7 @@ export const TERM_FIELDS: TermField[] = [
   { path: "otherTerms.penalties", group: "payment", label: t("common.penalties"), value: (x) => text(x.otherTerms.penalties), extended: true },
   { path: "otherTerms.disputeResolution", group: "payment", label: t("common.disputeResolution"), value: (x) => text(x.otherTerms.disputeResolution), extended: true },
   { path: "otherTerms.notes", group: "payment", label: t("common.notes"), value: (x) => text(x.otherTerms.notes), extended: true },
-];
+]);
 
 export const changedFields = (current: AdditionalTerms, previous: AdditionalTerms) =>
   TERM_FIELDS.filter((field) => field.value(current) !== field.value(previous)).map((field) => field.path);

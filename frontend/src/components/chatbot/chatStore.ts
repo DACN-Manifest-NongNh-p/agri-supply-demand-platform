@@ -1,7 +1,7 @@
 // Chat history for the assistant widget. Kept in this tab (sessionStorage) so a reload or a route
 // change does not lose the conversation; a new tab starts fresh.
 
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 /** A policy passage an answer cites as [n]. */
 export type ChatSource = { n: number; title: string; headingPath: string; text: string };
@@ -24,11 +24,11 @@ export type ChatMessage = {
 
 const STORAGE_KEY = "agri.chat.messages";
 
-const WELCOME: ChatMessage = {
+const WELCOME: ChatMessage = translated(() => ({
   id: "welcome",
   role: "assistant",
   text: t("assistant.helloAskMeAboutFarmorasRules"),
-};
+}));
 
 export function newMessage(role: ChatMessage["role"], text: string, sources?: ChatSource[]): ChatMessage {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, role, text, ...(sources?.length ? { sources } : {}) };
@@ -38,7 +38,8 @@ export function newMessage(role: ChatMessage["role"], text: string, sources?: Ch
 export function loadMessages(): ChatMessage[] {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
-    if (Array.isArray(saved) && saved.length > 0) return saved;
+    // The greeting is the assistant's own text, so it follows the language; the rest of the conversation is history.
+    if (Array.isArray(saved) && saved.length > 0) return saved.map((message: ChatMessage) => (message.id === WELCOME.id ? WELCOME : message));
   } catch {
     // fall through to a fresh conversation
   }
@@ -63,12 +64,12 @@ export function resetMessages(): ChatMessage[] {
 }
 
 /** Route-aware questions and co-browsing prompts offered under the conversation. */
-const SUGGESTIONS: Record<string, string[]> = {
+const SUGGESTIONS: Record<string, string[]> = translated(() => ({
   supplier: [t("assistant.openNewSupplyLot"), t("assistant.howProductionAreaPucVerified"), t("assistant.howLongDoIConfirmMatch")],
   buyer: [t("assistant.openSupplyMarket"), t("assistant.whenShouldIUseOrderMatching"), t("assistant.howAcceptanceRecordedWhenDeliveryShort")],
   coordinator: [t("assistant.openVerificationQueue"), t("assistant.stepsVerifyBuyer"), t("assistant.howAcceptanceDisputesHandled")],
   admin: [t("assistant.openOperatingRules"), t("assistant.eachRoleFarmoraDo"), t("assistant.operatingRulesChanged")],
-};
+}));
 
 export function suggestionsFor(pathname: string): string[] {
   if (pathname.startsWith("/supplier/verification") || pathname.startsWith("/supplier/areas")) {

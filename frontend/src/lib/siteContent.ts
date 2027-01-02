@@ -1,12 +1,12 @@
 // The text of the public home page, by key. A line break ("\n") in a title starts its second line.
 import { useSite } from "@/lib/site";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const DEFAULTS: Record<string, string> = {
+const DEFAULTS: Record<string, string> = translated(() => ({
   "landing.hero.eyebrow": t("landing.content.onlineMarketFreshProduce"),
   "landing.hero.title": t("landing.content.farmsSellBusinessesBuyFarmoraConnects"),
   "landing.hero.description": t("landing.content.farmsCooperativesListProduceHarvestedSupermarkets"),
-  "landing.hero.primaryCta": t("landing.content.see30Seconds"),
+  "landing.hero.primaryCta": t("landing.content.exploreFarmora"),
   "landing.hero.secondaryCta": t("common.howItWorks"),
   "landing.hero.asideTitle": t("landing.content.whoUsesFarmora"),
   "landing.hero.asideText": t("landing.content.suppliersFarmsCooperativesGrowersGroupsBuyers"),
@@ -15,7 +15,7 @@ const DEFAULTS: Record<string, string> = {
   "landing.cta.intro": t("landing.content.registerVerifyBusinessTradeThroughChannel"),
   "landing.cta.primary": t("landing.content.getStarted"),
   "landing.cta.secondary": t("landing.content.seeTheChannels"),
-};
+}));
 
 export function contentDefault(key: string) {
   return DEFAULTS[key] ?? "";

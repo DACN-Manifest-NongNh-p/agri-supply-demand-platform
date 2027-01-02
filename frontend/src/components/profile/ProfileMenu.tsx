@@ -26,7 +26,6 @@ export function ProfileMenu({ area, roleLabel, links = [] }: Props) {
       photo={profile?.account.avatarUrl ?? null}
       links={[{ label: t("profile.title"), to: `/${area}/profile`, icon: UserRound }, ...links]}
       darkMode={area === "admin"}
-      demoReset={area !== "admin"}
     />
   );
 }

@@ -4,9 +4,9 @@ import { SELF as BUYER_SELF } from "@/components/screens/Buyer/model/store";
 import { SELF as SUPPLIER_SELF } from "@/components/screens/Supplier/model/store";
 import { ApiError } from "@/lib/api";
 import type { PartySide } from "@/lib/contract/types";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-export const SIDES = {
+export const SIDES = translated(() => ({
   BUYER: {
     area: "buyer",
     self: BUYER_SELF,
@@ -37,7 +37,7 @@ export const SIDES = {
     reasonSent: t("contract.detail.reasonSentBuyer"),
     amendmentHint: t("contract.amendments.hintBuyer"),
   },
-} as const satisfies Record<PartySide, object>;
+} as const satisfies Record<PartySide, object>));
 
 /** Shows what went wrong; a state that moved on is read again. */
 export function failed(error: unknown, reload: () => void) {

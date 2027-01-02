@@ -4,27 +4,27 @@
 import { Check, CheckCircle2, Clock, Gavel, ListOrdered, Lock, Megaphone, Truck } from "lucide-react";
 import { Countdown, DemoPlayer, Typed, type DemoStep } from "./DemoPlayer";
 import { ACCENT, focus } from "./demoFocus";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 const on = (step: number, from: number) => step >= from;
 
 // ── 1. Order matching (B3.3) ───────────────────────────────────────────────
 
-const MATCHING: DemoStep[] = [
+const MATCHING: DemoStep[] = translated(() => [
   { title: t("common.quantity"), ms: 2800, caption: t("landing.demos.buyerPlacesBuyOrderProductMinimum"), cursor: [30, 42] },
   { title: t("common.maxPrice"), ms: 2400, caption: t("landing.demos.highestPriceAcceptNobodyElseSees"), cursor: [30, 62] },
   { title: t("landing.demos.joinTheBook"), ms: 2200, caption: t("landing.demos.orderJoinsBookNextSession11"), cursor: [26, 84], click: true },
   { title: t("landing.demos.sessionMatch"), ms: 3200, caption: t("landing.demos.engineSetsClearingPrice"), cursor: [74, 40] },
   { title: t("common.matchResult"), ms: 2600, caption: t("landing.demos.matchResult1500Kg31800Per"), cursor: [74, 60] },
   { title: t("landing.common.bothConfirm"), ms: 2600, caption: t("landing.demos.bothSidesConfirmTransactionCreated"), cursor: [86, 86], click: true },
-];
+]);
 
-const BOOK = [
+const BOOK = translated(() => [
   { side: t("common.buy"), who: t("common.you"), qty: t("landing.demos.quantity2000Kg"), price: "33,000", mine: true },
   { side: t("common.buy"), who: t("common.buyer"), qty: t("landing.demos.quantity800Kg"), price: "•••" },
   { side: t("landing.demos.sell"), who: t("common.supplier"), qty: t("landing.common.quantity1500Kg"), price: "•••" },
   { side: t("landing.demos.sell"), who: t("common.supplier"), qty: t("landing.demos.quantity900Kg"), price: "•••" },
-];
+]);
 
 export function MatchingDemo() {
   return (
@@ -125,20 +125,20 @@ export function MatchingDemo() {
 
 // ── 2. Buyer-led procurement (B3.1) ────────────────────────────────────────
 
-const PROCUREMENT: DemoStep[] = [
+const PROCUREMENT: DemoStep[] = translated(() => [
   { title: t("common.publishDemand"), ms: 2800, caption: t("landing.demos.buyerPublishesDemandSubmissionDeadline"), cursor: [80, 20] },
   { title: t("landing.demos.proposalsArrive"), ms: 2800, caption: t("landing.demos.verifiedSuppliersSendProposalsOwnSupply"), cursor: [60, 55] },
   { title: t("landing.demos.compare"), ms: 2800, caption: t("landing.demos.deadlineSubmissionsCloseComparePriceQuality"), cursor: [86, 46] },
   { title: t("landing.demos.negotiate"), ms: 2800, caption: t("landing.demos.negotiateProposalTermsChangeOnlySupplier"), cursor: [66, 64] },
   { title: t("common.award"), ms: 2400, caption: t("landing.demos.selectOneMoreSuppliersConfirmAward"), cursor: [84, 88], click: true },
   { title: t("landing.demos.suppliersConfirm"), ms: 2600, caption: t("landing.demos.eachSupplierConfirmsOneTransactionPer"), cursor: [84, 88] },
-];
+]);
 
-const PROPOSALS = [
+const PROPOSALS = translated(() => [
   { who: t("landing.demos.thuanNamMangoGrowers"), qty: t("landing.common.quantity1500Kg"), price: "38,000", quality: t("landing.demos.aVerified"), score: 86 },
   { who: t("landing.demos.greenHillsFarm"), qty: t("landing.demos.quantity1200Kg"), price: "34,500", quality: t("landing.demos.bDeclared"), score: 74 },
   { who: t("landing.demos.tanhLinhOrchard"), qty: t("landing.demos.quantity800Kg"), price: "36,000", quality: t("landing.demos.bDeclared"), score: 61 },
-];
+]);
 
 export function ProcurementDemo() {
   return (
@@ -246,13 +246,13 @@ export function ProcurementDemo() {
 
 // ── 3. Supplier-led auction (B3.2) ─────────────────────────────────────────
 
-const AUCTION: DemoStep[] = [
+const AUCTION: DemoStep[] = translated(() => [
   { title: t("landing.demos.auctionOpens"), ms: 2600, caption: t("landing.demos.supplierAuctionsLotStartingPriceMinimum"), cursor: [30, 30] },
   { title: t("landing.demos.placeBid"), ms: 2800, caption: t("landing.demos.buyerBidsPriceQuantityOtherBids"), cursor: [76, 40] },
   { title: t("common.updateBid"), ms: 2200, caption: t("landing.demos.bidsChangedWithdrawnUntilAuctionEnds"), cursor: [76, 70], click: true },
   { title: t("landing.demos.supplierAllocates"), ms: 3000, caption: t("landing.demos.supplierChoosesBidsAllocatesQuantityNot"), cursor: [40, 64] },
   { title: t("common.confirm"), ms: 2600, caption: t("landing.demos.buyerConfirmsAllocationTransaction"), cursor: [76, 62], click: true },
-];
+]);
 
 export function AuctionDemo() {
   return (
@@ -344,15 +344,15 @@ export function AuctionDemo() {
 
 // ── 4. Transaction to delivery ─────────────────────────────────────────────
 
-const TX: DemoStep[] = [
+const TX: DemoStep[] = translated(() => [
   { title: t("common.transaction"), ms: 2400, caption: t("landing.demos.everyConfirmedResultBecomesTransactionAgreed"), cursor: [20, 70] },
   { title: t("common.termSheet"), ms: 2200, caption: t("landing.demos.termsGoTermSheet"), cursor: [38, 40] },
   { title: t("common.contract"), ms: 2200, caption: t("landing.demos.contractSignedBecomesActive"), cursor: [56, 40] },
   { title: t("common.onTheRoad"), ms: 3400, caption: t("landing.demos.shipmentTrackedBuyersDock"), cursor: [70, 72] },
   { title: t("common.delivered"), ms: 2600, caption: t("landing.demos.deliveredProofPaymentFollowsContractOutside"), cursor: [88, 40] },
-];
+]);
 
-const TX_STEPS = [t("common.confirmed"), t("common.termSheet"), t("common.contract"), t("common.onTheRoad"), t("common.delivered")];
+const TX_STEPS = translated(() => [t("common.confirmed"), t("common.termSheet"), t("common.contract"), t("common.onTheRoad"), t("common.delivered")]);
 
 export function TransactionDemo() {
   return (

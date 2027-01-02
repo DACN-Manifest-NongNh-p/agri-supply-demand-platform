@@ -13,7 +13,7 @@ import {
   type AppRole,
 } from "@/lib/keycloak";
 import "./auth-routing.css";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 /** Only same-app paths are allowed after login; anything else (other origins, "//host") is ignored. */
 function safeReturnPath(value: string | null) {
@@ -52,20 +52,20 @@ export function RequireRole({ role, children }: { role: AppRole; children: React
   return <>{children}</>;
 }
 
-const AUDIENCE: Record<AppRole, string> = {
+const AUDIENCE: Record<AppRole, string> = translated(() => ({
   BUYER: t("common.buyersInline"),
   SUPPLIER: t("common.suppliersInline"),
   COORDINATOR: t("auth.coordinators"),
   ADMIN: t("auth.administrators"),
-};
+}));
 
 /** How a role is named in a sentence ("a buyer account"). */
-const ACCOUNT: Record<AppRole, string> = {
+const ACCOUNT: Record<AppRole, string> = translated(() => ({
   BUYER: t("common.buyer"),
   SUPPLIER: t("common.supplier"),
   COORDINATOR: t("common.coordinator"),
   ADMIN: t("common.administrator"),
-};
+}));
 
 function NoAccess({ role }: { role: AppRole }) {
   const home = getRoleHome();

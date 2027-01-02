@@ -32,7 +32,7 @@ import type {
   TradeMechanism,
   TransactionSnapshot,
 } from "./contract/types";
-import { dataLabel, LOCALE, t as tr } from "@/i18n";
+import { dataLabel, LOCALE, t as tr, translated } from "@/i18n";
 
 export type Side = PartySide;
 export type Actor = ContractActor;
@@ -181,7 +181,7 @@ type State = { records: Record<string, Fulfilment>; cases: SupportCase[]; tasks:
 
 export type Stage = "TERM_SHEET" | "CONTRACT" | "TRANSPORT_PLAN" | "IN_TRANSIT" | "ACCEPTANCE" | "SETTLEMENT" | "PAYMENT" | "COMPLETED";
 
-export const STAGES: { id: Stage; label: string; brd: string }[] = [
+export const STAGES: { id: Stage; label: string; brd: string }[] = translated(() => [
   { id: "TERM_SHEET", label: tr("common.termSheet"), brd: "B4" },
   { id: "CONTRACT", label: tr("common.contract"), brd: "B4" },
   { id: "TRANSPORT_PLAN", label: tr("fulfilment.transportPlan"), brd: "B5" },
@@ -190,7 +190,7 @@ export const STAGES: { id: Stage; label: string; brd: string }[] = [
   { id: "SETTLEMENT", label: tr("common.settlement"), brd: "B8" },
   { id: "PAYMENT", label: tr("common.payment"), brd: "B8" },
   { id: "COMPLETED", label: tr("common.completed"), brd: "" },
-];
+]);
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -326,12 +326,12 @@ export function nextStep(record: Fulfilment): { who: Side | "COORDINATOR" | null
 
 // ── B4 Term Sheet & Contract (SRD-04) ──────────────────────────────────────
 
-const DEFAULT_CRITERIA = [
+const DEFAULT_CRITERIA = translated(() => [
   tr("fulfilment.deliveredQuantityMatchesDeliveryNote"),
   tr("fulfilment.gradeSizeMatchSupplyLotDeclaration"),
   tr("fulfilment.noMouldRotCrushedProduceBeyond"),
   tr("fulfilment.packagingIntactLabelledLotCode"),
-];
+]);
 
 function buildSnapshot(tx: TxInfo): TransactionSnapshot {
   return {
@@ -1449,10 +1449,10 @@ export function startFulfilmentClock() {
 export const TERM_SHEET_LABEL = TERM_SHEET_STATUS_LABEL;
 export { DELIVERY_METHOD_LABEL };
 export const COST_BY_LABEL = COST_BEARER_LABEL;
-export const CARRIER_SOURCE_LABEL: Record<CarrierSource, string> = { THIRD_PARTY: tr("fulfilment.carrierFarmoraDirectory"), SUPPLIER: tr("fulfilment.suppliersOwnVehicle"), BUYER: tr("fulfilment.buyerCollects") };
-export const PLAN_LABEL: Record<PlanStatus, string> = { PENDING_CONFIRMATION: tr("fulfilment.waitingForConfirmation"), REVISION_REQUESTED: tr("fulfilment.changesRequested"), CONFIRMED: tr("common.confirmed") };
-export const SHIPMENT_LABEL: Record<ShipmentStatus, string> = { PLANNED: tr("fulfilment.notDeparted"), DEPARTED: tr("common.onTheWay"), ARRIVED: tr("fulfilment.arrived") };
-export const INCIDENT_LABEL: Record<IncidentType, string> = { DELIVERY_DELAY: tr("fulfilment.delay"), VEHICLE_BREAKDOWN: tr("fulfilment.vehicleBreakdown"), CARGO_DAMAGE: tr("fulfilment.damageToGoods"), TEMPERATURE_ISSUE: tr("fulfilment.temperatureOutOfRange"), ROUTE_DISRUPTION: tr("fulfilment.routeDisruptedWeatherRoadworks"), OTHER: tr("common.other") };
-export const ACCEPTANCE_LABEL: Record<AcceptanceResult, string> = { FULLY_ACCEPTED: tr("fulfilment.acceptedInFull"), PARTIALLY_ACCEPTED: tr("fulfilment.acceptedInPart"), REJECTED: tr("common.rejected") };
-export const DISCREPANCY_LABEL: Record<DiscrepancyType, string> = { QUANTITY_DISCREPANCY: tr("fulfilment.shortQuantity"), PRODUCT_DISCREPANCY: tr("fulfilment.notTheProductAgreed"), QUALITY_DEFECT: tr("fulfilment.qualityBelowTheContract"), PACKAGING_DEFECT: tr("common.packaging"), DELIVERY_CONDITION_ISSUE: tr("fulfilment.damagedInTransit"), OTHER: tr("common.other") };
-export const CASE_KIND_LABEL: Record<CaseKind, string> = { CONTRACT: tr("fulfilment.contractTermSheetB4"), INCIDENT: tr("fulfilment.transportIncidentB6"), ACCEPTANCE: tr("fulfilment.acceptanceDisputeB7"), SETTLEMENT: tr("fulfilment.settlementDisputeB8") };
+export const CARRIER_SOURCE_LABEL: Record<CarrierSource, string> = translated(() => ({ THIRD_PARTY: tr("fulfilment.carrierFarmoraDirectory"), SUPPLIER: tr("fulfilment.suppliersOwnVehicle"), BUYER: tr("fulfilment.buyerCollects") }));
+export const PLAN_LABEL: Record<PlanStatus, string> = translated(() => ({ PENDING_CONFIRMATION: tr("fulfilment.waitingForConfirmation"), REVISION_REQUESTED: tr("fulfilment.changesRequested"), CONFIRMED: tr("common.confirmed") }));
+export const SHIPMENT_LABEL: Record<ShipmentStatus, string> = translated(() => ({ PLANNED: tr("fulfilment.notDeparted"), DEPARTED: tr("common.onTheWay"), ARRIVED: tr("fulfilment.arrived") }));
+export const INCIDENT_LABEL: Record<IncidentType, string> = translated(() => ({ DELIVERY_DELAY: tr("fulfilment.delay"), VEHICLE_BREAKDOWN: tr("fulfilment.vehicleBreakdown"), CARGO_DAMAGE: tr("fulfilment.damageToGoods"), TEMPERATURE_ISSUE: tr("fulfilment.temperatureOutOfRange"), ROUTE_DISRUPTION: tr("fulfilment.routeDisruptedWeatherRoadworks"), OTHER: tr("common.other") }));
+export const ACCEPTANCE_LABEL: Record<AcceptanceResult, string> = translated(() => ({ FULLY_ACCEPTED: tr("fulfilment.acceptedInFull"), PARTIALLY_ACCEPTED: tr("fulfilment.acceptedInPart"), REJECTED: tr("common.rejected") }));
+export const DISCREPANCY_LABEL: Record<DiscrepancyType, string> = translated(() => ({ QUANTITY_DISCREPANCY: tr("fulfilment.shortQuantity"), PRODUCT_DISCREPANCY: tr("fulfilment.notTheProductAgreed"), QUALITY_DEFECT: tr("fulfilment.qualityBelowTheContract"), PACKAGING_DEFECT: tr("common.packaging"), DELIVERY_CONDITION_ISSUE: tr("fulfilment.damagedInTransit"), OTHER: tr("common.other") }));
+export const CASE_KIND_LABEL: Record<CaseKind, string> = translated(() => ({ CONTRACT: tr("fulfilment.contractTermSheetB4"), INCIDENT: tr("fulfilment.transportIncidentB6"), ACCEPTANCE: tr("fulfilment.acceptanceDisputeB7"), SETTLEMENT: tr("fulfilment.settlementDisputeB8") }));

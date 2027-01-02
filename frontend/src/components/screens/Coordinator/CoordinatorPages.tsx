@@ -56,13 +56,10 @@ export function SessionsPage() {
   const buyer = useBuyerData();
   const supplier = useSupplierData();
   const today = slotsOn(todayIso());
-  const results: ResultRow[] = useMemo(
-    () => [
-      ...buyer.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: t("coordinator.operations.youBuyerDemo"), supplier: item.supplier, crop: `${dataLabel(item.crop)} ${dataLabel(item.variety)}`, quantity: item.quantity, price: item.clearingPrice, total: item.quantity * item.clearingPrice, status: item.status, deadline: item.deadline })),
-      ...supplier.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: item.buyer, supplier: t("coordinator.operations.supplierDemo"), crop: `${dataLabel(item.crop)} ${dataLabel(item.variety)}`, quantity: item.quantity, price: item.clearingPrice, total: item.quantity * item.clearingPrice, status: item.status, deadline: item.deadline })),
-    ],
-    [buyer.matches, supplier.matches],
-  );
+  const results: ResultRow[] = [
+    ...buyer.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: t("coordinator.operations.youBuyerDemo"), supplier: item.supplier, crop: `${dataLabel(item.crop)} ${dataLabel(item.variety)}`, quantity: item.quantity, price: item.clearingPrice, total: item.quantity * item.clearingPrice, status: item.status, deadline: item.deadline })),
+    ...supplier.matches.map((item) => ({ code: item.code, session: item.sessionCode, buyer: item.buyer, supplier: t("coordinator.operations.supplierDemo"), crop: `${dataLabel(item.crop)} ${dataLabel(item.variety)}`, quantity: item.quantity, price: item.clearingPrice, total: item.quantity * item.clearingPrice, status: item.status, deadline: item.deadline })),
+  ];
   const prices = buyer.prices;
   const book = buyer.book.filter((item) => item.remaining > 0);
   const sellOpen = supplier.sellOrders.filter((item) => ["OPEN", "PARTIALLY_FILLED"].includes(item.status)).length;

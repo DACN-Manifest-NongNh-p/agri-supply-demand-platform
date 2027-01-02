@@ -19,9 +19,9 @@ import { DOCUMENT_LABEL } from "@/lib/verification/labels";
 import type { Doc, OwnProfile, PlaceDetail, Review } from "@/lib/verification/types";
 import { ReviewTimeline } from "./ReviewTimeline";
 import { AddressSearch } from "./VerificationKit";
-import { serverText, t } from "@/i18n";
+import { serverText, t, translated } from "@/i18n";
 
-const STAGES = [{ label: t("verification.stepDeclare") }, { label: t("verification.stepWaiting") }, { label: t("verification.stepVerified") }];
+const STAGES = translated(() => [{ label: t("verification.stepDeclare") }, { label: t("verification.stepWaiting") }, { label: t("verification.stepVerified") }]);
 
 export function VerificationSteps({ status }: { status: Review["status"] }) {
   const current = status === "VERIFIED" ? STAGES.length : status === "PENDING_VERIFICATION" || status === "UNDER_REVIEW" ? 1 : 0;

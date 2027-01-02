@@ -20,12 +20,12 @@ import { formatDateTime } from "@/lib/format";
 import { marketApi } from "@/lib/supply/api";
 import { useUnits } from "@/lib/units";
 import { useResource } from "@/lib/verification/api";
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 import { auctionGrade, auctionProduce, opensAt, shownStatus } from "./model/auctionText";
 import { useVerified } from "./ui/format";
 import { PartyLink } from "@/components/parties/PartyLink";
 
-const BACK = { label: t("buyer.auctions.title"), to: "/buyer/auctions" };
+const BACK = translated(() => ({ label: t("buyer.auctions.title"), to: "/buyer/auctions" }));
 const REFRESH_MS = 10_000;
 
 export default function AuctionDetailPage() {

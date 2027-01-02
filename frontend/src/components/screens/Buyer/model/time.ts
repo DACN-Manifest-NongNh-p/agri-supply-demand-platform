@@ -2,7 +2,7 @@
 // (NFR-B3-02); this demo uses the browser clock shifted to UTC+7.
 import { RULES } from "@/lib/site";
 import type { SessionType } from "./types";
-import { LOCALE, t } from "@/i18n";
+import { LOCALE, t, translated } from "@/i18n";
 
 const VN_OFFSET = 7 * 3_600_000;
 export const HOUR = 3_600_000;
@@ -36,7 +36,7 @@ export const SESSION_TIMES: { type: SessionType; hour: number }[] = [
 ];
 
 /** Distinct per session (MORNING and MIDDAY share a first letter). */
-const SESSION_CODE: Record<SessionType, string> = { MORNING: t("buyer.time.am"), MIDDAY: t("buyer.time.md"), AFTERNOON: t("buyer.time.pm") };
+const SESSION_CODE: Record<SessionType, string> = translated(() => ({ MORNING: t("buyer.time.am"), MIDDAY: t("buyer.time.md"), AFTERNOON: t("buyer.time.pm") }));
 
 export type SessionSlot = { code: string; date: string; type: SessionType; cutoff: number; scheduled: number };
 

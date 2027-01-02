@@ -3,7 +3,7 @@
 // value has a built-in default, so the app still works when the API is not running.
 import { useSyncExternalStore } from "react";
 import { getPublic } from "@/lib/api";
-import { addDataLabels, serverText, t } from "@/i18n";
+import { addDataLabels, onLanguageChange, serverText, t, translated } from "@/i18n";
 
 /** System configuration parameters (BRD M02 SYSTEM_CONFIGURATION), edited by an admin. */
 export type RuleKey =
@@ -71,7 +71,7 @@ export type SiteState = {
   source: "api" | "defaults";
 };
 
-const DEFAULT_RULES: Rule[] = [
+const DEFAULT_RULES: Rule[] = translated(() => [
   { key: "confirmationHours", label: t("platformRules.matchConfirmationWindow"), unit: t("platformRules.h"), value: 24, defaultValue: 24, min: 1, max: 168, description: t("platformRules.confirmationSlaHoursHoursBothSides") },
   { key: "sessionCutoffMinutes", label: t("platformRules.matchingSessionCutOff"), unit: t("platformRules.min"), value: 10, defaultValue: 10, min: 5, max: 240, description: t("platformRules.matchingSessionCutoffOrdersPlacedLess") },
   { key: "termSheetReviewHours", label: t("platformRules.termSheetReview"), unit: t("platformRules.h"), value: 48, defaultValue: 48, min: 1, max: 336, description: t("platformRules.hoursSideCompleteReviewTermSheet") },
@@ -83,7 +83,7 @@ const DEFAULT_RULES: Rule[] = [
   { key: "settlementConfirmHours", label: t("platformRules.settlementConfirmation"), unit: t("platformRules.h"), value: 72, defaultValue: 72, min: 1, max: 720, description: t("platformRules.hoursBothSidesConfirmSettlementAmount") },
   { key: "paymentReminderDays", label: t("platformRules.paymentReminder"), unit: t("common.days"), value: 2, defaultValue: 2, min: 0, max: 30, description: t("platformRules.daysBeforePaymentObligationDueBoth") },
   { key: "maxEvidenceFileSizeMb", label: t("platformRules.evidenceFileSize"), unit: t("platformRules.mb"), value: 10, defaultValue: 10, min: 1, max: 100, description: t("platformRules.maxEvidenceFileSizeMbLargest") },
-];
+]);
 
 const DEFAULT_PRODUCTS: CatalogProduct[] = [
   ["Dragon fruit", "Thanh long"],
@@ -195,3 +195,8 @@ export const RULES = {
     return rule("maxEvidenceFileSizeMb");
   },
 };
+
+// The server's labels were translated as they arrived, so a change of language loads them again.
+onLanguageChange(() => {
+  if (state.source === "api") void loadSite();
+});

@@ -17,20 +17,20 @@ import { AddressPicker } from "./ui/AddressPicker";
 import { ProductPicker } from "./sections/ProductPicker";
 import { FormError, GateNote, PageHead } from "./ui/parts";
 import { kg, perKg, useVerified, vnd } from "./ui/format";
-import { dataLabel, LOCALE, t } from "@/i18n";
+import { dataLabel, LOCALE, t, translated } from "@/i18n";
 
-const STEPS: { title: string; hint: string; fields: (keyof BuyOrderDraft)[] }[] = [
+const STEPS: { title: string; hint: string; fields: (keyof BuyOrderDraft)[] }[] = translated(() => [
   { title: t("common.product"), hint: t("buyer.buyOrderForm.wantBuy"), fields: ["crop", "variety"] },
   { title: t("buyer.buyOrderForm.quantityPrice"), hint: t("buyer.buyOrderForm.howMuchMostPay"), fields: ["requested", "maxPrice"] },
   { title: t("common.delivery"), hint: t("buyer.buyOrderForm.whereWhenReceive"), fields: ["deliveryLocation", "zone", "deliveryStart", "deliveryEnd"] },
   { title: t("common.review"), hint: t("buyer.buyOrderForm.howLongStaysPlace"), fields: ["validUntil"] },
-];
+]);
 
-const GRADE_HELP: Record<QualityGrade, string> = {
+const GRADE_HELP: Record<QualityGrade, string> = translated(() => ({
   A: t("buyer.buyOrderForm.topQualityFewerLotsUsuallyHigher"),
   B: t("buyer.buyOrderForm.standardRetailShelvesMostLotsB"),
   C: t("buyer.buyOrderForm.fineProcessingJuiceCateringWidestChoice"),
-};
+}));
 
 const QUANTITY_CHIPS = [500, 1000, 2000, 5000];
 

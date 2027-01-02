@@ -1,8 +1,8 @@
-import { LOCALE, t } from "@/i18n";
+import { LOCALE, localeFormat, t } from "@/i18n";
 // Shared number and date formatting used by every area.
-const kgFormat = new Intl.NumberFormat(LOCALE);
-const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
-const dayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short" });
+const kgFormat = localeFormat((locale) => new Intl.NumberFormat(locale));
+const numberFormat = localeFormat((locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }));
+const dayFormat = localeFormat((locale) => new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" }));
 
 export function formatKg(kg: number) {
   return t("time.kg", { kg: kgFormat.format(kg) });
@@ -34,9 +34,9 @@ export function formatDay(offset: number) {
   return dayFormat.format(dateFromToday(offset));
 }
 
-const fullDateFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
-const shortDateFormat = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric" });
-const monthFormat = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
+const fullDateFormat = localeFormat((locale) => new Intl.DateTimeFormat(locale, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }));
+const shortDateFormat = localeFormat((locale) => new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" }));
+const monthFormat = localeFormat((locale) => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }));
 
 /** A day offset as a full date: "Sat, 07/11/2026"; without the weekday: "07/11/2026". */
 export function formatDate(offset: number, options: { weekday?: boolean } = {}) {
@@ -87,8 +87,8 @@ export function formatVnd(amount: number) {
   return `${Math.round(amount).toLocaleString(LOCALE)}\u00a0₫`;
 }
 
-const dayMonthFormat = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit" });
-const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false });
+const dayMonthFormat = localeFormat((locale) => new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit" }));
+const timeFormat = localeFormat((locale) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }));
 
 /** "28/12" */
 export const formatDayMonth = (value: Date | string | number) => dayMonthFormat.format(new Date(value)).replace("-", "/");

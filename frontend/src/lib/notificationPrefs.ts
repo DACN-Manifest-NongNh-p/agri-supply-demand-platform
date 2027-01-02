@@ -3,20 +3,20 @@
 // filtered here; email, SMS and Zalo are recorded in a demo outbox (nothing is really sent yet).
 import { createStore } from "./store";
 import { getKeycloakUsername } from "./keycloak";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 export type NotifyArea = "supplier" | "buyer" | "coordinator";
 export type NotifyChannel = "in_app" | "email" | "sms" | "zalo";
 export type NotifyEvent = "match" | "procurement" | "message" | "transaction" | "deadline" | "verification" | "coordinator";
 
-export const CHANNEL_LABEL: Record<NotifyChannel, string> = {
+export const CHANNEL_LABEL: Record<NotifyChannel, string> = translated(() => ({
   in_app: t("notifications.inTheApp"),
   email: "Email",
   sms: "SMS",
   zalo: "Zalo",
-};
+}));
 
-export const EVENT_LABEL: Record<NotifyEvent, { label: string; hint: string }> = {
+export const EVENT_LABEL: Record<NotifyEvent, { label: string; hint: string }> = translated(() => ({
   match: { label: t("common.resultsToConfirm"), hint: t("notifications.matchingSessionAuctionAllocationAwardNeeds") },
   procurement: { label: t("notifications.demandsProposalsAndBids"), hint: t("notifications.newDemandFitsProposalBidArrives") },
   message: { label: t("common.messages"), hint: t("notifications.someoneWritesMessages") },
@@ -24,7 +24,7 @@ export const EVENT_LABEL: Record<NotifyEvent, { label: string; hint: string }> =
   deadline: { label: t("notifications.deadlines"), hint: t("notifications.confirmationReviewPaymentDeadlineClose") },
   verification: { label: t("common.verification"), hint: t("notifications.identityProductionAreaBusinessVerificationDecided") },
   coordinator: { label: t("notifications.fromFarmora"), hint: t("notifications.coordinatorCasesPlatformAnnouncements") },
-};
+}));
 
 /** Events each area can get. */
 export const AREA_EVENTS: Record<NotifyArea, NotifyEvent[]> = {

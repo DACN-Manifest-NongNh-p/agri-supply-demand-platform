@@ -12,18 +12,18 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buyerProcurementApi, type DemandView } from "@/lib/procurement/api";
 import { useResource } from "@/lib/verification/api";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 import { demandWeight, deliveryPeriod, produceName, warehouseName } from "./model/demandText";
 import { useBuyerData } from "./model/store";
 
-const GROUPS: { id: string; label: string; statuses?: DemandView["status"][] }[] = [
+const GROUPS: { id: string; label: string; statuses?: DemandView["status"][] }[] = translated(() => [
   { id: "all", label: t("buyer.demands.groupAll") },
   { id: "draft", label: t("common.draft"), statuses: ["DRAFT"] },
   { id: "open", label: t("buyer.demands.statusPublished"), statuses: ["PUBLISHED"] },
   { id: "choosing", label: t("buyer.demands.groupChoosing"), statuses: ["CLOSED", "UNDER_EVALUATION"] },
   { id: "awarded", label: t("buyer.demands.statusAwarded"), statuses: ["AWARDED"] },
   { id: "stopped", label: t("buyer.demands.groupStopped"), statuses: ["NO_PROPOSAL", "CANCELLED"] },
-];
+]);
 
 const pathOf = (demand: DemandView) => `/buyer/demands/${demand.code}`;
 

@@ -19,20 +19,20 @@ import { dayText, profileApi, type OperatingField, type PersonalProfile } from "
 import { useResource } from "@/lib/verification/api";
 import { BUSINESS_TYPE_LABEL, SUPPLIER_TYPE_LABEL } from "@/lib/verification/labels";
 import type { BusinessType, SupplierType } from "@/lib/verification/types";
-import { dataLabel, LOCALE, t } from "@/i18n";
+import { dataLabel, LOCALE, t, translated } from "@/i18n";
 import { Avatar } from "./Avatar";
 import "./profile.css";
 
-const ROLE_LABEL: Record<AppRole, string> = {
+const ROLE_LABEL: Record<AppRole, string> = translated(() => ({
   SUPPLIER: t("common.supplier"),
   BUYER: t("common.buyer"),
   COORDINATOR: t("common.coordinator"),
   ADMIN: t("common.administrator"),
-};
+}));
 
 type Field = { name: OperatingField; label: string; optional?: boolean; type?: "tel" | "email"; max: number; long?: boolean };
 
-const FIELDS: Record<"SUPPLIER" | "BUYER" | "STAFF", Field[]> = {
+const FIELDS: Record<"SUPPLIER" | "BUYER" | "STAFF", Field[]> = translated(() => ({
   SUPPLIER: [
     { name: "contactName", label: t("profile.contactName"), max: 150 },
     { name: "contactPhone", label: t("verification.contactPhone"), type: "tel", max: 20 },
@@ -51,7 +51,7 @@ const FIELDS: Record<"SUPPLIER" | "BUYER" | "STAFF", Field[]> = {
     { name: "firstName", label: t("profile.firstName"), max: 100 },
     { name: "phone", label: t("profile.workPhone"), type: "tel", optional: true, max: 20 },
   ],
-};
+}));
 
 const Locked = ({ label, value, wide }: { label: string; value: string | null | undefined; wide?: boolean }) => (
   <FormField label={label} className={wide ? "sm:col-span-2" : undefined}>

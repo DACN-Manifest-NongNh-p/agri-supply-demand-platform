@@ -13,10 +13,10 @@ import {
   type NotifyPrefs,
 } from "@/lib/notificationPrefs";
 import "@/components/parties/parties.css";
-import { LOCALE, t } from "@/i18n";
+import { localeFormat, t } from "@/i18n";
 
 const CHANNELS: NotifyChannel[] = ["in_app", "email", "sms", "zalo"];
-const time = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const time = localeFormat((locale) => new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
 
 /**
  * Which events reach the user, on which channels, how often and when not. In-app notices follow it

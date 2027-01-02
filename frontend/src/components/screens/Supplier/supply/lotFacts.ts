@@ -2,7 +2,7 @@
 import { cropName, todayIso } from "@/lib/supply/labels";
 import type { LotStatus, Plan, PlanStatus } from "@/lib/supply/types";
 import type { Units } from "@/lib/units";
-import { dataLabel, t } from "@/i18n";
+import { dataLabel, t, translated } from "@/i18n";
 
 export type PlanStage = "GROWING" | "HARVESTING" | Exclude<PlanStatus, "ACTIVE">;
 
@@ -37,10 +37,10 @@ export const stockOf = (lot: { availableQuantity: number; reservedQuantity: numb
   committed: inKg(lot.inTransactionQuantity, lot.quantityUnit),
 });
 
-export const STOCK_PARTS = [
+export const STOCK_PARTS = translated(() => [
   { key: "available", label: t("supplier.lots.available"), fill: "bg-card" },
   { key: "reserved", label: t("supplier.lots.reserved"), fill: "bg-muted-foreground/35" },
   { key: "committed", label: t("supplier.lots.committed"), fill: "bg-primary" },
-] as const;
+] as const);
 
 export const stockLine = (stock: Stock, units: Units) => `${STOCK_PARTS.map((part) => `${part.label} ${units.number("weight", stock[part.key])}`).join(" · ")} ${units.unit.weight}`;

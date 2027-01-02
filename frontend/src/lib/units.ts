@@ -1,7 +1,7 @@
 // Units of the measures in tables and lot lists. Weights are kept in kg, prices in ₫/kg; the viewer may read them in tonnes.
 import { useSyncExternalStore } from "react";
 import { formatNumber } from "./format";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 export type Kind = "weight" | "price" | "money";
 export type Weight = "kg" | "t";
@@ -19,7 +19,7 @@ function make(weight: Weight) {
 }
 export type Units = ReturnType<typeof make>;
 
-const UNITS: Record<Weight, Units> = { kg: make("kg"), t: make("t") };
+const UNITS: Record<Weight, Units> = translated(() => ({ kg: make("kg"), t: make("t") }));
 
 function stored(): Weight {
   try {

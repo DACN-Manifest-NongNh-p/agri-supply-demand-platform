@@ -4,10 +4,10 @@ import { useSearchParams } from "react-router-dom";
 import { conversationsOf, markRead, openConversation, otherSide, sendMessage, unreadIn, useConversations } from "@/lib/messageStore";
 import { partyId, PARTIES } from "@/lib/parties";
 import "@/components/parties/parties.css";
-import { codeLabel, LOCALE, t } from "@/i18n";
+import { codeLabel, localeFormat, t } from "@/i18n";
 
-const clock = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" });
-const dayAndTime = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const clock = localeFormat((locale) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }));
+const dayAndTime = localeFormat((locale) => new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }));
 
 const when = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clock.format(at) : dayAndTime.format(at));
 

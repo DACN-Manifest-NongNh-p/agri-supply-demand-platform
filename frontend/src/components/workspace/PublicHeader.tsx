@@ -1,18 +1,20 @@
-// The menu bar of the public pages: the four public pages, the language, then sign-in or the user's workspace.
+// The menu bar of the public pages: the four public pages, the language, then sign-in or the user's account and
+// workspace. On the home page the way into the workspace is in the opening block instead (LandingPage/sections/Hero).
 import { useState } from "react";
 import { ArrowRight, ClipboardCheck, LayoutDashboard, ListOrdered, Megaphone, Menu, Package, ShoppingBasket, Sprout, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { AccountMenu, type AccountLink } from "@/components/profile/AccountMenu";
+import { ProfileMenu } from "@/components/profile/ProfileMenu";
 import { Button } from "@/components/ui/button";
 import { getKeycloakIdentity, getKeycloakUsername, getRoleHome, isKeycloakAuthenticated, type AppRole } from "@/lib/keycloak";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { useMenuBar } from "./useMenuBar";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 /** What a signed-in user sees for their role: the role's name and the pages worth jumping to. */
-const WORKSPACE: Record<AppRole, { label: string; pages: AccountLink[] }> = {
+const WORKSPACE: Record<AppRole, { label: string; pages: AccountLink[] }> = translated(() => ({
   SUPPLIER: {
     label: t("common.supplier"),
     pages: [
@@ -39,16 +41,16 @@ const WORKSPACE: Record<AppRole, { label: string; pages: AccountLink[] }> = {
     ],
   },
   ADMIN: { label: t("landing.navigation.admin"), pages: [{ label: t("landing.navigation.adminConsole"), to: "/admin", icon: LayoutDashboard }] },
-};
+}));
 
 const HOW = "/#how-it-works";
 /** The policies page is one item on the bar for both terms and privacy. */
-const LINKS = [
+const LINKS = translated(() => [
   { label: t("common.home"), to: "/" },
   { label: t("common.howItWorks"), to: HOW },
   { label: t("landing.navigation.guide"), to: "/guide" },
   { label: t("landing.navigation.policies"), to: "/terms" },
-];
+]);
 
 function currentLink(pathname: string, hash: string) {
   if (pathname === "/") return hash === "#how-it-works" ? HOW : "/";
@@ -66,6 +68,7 @@ export function PublicHeader({ overPhoto }: { overPhoto?: boolean }) {
   const home = getRoleHome();
   const workspace = home ? WORKSPACE[home.role] : null;
   const current = currentLink(pathname, hash);
+  const workspaceLink = overPhoto ? null : home;
   const links = LINKS.map(({ label, to }) => (
     <Link key={to} to={to} aria-current={current === to ? "page" : undefined} className={cn(LINK, current === to && "border-current font-semibold text-foreground")} onClick={() => setOpen(false)}>
       {label}
@@ -80,23 +83,28 @@ export function PublicHeader({ overPhoto }: { overPhoto?: boolean }) {
           {links}
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <LanguageSwitch className="max-xl:hidden" />
+          {/* Signed in, the language is in the account menu. */}
+          {!authenticated && <LanguageSwitch className="max-xl:hidden" />}
           {authenticated ? (
             <>
-              {home && (
+              {workspaceLink && (
                 <Button className="max-sm:hidden" asChild>
-                  <Link to={home.path}>
+                  <Link to={workspaceLink.path}>
                     {t("landing.navigation.openWorkspace")} <ArrowRight />
                   </Link>
                 </Button>
               )}
-              <AccountMenu
-                name={getKeycloakIdentity().name || getKeycloakUsername()}
-                org={workspace?.label ?? t("landing.navigation.noWorkspaceYet")}
-                email={getKeycloakIdentity().email}
-                links={workspace?.pages}
-                note={workspace ? undefined : t("landing.navigation.accountNoRoleYetFarmoraAdmin")}
-              />
+              {home && workspace ? (
+                // The same menu as in the workspace: organisation, name and photo from the profile on the server.
+                <ProfileMenu area={home.role.toLowerCase() as Lowercase<AppRole>} roleLabel={workspace.label} links={workspace.pages} />
+              ) : (
+                <AccountMenu
+                  name={getKeycloakIdentity().name || getKeycloakUsername()}
+                  org={t("landing.navigation.noWorkspaceYet")}
+                  email={getKeycloakIdentity().email}
+                  note={t("landing.navigation.accountNoRoleYetFarmoraAdmin")}
+                />
+              )}
             </>
           ) : (
             <>
@@ -116,8 +124,8 @@ export function PublicHeader({ overPhoto }: { overPhoto?: boolean }) {
       {open && (
         <nav aria-label={t("landing.navigation.main")} className="grid justify-items-start border-t p-2 xl:hidden">
           {links}
-          {home && (
-            <Link to={home.path} className={cn(LINK, "text-primary sm:hidden")}>
+          {workspaceLink && (
+            <Link to={workspaceLink.path} className={cn(LINK, "text-primary sm:hidden")}>
               {t("landing.navigation.openWorkspace")}
             </Link>
           )}

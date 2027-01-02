@@ -1,5 +1,5 @@
 // The menu bar of every signed-in area: logo, the sections with their icons, then messages, notifications and the
-// account. On a phone the sections move to a menu at the bottom of the screen.
+// account (which also holds the language). On a phone the sections move to a menu at the bottom of the screen.
 // A section with several pages opens a small panel (on hover or click) listing them, with figures and the next step.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, Ellipsis, type LucideIcon } from "lucide-react";
@@ -9,7 +9,6 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { Brand } from "./Brand";
-import { LanguageSwitch } from "./LanguageSwitch";
 import { isCurrent, isGroup, onPage, type NavGroup, type NavItem, type NavPage } from "./nav";
 import { useMenuBar } from "./useMenuBar";
 import { t } from "@/i18n";
@@ -58,7 +57,6 @@ export function AreaHeader({ label, nav, actions }: Props) {
             {many && <Tab item={more} here={here} className="xl:hidden" />}
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            <LanguageSwitch className="max-xl:hidden" />
             {actions}
           </div>
         </div>

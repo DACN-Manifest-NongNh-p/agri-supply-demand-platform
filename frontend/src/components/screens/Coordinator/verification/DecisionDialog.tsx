@@ -12,13 +12,13 @@ import { ApiError } from "@/lib/api";
 import { coordinatorApi, useAction } from "@/lib/verification/api";
 import { DOCUMENT_LABEL } from "@/lib/verification/labels";
 import type { Decision, ProfileDetail } from "@/lib/verification/types";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
-const RESULTS: { value: Decision; label: string }[] = [
+const RESULTS: { value: Decision; label: string }[] = translated(() => [
   { value: "VERIFIED", label: t("coordinator.review.approve") },
   { value: "NEEDS_ADDITIONAL_INFORMATION", label: t("coordinator.review.askForMore") },
   { value: "REJECTED", label: t("common.reject") },
-];
+]);
 
 type Props = {
   detail: ProfileDetail;
